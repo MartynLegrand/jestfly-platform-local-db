@@ -26,6 +26,7 @@ const getNavItems = (persona) => {
         { id: "store", label: "Store", icon: "Store", path: "FanStore" },
         { id: "airdrop", label: "Airdrops", icon: "Gift", path: "FanAirdrop" },
         { id: "resources", label: "Resources", icon: "FileText", path: "FanResources" },
+        { id: "demos", label: "Submit Demo", icon: "Music", path: "FanDemoSubmission" },
       ]},
       { group: "Account", items: [
         { id: "profile", label: "Profile", icon: "Settings", path: "FanProfile" },
@@ -48,7 +49,16 @@ const getNavItems = (persona) => {
         { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
       ]},
       { group: "Settings", items: [
+        { id: "presskit", label: "Press Kit", icon: "FileText", path: "ArtistPresskit" },
         { id: "settings", label: "Settings", icon: "Settings", path: "ArtistSettings" },
+      ]},
+    ],
+    staff: [
+      { group: "Overview", items: [
+        { id: "dashboard", label: "Dashboard", icon: "Home", path: "StaffDashboard" },
+      ]},
+      { group: "Moderation", items: [
+        { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
       ]},
     ],
     admin: [
