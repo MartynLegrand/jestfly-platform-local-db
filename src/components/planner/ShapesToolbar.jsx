@@ -49,6 +49,7 @@ const EMOJIS = [
   '🤔', '👀', '💪', '🙌', '🎪', '🎭', '🎬', '🎤',
 ];
 
+// Simplified inline toolbar - no wrapper, integrates into parent toolbar
 export default function ShapesToolbar({ 
   activeTool, 
   onToolChange, 
@@ -63,75 +64,28 @@ export default function ShapesToolbar({
   const [showShapes, setShowShapes] = useState(false);
 
   return (
-    <div className="flex items-center gap-1 bg-surface/95 backdrop-blur-sm rounded-lg border border-borderSubtle p-1">
-      {/* Selection tools */}
-      <JButton 
-        variant={activeTool === 'select' ? 'default' : 'ghost'} 
-        size="sm"
-        onClick={() => onToolChange('select')}
-        title="Select (V)"
-      >
-        <MousePointer className="w-4 h-4" />
-      </JButton>
-      <JButton 
-        variant={activeTool === 'pan' ? 'default' : 'ghost'} 
-        size="sm"
-        onClick={() => onToolChange('pan')}
-        title="Pan (Space)"
-      >
-        <Hand className="w-4 h-4" />
-      </JButton>
-
-      <div className="w-px h-5 bg-borderSubtle" />
-
-      {/* Drawing tools */}
-      <JButton 
-        variant={activeTool === 'draw' ? 'default' : 'ghost'} 
-        size="sm"
-        onClick={() => onToolChange('draw')}
-        title="Draw (D)"
-      >
-        <Pencil className="w-4 h-4" />
-      </JButton>
-      <JButton 
-        variant={activeTool === 'eraser' ? 'default' : 'ghost'} 
-        size="sm"
-        onClick={() => onToolChange('eraser')}
-        title="Eraser (E)"
-      >
-        <Eraser className="w-4 h-4" />
-      </JButton>
-
-      <div className="w-px h-5 bg-borderSubtle" />
-
+    <>
       {/* Shapes dropdown */}
       <Popover open={showShapes} onOpenChange={setShowShapes}>
         <PopoverTrigger asChild>
-          <JButton 
-            variant={activeTool?.startsWith('shape_') ? 'default' : 'ghost'} 
-            size="sm"
-            title="Shapes"
-          >
+          <JButton variant="ghost" size="sm" title="Shapes">
             <Square className="w-4 h-4" />
           </JButton>
         </PopoverTrigger>
-        <PopoverContent className="w-64 p-2 bg-surface border-borderSubtle" align="start">
-          <p className="text-xs text-textSecondary px-2 mb-2">Shapes</p>
+        <PopoverContent className="w-64 p-3 bg-gray-900 border-gray-700" align="center">
+          <p className="text-xs text-gray-400 mb-2 font-medium">Shapes</p>
           <div className="grid grid-cols-4 gap-1">
             {Object.entries(SHAPE_TYPES).map(([key, shape]) => {
               const Icon = shape.icon;
               return (
                 <button
                   key={key}
-                  onClick={() => {
-                    onAddShape(key);
-                    setShowShapes(false);
-                  }}
-                  className="p-2 rounded-lg hover:bg-surfaceAlt transition-colors flex flex-col items-center gap-1"
+                  onClick={() => { onAddShape(key); setShowShapes(false); }}
+                  className="p-2 rounded-lg hover:bg-gray-800 transition-colors flex flex-col items-center gap-1"
                   title={shape.label}
                 >
-                  <Icon className="w-5 h-5 text-textPrimary" />
-                  <span className="text-[10px] text-textSecondary">{shape.label}</span>
+                  <Icon className="w-5 h-5 text-white" />
+                  <span className="text-[10px] text-gray-500">{shape.label}</span>
                 </button>
               );
             })}
@@ -139,27 +93,10 @@ export default function ShapesToolbar({
         </PopoverContent>
       </Popover>
 
-      {/* Text */}
-      <JButton 
-        variant={activeTool === 'text' ? 'default' : 'ghost'} 
-        size="sm"
-        onClick={() => onAddText()}
-        title="Add Text (T)"
-      >
-        <Type className="w-4 h-4" />
-      </JButton>
-
       {/* Sticky Note */}
-      <JButton 
-        variant="ghost" 
-        size="sm"
-        onClick={() => onAddShape('sticky')}
-        title="Sticky Note"
-      >
+      <JButton variant="ghost" size="sm" onClick={() => onAddShape('sticky')} title="Sticky Note">
         <StickyNote className="w-4 h-4" />
       </JButton>
-
-      <div className="w-px h-5 bg-borderSubtle" />
 
       {/* Emojis */}
       <Popover open={showEmojis} onOpenChange={setShowEmojis}>
@@ -168,17 +105,14 @@ export default function ShapesToolbar({
             <Smile className="w-4 h-4" />
           </JButton>
         </PopoverTrigger>
-        <PopoverContent className="w-72 p-2 bg-surface border-borderSubtle" align="start">
-          <p className="text-xs text-textSecondary px-2 mb-2">Emojis</p>
+        <PopoverContent className="w-72 p-3 bg-gray-900 border-gray-700" align="center">
+          <p className="text-xs text-gray-400 mb-2 font-medium">Emojis</p>
           <div className="grid grid-cols-8 gap-1">
             {EMOJIS.map((emoji) => (
               <button
                 key={emoji}
-                onClick={() => {
-                  onAddEmoji(emoji);
-                  setShowEmojis(false);
-                }}
-                className="p-2 rounded hover:bg-surfaceAlt transition-colors text-xl"
+                onClick={() => { onAddEmoji(emoji); setShowEmojis(false); }}
+                className="p-2 rounded hover:bg-gray-800 transition-colors text-xl"
               >
                 {emoji}
               </button>
@@ -187,42 +121,37 @@ export default function ShapesToolbar({
         </PopoverContent>
       </Popover>
 
-      <div className="w-px h-5 bg-borderSubtle" />
-
       {/* Color picker */}
       <Popover open={showColors} onOpenChange={setShowColors}>
         <PopoverTrigger asChild>
           <button 
-            className="w-7 h-7 rounded-md border border-borderSubtle flex items-center justify-center"
+            className="w-7 h-7 rounded-lg border border-gray-700 flex items-center justify-center hover:border-gray-500 transition-colors"
             style={{ backgroundColor: activeColor || '#4F46E5' }}
             title="Color"
           >
-            {activeColor === 'transparent' && <span className="text-xs">∅</span>}
+            {activeColor === 'transparent' && <span className="text-xs text-gray-400">∅</span>}
           </button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-2 bg-surface border-borderSubtle" align="start">
-          <p className="text-xs text-textSecondary px-1 mb-2">Colors</p>
-          <div className="grid grid-cols-6 gap-1">
+        <PopoverContent className="w-auto p-3 bg-gray-900 border-gray-700" align="center">
+          <p className="text-xs text-gray-400 mb-2 font-medium">Colors</p>
+          <div className="grid grid-cols-6 gap-1.5">
             {COLORS.map((color) => (
               <button
                 key={color}
-                onClick={() => {
-                  onColorChange(color);
-                  setShowColors(false);
-                }}
+                onClick={() => { onColorChange(color); setShowColors(false); }}
                 className={cn(
-                  "w-7 h-7 rounded-md border transition-transform hover:scale-110",
-                  color === activeColor ? "ring-2 ring-primary ring-offset-1 ring-offset-surface" : "border-borderSubtle"
+                  "w-7 h-7 rounded-lg border transition-transform hover:scale-110",
+                  color === activeColor ? "ring-2 ring-primary ring-offset-1 ring-offset-gray-900" : "border-gray-700"
                 )}
                 style={{ backgroundColor: color === 'transparent' ? 'transparent' : color }}
               >
-                {color === 'transparent' && <span className="text-xs text-textSecondary">∅</span>}
+                {color === 'transparent' && <span className="text-xs text-gray-500">∅</span>}
               </button>
             ))}
           </div>
         </PopoverContent>
       </Popover>
-    </div>
+    </>
   );
 }
 
