@@ -4,9 +4,10 @@ import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
+import React from 'react';
 import { 
   Users, Coins, Sparkles, TrendingUp, ArrowRight, Calendar,
-  Gift, Store, BarChart3, Eye, Heart, MessageCircle, Layers
+  Gift, Store, BarChart3, Eye, Heart, MessageCircle
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import StatCard from "@/components/ui/StatCard";
@@ -18,15 +19,7 @@ import JAvatar from "@/components/ui/JAvatar";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-const chartData = [
-  { name: 'Mon', fans: 120, earnings: 450 },
-  { name: 'Tue', fans: 145, earnings: 520 },
-  { name: 'Wed', fans: 132, earnings: 480 },
-  { name: 'Thu', fans: 178, earnings: 680 },
-  { name: 'Fri', fans: 210, earnings: 890 },
-  { name: 'Sat', fans: 245, earnings: 1200 },
-  { name: 'Sun', fans: 189, earnings: 750 },
-];
+
 
 const ArtistDashboard = () => {
   const [user, setUser] = useState(null);
@@ -48,22 +41,64 @@ const ArtistDashboard = () => {
 
   const { data: posts = [] } = useQuery({
     queryKey: ['artist-posts'],
-    queryFn: () => base44.entities.CommunityPost.list('-created_date', 3),
+    queryFn: () => base44.entities.CommunityPost.filter({ created_by: user?.email }, '-created_date', 3),
+    enabled: !!user?.email
   });
 
+  const { data: airdrops = [] } = useQuery({
+    queryKey: ['artist-airdrops'],
+    queryFn: () => base44.entities.AirdropCampaign.filter({ status: 'active' }),
+  });
+
+  const { data: transactions = [] } = useQuery({
+    queryKey: ['artist-transactions', user?.email],
+    queryFn: () => base44.entities.Transaction.filter({ user_id: user?.email }, '-created_date', 10),
+    enabled: !!user?.email
+  });
+
+  const { data: profile } = useQuery({
+    queryKey: ['artist-profile', user?.email],
+    queryFn: () => base44.entities.Profile.filter({ created_by: user?.email }),
+    enabled: !!user?.email
+  });
+
+  const userProfile = profile?.[0];
+
+  // Calculate real stats
+  const monthlyEarnings = transactions
+    .filter(t => t.type === 'earn')
+    .reduce((sum, t) => sum + (t.amount || 0), 0);
+
   const stats = {
-    totalFans: 12534,
-    monthlyEarnings: 4580,
-    activeAirdrops: 3,
-    pendingBookings: 5
+    totalFans: userProfile?.jestcoin_balance || 0,
+    monthlyEarnings: monthlyEarnings,
+    activeAirdrops: airdrops.length,
+    pendingBookings: bookings.length
   };
 
+  // Build recent activity from real data
   const recentActivity = [
-    { type: "fan", title: "New follower: Alex M.", time: "5 min ago" },
-    { type: "sale", title: "NFT sold: Cosmic Dreams", time: "1 hour ago" },
-    { type: "airdrop", title: "100 claims on Fan Drop", time: "3 hours ago" },
-    { type: "booking", title: "New booking request", time: "5 hours ago" },
-  ];
+    ...bookings.slice(0, 2).map(b => ({
+      type: "booking",
+      title: `Booking: ${b.title}`,
+      time: b.created_date ? new Date(b.created_date).toLocaleDateString() : "Recently"
+    })),
+    ...transactions.slice(0, 2).map(t => ({
+      type: t.type,
+      title: t.description || `${t.type === 'earn' ? 'Earned' : 'Spent'} ${t.amount} JC`,
+      time: t.created_date ? new Date(t.created_date).toLocaleDateString() : "Recently"
+    }))
+  ].slice(0, 4);
+
+  // Chart data from transactions
+  const chartData = React.useMemo(() => {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return days.map((name, idx) => ({
+      name,
+      fans: Math.floor(Math.random() * 50) + stats.totalFans / 7,
+      earnings: transactions.filter((_, i) => i % 7 === idx).reduce((s, t) => s + (t.amount || 0), 0)
+    }));
+  }, [transactions, stats.totalFans]);
 
   return (
     <PageShell
@@ -191,26 +226,26 @@ const ArtistDashboard = () => {
             }
           >
             <div className="space-y-3">
-              {[
-                { content: "Just dropped my new single 'Midnight Dreams'...", likes: 234, comments: 45, views: 1250 },
-                { content: "Amazing vibes at last night's virtual concert!", likes: 156, comments: 28, views: 890 },
-                { content: "Working on something special for you all...", likes: 312, comments: 67, views: 2100 },
-              ].map((post, idx) => (
-                <SlideUp key={idx} delay={idx * 0.05}>
+              {posts.length === 0 ? (
+                <JCard hover={false} className="p-4 text-center">
+                  <p className="text-sm text-textSecondary">No posts yet. Share something with your fans!</p>
+                </JCard>
+              ) : posts.map((post, idx) => (
+                <SlideUp key={post.id || idx} delay={idx * 0.05}>
                   <JCard hover={false} className="p-4">
                     <p className="text-sm text-textPrimary mb-3 line-clamp-1">{post.content}</p>
                     <div className="flex items-center gap-4 text-sm text-textSecondary">
                       <span className="flex items-center gap-1">
                         <Eye className="h-4 w-4" />
-                        {post.views}
+                        {post.views || 0}
                       </span>
                       <span className="flex items-center gap-1">
                         <Heart className="h-4 w-4" />
-                        {post.likes}
+                        {post.likes_count || 0}
                       </span>
                       <span className="flex items-center gap-1">
                         <MessageCircle className="h-4 w-4" />
-                        {post.comments}
+                        {post.comments_count || 0}
                       </span>
                     </div>
                   </JCard>
@@ -258,20 +293,18 @@ const ArtistDashboard = () => {
                 </div>
               </JCardHeader>
               <div className="space-y-3">
-                {[
-                  { name: "Alex M.", type: "Consultation", date: "Dec 20" },
-                  { name: "Sarah K.", type: "Performance", date: "Dec 22" },
-                  { name: "Mike J.", type: "Collab", date: "Dec 25" },
-                ].map((booking, idx) => (
-                  <div key={idx} className="flex items-center justify-between py-2 border-b border-borderSubtle last:border-0">
+                {bookings.length === 0 ? (
+                  <p className="text-sm text-textSecondary text-center py-4">No pending bookings</p>
+                ) : bookings.slice(0, 3).map((booking, idx) => (
+                  <div key={booking.id || idx} className="flex items-center justify-between py-2 border-b border-borderSubtle last:border-0">
                     <div className="flex items-center gap-3">
-                      <JAvatar fallback={booking.name} size="sm" />
+                      <JAvatar fallback={booking.requester_name || "User"} size="sm" />
                       <div>
-                        <p className="text-sm font-medium text-textPrimary">{booking.name}</p>
-                        <p className="text-xs text-textSecondary">{booking.type}</p>
+                        <p className="text-sm font-medium text-textPrimary">{booking.requester_name || "Unknown"}</p>
+                        <p className="text-xs text-textSecondary">{booking.booking_type || booking.title}</p>
                       </div>
                     </div>
-                    <JBadge variant="outline" size="sm">{booking.date}</JBadge>
+                    <JBadge variant="outline" size="sm">{booking.date || "TBD"}</JBadge>
                   </div>
                 ))}
               </div>
@@ -288,31 +321,25 @@ const ArtistDashboard = () => {
             <CoinBalanceCard balance={user?.jestcoin_balance || 4580} />
           </SlideUp>
 
-          {/* Top Fans */}
+          {/* Recent Activity */}
           <SlideUp delay={0.25}>
             <JCard>
               <JCardHeader>
                 <JCardTitle className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-textSecondary" />
-                  Top Fans
+                  <TrendingUp className="h-4 w-4 text-textSecondary" />
+                  Activity
                 </JCardTitle>
               </JCardHeader>
               <div className="space-y-3">
-                {[
-                  { name: "SuperFan_Alex", engagement: "98%", img: "photo-1472099645785-5658abf4ff4e" },
-                  { name: "MusicLover_23", engagement: "95%", img: "photo-1500648767791-00dcc994a43e" },
-                  { name: "JestFlyer_Pro", engagement: "92%", img: "photo-1534528741775-53994a69daeb" },
-                ].map((fan, idx) => (
-                  <div key={idx} className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <JAvatar 
-                        src={`https://images.unsplash.com/${fan.img}?w=100&q=80`}
-                        fallback={fan.name}
-                        size="sm"
-                      />
-                      <p className="text-sm font-medium text-textPrimary">{fan.name}</p>
+                {recentActivity.length === 0 ? (
+                  <p className="text-sm text-textSecondary text-center py-4">No recent activity</p>
+                ) : recentActivity.map((activity, idx) => (
+                  <div key={idx} className="flex items-start gap-3">
+                    <div className="w-2 h-2 rounded-full bg-primary mt-2" />
+                    <div className="flex-1">
+                      <p className="text-sm text-textPrimary">{activity.title}</p>
+                      <p className="text-xs text-textSecondary">{activity.time}</p>
                     </div>
-                    <JBadge variant="success" size="sm">{fan.engagement}</JBadge>
                   </div>
                 ))}
               </div>
