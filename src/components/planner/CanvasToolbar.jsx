@@ -3,7 +3,7 @@ import {
   MousePointer, Hand, Undo2, Redo2, Square, Circle, Triangle, 
   Star, Hexagon, Type, StickyNote, Smile, Minus, ArrowRight,
   ZoomIn, ZoomOut, Maximize2, Lock, Unlock, Save, Play, Loader2, Sparkles,
-  Download, Users
+  Download, Users, LayoutTemplate, History, Keyboard
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
@@ -104,7 +104,11 @@ export default function CanvasToolbar({
   aiOpen,
   onToggleExport,
   exportOpen,
-  collaborators = []
+  collaborators = [],
+  onToggleTemplates,
+  templatesOpen,
+  onToggleHistory,
+  onToggleShortcuts
 }) {
   const [shapesOpen, setShapesOpen] = useState(false);
   const [emojisOpen, setEmojisOpen] = useState(false);
@@ -339,6 +343,32 @@ export default function CanvasToolbar({
           className={cn(exportOpen && "bg-emerald-600 text-white")}
         >
           <Download className="w-5 h-5" />
+        </ToolbarButton>
+        
+        {/* Templates Button */}
+        <ToolbarButton 
+          active={templatesOpen}
+          onClick={onToggleTemplates}
+          tooltip="Templates de Fluxo"
+          className={cn(templatesOpen && "bg-amber-600 text-white")}
+        >
+          <LayoutTemplate className="w-5 h-5" />
+        </ToolbarButton>
+        
+        {/* History Button */}
+        <ToolbarButton 
+          onClick={onToggleHistory}
+          tooltip="Histórico de Execuções"
+        >
+          <History className="w-5 h-5" />
+        </ToolbarButton>
+        
+        {/* Shortcuts Button */}
+        <ToolbarButton 
+          onClick={onToggleShortcuts}
+          tooltip="Atalhos do Teclado (?)"
+        >
+          <Keyboard className="w-5 h-5" />
         </ToolbarButton>
 
         <Divider />
