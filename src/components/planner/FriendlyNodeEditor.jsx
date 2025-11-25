@@ -239,56 +239,200 @@ const NODE_FIELDS = {
     ]
   },
 
-  // Users
+  // Users - Enhanced with contextual fields
   user_notify: {
     description: "Envia notificação para um usuário",
     fields: [
-      { type: 'input', key: 'user_target', label: 'Para quem?', placeholder: 'email ou {{user.id}}', help: 'Email do usuário ou uma variável' },
-      { type: 'textarea', key: 'message', label: 'Mensagem', rows: 3 },
-      { type: 'toggle', key: 'channel', label: 'Como enviar?', options: [
-        { value: 'push', label: 'Push' },
+      { type: 'toggle', key: 'channel', label: 'Canal de Envio', options: [
+        { value: 'push', label: 'Push Notification' },
         { value: 'email', label: 'Email' },
-        { value: 'in_app', label: 'No App' },
+        { value: 'in_app', label: 'Notificação no App' },
+        { value: 'all', label: 'Todos os Canais' },
+      ] },
+      { type: 'toggle', key: 'target_type', label: 'Enviar para', options: [
+        { value: 'single', label: 'Um Usuário' },
+        { value: 'list', label: 'Lista de Usuários' },
+        { value: 'segment', label: 'Segmento' },
+      ] },
+      { type: 'input', key: 'user_target', label: 'Usuário', placeholder: '{{user.email}} ou email', help: 'Email ou ID do usuário', condition: { key: 'target_type', values: ['single'] } },
+      { type: 'input', key: 'user_list', label: 'Lista de Usuários', placeholder: '{{input.users}}', help: 'Variável com array de emails/IDs', condition: { key: 'target_type', values: ['list'] } },
+      { type: 'toggle', key: 'segment', label: 'Segmento', options: [
+        { value: 'all_fans', label: 'Todos os Fãs' },
+        { value: 'active_fans', label: 'Fãs Ativos' },
+        { value: 'new_fans', label: 'Novos Fãs' },
+        { value: 'top_fans', label: 'Top Fãs' },
+      ], condition: { key: 'target_type', values: ['segment'] } },
+      { type: 'input', key: 'title', label: 'Título', placeholder: 'Título da notificação', condition: { key: 'channel', values: ['push', 'in_app', 'all'] } },
+      { type: 'textarea', key: 'message', label: 'Mensagem', rows: 4, help: 'Use {{user.name}} para personalizar' },
+      { type: 'input', key: 'action_url', label: 'URL de Ação', placeholder: 'Link ao clicar (opcional)', condition: { key: 'channel', values: ['push', 'in_app', 'all'] } },
+      { type: 'input', key: 'image_url', label: 'Imagem', placeholder: 'URL da imagem (opcional)', condition: { key: 'channel', values: ['push', 'all'] } },
+      { type: 'toggle', key: 'priority', label: 'Prioridade', options: [
+        { value: 'low', label: 'Baixa' },
+        { value: 'normal', label: 'Normal' },
+        { value: 'high', label: 'Alta' },
       ] },
     ]
   },
   user_reward: {
     description: "Dá uma recompensa ao usuário",
     fields: [
-      { type: 'input', key: 'user_target', label: 'Para quem?', placeholder: 'email ou {{user.id}}' },
-      { type: 'toggle', key: 'reward_type', label: 'Tipo de recompensa', options: [
+      { type: 'toggle', key: 'target_type', label: 'Recompensar', options: [
+        { value: 'single', label: 'Um Usuário' },
+        { value: 'list', label: 'Lista de Usuários' },
+        { value: 'current', label: 'Usuário Atual' },
+      ] },
+      { type: 'input', key: 'user_target', label: 'Usuário', placeholder: 'email ou {{user.id}}', condition: { key: 'target_type', values: ['single'] } },
+      { type: 'input', key: 'user_list', label: 'Lista', placeholder: '{{input.winners}}', help: 'Array de emails/IDs', condition: { key: 'target_type', values: ['list'] } },
+      { type: 'toggle', key: 'reward_type', label: 'Tipo de Recompensa', options: [
         { value: 'jestcoin', label: 'JestCoin' },
         { value: 'badge', label: 'Emblema' },
         { value: 'nft', label: 'NFT' },
+        { value: 'access', label: 'Acesso Especial' },
       ] },
-      { type: 'number', key: 'reward_amount', label: 'Quantidade', placeholder: '10' },
+      { type: 'number', key: 'reward_amount', label: 'Quantidade', placeholder: '10', condition: { key: 'reward_type', values: ['jestcoin'] } },
+      { type: 'input', key: 'badge_id', label: 'ID do Emblema', placeholder: 'Selecione ou digite ID', condition: { key: 'reward_type', values: ['badge'] } },
+      { type: 'input', key: 'nft_id', label: 'ID do NFT', placeholder: '{{input.nft_id}}', condition: { key: 'reward_type', values: ['nft'] } },
+      { type: 'input', key: 'access_feature', label: 'Recurso', placeholder: 'Nome do recurso a liberar', condition: { key: 'reward_type', values: ['access'] } },
+      { type: 'input', key: 'reason', label: 'Motivo', placeholder: 'Descrição da recompensa (opcional)', help: 'Aparece no histórico do usuário' },
+      { type: 'toggle', key: 'notify_user', label: 'Notificar Usuário', options: [
+        { value: true, label: 'Sim' },
+        { value: false, label: 'Não' },
+      ] },
+    ]
+  },
+  user_get: {
+    description: "Busca informações de um usuário",
+    fields: [
+      { type: 'toggle', key: 'search_by', label: 'Buscar por', options: [
+        { value: 'email', label: 'Email' },
+        { value: 'id', label: 'ID' },
+        { value: 'current', label: 'Usuário Atual' },
+      ] },
+      { type: 'input', key: 'user_email', label: 'Email', placeholder: '{{input.email}}', condition: { key: 'search_by', values: ['email'] } },
+      { type: 'input', key: 'user_id', label: 'ID do Usuário', placeholder: '{{input.user_id}}', condition: { key: 'search_by', values: ['id'] } },
+      { type: 'input', key: 'fields', label: 'Campos a retornar', placeholder: 'name, email, balance (vazio = todos)', help: 'Separe por vírgula' },
+    ]
+  },
+  user_update: {
+    description: "Atualiza dados de um usuário",
+    fields: [
+      { type: 'toggle', key: 'target_type', label: 'Atualizar', options: [
+        { value: 'current', label: 'Usuário Atual' },
+        { value: 'specific', label: 'Usuário Específico' },
+      ] },
+      { type: 'input', key: 'user_target', label: 'Usuário', placeholder: 'email ou ID', condition: { key: 'target_type', values: ['specific'] } },
+      { type: 'textarea', key: 'update_data', label: 'Dados a Atualizar (JSON)', rows: 5, placeholder: '{\n  "display_name": "{{input.name}}",\n  "bio": "{{input.bio}}"\n}', help: 'Objeto JSON com campos a atualizar' },
+    ]
+  },
+  user_check: {
+    description: "Verifica condições do usuário",
+    fields: [
+      { type: 'toggle', key: 'check_type', label: 'Verificar', options: [
+        { value: 'permission', label: 'Permissão' },
+        { value: 'balance', label: 'Saldo' },
+        { value: 'ownership', label: 'Propriedade' },
+        { value: 'subscription', label: 'Assinatura' },
+      ] },
+      { type: 'input', key: 'permission_name', label: 'Nome da Permissão', placeholder: 'admin, artist, vip...', condition: { key: 'check_type', values: ['permission'] } },
+      { type: 'number', key: 'min_balance', label: 'Saldo Mínimo', placeholder: '100', condition: { key: 'check_type', values: ['balance'] } },
+      { type: 'input', key: 'nft_id', label: 'ID do NFT', placeholder: 'Verificar se possui este NFT', condition: { key: 'check_type', values: ['ownership'] } },
+      { type: 'input', key: 'subscription_tier', label: 'Nível de Assinatura', placeholder: 'free, premium, vip...', condition: { key: 'check_type', values: ['subscription'] } },
     ]
   },
 
-  // Email
+  // Email - Enhanced with dynamic fields
   email: {
-    description: "Envia um email",
+    description: "Envia um email automaticamente",
     fields: [
       { type: 'templates', key: 'body', templateType: 'email' },
-      { type: 'input', key: 'to', label: 'Para', placeholder: 'email@exemplo.com ou {{user.email}}' },
-      { type: 'input', key: 'subject', label: 'Assunto' },
-      { type: 'textarea', key: 'body', label: 'Mensagem', rows: 6 },
+      { type: 'input', key: 'to', label: 'Destinatário', placeholder: 'email@exemplo.com', help: 'Use {{user.email}} para enviar ao usuário atual' },
+      { type: 'input', key: 'cc', label: 'Cópia (CC)', placeholder: 'Opcional', help: 'Emails separados por vírgula' },
+      { type: 'input', key: 'from_name', label: 'Nome do Remetente', placeholder: 'Opcional - usa nome do app' },
+      { type: 'input', key: 'subject', label: 'Assunto', help: 'Use variáveis como {{user.name}} para personalizar' },
+      { type: 'textarea', key: 'body', label: 'Corpo do Email', rows: 8, help: 'Suporta HTML e variáveis dinâmicas' },
+      { type: 'toggle', key: 'format', label: 'Formato', options: [
+        { value: 'html', label: 'HTML' },
+        { value: 'text', label: 'Texto Puro' },
+      ] },
     ]
   },
 
-  // Google Calendar
+  // Google Calendar - Contextual fields based on action
   google_calendar: {
     description: "Integra com Google Agenda",
     fields: [
-      { type: 'toggle', key: 'calendar_action', label: 'O que fazer?', options: [
+      { type: 'toggle', key: 'calendar_action', label: 'Ação', options: [
         { value: 'create', label: 'Criar Evento' },
-        { value: 'list', label: 'Listar' },
-        { value: 'update', label: 'Atualizar' },
-        { value: 'delete', label: 'Excluir' },
+        { value: 'list', label: 'Listar Eventos' },
+        { value: 'get', label: 'Buscar Evento' },
+        { value: 'update', label: 'Atualizar Evento' },
+        { value: 'delete', label: 'Excluir Evento' },
       ] },
-      { type: 'input', key: 'event_title', label: 'Título do evento' },
-      { type: 'datetime', key: 'event_datetime', label: 'Data e hora' },
-      { type: 'number', key: 'duration_minutes', label: 'Duração (minutos)', placeholder: '60' },
+      // Create/Update fields
+      { type: 'input', key: 'event_title', label: 'Título do Evento', condition: { key: 'calendar_action', values: ['create', 'update'] } },
+      { type: 'textarea', key: 'event_description', label: 'Descrição', rows: 3, condition: { key: 'calendar_action', values: ['create', 'update'] } },
+      { type: 'datetime', key: 'start_datetime', label: 'Início', condition: { key: 'calendar_action', values: ['create', 'update'] } },
+      { type: 'datetime', key: 'end_datetime', label: 'Término', condition: { key: 'calendar_action', values: ['create', 'update'] } },
+      { type: 'input', key: 'location', label: 'Local', placeholder: 'Endereço ou link', condition: { key: 'calendar_action', values: ['create', 'update'] } },
+      { type: 'input', key: 'attendees', label: 'Participantes', placeholder: 'Emails separados por vírgula', condition: { key: 'calendar_action', values: ['create', 'update'] } },
+      { type: 'toggle', key: 'send_notifications', label: 'Enviar Notificações', options: [
+        { value: true, label: 'Sim' },
+        { value: false, label: 'Não' },
+      ], condition: { key: 'calendar_action', values: ['create', 'update', 'delete'] } },
+      // Get/Update/Delete fields
+      { type: 'input', key: 'event_id', label: 'ID do Evento', help: 'Use {{input.event_id}} do nó anterior', condition: { key: 'calendar_action', values: ['get', 'update', 'delete'] } },
+      // List fields
+      { type: 'datetime', key: 'time_min', label: 'A partir de', condition: { key: 'calendar_action', values: ['list'] } },
+      { type: 'datetime', key: 'time_max', label: 'Até', condition: { key: 'calendar_action', values: ['list'] } },
+      { type: 'number', key: 'max_results', label: 'Máximo de resultados', placeholder: '10', condition: { key: 'calendar_action', values: ['list'] } },
+      { type: 'input', key: 'search_query', label: 'Buscar por texto', placeholder: 'Opcional', condition: { key: 'calendar_action', values: ['list'] } },
+    ]
+  },
+
+  // Webhook - Enhanced with method, headers, body
+  webhook: {
+    description: "Envia dados para uma API externa",
+    fields: [
+      { type: 'toggle', key: 'method', label: 'Método HTTP', options: [
+        { value: 'GET', label: 'GET' },
+        { value: 'POST', label: 'POST' },
+        { value: 'PUT', label: 'PUT' },
+        { value: 'PATCH', label: 'PATCH' },
+        { value: 'DELETE', label: 'DELETE' },
+      ] },
+      { type: 'input', key: 'url', label: 'URL', placeholder: 'https://api.exemplo.com/endpoint', help: 'Suporta variáveis como {{input.id}}' },
+      { type: 'textarea', key: 'headers', label: 'Headers (JSON)', rows: 3, placeholder: '{\n  "Authorization": "Bearer {{token}}",\n  "Content-Type": "application/json"\n}', help: 'Cabeçalhos HTTP em formato JSON', condition: { key: 'method', values: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] } },
+      { type: 'textarea', key: 'body', label: 'Body (JSON)', rows: 5, placeholder: '{\n  "name": "{{user.name}}",\n  "data": {{input}}\n}', help: 'Corpo da requisição em JSON', condition: { key: 'method', values: ['POST', 'PUT', 'PATCH'] } },
+      { type: 'input', key: 'query_params', label: 'Query Parameters', placeholder: 'param1={{value}}&param2=test', help: 'Parâmetros de URL', condition: { key: 'method', values: ['GET', 'DELETE'] } },
+      { type: 'toggle', key: 'response_type', label: 'Tipo de Resposta', options: [
+        { value: 'json', label: 'JSON' },
+        { value: 'text', label: 'Texto' },
+        { value: 'binary', label: 'Binário' },
+      ] },
+      { type: 'number', key: 'timeout', label: 'Timeout (segundos)', placeholder: '30' },
+      { type: 'toggle', key: 'retry_on_error', label: 'Tentar novamente em erro', options: [
+        { value: true, label: 'Sim' },
+        { value: false, label: 'Não' },
+      ] },
+    ]
+  },
+
+  webhook_trigger: {
+    description: "Recebe dados de sistemas externos",
+    fields: [
+      { type: 'input', key: 'webhook_url', label: 'URL do Webhook', readOnly: true, help: 'Copie esta URL e configure no sistema externo' },
+      { type: 'toggle', key: 'auth_type', label: 'Autenticação', options: [
+        { value: 'none', label: 'Nenhuma' },
+        { value: 'token', label: 'Token' },
+        { value: 'signature', label: 'Assinatura' },
+      ] },
+      { type: 'input', key: 'auth_token', label: 'Token de Autenticação', help: 'Token secreto para validar requisições', condition: { key: 'auth_type', values: ['token'] } },
+      { type: 'input', key: 'secret_key', label: 'Chave Secreta', help: 'Chave para validar assinatura HMAC', condition: { key: 'auth_type', values: ['signature'] } },
+      { type: 'toggle', key: 'allowed_methods', label: 'Métodos Aceitos', options: [
+        { value: 'POST', label: 'POST' },
+        { value: 'GET', label: 'GET' },
+        { value: 'any', label: 'Qualquer' },
+      ] },
     ]
   },
 
@@ -352,11 +496,19 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
   const renderField = (field) => {
     switch (field.type) {
       case 'input':
+        // Check condition if exists
+        if (field.condition) {
+          const conditionValue = data[field.condition.key];
+          if (field.condition.values) {
+            if (!field.condition.values.includes(conditionValue)) return null;
+          } else if (conditionValue !== field.condition.value) {
+            return null;
+          }
+        }
         return (
           <SmartInput
             key={field.key}
             label={field.label}
-            emoji={field.emoji}
             help={field.help}
             tip={field.tip}
             value={data[field.key]}
@@ -366,12 +518,20 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
           />
         );
       case 'number':
+        // Check condition if exists
+        if (field.condition) {
+          const conditionValue = data[field.condition.key];
+          if (field.condition.values) {
+            if (!field.condition.values.includes(conditionValue)) return null;
+          } else if (conditionValue !== field.condition.value) {
+            return null;
+          }
+        }
         return (
           <SmartInput
             key={field.key}
             type="number"
             label={field.label}
-            emoji={field.emoji}
             help={field.help}
             value={data[field.key]}
             onChange={(e) => handleChange(field.key, Number(e.target.value))}
@@ -380,9 +540,14 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
           />
         );
       case 'textarea':
-        // Check condition if exists
+        // Check condition if exists (supports both single value and array of values)
         if (field.condition) {
-          if (data[field.condition.key] !== field.condition.value) return null;
+          const conditionValue = data[field.condition.key];
+          if (field.condition.values) {
+            if (!field.condition.values.includes(conditionValue)) return null;
+          } else if (conditionValue !== field.condition.value) {
+            return null;
+          }
         }
         return (
           <SmartTextarea
@@ -398,11 +563,19 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
           />
         );
       case 'select':
+        // Check condition if exists
+        if (field.condition) {
+          const conditionValue = data[field.condition.key];
+          if (field.condition.values) {
+            if (!field.condition.values.includes(conditionValue)) return null;
+          } else if (conditionValue !== field.condition.value) {
+            return null;
+          }
+        }
         return (
           <SmartSelect
             key={field.key}
             label={field.label}
-            emoji={field.emoji}
             help={field.help}
             value={data[field.key]}
             onChange={(v) => handleChange(field.key, v)}
@@ -410,11 +583,19 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
           />
         );
       case 'toggle':
+        // Check condition if exists
+        if (field.condition) {
+          const conditionValue = data[field.condition.key];
+          if (field.condition.values) {
+            if (!field.condition.values.includes(conditionValue)) return null;
+          } else if (conditionValue !== field.condition.value) {
+            return null;
+          }
+        }
         return (
           <ToggleButtons
             key={field.key}
             label={field.label}
-            emoji={field.emoji}
             help={field.help}
             value={data[field.key]}
             onChange={(v) => handleChange(field.key, v)}
@@ -423,11 +604,19 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
           />
         );
       case 'slider':
+        // Check condition if exists
+        if (field.condition) {
+          const conditionValue = data[field.condition.key];
+          if (field.condition.values) {
+            if (!field.condition.values.includes(conditionValue)) return null;
+          } else if (conditionValue !== field.condition.value) {
+            return null;
+          }
+        }
         return (
           <SmartSlider
             key={field.key}
             label={field.label}
-            emoji={field.emoji}
             help={field.help}
             tip={field.tip}
             value={data[field.key] ?? 0.7}
@@ -466,36 +655,60 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
           />
         );
       case 'date':
+        // Check condition if exists
+        if (field.condition) {
+          const conditionValue = data[field.condition.key];
+          if (field.condition.values) {
+            if (!field.condition.values.includes(conditionValue)) return null;
+          } else if (conditionValue !== field.condition.value) {
+            return null;
+          }
+        }
         return (
           <DateTimePicker
             key={field.key}
             type="date"
             label={field.label}
-            emoji={field.emoji}
             help={field.help}
             value={data[field.key]}
             onChange={(v) => handleChange(field.key, v)}
           />
         );
       case 'time':
+        // Check condition if exists
+        if (field.condition) {
+          const conditionValue = data[field.condition.key];
+          if (field.condition.values) {
+            if (!field.condition.values.includes(conditionValue)) return null;
+          } else if (conditionValue !== field.condition.value) {
+            return null;
+          }
+        }
         return (
           <DateTimePicker
             key={field.key}
             type="time"
             label={field.label}
-            emoji={field.emoji}
             help={field.help}
             value={data[field.key]}
             onChange={(v) => handleChange(field.key, v)}
           />
         );
       case 'datetime':
+        // Check condition if exists
+        if (field.condition) {
+          const conditionValue = data[field.condition.key];
+          if (field.condition.values) {
+            if (!field.condition.values.includes(conditionValue)) return null;
+          } else if (conditionValue !== field.condition.value) {
+            return null;
+          }
+        }
         return (
           <DateTimePicker
             key={field.key}
             type="datetime-local"
             label={field.label}
-            emoji={field.emoji}
             help={field.help}
             value={data[field.key]}
             onChange={(v) => handleChange(field.key, v)}
