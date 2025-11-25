@@ -402,7 +402,14 @@ const NODE_FIELDS = {
         { value: 'DELETE', label: 'DELETE' },
       ] },
       { type: 'input', key: 'url', label: 'URL', placeholder: 'https://api.exemplo.com/endpoint', help: 'Suporta variáveis como {{input.id}}' },
-      { type: 'textarea', key: 'headers', label: 'Headers (JSON)', rows: 3, placeholder: '{\n  "Authorization": "Bearer {{token}}",\n  "Content-Type": "application/json"\n}', help: 'Cabeçalhos HTTP em formato JSON', condition: { key: 'method', values: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] } },
+      { type: 'toggle', key: 'auth_type', label: 'Autenticação', options: [
+        { value: 'none', label: 'Nenhuma' },
+        { value: 'bearer', label: 'Bearer Token' },
+        { value: 'api_key', label: 'API Key' },
+        { value: 'basic', label: 'Basic Auth' },
+      ] },
+      { type: 'input', key: 'api_key', label: 'Token/Chave', placeholder: 'Seu token ou chave', help: 'Será enviado no header Authorization', condition: { key: 'auth_type', values: ['bearer', 'api_key', 'basic'] } },
+      { type: 'textarea', key: 'headers', label: 'Headers (JSON)', rows: 3, placeholder: '{\n  "Content-Type": "application/json"\n}', help: 'Cabeçalhos HTTP adicionais' },
       { type: 'textarea', key: 'body', label: 'Body (JSON)', rows: 5, placeholder: '{\n  "name": "{{user.name}}",\n  "data": {{input}}\n}', help: 'Corpo da requisição em JSON', condition: { key: 'method', values: ['POST', 'PUT', 'PATCH'] } },
       { type: 'input', key: 'query_params', label: 'Query Parameters', placeholder: 'param1={{value}}&param2=test', help: 'Parâmetros de URL', condition: { key: 'method', values: ['GET', 'DELETE'] } },
       { type: 'toggle', key: 'response_type', label: 'Tipo de Resposta', options: [
@@ -415,6 +422,31 @@ const NODE_FIELDS = {
         { value: true, label: 'Sim' },
         { value: false, label: 'Não' },
       ] },
+    ]
+  },
+  
+  // API Call - For consuming REST APIs
+  api_call: {
+    description: "Faz requisições para APIs REST externas",
+    fields: [
+      { type: 'toggle', key: 'method', label: 'Método HTTP', options: [
+        { value: 'GET', label: 'GET' },
+        { value: 'POST', label: 'POST' },
+        { value: 'PUT', label: 'PUT' },
+        { value: 'DELETE', label: 'DELETE' },
+      ] },
+      { type: 'input', key: 'url', label: 'URL da API', placeholder: 'https://api.exemplo.com/data', help: 'Endpoint da API' },
+      { type: 'toggle', key: 'auth_type', label: 'Autenticação', options: [
+        { value: 'none', label: 'Nenhuma' },
+        { value: 'bearer', label: 'Bearer Token' },
+        { value: 'api_key', label: 'API Key (Header)' },
+        { value: 'basic', label: 'Basic Auth' },
+      ] },
+      { type: 'input', key: 'api_key', label: 'Token/Chave', placeholder: 'Seu token ou chave', condition: { key: 'auth_type', values: ['bearer', 'api_key', 'basic'] } },
+      { type: 'textarea', key: 'query_params', label: 'Query Parameters (JSON)', rows: 2, placeholder: '{\n  "search": "{{input}}",\n  "limit": 10\n}', help: 'Parâmetros de query em JSON' },
+      { type: 'textarea', key: 'headers', label: 'Headers (JSON)', rows: 2, placeholder: '{"Content-Type": "application/json"}' },
+      { type: 'textarea', key: 'body_template', label: 'Body Template (JSON)', rows: 4, placeholder: '{\n  "data": "{{input}}"\n}', help: 'Corpo da requisição - use {{input}} para dados anteriores', condition: { key: 'method', values: ['POST', 'PUT'] } },
+      { type: 'input', key: 'response_path', label: 'Caminho da Resposta', placeholder: 'data.results', help: 'Extrair parte específica da resposta (ex: data.items)' },
     ]
   },
 
