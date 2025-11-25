@@ -166,7 +166,7 @@ function CanvasNode({
         {/* Header */}
         <div className="flex items-start gap-2 mb-2">
           <div className={cn("p-1.5 rounded-lg", config.bgColor)}>
-            <IconComponent className={cn("w-4 h-4", `text-${config.color}-400`)} />
+            <IconComponent className="w-4 h-4 text-current" style={{ color: `var(--${config.color}-400, currentColor)` }} />
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-medium text-textPrimary text-sm truncate">
@@ -259,7 +259,7 @@ function NodeEditor({ node, onUpdate, onDelete, onClose }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className={cn("p-2 rounded-lg", config.bgColor)}>
-              <IconComponent className={cn("w-5 h-5", `text-${config.color}-400`)} />
+              <IconComponent className="w-5 h-5" />
             </div>
             <div>
               <p className="font-semibold text-textPrimary">{config.label}</p>
@@ -1077,7 +1077,7 @@ export default function PlannerCanvas({ flow, onSave }) {
                       config.bgColor
                     )}
                   >
-                    <IconComponent className={cn("w-4 h-4", `text-${config.color}-400`)} />
+                    <IconComponent className="w-4 h-4" />
                     <span className="text-sm text-textPrimary">{config.label}</span>
                   </button>
                 );
