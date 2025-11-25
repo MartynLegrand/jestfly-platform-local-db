@@ -16,51 +16,20 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { SlideUp } from "@/components/ui/FadeIn";
 
-const mockPosts = [
-  {
-    id: 1,
-    content: "Just dropped my new single 'Midnight Dreams' 🌙 What do you all think? Would love to hear your feedback!",
-    author_name: "Luna Star",
-    author_avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&q=80",
-    author_persona: "artist",
-    post_type: "announcement",
-    likes_count: 234,
-    comments_count: 45,
-    created_date: "2024-12-15T10:30:00Z",
-    media_urls: ["https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=800&q=80"]
-  },
-  {
-    id: 2,
-    content: "Amazing vibes at last night's virtual concert! Thanks to everyone who showed up 🔥",
-    author_name: "DJ Blaze",
-    author_avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&q=80",
-    author_persona: "artist",
-    post_type: "general",
-    likes_count: 156,
-    comments_count: 28,
-    created_date: "2024-12-14T18:00:00Z",
-    media_urls: []
-  },
-  {
-    id: 3,
-    content: "Just claimed my first airdrop! This platform is incredible 🚀",
-    author_name: "Alex Fan",
-    author_avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&q=80",
-    author_persona: "fan",
-    post_type: "showcase",
-    likes_count: 89,
-    comments_count: 12,
-    created_date: "2024-12-14T14:20:00Z",
-    media_urls: []
-  }
-];
+
 
 const FanCommunity = () => {
   const [newPost, setNewPost] = useState("");
   const [filter, setFilter] = useState("all");
   const [showComposer, setShowComposer] = useState(false);
 
-  const { data: posts = mockPosts, isLoading } = useQuery({
+  const [user, setUser] = React.useState(null);
+  
+  React.useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
+
+  const { data: posts = [], isLoading } = useQuery({
     queryKey: ['community-posts', filter],
     queryFn: () => base44.entities.CommunityPost.list('-created_date', 20),
   });
@@ -80,6 +49,9 @@ const FanCommunity = () => {
     if (!newPost.trim()) return;
     createPost.mutate({
       content: newPost,
+      author_id: user?.email,
+      author_name: user?.full_name || "Anonymous",
+      author_persona: "fan",
       post_type: "general",
       likes_count: 0,
       comments_count: 0
@@ -95,7 +67,7 @@ const FanCommunity = () => {
     return `${Math.floor(diff / 1440)}d ago`;
   };
 
-  const displayPosts = posts.length > 0 ? posts : mockPosts;
+  const displayPosts = posts;
 
   return (
     <PageShell

@@ -15,16 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SlideUp } from "@/components/ui/FadeIn";
 
-const mockItems = [
-  { id: 1, title: "Cosmic Dreams", description: "Limited edition artwork", price: 250, type: "nft", artist_name: "Luna Star", image_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80", stock: 50, tags: ["art", "rare"] },
-  { id: 2, title: "Neon Nights", description: "Exclusive music NFT", price: 180, type: "nft", artist_name: "DJ Blaze", image_url: "https://images.unsplash.com/photo-1634017839464-5c339bbe3c35?w=600&q=80", stock: 100, tags: ["music", "uncommon"] },
-  { id: 3, title: "Sound Wave Collection", description: "3 exclusive tracks", price: 320, type: "digital", artist_name: "Echo", image_url: "https://images.unsplash.com/photo-1633218388467-539651dcf81a?w=600&q=80", stock: -1, tags: ["music", "bundle"] },
-  { id: 4, title: "Digital Soul", description: "Animated artwork", price: 420, type: "nft", artist_name: "Aria", image_url: "https://images.unsplash.com/photo-1614680376573-df3480f0c6ff?w=600&q=80", stock: 25, tags: ["art", "legendary"] },
-  { id: 5, title: "VIP Concert Pass", description: "Access to virtual concert", price: 150, type: "ticket", artist_name: "Luna Star", image_url: "https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?w=600&q=80", stock: 200, tags: ["event", "access"] },
-  { id: 6, title: "Exclusive Hoodie", description: "Limited merch drop", price: 89, type: "merch", artist_name: "DJ Blaze", image_url: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=600&q=80", stock: 50, tags: ["merch", "clothing"] },
-  { id: 7, title: "Remix Pack", description: "Stems and samples", price: 75, type: "digital", artist_name: "Echo", image_url: "https://images.unsplash.com/photo-1571330735066-03aaa9429d89?w=600&q=80", stock: -1, tags: ["music", "producer"] },
-  { id: 8, title: "Membership Pass", description: "1 year premium access", price: 500, type: "nft", artist_name: "Nova", image_url: "https://images.unsplash.com/photo-1635322966219-b75ed372eb01?w=600&q=80", stock: 100, tags: ["access", "membership"] },
-];
+
 
 const rarityColors = {
   common: "text-gray-400",
@@ -40,12 +31,12 @@ const FanStore = () => {
   const [priceSort, setPriceSort] = useState("featured");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const { data: items = mockItems, isLoading } = useQuery({
+  const { data: items = [], isLoading } = useQuery({
     queryKey: ['store-items'],
     queryFn: () => base44.entities.StoreItem.filter({ status: 'active' }, '-created_date', 50),
   });
 
-  const displayItems = (items.length > 0 ? items : mockItems)
+  const displayItems = items
     .filter(item => typeFilter === "all" || item.type === typeFilter)
     .filter(item => 
       searchQuery === "" || 

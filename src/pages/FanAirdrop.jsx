@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   Gift, Clock, Users, Sparkles, CheckCircle, 
@@ -15,79 +15,75 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { SlideUp } from "@/components/ui/FadeIn";
 
-const mockCampaigns = [
-  {
-    id: 1,
-    title: "Fan Appreciation Drop",
-    description: "Thank you for being an amazing supporter! Claim your JestCoins.",
-    artist_name: "Luna Star",
-    artist_avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&q=80",
-    reward_type: "jestcoin",
-    reward_amount: 100,
-    claimed_count: 234,
-    max_claims: 500,
-    status: "active",
-    end_date: "2024-12-31",
-    requirements: { must_follow: true }
-  },
-  {
-    id: 2,
-    title: "Exclusive NFT Giveaway",
-    description: "Win a rare 'Neon Nights' NFT from my latest collection.",
-    artist_name: "DJ Blaze",
-    artist_avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&q=80",
-    reward_type: "nft",
-    reward_amount: 1,
-    claimed_count: 89,
-    max_claims: 100,
-    status: "active",
-    end_date: "2024-12-25",
-    requirements: { min_jestcoin: 50 }
-  },
-  {
-    id: 3,
-    title: "New Year Celebration",
-    description: "Celebrate 2025 with bonus JestCoins for all fans.",
-    artist_name: "Echo",
-    artist_avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&q=80",
-    reward_type: "jestcoin",
-    reward_amount: 50,
-    claimed_count: 450,
-    max_claims: 1000,
-    status: "active",
-    end_date: "2025-01-01",
-    requirements: {}
-  },
-  {
-    id: 4,
-    title: "Early Bird Bonus",
-    description: "Rewards for our earliest supporters.",
-    artist_name: "Aria",
-    artist_avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&q=80",
-    reward_type: "jestcoin",
-    reward_amount: 200,
-    claimed_count: 100,
-    max_claims: 100,
-    status: "ended",
-    end_date: "2024-12-10",
-    requirements: { must_own_nft: true }
-  }
-];
+
 
 const FanAirdrop = () => {
   const [filter, setFilter] = useState("active");
   const [claimedIds, setClaimedIds] = useState([]);
 
-  const { data: campaigns = mockCampaigns, isLoading } = useQuery({
+  const [user, setUser] = React.useState(null);
+  
+  React.useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
+
+  const { data: campaigns = [], isLoading } = useQuery({
     queryKey: ['airdrop-campaigns'],
-    queryFn: () => base44.entities.AirdropCampaign.list('-created_date', 20),
+    queryFn: () => base44.entities.AirdropCampaign.filter({ status: 'active' }, '-created_date', 20),
   });
 
-  const displayCampaigns = (campaigns.length > 0 ? campaigns : mockCampaigns)
+  const { data: userProfile } = useQuery({
+    queryKey: ['user-profile', user?.email],
+    queryFn: () => base44.entities.Profile.filter({ created_by: user?.email }),
+    enabled: !!user?.email
+  });
+
+  const { data: transactions = [] } = useQuery({
+    queryKey: ['user-transactions', user?.email],
+    queryFn: () => base44.entities.Transaction.filter({ user_id: user?.email, source: 'airdrop' }),
+    enabled: !!user?.email
+  });
+
+  const claimedJC = transactions.filter(t => t.type === 'earn').reduce((sum, t) => sum + (t.amount || 0), 0);
+  const nftsWon = transactions.filter(t => t.description?.toLowerCase().includes('nft')).length;
+
+  const displayCampaigns = campaigns
     .filter(c => filter === "all" || c.status === filter);
 
-  const handleClaim = (id) => {
-    setClaimedIds(prev => [...prev, id]);
+  const queryClient = useQueryClient();
+
+  const claimAirdrop = useMutation({
+    mutationFn: async (campaign) => {
+      // Update campaign claimed count
+      await base44.entities.AirdropCampaign.update(campaign.id, {
+        claimed_count: (campaign.claimed_count || 0) + 1
+      });
+      // Create transaction for user
+      await base44.entities.Transaction.create({
+        user_id: user?.email,
+        amount: campaign.reward_amount,
+        type: 'earn',
+        source: 'airdrop',
+        description: `Claimed from ${campaign.title}`
+      });
+      // Update user balance
+      const profile = userProfile?.[0];
+      if (profile) {
+        await base44.entities.Profile.update(profile.id, {
+          jestcoin_balance: (profile.jestcoin_balance || 0) + campaign.reward_amount
+        });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['airdrop-campaigns']);
+      queryClient.invalidateQueries(['user-transactions']);
+      queryClient.invalidateQueries(['user-profile']);
+    }
+  });
+
+  const handleClaim = (campaign) => {
+    setClaimedIds(prev => [...prev, campaign.id]);
+    claimAirdrop.mutate(campaign);
   };
 
   const getDaysRemaining = (endDate) => {
@@ -109,7 +105,7 @@ const FanAirdrop = () => {
             <JCard className="text-center py-6">
               <Gift className="h-8 w-8 text-primary mx-auto mb-2" />
               <p className="text-2xl font-bold text-textPrimary">
-                {displayCampaigns.filter(c => c.status === 'active').length}
+                {campaigns.length}
               </p>
               <p className="text-sm text-textSecondary">Active Drops</p>
             </JCard>
@@ -117,14 +113,14 @@ const FanAirdrop = () => {
           <SlideUp delay={0.05}>
             <JCard className="text-center py-6">
               <Coins className="h-8 w-8 text-amber-400 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-textPrimary">350</p>
+              <p className="text-2xl font-bold text-textPrimary">{claimedJC}</p>
               <p className="text-sm text-textSecondary">JC Claimed</p>
             </JCard>
           </SlideUp>
           <SlideUp delay={0.1}>
             <JCard className="text-center py-6">
               <Sparkles className="h-8 w-8 text-purple-400 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-textPrimary">2</p>
+              <p className="text-2xl font-bold text-textPrimary">{nftsWon}</p>
               <p className="text-sm text-textSecondary">NFTs Won</p>
             </JCard>
           </SlideUp>
@@ -237,7 +233,8 @@ const FanAirdrop = () => {
                   <JButton 
                     className="w-full" 
                     glow
-                    onClick={() => handleClaim(campaign.id)}
+                    onClick={() => handleClaim(campaign)}
+                    disabled={claimAirdrop.isPending}
                   >
                     Claim Reward
                     <ArrowRight className="ml-2 h-4 w-4" />
