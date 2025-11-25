@@ -252,7 +252,12 @@ const FanProfile = () => {
 
               <TabsContent value="tokens">
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  {displayTokens.map((token, idx) => (
+                  {displayTokens.length === 0 ? (
+                    <div className="col-span-3 text-center py-8">
+                      <Sparkles className="h-8 w-8 text-textSecondary mx-auto mb-2" />
+                      <p className="text-textSecondary">No tokens owned yet</p>
+                    </div>
+                  ) : displayTokens.map((token, idx) => (
                     <motion.div
                       key={token.id}
                       whileHover={{ y: -4 }}

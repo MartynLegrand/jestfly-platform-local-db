@@ -139,7 +139,12 @@ const ArtistCommunity = () => {
 
           {/* Posts */}
           <div className="space-y-4">
-            {displayPosts.map((post, idx) => (
+            {displayPosts.length === 0 ? (
+              <JCard className="text-center py-8">
+                <MessageCircle className="h-8 w-8 text-textSecondary mx-auto mb-2" />
+                <p className="text-textSecondary">No posts yet. Start engaging with your fans!</p>
+              </JCard>
+            ) : displayPosts.map((post, idx) => (
               <SlideUp key={post.id} delay={idx * 0.05}>
                 <JCard hover={false}>
                   <div className="flex items-start justify-between mb-3">
@@ -183,7 +188,7 @@ const ArtistCommunity = () => {
                   </div>
                 </JCard>
               </SlideUp>
-            ))}
+            )}
           </div>
         </div>
 

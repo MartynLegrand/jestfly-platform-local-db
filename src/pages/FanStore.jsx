@@ -151,7 +151,7 @@ const FanStore = () => {
                       <p className="text-xs text-textSecondary">{item.stock} left</p>
                     )}
                   </div>
-                  <JButton>Buy</JButton>
+                  <JButton onClick={() => alert(`Purchasing ${item.title} for ${item.price} JC`)}>Buy</JButton>
                 </JCard>
               </SlideUp>
             );

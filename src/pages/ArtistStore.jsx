@@ -100,7 +100,7 @@ const ArtistStore = () => {
       actions={
         <Dialog open={showNewProduct} onOpenChange={setShowNewProduct}>
           <DialogTrigger asChild>
-            <JButton glow onClick={() => { setEditingId(null); setNewProduct({ title: "", description: "", price: "", type: "digital", stock: -1 }); }}>
+            <JButton glow onClick={() => { setEditingId(null); setNewProduct({ title: "", description: "", price: "", type: "digital", stock: -1, image_url: "" }); }}>
               <Plus className="mr-2 h-4 w-4" />
               New Product
             </JButton>
@@ -298,7 +298,8 @@ const ArtistStore = () => {
                       description: product.description || "",
                       price: product.price?.toString() || "",
                       type: product.type || "digital",
-                      stock: product.stock || -1
+                      stock: product.stock || -1,
+                      image_url: product.image_url || ""
                     });
                     setEditingId(product.id);
                     setShowNewProduct(true);
