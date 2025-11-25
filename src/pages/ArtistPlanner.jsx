@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Plus, Layers, FileText, GitBranch, Play, Pause,
-  MoreHorizontal, Calendar, Tag, Clock
+  MoreHorizontal, Calendar, Tag, Clock, ArrowLeft
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
@@ -14,6 +14,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import JInput from "@/components/ui/JInput";
 import { Textarea } from "@/components/ui/textarea";
 import { SlideUp } from "@/components/ui/FadeIn";
+import FlowCanvas from "@/components/planner/FlowCanvas";
+import NoteEditor from "@/components/planner/NoteEditor";
+import SimpleGraph from "@/components/planner/SimpleGraph";
 
 const mockFlows = [
   { id: 1, title: "Album Release Plan", description: "Complete workflow for the new album release", status: "active", tags: ["music", "release"], updated_date: "2024-12-15", nodes: 12 },
@@ -33,8 +36,14 @@ const ArtistPlanner = () => {
   const [showNewNote, setShowNewNote] = useState(false);
   const [newFlow, setNewFlow] = useState({ title: "", description: "" });
   const [newNote, setNewNote] = useState({ title: "", content: "" });
+  const [selectedFlow, setSelectedFlow] = useState(null);
+  const [user, setUser] = useState(null);
 
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
 
   const { data: flows = mockFlows } = useQuery({
     queryKey: ['planner-flows'],
@@ -153,103 +162,85 @@ const ArtistPlanner = () => {
         </TabsList>
 
         <TabsContent value="flows">
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {displayFlows.map((flow, idx) => (
-              <SlideUp key={flow.id} delay={idx * 0.05}>
-                <JCard className="cursor-pointer group">
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-textPrimary group-hover:text-primary transition-colors">
-                        {flow.title}
-                      </h3>
-                      <p className="text-sm text-textSecondary mt-1 line-clamp-2">
-                        {flow.description}
-                      </p>
+          {selectedFlow ? (
+            <div>
+              <JButton 
+                variant="ghost" 
+                onClick={() => setSelectedFlow(null)}
+                className="mb-4"
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Flows
+              </JButton>
+              <FlowCanvas 
+                flow={selectedFlow}
+                onSave={(data) => {
+                  console.log("Saving flow:", data);
+                }}
+              />
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {displayFlows.map((flow, idx) => (
+                <SlideUp key={flow.id} delay={idx * 0.05}>
+                  <JCard 
+                    className="cursor-pointer group"
+                    onClick={() => setSelectedFlow(flow)}
+                  >
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-textPrimary group-hover:text-primary transition-colors">
+                          {flow.title}
+                        </h3>
+                        <p className="text-sm text-textSecondary mt-1 line-clamp-2">
+                          {flow.description}
+                        </p>
+                      </div>
+                      <JButton variant="ghost" size="sm" onClick={(e) => e.stopPropagation()}>
+                        <MoreHorizontal className="h-4 w-4" />
+                      </JButton>
                     </div>
-                    <JButton variant="ghost" size="sm">
-                      <MoreHorizontal className="h-4 w-4" />
-                    </JButton>
-                  </div>
 
-                  <div className="flex flex-wrap gap-2 mb-4">
-                    {flow.tags?.map(tag => (
-                      <JBadge key={tag} variant="outline" size="sm">
-                        <Tag className="h-3 w-3 mr-1" />
-                        {tag}
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {flow.tags?.map(tag => (
+                        <JBadge key={tag} variant="outline" size="sm">
+                          <Tag className="h-3 w-3 mr-1" />
+                          {tag}
+                        </JBadge>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between pt-4 border-t border-borderSubtle">
+                      <div className="flex items-center gap-4 text-sm text-textSecondary">
+                        <span className="flex items-center gap-1">
+                          <Layers className="h-4 w-4" />
+                          {flow.nodes?.length || 0} nodes
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-4 w-4" />
+                          {flow.updated_date}
+                        </span>
+                      </div>
+                      <JBadge 
+                        variant={flow.status === 'active' ? 'success' : 'secondary'} 
+                        size="sm"
+                      >
+                        {flow.status}
                       </JBadge>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center justify-between pt-4 border-t border-borderSubtle">
-                    <div className="flex items-center gap-4 text-sm text-textSecondary">
-                      <span className="flex items-center gap-1">
-                        <Layers className="h-4 w-4" />
-                        {flow.nodes || 0} nodes
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-4 w-4" />
-                        {flow.updated_date}
-                      </span>
                     </div>
-                    <JBadge 
-                      variant={flow.status === 'active' ? 'success' : 'secondary'} 
-                      size="sm"
-                    >
-                      {flow.status}
-                    </JBadge>
-                  </div>
-                </JCard>
-              </SlideUp>
-            ))}
-          </div>
+                  </JCard>
+                </SlideUp>
+              ))}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="notes">
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {mockNotes.map((note, idx) => (
-              <SlideUp key={note.id} delay={idx * 0.05}>
-                <JCard className="cursor-pointer group">
-                  <h3 className="font-semibold text-textPrimary group-hover:text-primary transition-colors mb-2">
-                    {note.title}
-                  </h3>
-                  <p className="text-sm text-textSecondary line-clamp-3 mb-4">
-                    {note.content}
-                  </p>
-
-                  <div className="flex flex-wrap gap-2 mb-4">
-                    {note.tags?.map(tag => (
-                      <JBadge key={tag} variant="outline" size="sm">
-                        {tag}
-                      </JBadge>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center text-sm text-textSecondary pt-4 border-t border-borderSubtle">
-                    <Clock className="h-4 w-4 mr-1" />
-                    {note.updated_date}
-                  </div>
-                </JCard>
-              </SlideUp>
-            ))}
-          </div>
+          <NoteEditor artistId={user?.id} />
         </TabsContent>
 
         <TabsContent value="graph">
-          <JCard className="min-h-[400px] flex items-center justify-center">
-            <div className="text-center">
-              <GitBranch className="h-12 w-12 text-textSecondary mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-textPrimary mb-2">
-                Knowledge Graph
-              </h3>
-              <p className="text-textSecondary max-w-md">
-                Visualize connections between your flows, notes, releases, and campaigns.
-                This feature uses Cytoscape.js for interactive graph visualization.
-              </p>
-              <JButton variant="outline" className="mt-4">
-                Open Graph View
-              </JButton>
-            </div>
-          </JCard>
+          <SimpleGraph />
         </TabsContent>
       </Tabs>
     </PageShell>
