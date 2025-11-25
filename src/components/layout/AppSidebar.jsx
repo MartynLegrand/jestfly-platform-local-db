@@ -25,6 +25,7 @@ const getNavItems = (persona) => {
         { id: "community", label: "Community", icon: "Users", path: "FanCommunity" },
         { id: "store", label: "Store", icon: "Store", path: "FanStore" },
         { id: "airdrop", label: "Airdrops", icon: "Gift", path: "FanAirdrop" },
+        { id: "resources", label: "Resources", icon: "FileText", path: "FanResources" },
       ]},
       { group: "Account", items: [
         { id: "profile", label: "Profile", icon: "Settings", path: "FanProfile" },
@@ -64,6 +65,9 @@ const getNavItems = (persona) => {
         { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
         { id: "media", label: "Media", icon: "Image", path: "AdminMedia" },
         { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" },
+      ]},
+      { group: "System", items: [
+        { id: "integrations", label: "Integrations", icon: "Zap", path: "AdminIntegrations" },
       ]},
     ],
   };
