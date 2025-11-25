@@ -12,6 +12,10 @@ import ArtistFanbase from './pages/ArtistFanbase';
 import ArtistCommunity from './pages/ArtistCommunity';
 import ArtistStore from './pages/ArtistStore';
 import ArtistAirdrop from './pages/ArtistAirdrop';
+import ArtistBookings from './pages/ArtistBookings';
+import ArtistNFT from './pages/ArtistNFT';
+import ArtistPlanner from './pages/ArtistPlanner';
+import ArtistSettings from './pages/ArtistSettings';
 import __Layout from './Layout.jsx';
 
 
@@ -30,6 +34,10 @@ export const PAGES = {
     "ArtistCommunity": ArtistCommunity,
     "ArtistStore": ArtistStore,
     "ArtistAirdrop": ArtistAirdrop,
+    "ArtistBookings": ArtistBookings,
+    "ArtistNFT": ArtistNFT,
+    "ArtistPlanner": ArtistPlanner,
+    "ArtistSettings": ArtistSettings,
 }
 
 export const pagesConfig = {
