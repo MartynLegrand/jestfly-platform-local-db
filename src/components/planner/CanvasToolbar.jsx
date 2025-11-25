@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { 
   MousePointer, Hand, Undo2, Redo2, Square, Circle, Triangle, 
   Star, Hexagon, Type, StickyNote, Smile, Minus, ArrowRight,
-  ZoomIn, ZoomOut, Maximize2, Lock, Unlock, Save, Play, Loader2
+  ZoomIn, ZoomOut, Maximize2, Lock, Unlock, Save, Play, Loader2, Sparkles
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
@@ -98,7 +98,9 @@ export default function CanvasToolbar({
   isExecuting,
   hasNodes,
   isLocked,
-  setIsLocked
+  setIsLocked,
+  onToggleAI,
+  aiOpen
 }) {
   const [shapesOpen, setShapesOpen] = useState(false);
   const [emojisOpen, setEmojisOpen] = useState(false);
@@ -312,6 +314,18 @@ export default function CanvasToolbar({
             {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           </ToolbarButton>
         </div>
+
+        <Divider />
+
+        {/* AI Button */}
+        <ToolbarButton 
+          active={aiOpen}
+          onClick={onToggleAI}
+          tooltip="Assistente IA"
+          className={cn(aiOpen && "bg-purple-600 text-white")}
+        >
+          <Sparkles className="w-5 h-5" />
+        </ToolbarButton>
 
         <Divider />
 
