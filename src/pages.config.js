@@ -21,6 +21,10 @@ import AdminUsers from './pages/AdminUsers';
 import AdminAnalytics from './pages/AdminAnalytics';
 import AdminMedia from './pages/AdminMedia';
 import AdminDesignSystem from './pages/AdminDesignSystem';
+import AdminModules from './pages/AdminModules';
+import AdminNavigation from './pages/AdminNavigation';
+import AdminTheme from './pages/AdminTheme';
+import ArtistNftGenerator from './pages/ArtistNftGenerator';
 import __Layout from './Layout.jsx';
 
 
@@ -48,6 +52,10 @@ export const PAGES = {
     "AdminAnalytics": AdminAnalytics,
     "AdminMedia": AdminMedia,
     "AdminDesignSystem": AdminDesignSystem,
+    "AdminModules": AdminModules,
+    "AdminNavigation": AdminNavigation,
+    "AdminTheme": AdminTheme,
+    "ArtistNftGenerator": ArtistNftGenerator,
 }
 
 export const pagesConfig = {
