@@ -1,0 +1,186 @@
+import React, { useState, useEffect } from 'react';
+import { cn } from "@/lib/utils";
+import AppSidebar from "@/components/layout/AppSidebar";
+import AppTopbar from "@/components/layout/AppTopbar";
+import SiteHeader from "@/components/layout/SiteHeader";
+
+// Public pages that use the marketing header
+const publicPages = ["Landing", "Changelog", "About", "PressKit"];
+
+// Page title mapping
+const pageTitles = {
+  FanDashboard: "Dashboard",
+  FanCommunity: "Community",
+  FanStore: "Store",
+  FanAirdrop: "Airdrops",
+  FanProfile: "Profile",
+  ArtistDashboard: "Dashboard",
+  ArtistFanbase: "Fanbase",
+  ArtistCommunity: "Community",
+  ArtistStore: "Store",
+  ArtistAirdrop: "Airdrops",
+  ArtistPlanner: "Planner",
+  ArtistBookings: "Bookings",
+  ArtistNFT: "NFT Manager",
+  ArtistSettings: "Settings",
+  AdminDashboard: "Admin Dashboard",
+  AdminUsers: "Users",
+  AdminAnalytics: "Analytics",
+  AdminMedia: "Media Library",
+  AdminDesignSystem: "Design System",
+};
+
+// Determine persona from page name
+const getPersona = (pageName) => {
+  if (pageName?.startsWith("Fan")) return "fan";
+  if (pageName?.startsWith("Artist")) return "artist";
+  if (pageName?.startsWith("Admin")) return "admin";
+  if (pageName?.startsWith("Staff")) return "staff";
+  return "fan";
+};
+
+export default function Layout({ children, currentPageName }) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const isPublicPage = publicPages.includes(currentPageName);
+  const persona = getPersona(currentPageName);
+  const pageTitle = pageTitles[currentPageName] || "";
+
+  // Close mobile menu on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [currentPageName]);
+
+  // Public pages layout
+  if (isPublicPage) {
+    return (
+      <div className="min-h-screen bg-background text-textPrimary">
+        <style>{`
+          :root {
+            --background: #050509;
+            --backgroundAlt: #070712;
+            --surface: #101018;
+            --surfaceAlt: #111119;
+            --borderSubtle: rgba(255,255,255,0.04);
+            --primary: #4F46E5;
+            --primarySoft: rgba(79,70,229,0.14);
+            --textPrimary: #F5F5F7;
+            --textSecondary: #A0A0AA;
+            --accentSuccess: #22c55e;
+            --accentWarning: #eab308;
+            --accentDanger: #ef4444;
+          }
+          body {
+            background-color: var(--background);
+            color: var(--textPrimary);
+            font-family: 'Inter', system-ui, sans-serif;
+          }
+          .bg-background { background-color: var(--background); }
+          .bg-backgroundAlt { background-color: var(--backgroundAlt); }
+          .bg-surface { background-color: var(--surface); }
+          .bg-surfaceAlt { background-color: var(--surfaceAlt); }
+          .bg-primary { background-color: var(--primary); }
+          .bg-primarySoft { background-color: var(--primarySoft); }
+          .border-borderSubtle { border-color: var(--borderSubtle); }
+          .text-textPrimary { color: var(--textPrimary); }
+          .text-textSecondary { color: var(--textSecondary); }
+          .text-primary { color: var(--primary); }
+          .hover\\:bg-surface:hover { background-color: var(--surface); }
+          .hover\\:border-primary\\/20:hover { border-color: rgba(79,70,229,0.2); }
+          .focus\\:border-primary:focus { border-color: var(--primary); }
+          .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
+        `}</style>
+        <SiteHeader />
+        <main>{children}</main>
+      </div>
+    );
+  }
+
+  // App shell layout
+  return (
+    <div className="min-h-screen bg-background text-textPrimary">
+      <style>{`
+        :root {
+          --background: #050509;
+          --backgroundAlt: #070712;
+          --surface: #101018;
+          --surfaceAlt: #111119;
+          --borderSubtle: rgba(255,255,255,0.04);
+          --primary: #4F46E5;
+          --primarySoft: rgba(79,70,229,0.14);
+          --textPrimary: #F5F5F7;
+          --textSecondary: #A0A0AA;
+          --accentSuccess: #22c55e;
+          --accentWarning: #eab308;
+          --accentDanger: #ef4444;
+        }
+        body {
+          background-color: var(--background);
+          color: var(--textPrimary);
+          font-family: 'Inter', system-ui, sans-serif;
+        }
+        .bg-background { background-color: var(--background); }
+        .bg-backgroundAlt { background-color: var(--backgroundAlt); }
+        .bg-surface { background-color: var(--surface); }
+        .bg-surfaceAlt { background-color: var(--surfaceAlt); }
+        .bg-primary { background-color: var(--primary); }
+        .bg-primarySoft { background-color: var(--primarySoft); }
+        .border-borderSubtle { border-color: var(--borderSubtle); }
+        .text-textPrimary { color: var(--textPrimary); }
+        .text-textSecondary { color: var(--textSecondary); }
+        .text-primary { color: var(--primary); }
+        .hover\\:bg-surface:hover { background-color: var(--surface); }
+        .hover\\:border-primary\\/20:hover { border-color: rgba(79,70,229,0.2); }
+        .focus\\:border-primary:focus { border-color: var(--primary); }
+        .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
+      `}</style>
+
+      {/* Sidebar - Hidden on mobile */}
+      <div className="hidden lg:block">
+        <AppSidebar 
+          persona={persona}
+          collapsed={sidebarCollapsed}
+          onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+        />
+      </div>
+
+      {/* Mobile Sidebar Overlay */}
+      {mobileMenuOpen && (
+        <div 
+          className="fixed inset-0 bg-black/60 z-30 lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* Mobile Sidebar */}
+      <div className={cn(
+        "fixed inset-y-0 left-0 z-40 lg:hidden transform transition-transform duration-300",
+        mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+      )}>
+        <AppSidebar 
+          persona={persona}
+          collapsed={false}
+          onToggle={() => setMobileMenuOpen(false)}
+        />
+      </div>
+
+      {/* Main Content */}
+      <div 
+        className={cn(
+          "transition-all duration-300",
+          sidebarCollapsed ? "lg:ml-[72px]" : "lg:ml-64"
+        )}
+      >
+        <AppTopbar 
+          title={pageTitle}
+          onMenuClick={() => setMobileMenuOpen(true)}
+          showMenuButton={true}
+        />
+        <main className="min-h-[calc(100vh-4rem)]">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
