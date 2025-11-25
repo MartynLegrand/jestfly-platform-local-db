@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import ReactQuill from 'react-quill';
 import {
   Plus, Trash2, Save, Loader2, X, Layers, ChevronLeft, 
   FileText, Grid3X3, Search, Pin, MoreHorizontal, Edit2
@@ -18,19 +17,7 @@ import FlowNode, { NODE_CONFIG } from './FlowNode';
 import MiniMap from './MiniMap';
 import FriendlyNodeEditor from './FriendlyNodeEditor';
 import CanvasToolbar, { SHAPE_TYPES, COLORS, EMOJIS } from './CanvasToolbar';
-
-// Quill config
-const quillModules = {
-  toolbar: [
-    [{ 'header': [1, 2, 3, false] }],
-    ['bold', 'italic', 'underline', 'strike'],
-    [{ 'color': [] }, { 'background': [] }],
-    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-    ['blockquote', 'code-block'],
-    ['link'],
-    ['clean']
-  ],
-};
+import ObsidianNotes from './ObsidianNotes';
 
 // Connection line
 function ConnectionLine({ from, to, isTemp = false }) {
@@ -289,21 +276,7 @@ export default function PlannerWorkspace({ flow, onBack }) {
   const [historyIndex, setHistoryIndex] = useState(0);
   const [isLocked, setIsLocked] = useState(false);
 
-  // Notes
-  const { data: allNotes = [], isLoading: notesLoading } = useQuery({
-    queryKey: ['planner-notes'],
-    queryFn: () => base44.entities.PlannerNote.list('-updated_date', 100),
-  });
 
-  const [noteSearch, setNoteSearch] = useState('');
-  const [noteTitle, setNoteTitle] = useState('');
-  const [noteContent, setNoteContent] = useState('');
-  const [savingNote, setSavingNote] = useState(false);
-
-  const filteredNotes = allNotes.filter(n => 
-    n.title?.toLowerCase().includes(noteSearch.toLowerCase()) ||
-    n.content?.toLowerCase().includes(noteSearch.toLowerCase())
-  );
 
   // Canvas size
   useEffect(() => {
@@ -521,84 +494,41 @@ export default function PlannerWorkspace({ flow, onBack }) {
 
   const selectedNodeData = nodes.find(n => n.id === selectedNode);
 
-  // Note operations
-  const saveNote = async () => {
-    setSavingNote(true);
-    try {
-      if (selectedNote?.id) {
-        await base44.entities.PlannerNote.update(selectedNote.id, { title: noteTitle, content: noteContent });
-      } else {
-        await base44.entities.PlannerNote.create({ title: noteTitle, content: noteContent });
-      }
-      queryClient.invalidateQueries(['planner-notes']);
-      toast.success('Nota salva!');
-      setSelectedNote(null);
-      setNoteTitle('');
-      setNoteContent('');
-    } catch (e) {
-      toast.error('Erro ao salvar');
-    }
-    setSavingNote(false);
-  };
 
-  const deleteNote = async (id) => {
-    if (!confirm('Excluir esta nota?')) return;
-    await base44.entities.PlannerNote.delete(id);
-    queryClient.invalidateQueries(['planner-notes']);
-    if (selectedNote?.id === id) {
-      setSelectedNote(null);
-      setNoteTitle('');
-      setNoteContent('');
-    }
-    toast.success('Nota excluída');
-  };
-
-  const openNote = (note) => {
-    setSelectedNote(note);
-    setNoteTitle(note.title || '');
-    setNoteContent(note.content || '');
-  };
-
-  const createNewNote = () => {
-    setSelectedNote({ id: null });
-    setNoteTitle('');
-    setNoteContent('');
-  };
 
   return (
     <div className="flex h-full bg-gray-950 overflow-hidden">
-      {/* Left Sidebar - Tabs for Canvas/Notes */}
-      <div className="w-64 flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
-        {/* View Mode Tabs */}
-        <div className="flex border-b border-gray-800">
-          <button
-            onClick={() => setViewMode('canvas')}
-            className={cn(
-              "flex-1 py-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors",
-              viewMode === 'canvas' 
-                ? "text-white bg-gray-800 border-b-2 border-primary" 
-                : "text-gray-500 hover:text-white"
-            )}
-          >
-            <Grid3X3 className="w-4 h-4" />
-            Canvas
-          </button>
-          <button
-            onClick={() => setViewMode('notes')}
-            className={cn(
-              "flex-1 py-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors",
-              viewMode === 'notes' 
-                ? "text-white bg-gray-800 border-b-2 border-primary" 
-                : "text-gray-500 hover:text-white"
-            )}
-          >
-            <FileText className="w-4 h-4" />
-            Notes
-          </button>
-        </div>
+      {/* Left Sidebar - Only show when in canvas mode */}
+      {viewMode === 'canvas' && (
+        <div className="w-64 flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
+          {/* View Mode Tabs */}
+          <div className="flex border-b border-gray-800">
+            <button
+              onClick={() => setViewMode('canvas')}
+              className={cn(
+                "flex-1 py-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors",
+                viewMode === 'canvas' 
+                  ? "text-white bg-gray-800 border-b-2 border-primary" 
+                  : "text-gray-500 hover:text-white"
+              )}
+            >
+              <Grid3X3 className="w-4 h-4" />
+              Canvas
+            </button>
+            <button
+              onClick={() => setViewMode('notes')}
+              className={cn(
+                "flex-1 py-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors",
+                viewMode === 'notes' 
+                  ? "text-white bg-gray-800 border-b-2 border-primary" 
+                  : "text-gray-500 hover:text-white"
+              )}
+            >
+              <FileText className="w-4 h-4" />
+              Notes
+            </button>
+          </div>
 
-        {/* Content based on view mode */}
-        {viewMode === 'canvas' ? (
           <NodeSidebar 
             collapsed={false}
             onAddNote={(note) => {
@@ -609,83 +539,11 @@ export default function PlannerWorkspace({ flow, onBack }) {
             }}
             onEditNote={(note) => {
               setViewMode('notes');
-              openNote(note);
             }}
             embedded
           />
-        ) : (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Notes Search & New */}
-            <div className="p-3 border-b border-gray-800">
-              <div className="relative mb-2">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                <Input
-                  value={noteSearch}
-                  onChange={(e) => setNoteSearch(e.target.value)}
-                  placeholder="Buscar notas..."
-                  className="pl-9 bg-gray-800 border-gray-700 text-sm"
-                />
-              </div>
-              <button
-                onClick={createNewNote}
-                className="w-full py-2 text-sm text-primary hover:bg-primary/10 rounded-lg flex items-center justify-center gap-2"
-              >
-                <Plus className="w-4 h-4" />
-                Nova Nota
-              </button>
-            </div>
-
-            {/* Notes List */}
-            <div className="flex-1 overflow-y-auto p-2">
-              {notesLoading ? (
-                <div className="text-center py-8 text-gray-500">Carregando...</div>
-              ) : filteredNotes.length === 0 ? (
-                <div className="text-center py-8 text-gray-500 text-sm">Nenhuma nota</div>
-              ) : (
-                <div className="space-y-1">
-                  {filteredNotes.map(note => (
-                    <div
-                      key={note.id}
-                      onClick={() => openNote(note)}
-                      className={cn(
-                        "p-3 rounded-lg cursor-pointer group",
-                        selectedNote?.id === note.id 
-                          ? "bg-primary/20 border border-primary/30" 
-                          : "hover:bg-gray-800"
-                      )}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            {note.is_pinned && <Pin className="w-3 h-3 text-primary" />}
-                            <h4 className="text-sm font-medium text-white truncate">{note.title || 'Sem título'}</h4>
-                          </div>
-                          <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                            {note.content?.replace(/<[^>]*>/g, '').slice(0, 60) || 'Vazio'}
-                          </p>
-                        </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                            <button className="p-1 opacity-0 group-hover:opacity-100 hover:bg-gray-700 rounded">
-                              <MoreHorizontal className="w-4 h-4 text-gray-500" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="bg-gray-900 border-gray-700">
-                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); deleteNote(note.id); }} className="text-red-400">
-                              <Trash2 className="w-4 h-4 mr-2" />
-                              Excluir
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col relative overflow-hidden">
@@ -804,82 +662,8 @@ export default function PlannerWorkspace({ flow, onBack }) {
             </div>
           </>
         ) : (
-          /* Notes Editor - Like Obsidian */
-          <div className="flex-1 flex flex-col bg-gray-950">
-            {selectedNote ? (
-              <>
-                {/* Note Header */}
-                <div className="flex items-center gap-3 px-6 py-3 border-b border-gray-800 flex-shrink-0">
-                  <input
-                    value={noteTitle}
-                    onChange={(e) => setNoteTitle(e.target.value)}
-                    className="flex-1 bg-transparent text-xl font-semibold text-white focus:outline-none"
-                    placeholder="Título da nota..."
-                  />
-                  <button
-                    onClick={saveNote}
-                    disabled={savingNote}
-                    className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
-                  >
-                    {savingNote ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                    Salvar
-                  </button>
-                  <button
-                    onClick={() => { setSelectedNote(null); setNoteTitle(''); setNoteContent(''); }}
-                    className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-gray-800"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Note Editor */}
-                <div className="flex-1 overflow-hidden">
-                  <ReactQuill
-                    theme="snow"
-                    value={noteContent}
-                    onChange={setNoteContent}
-                    modules={quillModules}
-                    className="h-full note-editor-workspace"
-                    placeholder="Comece a escrever..."
-                  />
-                </div>
-
-                <style>{`
-                  .note-editor-workspace { display: flex; flex-direction: column; height: 100%; }
-                  .note-editor-workspace .ql-toolbar { background: #1f2937; border: none; border-bottom: 1px solid #374151; padding: 12px; flex-shrink: 0; }
-                  .note-editor-workspace .ql-toolbar button { color: #9ca3af; }
-                  .note-editor-workspace .ql-toolbar button:hover, .note-editor-workspace .ql-toolbar button.ql-active { color: #818cf8; }
-                  .note-editor-workspace .ql-stroke { stroke: currentColor; }
-                  .note-editor-workspace .ql-fill { fill: currentColor; }
-                  .note-editor-workspace .ql-picker { color: #9ca3af; }
-                  .note-editor-workspace .ql-picker:hover { color: #fff; }
-                  .note-editor-workspace .ql-picker-options { background: #1f2937; border-color: #374151; }
-                  .note-editor-workspace .ql-container { flex: 1; overflow-y: auto; font-size: 15px; background: #030712; border: none; }
-                  .note-editor-workspace .ql-editor { color: #e5e7eb; padding: 32px 48px; line-height: 1.8; min-height: 100%; }
-                  .note-editor-workspace .ql-editor::before { color: #6b7280; font-style: normal; }
-                  .note-editor-workspace .ql-editor h1, .note-editor-workspace .ql-editor h2, .note-editor-workspace .ql-editor h3 { color: #fff; }
-                  .note-editor-workspace .ql-editor a { color: #818cf8; }
-                  .note-editor-workspace .ql-editor blockquote { border-left: 4px solid #818cf8; padding-left: 16px; color: #9ca3af; margin: 16px 0; }
-                  .note-editor-workspace .ql-editor pre { background: #374151; border-radius: 8px; padding: 16px; }
-                  .note-editor-workspace .ql-editor code { background: #374151; padding: 2px 6px; border-radius: 4px; color: #f472b6; }
-                `}</style>
-              </>
-            ) : (
-              <div className="flex-1 flex items-center justify-center">
-                <div className="text-center">
-                  <FileText className="w-16 h-16 text-gray-700 mx-auto mb-4" />
-                  <p className="text-gray-500 mb-4">Selecione uma nota ou crie uma nova</p>
-                  <button
-                    onClick={createNewNote}
-                    className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90"
-                  >
-                    <Plus className="w-4 h-4 inline mr-2" />
-                    Nova Nota
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          /* Notes Editor - Obsidian Style */
+          <ObsidianNotes />
         )}
       </div>
 
