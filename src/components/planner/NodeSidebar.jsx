@@ -346,10 +346,61 @@ const ITEM_COLORS = {
   gray: { bg: 'bg-gray-500/20', border: 'border-gray-500/30', text: 'text-gray-400' },
 };
 
-// Individual node item (draggable)
+// Individual node item (draggable) with tooltip
 function NodeItem({ node, category, color = "gray", onDragStart }) {
   const Icon = node.icon;
   const colors = ITEM_COLORS[color] || ITEM_COLORS.gray;
+  
+  // Friendly descriptions in Portuguese
+  const friendlyDescriptions = {
+    start: "Onde tudo começa",
+    schedule: "Roda automaticamente",
+    webhook_trigger: "Recebe dados externos",
+    event_trigger: "Quando algo acontece",
+    note: "Suas anotações",
+    text_input: "Coletar texto",
+    file_input: "Enviar arquivos",
+    form: "Formulário completo",
+    llm: "IA escreve pra você",
+    image_gen: "IA cria imagens",
+    analyzer: "IA analisa dados",
+    summarizer: "IA resume textos",
+    translator: "IA traduz idiomas",
+    condition: "Se isso, faça aquilo",
+    switch: "Múltiplas opções",
+    loop: "Repetir para cada",
+    merge: "Juntar caminhos",
+    delay: "Esperar um tempo",
+    stop: "Parar aqui",
+    store_item: "Criar produto",
+    airdrop: "Distribuir prêmios",
+    nft: "Criar NFT",
+    community_post: "Publicar post",
+    event: "Agendar evento",
+    booking: "Criar reserva",
+    transaction: "Mover JestCoin",
+    user_get: "Buscar usuário",
+    user_update: "Atualizar perfil",
+    user_notify: "Enviar notificação",
+    user_reward: "Dar recompensa",
+    user_check: "Verificar permissão",
+    admin_config: "Mudar configuração",
+    admin_nav: "Editar menu",
+    admin_theme: "Mudar cores",
+    admin_module: "Ligar/desligar",
+    admin_analytics: "Ver estatísticas",
+    admin_broadcast: "Mensagem em massa",
+    email: "Enviar email",
+    notification: "Push notification",
+    webhook: "Enviar para API",
+    google_calendar: "Google Agenda",
+    social_share: "Postar em redes",
+    code: "Código avançado",
+    transform: "Transformar dados",
+    validate: "Verificar dados",
+    log: "Debug/registro",
+    error: "Parar com erro",
+  };
   
   return (
     <div
@@ -362,6 +413,7 @@ function NodeItem({ node, category, color = "gray", onDragStart }) {
         "border-gray-700/50 hover:border-gray-600",
         "group hover:shadow-lg hover:shadow-black/20"
       )}
+      title={`${node.label}: ${friendlyDescriptions[node.type] || node.description}`}
     >
       <GripVertical className="w-3 h-3 text-gray-600 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
       <div className={cn(
@@ -372,7 +424,7 @@ function NodeItem({ node, category, color = "gray", onDragStart }) {
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-white truncate">{node.label}</p>
-        <p className="text-[10px] text-gray-500 truncate">{node.description}</p>
+        <p className="text-[10px] text-gray-500 truncate">{friendlyDescriptions[node.type] || node.description}</p>
       </div>
     </div>
   );
