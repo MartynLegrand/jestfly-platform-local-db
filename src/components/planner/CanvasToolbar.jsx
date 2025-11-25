@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { 
   MousePointer, Hand, Undo2, Redo2, Square, Circle, Triangle, 
   Star, Hexagon, Type, StickyNote, Smile, Minus, ArrowRight,
-  ZoomIn, ZoomOut, Maximize2, Lock, Unlock, Save, Play, Loader2, Sparkles
+  ZoomIn, ZoomOut, Maximize2, Lock, Unlock, Save, Play, Loader2, Sparkles,
+  Download, Users
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
@@ -100,7 +101,10 @@ export default function CanvasToolbar({
   isLocked,
   setIsLocked,
   onToggleAI,
-  aiOpen
+  aiOpen,
+  onToggleExport,
+  exportOpen,
+  collaborators = []
 }) {
   const [shapesOpen, setShapesOpen] = useState(false);
   const [emojisOpen, setEmojisOpen] = useState(false);
@@ -327,7 +331,28 @@ export default function CanvasToolbar({
           <Sparkles className="w-5 h-5" />
         </ToolbarButton>
 
+        {/* Export Button */}
+        <ToolbarButton 
+          active={exportOpen}
+          onClick={onToggleExport}
+          tooltip="Exportar Fluxo"
+          className={cn(exportOpen && "bg-emerald-600 text-white")}
+        >
+          <Download className="w-5 h-5" />
+        </ToolbarButton>
+
         <Divider />
+
+        {/* Collaborators */}
+        {collaborators.length > 0 && (
+          <>
+            <div className="flex items-center gap-1 px-2">
+              <Users className="w-4 h-4 text-gray-400" />
+              <span className="text-xs text-gray-400">{collaborators.length}</span>
+            </div>
+            <Divider />
+          </>
+        )}
 
         {/* Execute Button */}
         <button
