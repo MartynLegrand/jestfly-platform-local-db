@@ -8,10 +8,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import VariablePicker from './VariablePicker';
 
-// Field wrapper with label, help tooltip, and variable picker
+// Field wrapper with label, help tooltip, and variable picker - NO EMOJIS
 export function FieldWrapper({ 
   label, 
-  emoji,
   help, 
   tip,
   required,
@@ -23,7 +22,6 @@ export function FieldWrapper({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <label className="text-sm font-medium text-gray-300 flex items-center gap-1.5">
-          {emoji && <span>{emoji}</span>}
           {label}
           {required && <span className="text-red-400">*</span>}
           {help && (
@@ -57,7 +55,6 @@ export function FieldWrapper({
 // Smart Input field
 export function SmartInput({ 
   label, 
-  emoji,
   help, 
   tip,
   required,
@@ -76,7 +73,6 @@ export function SmartInput({
   return (
     <FieldWrapper 
       label={label} 
-      emoji={emoji}
       help={help} 
       tip={tip}
       required={required}
@@ -101,7 +97,6 @@ export function SmartInput({
 // Smart Textarea field
 export function SmartTextarea({ 
   label, 
-  emoji,
   help, 
   tip,
   required,
@@ -120,7 +115,6 @@ export function SmartTextarea({
   return (
     <FieldWrapper 
       label={label} 
-      emoji={emoji}
       help={help}
       tip={tip} 
       required={required}
@@ -145,7 +139,6 @@ export function SmartTextarea({
 // Smart Select field
 export function SmartSelect({ 
   label, 
-  emoji,
   help, 
   tip,
   required,
@@ -156,7 +149,7 @@ export function SmartSelect({
   className,
 }) {
   return (
-    <FieldWrapper label={label} emoji={emoji} help={help} tip={tip} required={required}>
+    <FieldWrapper label={label} help={help} tip={tip} required={required}>
       <Select value={value || ''} onValueChange={onChange}>
         <SelectTrigger className={cn(
           "bg-gray-800 border-gray-700 text-white",
@@ -167,10 +160,7 @@ export function SmartSelect({
         <SelectContent className="bg-gray-900 border-gray-700">
           {options.map(opt => (
             <SelectItem key={opt.value} value={opt.value}>
-              <span className="flex items-center gap-2">
-                {opt.emoji && <span>{opt.emoji}</span>}
-                {opt.label}
-              </span>
+              {opt.label}
             </SelectItem>
           ))}
         </SelectContent>
@@ -182,7 +172,6 @@ export function SmartSelect({
 // Smart Slider field
 export function SmartSlider({ 
   label, 
-  emoji,
   help, 
   tip,
   value, 
@@ -194,7 +183,7 @@ export function SmartSlider({
   valueLabel,
 }) {
   return (
-    <FieldWrapper label={label} emoji={emoji} help={help} tip={tip}>
+    <FieldWrapper label={label} help={help} tip={tip}>
       <div className="flex items-center gap-4">
         <Slider
           value={[value || 0.7]}
@@ -217,7 +206,6 @@ export function SmartSlider({
 // Toggle buttons for quick selection
 export function ToggleButtons({ 
   label, 
-  emoji,
   help,
   options, 
   value, 
@@ -225,11 +213,11 @@ export function ToggleButtons({
   columns = 2,
 }) {
   return (
-    <FieldWrapper label={label} emoji={emoji} help={help}>
+    <FieldWrapper label={label} help={help}>
       <div className={cn("grid gap-2", `grid-cols-${columns}`)}>
         {options.map(opt => (
           <button
-            key={opt.value}
+            key={String(opt.value)}
             onClick={() => onChange(opt.value)}
             className={cn(
               "p-3 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2",
@@ -238,7 +226,6 @@ export function ToggleButtons({
                 : "bg-gray-800 text-gray-400 border border-gray-700 hover:border-gray-600 hover:text-white"
             )}
           >
-            {opt.emoji && <span>{opt.emoji}</span>}
             {opt.label}
           </button>
         ))}
@@ -248,7 +235,7 @@ export function ToggleButtons({
 }
 
 // Color picker field
-export function ColorPicker({ label, emoji, help, value, onChange }) {
+export function ColorPicker({ label, help, value, onChange }) {
   const PRESET_COLORS = [
     { value: '#4F46E5', label: 'Roxo' },
     { value: '#8B5CF6', label: 'Violeta' },
@@ -261,7 +248,7 @@ export function ColorPicker({ label, emoji, help, value, onChange }) {
   ];
 
   return (
-    <FieldWrapper label={label} emoji={emoji} help={help}>
+    <FieldWrapper label={label} help={help}>
       <div className="flex items-center gap-3">
         <div className="flex gap-1.5">
           {PRESET_COLORS.map(c => (
@@ -289,9 +276,9 @@ export function ColorPicker({ label, emoji, help, value, onChange }) {
 }
 
 // Date/Time picker
-export function DateTimePicker({ label, emoji, help, value, onChange, type = 'datetime-local' }) {
+export function DateTimePicker({ label, help, value, onChange, type = 'datetime-local' }) {
   return (
-    <FieldWrapper label={label} emoji={emoji} help={help}>
+    <FieldWrapper label={label} help={help}>
       <Input
         type={type}
         value={value || ''}
