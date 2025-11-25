@@ -111,6 +111,7 @@ const NODE_CATEGORIES = {
       { type: "email", label: "Send Email", icon: Mail, description: "Email notification" },
       { type: "notification", label: "Push Notify", icon: Bell, description: "Push notification" },
       { type: "webhook", label: "Webhook Call", icon: Webhook, description: "HTTP request" },
+      { type: "api_call", label: "API Call", icon: Globe, description: "REST API request" },
       { type: "google_calendar", label: "Google Calendar", icon: Calendar, description: "Calendar sync" },
       { type: "social_share", label: "Social Share", icon: Share2, description: "Share content" },
     ]
@@ -393,6 +394,7 @@ function NodeItem({ node, category, color = "gray", onDragStart }) {
     email: "Enviar email",
     notification: "Push notification",
     webhook: "Enviar para API",
+    api_call: "Chamar API REST",
     google_calendar: "Google Agenda",
     social_share: "Postar em redes",
     code: "Código avançado",
