@@ -2,54 +2,20 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import ReactQuill from 'react-quill';
-import ReactMarkdown from 'react-markdown';
+
 import { 
-  FileText, Plus, Search, Trash2, Edit2, Save, X, 
-  Folder, FolderOpen, ChevronRight, ChevronDown, Clock,
-  Tag, Star, StarOff, MoreHorizontal, Copy, ExternalLink
+  FileText, Plus, Search, Trash2, Edit2, X, 
+  Star, ExternalLink
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import { cn } from "@/lib/utils";
 
-// Quill modules configuration
-const quillModules = {
-  toolbar: [
-    [{ 'header': [1, 2, 3, false] }],
-    ['bold', 'italic', 'underline', 'strike'],
-    [{ 'color': [] }, { 'background': [] }],
-    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-    ['blockquote', 'code-block'],
-    ['link', 'image'],
-    ['clean']
-  ],
-};
 
-const quillFormats = [
-  'header', 'bold', 'italic', 'underline', 'strike',
-  'color', 'background', 'list', 'bullet',
-  'blockquote', 'code-block', 'link', 'image'
-];
-
-// Note colors
-const NOTE_COLORS = [
-  { name: 'default', bg: 'bg-surface', border: 'border-borderSubtle' },
-  { name: 'blue', bg: 'bg-blue-500/10', border: 'border-blue-500/30' },
-  { name: 'purple', bg: 'bg-purple-500/10', border: 'border-purple-500/30' },
-  { name: 'pink', bg: 'bg-pink-500/10', border: 'border-pink-500/30' },
-  { name: 'amber', bg: 'bg-amber-500/10', border: 'border-amber-500/30' },
-  { name: 'emerald', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30' },
-  { name: 'red', bg: 'bg-red-500/10', border: 'border-red-500/30' },
-];
 
 export default function NotesManager({ onSelectNote, onAddNoteToCanvas, onEditNote }) {
   const [search, setSearch] = useState('');
-  const [selectedNote, setSelectedNote] = useState(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editContent, setEditContent] = useState('');
-  const [editTitle, setEditTitle] = useState('');
   const [showNewNote, setShowNewNote] = useState(false);
   const [newNoteTitle, setNewNoteTitle] = useState('');
   
@@ -66,26 +32,8 @@ export default function NotesManager({ onSelectNote, onAddNoteToCanvas, onEditNo
       queryClient.invalidateQueries(['planner-notes']);
       setShowNewNote(false);
       setNewNoteTitle('');
-      setSelectedNote(newNote);
-      setIsEditing(true);
-      setEditTitle(newNote.title);
-      setEditContent(newNote.content || '');
-    }
-  });
-
-  const updateNote = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.PlannerNote.update(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['planner-notes']);
-      setIsEditing(false);
-    }
-  });
-
-  const deleteNote = useMutation({
-    mutationFn: (id) => base44.entities.PlannerNote.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['planner-notes']);
-      setSelectedNote(null);
+      // Open in fullscreen editor
+      if (onEditNote) onEditNote(newNote);
     }
   });
 
@@ -96,15 +44,6 @@ export default function NotesManager({ onSelectNote, onAddNoteToCanvas, onEditNo
 
   const pinnedNotes = filteredNotes.filter(n => n.is_pinned);
   const regularNotes = filteredNotes.filter(n => !n.is_pinned);
-
-  const handleSave = () => {
-    if (selectedNote) {
-      updateNote.mutate({
-        id: selectedNote.id,
-        data: { title: editTitle, content: editContent }
-      });
-    }
-  };
 
   const handleCreateNote = () => {
     if (!newNoteTitle.trim()) return;
