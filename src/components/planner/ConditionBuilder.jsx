@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Equal, NotEqual, ChevronRight, ChevronLeft, 
-  ChevronsRight, ChevronsLeft, Type, Hash, ToggleLeft
+  Equal, ChevronRight, ChevronLeft, 
+  ChevronsRight, ChevronsLeft, Type, Hash, ToggleLeft, X
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import VariablePicker from './VariablePicker';
 
 const OPERATORS = [
   { value: "==", label: "é igual a", icon: Equal },
-  { value: "!=", label: "é diferente de", icon: NotEqual },
+  { value: "!=", label: "é diferente de", icon: X },
   { value: ">", label: "é maior que", icon: ChevronRight },
   { value: "<", label: "é menor que", icon: ChevronLeft },
   { value: ">=", label: "é maior ou igual a", icon: ChevronsRight },

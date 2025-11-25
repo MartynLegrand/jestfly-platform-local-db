@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import NodeSidebar, { NODE_CATEGORIES } from './NodeSidebar';
 import FlowNode, { NODE_CONFIG } from './FlowNode';
 import MiniMap from './MiniMap';
+import FriendlyNodeEditor from './FriendlyNodeEditor';
 
 // Quill config
 const quillModules = {
@@ -1110,10 +1111,10 @@ export default function PlannerCanvas({ flow, onSave }) {
         </div>
       </div>
 
-      {/* Node editor */}
+      {/* Node editor - Friendly version */}
       <AnimatePresence>
         {selectedNodeData && (
-          <NodeEditor node={selectedNodeData} onUpdate={updateNode} onDelete={deleteNode} onClose={() => setSelectedNode(null)} />
+          <FriendlyNodeEditor node={selectedNodeData} onUpdate={updateNode} onDelete={deleteNode} onClose={() => setSelectedNode(null)} />
         )}
       </AnimatePresence>
     </div>
