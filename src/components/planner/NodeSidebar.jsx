@@ -210,12 +210,18 @@ export default function NodeSidebar({ collapsed = false, onDragStart, onAddNote 
     <div className="w-72 bg-surface border-r border-borderSubtle flex flex-col h-full">
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full">
-        <TabsList className="grid grid-cols-2 m-2 bg-surfaceAlt">
-          <TabsTrigger value="nodes" className="text-sm">
+        <TabsList className="grid grid-cols-2 m-3 p-1 bg-gray-800/80 border border-gray-700 rounded-xl">
+          <TabsTrigger 
+            value="nodes" 
+            className="text-sm font-medium rounded-lg py-2 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=inactive]:text-gray-400 data-[state=inactive]:hover:text-white transition-all"
+          >
             <Layers className="w-4 h-4 mr-1.5" />
             Nodes
           </TabsTrigger>
-          <TabsTrigger value="notes" className="text-sm">
+          <TabsTrigger 
+            value="notes" 
+            className="text-sm font-medium rounded-lg py-2 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=inactive]:text-gray-400 data-[state=inactive]:hover:text-white transition-all"
+          >
             <FileText className="w-4 h-4 mr-1.5" />
             Notes
           </TabsTrigger>

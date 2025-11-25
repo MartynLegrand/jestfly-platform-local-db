@@ -115,71 +115,124 @@ export default function NotesManager({ onSelectNote, onAddNoteToCanvas }) {
     });
   };
 
-  // If a note is selected, show the editor
+  // If a note is selected, show the editor - FULL SCREEN in sidebar
   if (selectedNote && isEditing) {
     return (
-      <div className="flex flex-col h-full">
+      <div className="flex flex-col h-full bg-gray-900">
         {/* Editor header */}
-        <div className="p-3 border-b border-borderSubtle flex items-center gap-2">
+        <div className="p-3 border-b border-gray-700 flex items-center gap-2 bg-gray-800/50">
           <JButton variant="ghost" size="sm" onClick={() => { setSelectedNote(null); setIsEditing(false); }}>
             <X className="w-4 h-4" />
           </JButton>
           <Input
             value={editTitle}
             onChange={(e) => setEditTitle(e.target.value)}
-            className="flex-1 bg-transparent border-none text-lg font-semibold"
+            className="flex-1 bg-gray-800 border-gray-700 text-lg font-semibold text-white placeholder:text-gray-500"
             placeholder="Note title..."
           />
-          <JButton size="sm" onClick={handleSave} disabled={updateNote.isPending}>
+          <JButton size="sm" onClick={handleSave} disabled={updateNote.isPending} glow>
             <Save className="w-4 h-4 mr-1" />
             Save
           </JButton>
         </div>
 
-        {/* Rich text editor */}
-        <div className="flex-1 overflow-hidden">
+        {/* Rich text editor - properly sized */}
+        <div className="flex-1 overflow-hidden flex flex-col">
           <ReactQuill
             theme="snow"
             value={editContent}
             onChange={setEditContent}
             modules={quillModules}
             formats={quillFormats}
-            className="h-full planner-quill"
+            className="flex-1 planner-quill-editor"
             placeholder="Write your note... Supports markdown and rich text"
           />
         </div>
 
         <style>{`
-          .planner-quill {
+          .planner-quill-editor {
             display: flex;
             flex-direction: column;
             height: 100%;
           }
-          .planner-quill .ql-container {
+          .planner-quill-editor .ql-toolbar {
+            background: #1f2937;
+            border: none;
+            border-bottom: 1px solid #374151;
+            padding: 8px;
+            flex-shrink: 0;
+          }
+          .planner-quill-editor .ql-toolbar button {
+            color: #9ca3af;
+          }
+          .planner-quill-editor .ql-toolbar button:hover {
+            color: #fff;
+          }
+          .planner-quill-editor .ql-toolbar button.ql-active {
+            color: #818cf8;
+          }
+          .planner-quill-editor .ql-stroke {
+            stroke: currentColor;
+          }
+          .planner-quill-editor .ql-fill {
+            fill: currentColor;
+          }
+          .planner-quill-editor .ql-picker {
+            color: #9ca3af;
+          }
+          .planner-quill-editor .ql-picker:hover {
+            color: #fff;
+          }
+          .planner-quill-editor .ql-picker-options {
+            background: #1f2937;
+            border-color: #374151;
+          }
+          .planner-quill-editor .ql-container {
             flex: 1;
             overflow-y: auto;
             font-size: 14px;
-            background: transparent;
+            background: #111827;
+            border: none;
           }
-          .planner-quill .ql-editor {
-            color: var(--text-primary, #fff);
-            padding: 16px;
+          .planner-quill-editor .ql-editor {
+            color: #e5e7eb;
+            padding: 20px;
+            min-height: 300px;
+            line-height: 1.8;
           }
-          .planner-quill .ql-toolbar {
-            background: rgba(255,255,255,0.05);
-            border-color: rgba(255,255,255,0.1);
+          .planner-quill-editor .ql-editor::before {
+            color: #6b7280;
+            font-style: normal;
           }
-          .planner-quill .ql-stroke {
-            stroke: rgba(255,255,255,0.6);
+          .planner-quill-editor .ql-editor h1 {
+            color: #fff;
+            font-size: 1.5em;
+            margin-bottom: 0.5em;
           }
-          .planner-quill .ql-fill {
-            fill: rgba(255,255,255,0.6);
+          .planner-quill-editor .ql-editor h2 {
+            color: #fff;
+            font-size: 1.25em;
+            margin-bottom: 0.5em;
           }
-          .planner-quill .ql-picker-label {
-            color: rgba(255,255,255,0.6);
+          .planner-quill-editor .ql-editor a {
+            color: #818cf8;
           }
-          .planner-quill .ql-container {
-            border-color: rgba(255,255,255,0.1);
+          .planner-quill-editor .ql-editor blockquote {
+            border-left: 4px solid #818cf8;
+            padding-left: 16px;
+            color: #9ca3af;
+          }
+          .planner-quill-editor .ql-editor pre {
+            background: #1f2937;
+            border-radius: 8px;
+            padding: 12px;
+            color: #e5e7eb;
+          }
+          .planner-quill-editor .ql-editor code {
+            background: #374151;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #f472b6;
           }
         `}</style>
       </div>

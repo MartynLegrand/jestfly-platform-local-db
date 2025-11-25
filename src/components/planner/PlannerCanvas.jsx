@@ -922,8 +922,18 @@ export default function PlannerCanvas({ flow, onSave }) {
           onDrop={handleDrop}
           onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
         >
-          {/* Grid */}
-          <div className="absolute inset-0 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.03) 1px, transparent 1px)', backgroundSize: `${20 * scale}px ${20 * scale}px`, backgroundPosition: `${offset.x}px ${offset.y}px` }} />
+          {/* Dotted grid pattern */}
+          <div 
+            className="absolute inset-0 pointer-events-none" 
+            style={{ 
+              backgroundImage: `
+                radial-gradient(circle, rgba(99, 102, 241, 0.15) 1.5px, transparent 1.5px),
+                radial-gradient(circle, rgba(99, 102, 241, 0.08) 1px, transparent 1px)
+              `, 
+              backgroundSize: `${30 * scale}px ${30 * scale}px, ${10 * scale}px ${10 * scale}px`, 
+              backgroundPosition: `${offset.x}px ${offset.y}px` 
+            }} 
+          />
 
           {/* SVG connections */}
           <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: '0 0' }}>

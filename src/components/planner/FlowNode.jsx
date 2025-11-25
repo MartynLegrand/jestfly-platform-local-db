@@ -102,6 +102,24 @@ function Handle({ position, type, onMouseDown }) {
   );
 }
 
+// Color map for node colors
+const COLOR_MAP = {
+  emerald: { bg: '#10b98120', border: '#10b98150', text: '#34d399', gradient: 'from-emerald-500/20 to-emerald-600/10' },
+  blue: { bg: '#3b82f620', border: '#3b82f650', text: '#60a5fa', gradient: 'from-blue-500/20 to-blue-600/10' },
+  violet: { bg: '#8b5cf620', border: '#8b5cf650', text: '#a78bfa', gradient: 'from-violet-500/20 to-violet-600/10' },
+  cyan: { bg: '#06b6d420', border: '#06b6d450', text: '#22d3ee', gradient: 'from-cyan-500/20 to-cyan-600/10' },
+  pink: { bg: '#ec489920', border: '#ec489950', text: '#f472b6', gradient: 'from-pink-500/20 to-pink-600/10' },
+  amber: { bg: '#f59e0b20', border: '#f59e0b50', text: '#fbbf24', gradient: 'from-amber-500/20 to-amber-600/10' },
+  purple: { bg: '#a855f720', border: '#a855f750', text: '#c084fc', gradient: 'from-purple-500/20 to-purple-600/10' },
+  orange: { bg: '#f9731620', border: '#f9731650', text: '#fb923c', gradient: 'from-orange-500/20 to-orange-600/10' },
+  teal: { bg: '#14b8a620', border: '#14b8a650', text: '#2dd4bf', gradient: 'from-teal-500/20 to-teal-600/10' },
+  indigo: { bg: '#6366f120', border: '#6366f150', text: '#818cf8', gradient: 'from-indigo-500/20 to-indigo-600/10' },
+  yellow: { bg: '#eab30820', border: '#eab30850', text: '#facc15', gradient: 'from-yellow-500/20 to-yellow-600/10' },
+  red: { bg: '#ef444420', border: '#ef444450', text: '#f87171', gradient: 'from-red-500/20 to-red-600/10' },
+  slate: { bg: '#64748b20', border: '#64748b50', text: '#94a3b8', gradient: 'from-slate-500/20 to-slate-600/10' },
+  gray: { bg: '#6b728020', border: '#6b728050', text: '#9ca3af', gradient: 'from-gray-500/20 to-gray-600/10' },
+};
+
 // Main FlowNode component
 const FlowNode = memo(function FlowNode({ 
   node, 
@@ -114,163 +132,233 @@ const FlowNode = memo(function FlowNode({
 }) {
   const config = NODE_CONFIG[node.type] || NODE_CONFIG.note;
   const Icon = config.icon;
+  const colors = COLOR_MAP[config.color] || COLOR_MAP.blue;
 
   const statusStyles = {
-    running: "ring-2 ring-amber-400/50 animate-pulse shadow-lg shadow-amber-500/20",
-    success: "ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/20",
-    error: "ring-2 ring-red-400/50 shadow-lg shadow-red-500/20"
+    running: "ring-2 ring-amber-400 animate-pulse shadow-xl shadow-amber-500/30",
+    success: "ring-2 ring-emerald-400 shadow-xl shadow-emerald-500/30",
+    error: "ring-2 ring-red-400 shadow-xl shadow-red-500/30"
   };
 
   // Render note content as markdown
   const renderNoteContent = () => {
     if (node.type !== 'note' || !node.data?.content) return null;
-    
-    // Strip HTML and render as styled markdown preview
     const content = node.data.content.replace(/<[^>]*>/g, '');
     if (!content) return null;
-
     return (
-      <div className="prose prose-invert prose-xs max-w-none text-textSecondary line-clamp-4 text-[11px] leading-relaxed">
-        <ReactMarkdown>{content.slice(0, 200)}</ReactMarkdown>
+      <div className="text-[11px] text-white/70 leading-relaxed line-clamp-3">
+        <ReactMarkdown>{content.slice(0, 150)}</ReactMarkdown>
       </div>
     );
   };
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className="absolute select-none w-[220px]"
+      initial={{ opacity: 0, scale: 0.9, y: 10 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      whileHover={{ scale: 1.02 }}
+      transition={{ duration: 0.2 }}
+      className="absolute select-none w-[240px]"
       style={{
         left: node.x,
         top: node.y,
         zIndex: isSelected ? 100 : 10,
       }}
     >
-      {/* Input handle */}
-      <Handle position="left" type="input" onMouseDown={(e) => e.stopPropagation()} />
+      {/* Input handle with glow */}
+      <div 
+        className="absolute -left-2 top-1/2 -translate-y-1/2 z-20 group"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="w-4 h-4 rounded-full bg-gray-800 border-2 border-gray-500 group-hover:border-primary group-hover:bg-primary/30 transition-all cursor-crosshair shadow-lg" />
+        <div className="absolute inset-0 rounded-full bg-primary/30 blur-md opacity-0 group-hover:opacity-100 transition-opacity" />
+      </div>
 
-      {/* Node body */}
+      {/* Node card with dotted pattern */}
       <div
         className={cn(
-          "rounded-xl border backdrop-blur-sm transition-all cursor-move overflow-hidden",
-          config.bgColor,
-          isSelected ? "border-primary shadow-lg shadow-primary/20" : config.borderColor,
+          "rounded-2xl overflow-hidden transition-all duration-200 cursor-move",
+          "bg-gray-900/95 backdrop-blur-xl",
+          "border-2",
+          isSelected ? "border-primary shadow-2xl shadow-primary/30" : "border-gray-700/50 hover:border-gray-600",
           executionStatus?.status && statusStyles[executionStatus.status]
         )}
+        style={{
+          boxShadow: isSelected 
+            ? `0 0 40px ${colors.bg}, 0 20px 40px rgba(0,0,0,0.3)` 
+            : '0 10px 30px rgba(0,0,0,0.3)'
+        }}
         onMouseDown={(e) => {
           e.stopPropagation();
           onSelect(node.id);
           onDragStart(e, node.id);
         }}
       >
-        {/* Header */}
-        <div className={cn("flex items-center gap-2 px-3 py-2 border-b", config.borderColor)}>
-          <GripHorizontal className="w-3 h-3 text-textSecondary opacity-50" />
-          <div className={cn("p-1 rounded", config.bgColor)}>
-            <Icon className={cn("w-4 h-4", `text-${config.color}-400`)} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-textPrimary truncate">
-              {node.data?.title || config.label}
-            </p>
-          </div>
-          
-          {executionStatus && (
-            <div className="flex-shrink-0">
-              {executionStatus.status === 'running' && <Loader2 className="w-4 h-4 text-amber-400 animate-spin" />}
-              {executionStatus.status === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
-              {executionStatus.status === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
+        {/* Dotted pattern overlay */}
+        <div 
+          className="absolute inset-0 pointer-events-none opacity-30"
+          style={{
+            backgroundImage: `radial-gradient(${colors.text}40 1px, transparent 1px)`,
+            backgroundSize: '8px 8px'
+          }}
+        />
+
+        {/* Gradient header */}
+        <div 
+          className={cn("relative px-4 py-3 bg-gradient-to-r", colors.gradient)}
+          style={{ borderBottom: `1px solid ${colors.border}` }}
+        >
+          {/* Icon with image support */}
+          <div className="flex items-center gap-3">
+            {node.data?.image_url ? (
+              <div 
+                className="w-10 h-10 rounded-xl bg-cover bg-center border-2 shadow-lg"
+                style={{ 
+                  backgroundImage: `url(${node.data.image_url})`,
+                  borderColor: colors.border
+                }}
+              />
+            ) : (
+              <div 
+                className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg"
+                style={{ 
+                  background: `linear-gradient(135deg, ${colors.bg}, ${colors.border})`,
+                  border: `2px solid ${colors.border}`
+                }}
+              >
+                <Icon className="w-5 h-5" style={{ color: colors.text }} />
+              </div>
+            )}
+            
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-white truncate text-sm">
+                {node.data?.title || config.label}
+              </p>
+              <p className="text-[10px] uppercase tracking-widest" style={{ color: colors.text }}>
+                {config.label}
+              </p>
             </div>
-          )}
-          
-          {isSelected && (
-            <button 
-              className="p-0.5 rounded hover:bg-red-500/20 transition-colors"
-              onClick={(e) => { e.stopPropagation(); onDelete?.(node.id); }}
-            >
-              <X className="w-3 h-3 text-red-400" />
-            </button>
-          )}
+
+            {/* Status / Delete */}
+            <div className="flex items-center gap-1">
+              {executionStatus?.status === 'running' && <Loader2 className="w-4 h-4 text-amber-400 animate-spin" />}
+              {executionStatus?.status === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+              {executionStatus?.status === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
+              
+              {isSelected && (
+                <button 
+                  className="p-1 rounded-lg bg-red-500/20 hover:bg-red-500/40 transition-colors ml-1"
+                  onClick={(e) => { e.stopPropagation(); onDelete?.(node.id); }}
+                >
+                  <X className="w-3 h-3 text-red-400" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Body content */}
-        <div className="px-3 py-2 space-y-1.5 min-h-[40px]">
+        <div className="relative px-4 py-3 space-y-2">
           {/* Note with markdown */}
           {node.type === 'note' && node.data?.content && (
-            <div className="p-2 rounded bg-blue-500/10 border border-blue-500/20 max-h-24 overflow-hidden">
+            <div 
+              className="p-2.5 rounded-lg max-h-20 overflow-hidden"
+              style={{ background: colors.bg, border: `1px solid ${colors.border}` }}
+            >
               {renderNoteContent()}
             </div>
           )}
 
           {/* LLM prompt preview */}
           {node.data?.prompt && (
-            <div className="p-2 rounded bg-violet-500/10 border border-violet-500/20">
-              <p className="text-xs text-violet-300 line-clamp-2 italic">
-                {node.data.prompt.slice(0, 80)}...
+            <div 
+              className="p-2.5 rounded-lg"
+              style={{ background: colors.bg, border: `1px solid ${colors.border}` }}
+            >
+              <p className="text-xs italic line-clamp-2" style={{ color: colors.text }}>
+                "{node.data.prompt.slice(0, 60)}..."
               </p>
             </div>
           )}
           
-          {/* Price */}
-          {node.data?.price !== undefined && (
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-textSecondary">Price</span>
-              <JBadge variant="outline" size="sm">{node.data.price} JC</JBadge>
-            </div>
-          )}
-          
-          {/* Reward */}
-          {node.data?.reward_amount !== undefined && (
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-textSecondary">Reward</span>
-              <JBadge variant="success" size="sm">{node.data.reward_amount} {node.data.reward_type}</JBadge>
-            </div>
-          )}
+          {/* Metadata badges */}
+          <div className="flex flex-wrap gap-1.5">
+            {node.data?.price !== undefined && (
+              <span 
+                className="px-2 py-0.5 rounded-full text-[10px] font-medium"
+                style={{ background: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}
+              >
+                💰 {node.data.price} JC
+              </span>
+            )}
+            
+            {node.data?.reward_amount !== undefined && (
+              <span 
+                className="px-2 py-0.5 rounded-full text-[10px] font-medium"
+                style={{ background: '#10b98120', color: '#34d399', border: '1px solid #10b98150' }}
+              >
+                🎁 {node.data.reward_amount} {node.data.reward_type}
+              </span>
+            )}
 
-          {/* Condition */}
-          {node.data?.condition && (
-            <div className="p-1.5 rounded bg-cyan-500/10 border border-cyan-500/20">
-              <code className="text-xs text-cyan-300">{node.data.condition}</code>
-            </div>
-          )}
+            {node.data?.condition && (
+              <span 
+                className="px-2 py-0.5 rounded-full text-[10px] font-mono"
+                style={{ background: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}
+              >
+                ⚡ {node.data.condition.slice(0, 20)}
+              </span>
+            )}
+
+            {node.data?.rarity && (
+              <span 
+                className="px-2 py-0.5 rounded-full text-[10px] font-medium"
+                style={{ background: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}
+              >
+                ✨ {node.data.rarity}
+              </span>
+            )}
+          </div>
 
           {/* Execution result */}
           {executionStatus?.result?.created && (
-            <div className="p-1.5 rounded bg-emerald-500/10 border border-emerald-500/20">
-              <p className="text-xs text-emerald-400">✓ Created {executionStatus.result.entity}</p>
-            </div>
-          )}
-          
-          {executionStatus?.result?.output && (
-            <div className="p-1.5 rounded bg-violet-500/10 border border-violet-500/20">
-              <p className="text-xs text-violet-300 line-clamp-2">
-                {typeof executionStatus.result.output === 'string' ? executionStatus.result.output.slice(0, 80) : 'Output generated'}
+            <div className="p-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40">
+              <p className="text-xs text-emerald-300 flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" /> Created {executionStatus.result.entity}
               </p>
             </div>
           )}
         </div>
-
-        {/* Type label */}
-        <div className="px-3 py-1.5 border-t border-borderSubtle/50 bg-black/20">
-          <p className="text-[10px] text-textSecondary uppercase tracking-wider">{config.label}</p>
-        </div>
       </div>
 
-      {/* Output handle(s) */}
+      {/* Output handle with glow */}
       {config.hasMultipleOutputs ? (
         <>
-          <div className="absolute -right-1.5 top-[35%] -translate-y-1/2 w-3 h-3 rounded-full bg-emerald-500 border-2 border-emerald-500 hover:scale-125 cursor-crosshair z-20"
-            onMouseDown={(e) => onConnectionStart?.(e, node.id, 'true')} title="True" />
-          <div className="absolute -right-1.5 top-[65%] -translate-y-1/2 w-3 h-3 rounded-full bg-red-500 border-2 border-red-500 hover:scale-125 cursor-crosshair z-20"
-            onMouseDown={(e) => onConnectionStart?.(e, node.id, 'false')} title="False" />
+          <div className="absolute -right-2 top-[35%] -translate-y-1/2 z-20 group">
+            <div className="w-4 h-4 rounded-full bg-emerald-500 border-2 border-emerald-400 hover:scale-125 cursor-crosshair transition-transform shadow-lg"
+              onMouseDown={(e) => onConnectionStart?.(e, node.id, 'true')} />
+            <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[9px] text-emerald-400 opacity-0 group-hover:opacity-100">TRUE</span>
+          </div>
+          <div className="absolute -right-2 top-[65%] -translate-y-1/2 z-20 group">
+            <div className="w-4 h-4 rounded-full bg-red-500 border-2 border-red-400 hover:scale-125 cursor-crosshair transition-transform shadow-lg"
+              onMouseDown={(e) => onConnectionStart?.(e, node.id, 'false')} />
+            <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[9px] text-red-400 opacity-0 group-hover:opacity-100">FALSE</span>
+          </div>
         </>
       ) : (
-        <Handle 
-          position="right" 
-          type="output" 
-          onMouseDown={(e) => { e.stopPropagation(); onConnectionStart?.(e, node.id, 'output'); }} 
-        />
+        <div 
+          className="absolute -right-2 top-1/2 -translate-y-1/2 z-20 group"
+          onMouseDown={(e) => { e.stopPropagation(); onConnectionStart?.(e, node.id, 'output'); }}
+        >
+          <div 
+            className="w-4 h-4 rounded-full border-2 hover:scale-125 cursor-crosshair transition-transform shadow-lg"
+            style={{ background: colors.text, borderColor: colors.text }}
+          />
+          <div 
+            className="absolute inset-0 rounded-full blur-md opacity-0 group-hover:opacity-100 transition-opacity"
+            style={{ background: colors.text }}
+          />
+        </div>
       )}
     </motion.div>
   );
