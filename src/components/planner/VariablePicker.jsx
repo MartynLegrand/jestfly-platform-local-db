@@ -19,6 +19,7 @@ const VARIABLE_CATEGORIES = {
       { key: "user.name", label: "Nome do Usuário", icon: User },
       { key: "user.id", label: "ID do Usuário", icon: Hash },
       { key: "user.balance", label: "Saldo JestCoin", icon: Coins },
+      { key: "user.persona", label: "Tipo de Persona", icon: User },
     ]
   },
   previous: {
@@ -26,9 +27,22 @@ const VARIABLE_CATEGORIES = {
     icon: FileText,
     color: "blue",
     variables: [
-      { key: "input", label: "Resultado Anterior", icon: FileText },
+      { key: "input", label: "Resultado Anterior (completo)", icon: FileText },
       { key: "input.text", label: "Texto do Resultado", icon: Type },
       { key: "input.data", label: "Dados do Resultado", icon: Hash },
+      { key: "input.id", label: "ID do Resultado", icon: Hash },
+      { key: "input.title", label: "Título do Resultado", icon: Type },
+      { key: "input.url", label: "URL do Resultado", icon: FileText },
+    ]
+  },
+  flow: {
+    label: "🔄 Variáveis do Fluxo",
+    icon: FileText,
+    color: "emerald",
+    variables: [
+      { key: "flow.count", label: "Contador do Fluxo", icon: Hash },
+      { key: "flow.step", label: "Passo Atual", icon: Hash },
+      { key: "flow.started_at", label: "Início do Fluxo", icon: Clock },
     ]
   },
   ai: {
@@ -39,6 +53,17 @@ const VARIABLE_CATEGORIES = {
       { key: "ai.response", label: "Resposta da IA", icon: Bot },
       { key: "ai.image_url", label: "Imagem Gerada", icon: Image },
       { key: "ai.summary", label: "Resumo Gerado", icon: FileText },
+      { key: "ai.tokens_used", label: "Tokens Usados", icon: Hash },
+    ]
+  },
+  api: {
+    label: "🔗 Respostas de API",
+    icon: FileText,
+    color: "slate",
+    variables: [
+      { key: "api.response", label: "Resposta da API", icon: FileText },
+      { key: "api.status", label: "Status HTTP", icon: Hash },
+      { key: "api.data", label: "Dados da Resposta", icon: Hash },
     ]
   },
   system: {
@@ -49,6 +74,7 @@ const VARIABLE_CATEGORIES = {
       { key: "now", label: "Data/Hora Atual", icon: Clock },
       { key: "today", label: "Data de Hoje", icon: Calendar },
       { key: "random", label: "Número Aleatório", icon: Hash },
+      { key: "uuid", label: "UUID Único", icon: Hash },
     ]
   }
 };
