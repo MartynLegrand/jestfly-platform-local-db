@@ -24,6 +24,13 @@ import FlowExporter from './FlowExporter';
 import ExecutionMode from './ExecutionMode';
 import { CollaborationChat, CollaboratorsPanel, ActivityNotification } from './CanvasCollaboration';
 import { executeWebhook, executeApiCall } from './ApiExecutor';
+import FlowTemplates from './FlowTemplates';
+import { FlowContextProvider, useFlowContext, evaluateCondition } from './FlowContext';
+import ExecutionHistory from './ExecutionHistory';
+import KeyboardShortcuts, { useKeyboardShortcuts } from './KeyboardShortcuts';
+import OnboardingTutorial, { useTutorial } from './OnboardingTutorial';
+import { useAutoSave, AutoSaveIndicator } from './AutoSave';
+import { validateNode, validateFlow, ValidationBadge } from './NodeValidation';
 
 // Quill config
 const quillModules = {
@@ -858,6 +865,65 @@ export default function PlannerCanvas({ flow, onSave }) {
   const [currentExecutingNode, setCurrentExecutingNode] = useState(null); // Currently executing
   const [collaborators] = useState([]); // Simulated collaborators
   const [activities, setActivities] = useState([]); // Activity notifications
+  const [showTemplates, setShowTemplates] = useState(false); // Templates panel
+  const [showHistory, setShowHistory] = useState(false); // Execution history panel
+  const [showShortcuts, setShowShortcuts] = useState(false); // Keyboard shortcuts
+  const [executionHistory, setExecutionHistory] = useState([]); // Past executions
+  
+  // Tutorial
+  const { showTutorial, setShowTutorial, resetTutorial } = useTutorial();
+  
+  // Auto-save
+  const autoSave = useAutoSave({
+    data: { nodes, edges, shapes },
+    onSave: async (data) => {
+      if (flow?.id) {
+        await base44.entities.PlannerFlow.update(flow.id, {
+          nodes: data.nodes,
+          edges: data.edges,
+          shapes: data.shapes
+        });
+        queryClient.invalidateQueries(['planner-flows']);
+      }
+    },
+    enabled: !!flow?.id,
+    interval: 30000,
+    debounceMs: 3000
+  });
+  
+  // Keyboard shortcuts
+  useKeyboardShortcuts({
+    onUndo: undo,
+    onRedo: redo,
+    onSave: handleSave,
+    onExecute: executeFlow,
+    onDelete: () => {
+      if (selectedNode) deleteNode(selectedNode);
+      if (selectedShape) deleteShape(selectedShape);
+    },
+    onSelectTool: () => setTool('select'),
+    onPanTool: () => setTool('pan'),
+    onShowShortcuts: () => setShowShortcuts(true),
+    onEscape: () => {
+      setSelectedNode(null);
+      setSelectedShape(null);
+      setShowAI(false);
+      setShowExporter(false);
+      setShowTemplates(false);
+    },
+    onZoomReset: () => setScale(1),
+    onDuplicate: () => {
+      if (selectedNode) {
+        const node = nodes.find(n => n.id === selectedNode);
+        if (node) {
+          const newNode = { ...node, id: `node-${Date.now()}`, x: node.x + 50, y: node.y + 50 };
+          setNodes([...nodes, newNode]);
+          setSelectedNode(newNode.id);
+          saveHistory([...nodes, newNode], edges, shapes);
+        }
+      }
+    }
+  });
 
   // Notes query
   const { data: allNotes = [] } = useQuery({
@@ -1126,6 +1192,19 @@ export default function PlannerCanvas({ flow, onSave }) {
     setCurrentExecutingNode(null);
   };
 
+  // Apply template
+  const applyTemplate = (templateNodes, templateEdges) => {
+    setNodes(templateNodes);
+    setEdges(templateEdges);
+    saveHistory(templateNodes, templateEdges, shapes);
+    setShowTemplates(false);
+  };
+
+  // Add to execution history
+  const addToExecutionHistory = (execution) => {
+    setExecutionHistory(prev => [execution, ...prev].slice(0, 50));
+  };
+
   // Get edge positions
   const getItemCenter = (id) => {
     const node = nodes.find(n => n.id === id);
@@ -1189,9 +1268,13 @@ export default function PlannerCanvas({ flow, onSave }) {
             setIsLocked={setIsLocked}
             onToggleAI={() => { setShowAI(!showAI); setShowExporter(false); }}
             aiOpen={showAI}
-            onToggleExport={() => { setShowExporter(!showExporter); setShowAI(false); }}
+            onToggleExport={() => { setShowExporter(!showExporter); setShowAI(false); setShowTemplates(false); }}
             exportOpen={showExporter}
             collaborators={collaborators}
+            onToggleTemplates={() => { setShowTemplates(!showTemplates); setShowAI(false); setShowExporter(false); }}
+            templatesOpen={showTemplates}
+            onToggleHistory={() => setShowHistory(!showHistory)}
+            onToggleShortcuts={() => setShowShortcuts(true)}
           />
         </div>
 
@@ -1313,6 +1396,46 @@ export default function PlannerCanvas({ flow, onSave }) {
         
         {/* Collaboration Chat */}
         <CollaborationChat flowId={flow?.id} />
+        
+        {/* Templates Panel */}
+        {showTemplates && (
+          <FlowTemplates
+            onApplyTemplate={applyTemplate}
+            onClose={() => setShowTemplates(false)}
+          />
+        )}
+        
+        {/* Execution History */}
+        <ExecutionHistory
+          executions={executionHistory}
+          isOpen={showHistory}
+          onClose={() => setShowHistory(false)}
+          onReplay={(exec) => {
+            // Could replay the execution
+            toast.info('Replay em desenvolvimento');
+          }}
+          onDelete={(id) => {
+            setExecutionHistory(prev => prev.filter(e => e.id !== id));
+          }}
+        />
+        
+        {/* Keyboard Shortcuts Modal */}
+        <KeyboardShortcuts 
+          isOpen={showShortcuts} 
+          onClose={() => setShowShortcuts(false)} 
+        />
+        
+        {/* Onboarding Tutorial */}
+        <OnboardingTutorial
+          isOpen={showTutorial}
+          onClose={() => setShowTutorial(false)}
+          onComplete={() => setShowTutorial(false)}
+        />
+        
+        {/* Auto-save indicator */}
+        <div className="absolute top-3 right-4 z-20">
+          <AutoSaveIndicator status={autoSave.status} lastSaved={autoSave.lastSaved} />
+        </div>
 
         {/* Minimap */}
         <div className="absolute bottom-4 right-4 z-10">
