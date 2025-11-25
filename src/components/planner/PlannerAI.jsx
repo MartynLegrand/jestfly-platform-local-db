@@ -152,21 +152,54 @@ Return as JSON array.`,
       nodes: nodes.map(n => ({ type: n.type, title: n.data?.title, data: n.data })),
       edges: edges.map(e => ({ source: e.source, target: e.target }))
     };
+
+    // Calculate flow metrics
+    const nodeCount = nodes.length;
+    const edgeCount = edges.length;
+    const nodeTypes = [...new Set(nodes.map(n => n.type))];
+    const hasConditionals = nodes.some(n => n.type === 'condition');
+    const hasLoops = nodes.some(n => n.type === 'loop');
+    const hasApiCalls = nodes.some(n => ['webhook', 'api_call', 'email'].includes(n.type));
+    const hasAI = nodes.some(n => ['llm', 'analyzer', 'summarizer', 'translator', 'image_gen'].includes(n.type));
+    
+    // Find start/end nodes
+    const targetIds = new Set(edges.map(e => e.target));
+    const sourceIds = new Set(edges.map(e => e.source));
+    const startNodes = nodes.filter(n => !targetIds.has(n.id));
+    const endNodes = nodes.filter(n => !sourceIds.has(n.id));
     
     try {
       const response = await base44.integrations.Core.InvokeLLM({
-        prompt: `Analyze this workflow and provide insights:
+        prompt: `You are a workflow analysis expert. Analyze this workflow in detail:
 
-Flow: ${JSON.stringify(flowData, null, 2)}
+Flow Structure:
+- Total nodes: ${nodeCount}
+- Total connections: ${edgeCount}
+- Node types used: ${nodeTypes.join(', ')}
+- Start points: ${startNodes.length}
+- End points: ${endNodes.length}
+- Has conditionals: ${hasConditionals}
+- Has loops: ${hasLoops}
+- Has API/external calls: ${hasApiCalls}
+- Has AI/LLM nodes: ${hasAI}
 
-Provide:
-1. A summary of what this flow does (2-3 sentences)
-2. Key strengths (2-3 points)
-3. Potential improvements (2-3 points)
-4. Estimated complexity level (simple, moderate, complex)
-5. Main purpose/category
+Flow Details: ${JSON.stringify(flowData, null, 2)}
 
-Format as JSON.`,
+Provide a comprehensive analysis with:
+1. summary: A clear description of the workflow's purpose and what it accomplishes (2-3 sentences)
+2. strengths: Array of 3-4 key strengths of this workflow design
+3. improvements: Array of 3-4 actionable suggestions to improve the workflow (be specific with node types to add or changes to make)
+4. complexity: Exactly one of "simple", "moderate", or "complex" based on:
+   - simple: < 5 nodes, linear flow, no conditionals
+   - moderate: 5-12 nodes, some branching, 1-2 integrations
+   - complex: > 12 nodes, multiple branches, loops, many integrations
+5. complexity_reason: Brief explanation of why this complexity level
+6. purpose: Main category (e.g., "Automation", "Content Generation", "Data Processing", "Notification", "E-commerce", "Marketing")
+7. estimated_execution_time: Rough estimate ("instant", "seconds", "minutes", "depends on external APIs")
+8. risk_areas: Array of 1-3 potential failure points or bottlenecks
+9. optimization_score: Number 1-10 rating the current optimization level
+
+Return as valid JSON.`,
         response_json_schema: {
           type: "object",
           properties: {
@@ -174,12 +207,33 @@ Format as JSON.`,
             strengths: { type: "array", items: { type: "string" } },
             improvements: { type: "array", items: { type: "string" } },
             complexity: { type: "string" },
-            purpose: { type: "string" }
+            complexity_reason: { type: "string" },
+            purpose: { type: "string" },
+            estimated_execution_time: { type: "string" },
+            risk_areas: { type: "array", items: { type: "string" } },
+            optimization_score: { type: "number" }
           }
         }
       });
 
-      setResult({ type: 'insights', data: response });
+      // Add metrics to result
+      setResult({ 
+        type: 'insights', 
+        data: {
+          ...response,
+          metrics: {
+            nodeCount,
+            edgeCount,
+            nodeTypes: nodeTypes.length,
+            startNodes: startNodes.length,
+            endNodes: endNodes.length,
+            hasConditionals,
+            hasLoops,
+            hasApiCalls,
+            hasAI
+          }
+        }
+      });
     } catch (err) {
       toast.error('Erro ao gerar insights');
     }
@@ -374,43 +428,133 @@ Format as JSON.`,
                 )}
 
                 {result.type === 'insights' && (
-                  <div className="space-y-3">
+                  <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
+                    {/* Summary */}
                     <div>
                       <span className="text-xs text-gray-500 uppercase">Resumo</span>
                       <p className="text-sm text-white mt-1">{result.data.summary}</p>
                     </div>
                     
-                    <div className="flex gap-2">
+                    {/* Tags */}
+                    <div className="flex flex-wrap gap-2">
                       <span className={cn(
-                        "text-xs px-2 py-1 rounded-full",
+                        "text-xs px-2 py-1 rounded-full font-medium",
                         result.data.complexity === 'simple' && "bg-emerald-500/20 text-emerald-400",
                         result.data.complexity === 'moderate' && "bg-amber-500/20 text-amber-400",
                         result.data.complexity === 'complex' && "bg-red-500/20 text-red-400"
                       )}>
-                        {result.data.complexity}
+                        {result.data.complexity === 'simple' ? '🟢' : result.data.complexity === 'moderate' ? '🟡' : '🔴'} {result.data.complexity}
                       </span>
                       <span className="text-xs px-2 py-1 rounded-full bg-primary/20 text-primary">
                         {result.data.purpose}
                       </span>
+                      {result.data.estimated_execution_time && (
+                        <span className="text-xs px-2 py-1 rounded-full bg-blue-500/20 text-blue-400">
+                          ⏱ {result.data.estimated_execution_time}
+                        </span>
+                      )}
                     </div>
 
+                    {/* Complexity reason */}
+                    {result.data.complexity_reason && (
+                      <p className="text-xs text-gray-500 italic">{result.data.complexity_reason}</p>
+                    )}
+
+                    {/* Optimization Score */}
+                    {result.data.optimization_score && (
+                      <div className="bg-gray-800 rounded-lg p-3">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs text-gray-400">Otimização</span>
+                          <span className={cn(
+                            "text-sm font-bold",
+                            result.data.optimization_score >= 8 && "text-emerald-400",
+                            result.data.optimization_score >= 5 && result.data.optimization_score < 8 && "text-amber-400",
+                            result.data.optimization_score < 5 && "text-red-400"
+                          )}>
+                            {result.data.optimization_score}/10
+                          </span>
+                        </div>
+                        <div className="h-2 bg-gray-700 rounded-full overflow-hidden">
+                          <div 
+                            className={cn(
+                              "h-full rounded-full transition-all",
+                              result.data.optimization_score >= 8 && "bg-emerald-500",
+                              result.data.optimization_score >= 5 && result.data.optimization_score < 8 && "bg-amber-500",
+                              result.data.optimization_score < 5 && "bg-red-500"
+                            )}
+                            style={{ width: `${result.data.optimization_score * 10}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Metrics */}
+                    {result.data.metrics && (
+                      <div className="grid grid-cols-4 gap-2 bg-gray-800 rounded-lg p-3">
+                        <div className="text-center">
+                          <p className="text-lg font-bold text-white">{result.data.metrics.nodeCount}</p>
+                          <p className="text-[10px] text-gray-500">Nós</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-lg font-bold text-white">{result.data.metrics.edgeCount}</p>
+                          <p className="text-[10px] text-gray-500">Conexões</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-lg font-bold text-white">{result.data.metrics.nodeTypes}</p>
+                          <p className="text-[10px] text-gray-500">Tipos</p>
+                        </div>
+                        <div className="text-center">
+                          <div className="flex justify-center gap-1">
+                            {result.data.metrics.hasAI && <span title="IA">🤖</span>}
+                            {result.data.metrics.hasApiCalls && <span title="API">🔗</span>}
+                            {result.data.metrics.hasConditionals && <span title="Condição">🔀</span>}
+                            {result.data.metrics.hasLoops && <span title="Loop">🔄</span>}
+                          </div>
+                          <p className="text-[10px] text-gray-500">Features</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Strengths */}
                     {result.data.strengths?.length > 0 && (
                       <div>
-                        <span className="text-xs text-emerald-400">✓ Pontos fortes</span>
-                        <ul className="mt-1 space-y-1">
+                        <span className="text-xs text-emerald-400 font-medium">✓ Pontos Fortes</span>
+                        <ul className="mt-1.5 space-y-1.5">
                           {result.data.strengths.map((s, i) => (
-                            <li key={i} className="text-xs text-gray-400">• {s}</li>
+                            <li key={i} className="text-xs text-gray-300 flex items-start gap-2">
+                              <span className="text-emerald-500 mt-0.5">•</span>
+                              <span>{s}</span>
+                            </li>
                           ))}
                         </ul>
                       </div>
                     )}
 
+                    {/* Improvements */}
                     {result.data.improvements?.length > 0 && (
                       <div>
-                        <span className="text-xs text-amber-400">↑ Melhorias</span>
-                        <ul className="mt-1 space-y-1">
+                        <span className="text-xs text-amber-400 font-medium">↑ Sugestões de Melhoria</span>
+                        <ul className="mt-1.5 space-y-1.5">
                           {result.data.improvements.map((s, i) => (
-                            <li key={i} className="text-xs text-gray-400">• {s}</li>
+                            <li key={i} className="text-xs text-gray-300 flex items-start gap-2">
+                              <span className="text-amber-500 mt-0.5">•</span>
+                              <span>{s}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Risk Areas */}
+                    {result.data.risk_areas?.length > 0 && (
+                      <div>
+                        <span className="text-xs text-red-400 font-medium">⚠ Áreas de Risco</span>
+                        <ul className="mt-1.5 space-y-1.5">
+                          {result.data.risk_areas.map((s, i) => (
+                            <li key={i} className="text-xs text-gray-300 flex items-start gap-2">
+                              <span className="text-red-500 mt-0.5">•</span>
+                              <span>{s}</span>
+                            </li>
                           ))}
                         </ul>
                       </div>
@@ -426,7 +570,7 @@ Format as JSON.`,
                       }}
                     >
                       <Copy className="w-3 h-3 mr-1" />
-                      Copiar Análise
+                      Copiar Análise Completa
                     </Button>
                   </div>
                 )}
