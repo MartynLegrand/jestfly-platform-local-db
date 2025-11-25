@@ -128,8 +128,7 @@ const FlowNode = memo(function FlowNode({
   onDragStart,
   onConnectionStart,
   executionStatus,
-  onDelete,
-  onResize
+  onDelete
 }) {
   const config = NODE_CONFIG[node.type] || NODE_CONFIG.note;
   const Icon = config.icon;
@@ -315,7 +314,7 @@ const FlowNode = memo(function FlowNode({
       style={{
         left: node.x,
         top: node.y,
-        width: node.width || (hasImage ? 260 : 240),
+        width: hasImage ? 260 : 240,
         zIndex: isSelected ? 100 : 10,
       }}
     >
@@ -406,18 +405,6 @@ const FlowNode = memo(function FlowNode({
         </div>
       )}
 
-      {/* Resize handle */}
-      {isSelected && onResize && (
-        <div 
-          className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize z-30 group"
-          onMouseDown={(e) => {
-            e.stopPropagation();
-            onResize?.(e, node.id);
-          }}
-        >
-          <div className="absolute bottom-1 right-1 w-2 h-2 border-r-2 border-b-2 group-hover:border-primary transition-colors" style={{ borderColor: colors.text }} />
-        </div>
-      )}
     </motion.div>
   );
 });

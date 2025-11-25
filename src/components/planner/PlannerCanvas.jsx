@@ -86,8 +86,8 @@ function ConnectionHandle({ position, onMouseDown, color = "#818cf8" }) {
   );
 }
 
-// Canvas Shape component with connection handles
-function CanvasShape({ shape, isSelected, onSelect, onDragStart, onDelete, onConnectionStart, onTextChange }) {
+// Canvas Shape component with connection handles and resize
+function CanvasShape({ shape, isSelected, onSelect, onDragStart, onDelete, onConnectionStart, onTextChange, onResizeStart }) {
   const [editingText, setEditingText] = useState(false);
   const { shapeType, x, y, width, height, color, text, emoji } = shape;
   const fill = color || '#4F46E5';
@@ -177,12 +177,21 @@ function CanvasShape({ shape, isSelected, onSelect, onDragStart, onDelete, onCon
       <ConnectionHandle position="right" color={fill} onMouseDown={(e) => { e.stopPropagation(); onConnectionStart?.(e, shape.id, 'output'); }} />
       
       {isSelected && (
-        <button
-          className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center hover:bg-red-600 z-40"
-          onClick={(e) => { e.stopPropagation(); onDelete(shape.id); }}
-        >
-          <X className="w-3 h-3 text-white" />
-        </button>
+        <>
+          <button
+            className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center hover:bg-red-600 z-40"
+            onClick={(e) => { e.stopPropagation(); onDelete(shape.id); }}
+          >
+            <X className="w-3 h-3 text-white" />
+          </button>
+          {/* Resize handle */}
+          <div 
+            className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize z-40"
+            onMouseDown={(e) => onResizeStart?.(e, shape.id)}
+          >
+            <div className="absolute bottom-1 right-1 w-2 h-2 border-r-2 border-b-2 border-primary" />
+          </div>
+        </>
       )}
     </div>
   );
@@ -730,8 +739,8 @@ export default function PlannerCanvas({ flow, onSave }) {
   const [connecting, setConnecting] = useState(null);
   const [tempConnection, setTempConnection] = useState(null);
   const [isExecuting, setIsExecuting] = useState(false);
-  const [resizingNode, setResizingNode] = useState(null);
-  const [resizeStart, setResizeStart] = useState({ width: 0, mouseX: 0 });
+  const [resizingShape, setResizingShape] = useState(null);
+  const [resizeStart, setResizeStart] = useState({ width: 0, height: 0, mouseX: 0, mouseY: 0 });
   const [executionResults, setExecutionResults] = useState({});
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [tool, setTool] = useState('select');
@@ -834,20 +843,22 @@ export default function PlannerCanvas({ flow, onSave }) {
     if (draggingShape) { setShapes(prev => prev.map(s => s.id === draggingShape ? { ...s, x: (e.clientX - rect.left - offset.x) / scale - dragOffset.x, y: (e.clientY - rect.top - offset.y) / scale - dragOffset.y } : s)); }
     if (isPanning) { setOffset({ x: e.clientX - panStart.x, y: e.clientY - panStart.y }); }
     if (connecting) { setTempConnection({ x: (e.clientX - rect.left - offset.x) / scale, y: (e.clientY - rect.top - offset.y) / scale }); }
-    // Resize node
-    if (resizingNode) {
+    // Resize shape
+    if (resizingShape) {
       const deltaX = (e.clientX - resizeStart.mouseX) / scale;
-      const newWidth = Math.max(180, Math.min(500, resizeStart.width + deltaX));
-      setNodes(prev => prev.map(n => n.id === resizingNode ? { ...n, width: newWidth } : n));
+      const deltaY = (e.clientY - resizeStart.mouseY) / scale;
+      const newWidth = Math.max(40, resizeStart.width + deltaX);
+      const newHeight = Math.max(40, resizeStart.height + deltaY);
+      setShapes(prev => prev.map(s => s.id === resizingShape ? { ...s, width: newWidth, height: newHeight } : s));
     }
-  }, [draggingNode, draggingShape, dragOffset, scale, offset, isPanning, panStart, connecting, resizingNode, resizeStart]);
+  }, [draggingNode, draggingShape, dragOffset, scale, offset, isPanning, panStart, connecting, resizingShape, resizeStart]);
 
   const handleMouseUp = useCallback((e) => {
-    if (draggingNode || draggingShape || resizingNode) saveHistory(nodes, edges, shapes);
+    if (draggingNode || draggingShape || resizingShape) saveHistory(nodes, edges, shapes);
     setDraggingNode(null);
     setDraggingShape(null);
     setIsPanning(false);
-    setResizingNode(null);
+    setResizingShape(null);
     if (connecting && tempConnection) {
       const rect = canvasRef.current?.getBoundingClientRect();
       const mouseX = (e.clientX - rect.left - offset.x) / scale;
@@ -1081,6 +1092,14 @@ export default function PlannerCanvas({ flow, onSave }) {
                 onDelete={deleteShape}
                 onConnectionStart={(e, id) => { e.stopPropagation(); setConnecting({ id }); setTempConnection(getItemCenter(id)); }}
                 onTextChange={updateShapeText}
+                onResizeStart={(e, id) => {
+                  e.stopPropagation();
+                  const s = shapes.find(s => s.id === id);
+                  if (s) {
+                    setResizingShape(id);
+                    setResizeStart({ width: s.width, height: s.height, mouseX: e.clientX, mouseY: e.clientY });
+                  }
+                }}
               />
             ))}
             {nodes.map(node => (
@@ -1093,13 +1112,6 @@ export default function PlannerCanvas({ flow, onSave }) {
                 onConnectionStart={(e, nodeId) => { e.stopPropagation(); setConnecting({ id: nodeId }); setTempConnection(getItemCenter(nodeId)); }}
                 executionStatus={executionResults[node.id]}
                 onDelete={deleteNode}
-                onResize={(e, nodeId) => {
-                  const n = nodes.find(n => n.id === nodeId);
-                  if (n) {
-                    setResizingNode(nodeId);
-                    setResizeStart({ width: n.width || 240, mouseX: e.clientX });
-                  }
-                }}
               />
             ))}
           </div>
