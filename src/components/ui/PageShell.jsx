@@ -24,19 +24,19 @@ const PageShell = ({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className={cn("px-6 py-8", maxWidths[maxWidth], className)}
+      className={cn("px-4 md:px-6 py-6 md:py-8", maxWidths[maxWidth], className)}
       {...props}
     >
       {(title || actions) && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             {title && (
-              <h1 className="text-2xl font-semibold text-textPrimary tracking-tight">
+              <h1 className="text-xl md:text-2xl font-semibold text-textPrimary tracking-tight">
                 {title}
               </h1>
             )}
             {subtitle && (
-              <p className="text-textSecondary mt-1">{subtitle}</p>
+              <p className="text-sm md:text-base text-textSecondary mt-1">{subtitle}</p>
             )}
           </div>
           {actions && (
