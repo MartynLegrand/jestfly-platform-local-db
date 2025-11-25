@@ -23,6 +23,7 @@ import { SlideUp } from "@/components/ui/FadeIn";
 const ArtistStore = () => {
   const [filter, setFilter] = useState("all");
   const [showNewProduct, setShowNewProduct] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [newProduct, setNewProduct] = useState({
     title: "",
     description: "",
@@ -43,8 +44,24 @@ const ArtistStore = () => {
     onSuccess: () => {
       queryClient.invalidateQueries(['artist-products']);
       setShowNewProduct(false);
+      setEditingId(null);
       setNewProduct({ title: "", description: "", price: "", type: "digital", stock: -1 });
     }
+  });
+
+  const updateProduct = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.StoreItem.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['artist-products']);
+      setShowNewProduct(false);
+      setEditingId(null);
+      setNewProduct({ title: "", description: "", price: "", type: "digital", stock: -1 });
+    }
+  });
+
+  const deleteProduct = useMutation({
+    mutationFn: (id) => base44.entities.StoreItem.delete(id),
+    onSuccess: () => queryClient.invalidateQueries(['artist-products'])
   });
 
   const displayProducts = products.filter(p => filter === "all" || p.type === filter);
@@ -57,11 +74,17 @@ const ArtistStore = () => {
   };
 
   const handleCreateProduct = () => {
-    createProduct.mutate({
+    const productData = {
       ...newProduct,
       price: parseFloat(newProduct.price),
       status: "active"
-    });
+    };
+    
+    if (editingId) {
+      updateProduct.mutate({ id: editingId, data: productData });
+    } else {
+      createProduct.mutate(productData);
+    }
   };
 
   return (
@@ -71,14 +94,14 @@ const ArtistStore = () => {
       actions={
         <Dialog open={showNewProduct} onOpenChange={setShowNewProduct}>
           <DialogTrigger asChild>
-            <JButton glow>
+            <JButton glow onClick={() => { setEditingId(null); setNewProduct({ title: "", description: "", price: "", type: "digital", stock: -1 }); }}>
               <Plus className="mr-2 h-4 w-4" />
               New Product
             </JButton>
           </DialogTrigger>
           <DialogContent className="bg-surface border-borderSubtle">
             <DialogHeader>
-              <DialogTitle className="text-textPrimary">Create New Product</DialogTitle>
+              <DialogTitle className="text-textPrimary">{editingId ? 'Edit Product' : 'Create New Product'}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 mt-4">
               <JInput
@@ -129,8 +152,8 @@ const ArtistStore = () => {
                 <JButton variant="ghost" onClick={() => setShowNewProduct(false)}>
                   Cancel
                 </JButton>
-                <JButton onClick={handleCreateProduct} disabled={!newProduct.title || !newProduct.price}>
-                  Create Product
+                <JButton onClick={handleCreateProduct} disabled={!newProduct.title || !newProduct.price || createProduct.isPending || updateProduct.isPending}>
+                  {editingId ? 'Save Changes' : 'Create Product'}
                 </JButton>
               </div>
             </div>
@@ -225,10 +248,25 @@ const ArtistStore = () => {
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <JButton variant="ghost" size="sm">
+                  <JButton variant="ghost" size="sm" onClick={() => {
+                    setNewProduct({
+                      title: product.title,
+                      description: product.description || "",
+                      price: product.price?.toString() || "",
+                      type: product.type || "digital",
+                      stock: product.stock || -1
+                    });
+                    setEditingId(product.id);
+                    setShowNewProduct(true);
+                  }}>
                     <Edit className="h-4 w-4" />
                   </JButton>
-                  <JButton variant="ghost" size="sm" className="text-red-400 hover:text-red-300">
+                  <JButton 
+                    variant="ghost" 
+                    size="sm" 
+                    className="text-red-400 hover:text-red-300"
+                    onClick={() => deleteProduct.mutate(product.id)}
+                  >
                     <Trash2 className="h-4 w-4" />
                   </JButton>
                 </div>

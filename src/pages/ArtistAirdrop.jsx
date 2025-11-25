@@ -23,6 +23,7 @@ import { SlideUp } from "@/components/ui/FadeIn";
 const ArtistAirdrop = () => {
   const [filter, setFilter] = useState("all");
   const [showNewCampaign, setShowNewCampaign] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [newCampaign, setNewCampaign] = useState({
     title: "",
     description: "",
@@ -44,6 +45,17 @@ const ArtistAirdrop = () => {
     onSuccess: () => {
       queryClient.invalidateQueries(['artist-campaigns']);
       setShowNewCampaign(false);
+      setEditingId(null);
+      setNewCampaign({ title: "", description: "", reward_type: "jestcoin", reward_amount: "", max_claims: "", end_date: "" });
+    }
+  });
+
+  const updateCampaign = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.AirdropCampaign.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['artist-campaigns']);
+      setShowNewCampaign(false);
+      setEditingId(null);
       setNewCampaign({ title: "", description: "", reward_type: "jestcoin", reward_amount: "", max_claims: "", end_date: "" });
     }
   });
@@ -61,14 +73,20 @@ const ArtistAirdrop = () => {
   };
 
   const handleCreateCampaign = () => {
-    createCampaign.mutate({
+    const campaignData = {
       ...newCampaign,
       reward_amount: parseFloat(newCampaign.reward_amount),
       max_claims: parseInt(newCampaign.max_claims),
       status: "active",
-      claimed_count: 0,
+      claimed_count: editingId ? undefined : 0,
       total_budget: parseFloat(newCampaign.reward_amount) * parseInt(newCampaign.max_claims)
-    });
+    };
+    
+    if (editingId) {
+      updateCampaign.mutate({ id: editingId, data: campaignData });
+    } else {
+      createCampaign.mutate(campaignData);
+    }
   };
 
   return (
@@ -78,14 +96,14 @@ const ArtistAirdrop = () => {
       actions={
         <Dialog open={showNewCampaign} onOpenChange={setShowNewCampaign}>
           <DialogTrigger asChild>
-            <JButton glow>
+            <JButton glow onClick={() => { setEditingId(null); setNewCampaign({ title: "", description: "", reward_type: "jestcoin", reward_amount: "", max_claims: "", end_date: "" }); }}>
               <Plus className="mr-2 h-4 w-4" />
               New Campaign
             </JButton>
           </DialogTrigger>
           <DialogContent className="bg-surface border-borderSubtle">
             <DialogHeader>
-              <DialogTitle className="text-textPrimary">Create Airdrop Campaign</DialogTitle>
+              <DialogTitle className="text-textPrimary">{editingId ? 'Edit Campaign' : 'Create Airdrop Campaign'}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 mt-4">
               <JInput
@@ -143,8 +161,8 @@ const ArtistAirdrop = () => {
                 <JButton variant="ghost" onClick={() => setShowNewCampaign(false)}>
                   Cancel
                 </JButton>
-                <JButton onClick={handleCreateCampaign} disabled={!newCampaign.title || !newCampaign.reward_amount}>
-                  Create Campaign
+                <JButton onClick={handleCreateCampaign} disabled={!newCampaign.title || !newCampaign.reward_amount || createCampaign.isPending || updateCampaign.isPending}>
+                  {editingId ? 'Save Changes' : 'Create Campaign'}
                 </JButton>
               </div>
             </div>
@@ -222,15 +240,26 @@ const ArtistAirdrop = () => {
                   </div>
                   <div className="flex gap-1">
                     {campaign.status === 'active' ? (
-                      <JButton variant="ghost" size="sm">
+                      <JButton variant="ghost" size="sm" onClick={() => updateCampaign.mutate({ id: campaign.id, data: { status: 'paused' } })}>
                         <Pause className="h-4 w-4" />
                       </JButton>
                     ) : campaign.status === 'paused' ? (
-                      <JButton variant="ghost" size="sm">
+                      <JButton variant="ghost" size="sm" onClick={() => updateCampaign.mutate({ id: campaign.id, data: { status: 'active' } })}>
                         <Play className="h-4 w-4" />
                       </JButton>
                     ) : null}
-                    <JButton variant="ghost" size="sm">
+                    <JButton variant="ghost" size="sm" onClick={() => {
+                      setNewCampaign({
+                        title: campaign.title,
+                        description: campaign.description || "",
+                        reward_type: campaign.reward_type || "jestcoin",
+                        reward_amount: campaign.reward_amount?.toString() || "",
+                        max_claims: campaign.max_claims?.toString() || "",
+                        end_date: campaign.end_date || ""
+                      });
+                      setEditingId(campaign.id);
+                      setShowNewCampaign(true);
+                    }}>
                       <Edit className="h-4 w-4" />
                     </JButton>
                   </div>
