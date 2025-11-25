@@ -3,14 +3,13 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
-  Plus, Sparkles, Image, Upload, Star, Edit, 
-  Trash2, Eye, DollarSign, Layers
+  Plus, Sparkles, Upload, Star, Edit, 
+  Eye, DollarSign, Layers
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import StatCard from "@/components/ui/StatCard";
-import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
-import JBadge from "@/components/ui/JBadge";
+import TokenCard3D from "@/components/ui/TokenCard3D";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import JInput from "@/components/ui/JInput";
@@ -25,13 +24,7 @@ const mockTokens = [
   { id: 4, name: "VIP Pass 2025", description: "Exclusive access all year", token_type: "access_pass", rarity: "legendary", price: 1000, edition: 1, total_editions: 100, is_for_sale: true, image_url: "https://images.unsplash.com/photo-1635322966219-b75ed372eb01?w=600&q=80" },
 ];
 
-const rarityConfig = {
-  common: { color: "text-gray-400", bg: "bg-gray-400/10" },
-  uncommon: { color: "text-emerald-400", bg: "bg-emerald-400/10" },
-  rare: { color: "text-blue-400", bg: "bg-blue-400/10" },
-  epic: { color: "text-purple-400", bg: "bg-purple-400/10" },
-  legendary: { color: "text-amber-400", bg: "bg-amber-400/10" },
-};
+
 
 const ArtistNFT = () => {
   const [filter, setFilter] = useState("all");
@@ -231,54 +224,25 @@ const ArtistNFT = () => {
         </Tabs>
       </SectionBlock>
 
-      {/* NFT Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {displayTokens.map((token, idx) => {
-          const rarity = rarityConfig[token.rarity] || rarityConfig.common;
-
-          return (
-            <SlideUp key={token.id} delay={idx * 0.05}>
-              <motion.div
-                whileHover={{ y: -4 }}
-                className="bg-surface border border-borderSubtle rounded-xl overflow-hidden group"
-              >
-                <div className="aspect-square overflow-hidden relative">
-                  <img 
-                    src={token.image_url}
-                    alt={token.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <JButton variant="secondary" size="sm" className="h-8 w-8 p-0">
-                      <Edit className="h-4 w-4" />
-                    </JButton>
-                    <JButton variant="secondary" size="sm" className="h-8 w-8 p-0">
-                      <Eye className="h-4 w-4" />
-                    </JButton>
-                  </div>
-                </div>
-                <div className="p-4">
-                  <div className="flex items-start justify-between mb-2">
-                    <div>
-                      <h3 className="font-semibold text-textPrimary text-sm">{token.name}</h3>
-                      <p className="text-xs text-textSecondary capitalize">{token.token_type.replace('_', ' ')}</p>
-                    </div>
-                    <JBadge variant="outline" size="sm" className={`capitalize ${rarity.bg}`}>
-                      <Star className={`h-3 w-3 mr-1 fill-current ${rarity.color}`} />
-                      <span className={rarity.color}>{token.rarity}</span>
-                    </JBadge>
-                  </div>
-                  <div className="flex items-center justify-between pt-3 border-t border-borderSubtle">
-                    <span className="font-semibold text-primary">{token.price} JC</span>
-                    <span className="text-xs text-textSecondary">
-                      {token.edition}/{token.total_editions}
-                    </span>
-                  </div>
-                </div>
-              </motion.div>
-            </SlideUp>
-          );
-        })}
+      {/* NFT Grid - Game-style 3D Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 justify-items-center py-4">
+        {displayTokens.map((token, idx) => (
+          <SlideUp key={token.id} delay={idx * 0.08}>
+            <TokenCard3D
+              title={token.name}
+              subtitle={token.token_type?.replace('_', ' ')}
+              artistName="You"
+              rarity={token.rarity || "rare"}
+              mediaUrl={token.image_url}
+              price={token.price}
+              currency="JC"
+              edition={token.edition}
+              totalEditions={token.total_editions}
+              isOnChain={token.is_for_sale}
+              size="default"
+            />
+          </SlideUp>
+        ))}
       </div>
     </PageShell>
   );
