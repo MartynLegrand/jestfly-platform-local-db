@@ -44,7 +44,7 @@ const NOTE_COLORS = [
   { name: 'red', bg: 'bg-red-500/10', border: 'border-red-500/30' },
 ];
 
-export default function NotesManager({ onSelectNote, onAddNoteToCanvas }) {
+export default function NotesManager({ onSelectNote, onAddNoteToCanvas, onEditNote }) {
   const [search, setSearch] = useState('');
   const [selectedNote, setSelectedNote] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -115,173 +115,12 @@ export default function NotesManager({ onSelectNote, onAddNoteToCanvas }) {
     });
   };
 
-  // If a note is selected, show the editor - FULL SCREEN in sidebar
-  if (selectedNote && isEditing) {
-    return (
-      <div className="flex flex-col h-full bg-gray-900">
-        {/* Editor header */}
-        <div className="p-3 border-b border-gray-700 flex items-center gap-2 bg-gray-800/50">
-          <JButton variant="ghost" size="sm" onClick={() => { setSelectedNote(null); setIsEditing(false); }}>
-            <X className="w-4 h-4" />
-          </JButton>
-          <Input
-            value={editTitle}
-            onChange={(e) => setEditTitle(e.target.value)}
-            className="flex-1 bg-gray-800 border-gray-700 text-lg font-semibold text-white placeholder:text-gray-500"
-            placeholder="Note title..."
-          />
-          <JButton size="sm" onClick={handleSave} disabled={updateNote.isPending} glow>
-            <Save className="w-4 h-4 mr-1" />
-            Save
-          </JButton>
-        </div>
-
-        {/* Rich text editor - properly sized */}
-        <div className="flex-1 overflow-hidden flex flex-col">
-          <ReactQuill
-            theme="snow"
-            value={editContent}
-            onChange={setEditContent}
-            modules={quillModules}
-            formats={quillFormats}
-            className="flex-1 planner-quill-editor"
-            placeholder="Write your note... Supports markdown and rich text"
-          />
-        </div>
-
-        <style>{`
-          .planner-quill-editor {
-            display: flex;
-            flex-direction: column;
-            height: 100%;
-          }
-          .planner-quill-editor .ql-toolbar {
-            background: #1f2937;
-            border: none;
-            border-bottom: 1px solid #374151;
-            padding: 8px;
-            flex-shrink: 0;
-          }
-          .planner-quill-editor .ql-toolbar button {
-            color: #9ca3af;
-          }
-          .planner-quill-editor .ql-toolbar button:hover {
-            color: #fff;
-          }
-          .planner-quill-editor .ql-toolbar button.ql-active {
-            color: #818cf8;
-          }
-          .planner-quill-editor .ql-stroke {
-            stroke: currentColor;
-          }
-          .planner-quill-editor .ql-fill {
-            fill: currentColor;
-          }
-          .planner-quill-editor .ql-picker {
-            color: #9ca3af;
-          }
-          .planner-quill-editor .ql-picker:hover {
-            color: #fff;
-          }
-          .planner-quill-editor .ql-picker-options {
-            background: #1f2937;
-            border-color: #374151;
-          }
-          .planner-quill-editor .ql-container {
-            flex: 1;
-            overflow-y: auto;
-            font-size: 14px;
-            background: #111827;
-            border: none;
-          }
-          .planner-quill-editor .ql-editor {
-            color: #e5e7eb;
-            padding: 20px;
-            min-height: 300px;
-            line-height: 1.8;
-          }
-          .planner-quill-editor .ql-editor::before {
-            color: #6b7280;
-            font-style: normal;
-          }
-          .planner-quill-editor .ql-editor h1 {
-            color: #fff;
-            font-size: 1.5em;
-            margin-bottom: 0.5em;
-          }
-          .planner-quill-editor .ql-editor h2 {
-            color: #fff;
-            font-size: 1.25em;
-            margin-bottom: 0.5em;
-          }
-          .planner-quill-editor .ql-editor a {
-            color: #818cf8;
-          }
-          .planner-quill-editor .ql-editor blockquote {
-            border-left: 4px solid #818cf8;
-            padding-left: 16px;
-            color: #9ca3af;
-          }
-          .planner-quill-editor .ql-editor pre {
-            background: #1f2937;
-            border-radius: 8px;
-            padding: 12px;
-            color: #e5e7eb;
-          }
-          .planner-quill-editor .ql-editor code {
-            background: #374151;
-            padding: 2px 6px;
-            border-radius: 4px;
-            color: #f472b6;
-          }
-        `}</style>
-      </div>
-    );
-  }
-
-  // Note preview mode
-  if (selectedNote && !isEditing) {
-    const colorConfig = NOTE_COLORS.find(c => c.name === selectedNote.color) || NOTE_COLORS[0];
-    
-    return (
-      <div className="flex flex-col h-full">
-        {/* Preview header */}
-        <div className="p-3 border-b border-borderSubtle flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <JButton variant="ghost" size="sm" onClick={() => setSelectedNote(null)}>
-              <X className="w-4 h-4" />
-            </JButton>
-            <h3 className="font-semibold text-textPrimary truncate">{selectedNote.title}</h3>
-          </div>
-          <div className="flex items-center gap-1">
-            <JButton variant="ghost" size="sm" onClick={() => onAddNoteToCanvas?.(selectedNote)} title="Add to canvas">
-              <ExternalLink className="w-4 h-4" />
-            </JButton>
-            <JButton variant="ghost" size="sm" onClick={() => { setIsEditing(true); setEditTitle(selectedNote.title); setEditContent(selectedNote.content || ''); }}>
-              <Edit2 className="w-4 h-4" />
-            </JButton>
-            <JButton variant="ghost" size="sm" onClick={() => deleteNote.mutate(selectedNote.id)}>
-              <Trash2 className="w-4 h-4 text-red-400" />
-            </JButton>
-          </div>
-        </div>
-
-        {/* Preview content */}
-        <div className={cn("flex-1 overflow-y-auto p-4", colorConfig.bg)}>
-          <div 
-            className="prose prose-invert prose-sm max-w-none"
-            dangerouslySetInnerHTML={{ __html: selectedNote.content || '<p class="text-textSecondary">Empty note</p>' }}
-          />
-        </div>
-
-        {/* Footer */}
-        <div className="p-2 border-t border-borderSubtle text-xs text-textSecondary flex items-center gap-2">
-          <Clock className="w-3 h-3" />
-          Updated {new Date(selectedNote.updated_date).toLocaleDateString()}
-        </div>
-      </div>
-    );
-  }
+  // When clicking edit, open in fullscreen canvas area instead
+  const handleEditNote = (note) => {
+    if (onEditNote) {
+      onEditNote(note);
+    }
+  };
 
   // Notes list view
   return (
@@ -364,8 +203,9 @@ export default function NotesManager({ onSelectNote, onAddNoteToCanvas }) {
                   <NoteItem 
                     key={note.id} 
                     note={note} 
-                    onClick={() => setSelectedNote(note)}
+                    onClick={() => handleEditNote(note)}
                     onAddToCanvas={() => onAddNoteToCanvas?.(note)}
+                    onEdit={() => handleEditNote(note)}
                   />
                 ))}
               </div>
@@ -376,8 +216,9 @@ export default function NotesManager({ onSelectNote, onAddNoteToCanvas }) {
               <NoteItem 
                 key={note.id} 
                 note={note} 
-                onClick={() => setSelectedNote(note)}
+                onClick={() => handleEditNote(note)}
                 onAddToCanvas={() => onAddNoteToCanvas?.(note)}
+                onEdit={() => handleEditNote(note)}
               />
             ))}
           </>
@@ -387,7 +228,7 @@ export default function NotesManager({ onSelectNote, onAddNoteToCanvas }) {
   );
 }
 
-function NoteItem({ note, onClick, onAddToCanvas }) {
+function NoteItem({ note, onClick, onAddToCanvas, onEdit }) {
   const preview = note.content?.replace(/<[^>]*>/g, '').slice(0, 80) || 'Empty note';
 
   return (
@@ -409,13 +250,22 @@ function NoteItem({ note, onClick, onAddToCanvas }) {
           </p>
           <p className="text-xs text-gray-500 line-clamp-2 mt-1">{preview}</p>
         </div>
-        <button 
-          onClick={(e) => { e.stopPropagation(); onAddToCanvas(); }}
-          className="p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-gray-600 transition-all"
-          title="Add to canvas"
-        >
-          <ExternalLink className="w-3 h-3 text-gray-400" />
-        </button>
+        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
+          <button 
+            onClick={(e) => { e.stopPropagation(); onEdit?.(); }}
+            className="p-1.5 rounded-lg hover:bg-gray-600"
+            title="Edit note"
+          >
+            <Edit2 className="w-3 h-3 text-gray-400" />
+          </button>
+          <button 
+            onClick={(e) => { e.stopPropagation(); onAddToCanvas(); }}
+            className="p-1.5 rounded-lg hover:bg-gray-600"
+            title="Add to canvas"
+          >
+            <ExternalLink className="w-3 h-3 text-gray-400" />
+          </button>
+        </div>
       </div>
       {note.tags?.length > 0 && (
         <div className="flex gap-1 mt-2">

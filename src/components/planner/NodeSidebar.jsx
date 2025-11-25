@@ -134,7 +134,7 @@ const ALL_NODES = Object.entries(NODE_CATEGORIES).flatMap(([catKey, cat]) =>
   cat.nodes.map(node => ({ ...node, category: catKey, categoryLabel: cat.label, categoryColor: cat.color }))
 );
 
-export default function NodeSidebar({ collapsed = false, onDragStart, onAddNote }) {
+export default function NodeSidebar({ collapsed = false, onDragStart, onAddNote, onEditNote }) {
   const [activeTab, setActiveTab] = useState('nodes');
   const [search, setSearch] = useState("");
   const [expandedCategories, setExpandedCategories] = useState(
@@ -325,6 +325,7 @@ export default function NodeSidebar({ collapsed = false, onDragStart, onAddNote 
         <TabsContent value="notes" className="flex-1 m-0 overflow-hidden">
           <NotesManager 
             onAddNoteToCanvas={onAddNote}
+            onEditNote={onEditNote}
           />
         </TabsContent>
       </Tabs>
