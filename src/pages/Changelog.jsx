@@ -7,6 +7,25 @@ import { SlideUp } from "@/components/ui/FadeIn";
 
 const releases = [
   {
+    version: "2.4.0",
+    date: "November 25, 2025",
+    title: "Complete Planner Overhaul",
+    type: "major",
+    description: "Massive update with templates, validation, auto-save, keyboard shortcuts, onboarding tutorial, execution history, and enhanced AI analysis.",
+    changes: [
+      "Flow Templates: 6 pre-built workflows for quick start",
+      "Auto-Save: Automatic saving every 30s with visual indicator",
+      "Node Validation: Required fields check with error badges",
+      "Keyboard Shortcuts: Full keyboard navigation (press ? to see)",
+      "Onboarding Tutorial: Interactive guide for new users",
+      "Execution History: View and replay past executions",
+      "Flow Context: Data passing between nodes with variables",
+      "Enhanced AI: Optimization score, risk areas, complexity analysis",
+      "Duplicate nodes with Ctrl+D",
+      "Better error handling during execution"
+    ]
+  },
+  {
     version: "2.3.0",
     date: "November 25, 2025",
     title: "AI Integration & Advanced Features",
