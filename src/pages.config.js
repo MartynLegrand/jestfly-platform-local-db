@@ -7,6 +7,11 @@ import FanCommunity from './pages/FanCommunity';
 import FanStore from './pages/FanStore';
 import FanAirdrop from './pages/FanAirdrop';
 import FanProfile from './pages/FanProfile';
+import ArtistDashboard from './pages/ArtistDashboard';
+import ArtistFanbase from './pages/ArtistFanbase';
+import ArtistCommunity from './pages/ArtistCommunity';
+import ArtistStore from './pages/ArtistStore';
+import ArtistAirdrop from './pages/ArtistAirdrop';
 import __Layout from './Layout.jsx';
 
 
@@ -20,6 +25,11 @@ export const PAGES = {
     "FanStore": FanStore,
     "FanAirdrop": FanAirdrop,
     "FanProfile": FanProfile,
+    "ArtistDashboard": ArtistDashboard,
+    "ArtistFanbase": ArtistFanbase,
+    "ArtistCommunity": ArtistCommunity,
+    "ArtistStore": ArtistStore,
+    "ArtistAirdrop": ArtistAirdrop,
 }
 
 export const pagesConfig = {

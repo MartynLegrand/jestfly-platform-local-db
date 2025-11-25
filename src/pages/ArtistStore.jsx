@@ -1,0 +1,250 @@
+import React, { useState } from 'react';
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { motion } from "framer-motion";
+import { 
+  Plus, Package, Sparkles, ShoppingCart, Edit, Trash2,
+  Eye, TrendingUp, DollarSign, MoreHorizontal
+} from "lucide-react";
+import PageShell, { SectionBlock } from "@/components/ui/PageShell";
+import StatCard from "@/components/ui/StatCard";
+import JCard from "@/components/ui/JCard";
+import JButton from "@/components/ui/JButton";
+import JBadge from "@/components/ui/JBadge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import JInput from "@/components/ui/JInput";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SlideUp } from "@/components/ui/FadeIn";
+
+const mockProducts = [
+  { id: 1, title: "Cosmic Dreams NFT", description: "Limited edition artwork", price: 250, type: "nft", status: "active", stock: 50, sold: 45, image_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80" },
+  { id: 2, title: "VIP Concert Pass", description: "Access to virtual concert", price: 150, type: "ticket", status: "active", stock: 200, sold: 120, image_url: "https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?w=600&q=80" },
+  { id: 3, title: "Exclusive Hoodie", description: "Limited merch drop", price: 89, type: "merch", status: "active", stock: 50, sold: 35, image_url: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=600&q=80" },
+  { id: 4, title: "Remix Pack", description: "Stems and samples", price: 75, type: "digital", status: "active", stock: -1, sold: 89, image_url: "https://images.unsplash.com/photo-1571330735066-03aaa9429d89?w=600&q=80" },
+];
+
+const ArtistStore = () => {
+  const [filter, setFilter] = useState("all");
+  const [showNewProduct, setShowNewProduct] = useState(false);
+  const [newProduct, setNewProduct] = useState({
+    title: "",
+    description: "",
+    price: "",
+    type: "digital",
+    stock: -1
+  });
+
+  const queryClient = useQueryClient();
+
+  const { data: products = mockProducts, isLoading } = useQuery({
+    queryKey: ['artist-products'],
+    queryFn: () => base44.entities.StoreItem.list('-created_date', 50),
+  });
+
+  const createProduct = useMutation({
+    mutationFn: (data) => base44.entities.StoreItem.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['artist-products']);
+      setShowNewProduct(false);
+      setNewProduct({ title: "", description: "", price: "", type: "digital", stock: -1 });
+    }
+  });
+
+  const displayProducts = (products.length > 0 ? products : mockProducts)
+    .filter(p => filter === "all" || p.type === filter);
+
+  const stats = {
+    totalProducts: displayProducts.length,
+    totalRevenue: 12450,
+    totalSold: 289,
+    activeListings: displayProducts.filter(p => p.status === 'active').length
+  };
+
+  const handleCreateProduct = () => {
+    createProduct.mutate({
+      ...newProduct,
+      price: parseFloat(newProduct.price),
+      status: "active"
+    });
+  };
+
+  return (
+    <PageShell
+      title="Store"
+      subtitle="Manage your products and drops"
+      actions={
+        <Dialog open={showNewProduct} onOpenChange={setShowNewProduct}>
+          <DialogTrigger asChild>
+            <JButton glow>
+              <Plus className="mr-2 h-4 w-4" />
+              New Product
+            </JButton>
+          </DialogTrigger>
+          <DialogContent className="bg-surface border-borderSubtle">
+            <DialogHeader>
+              <DialogTitle className="text-textPrimary">Create New Product</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 mt-4">
+              <JInput
+                label="Title"
+                placeholder="Product name"
+                value={newProduct.title}
+                onChange={(e) => setNewProduct({ ...newProduct, title: e.target.value })}
+              />
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-textSecondary">Description</label>
+                <Textarea
+                  placeholder="Product description"
+                  value={newProduct.description}
+                  onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
+                  className="bg-surface border-borderSubtle text-textPrimary"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <JInput
+                  label="Price (JC)"
+                  type="number"
+                  placeholder="0"
+                  value={newProduct.price}
+                  onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
+                />
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium text-textSecondary">Type</label>
+                  <Select value={newProduct.type} onValueChange={(v) => setNewProduct({ ...newProduct, type: v })}>
+                    <SelectTrigger className="bg-surface border-borderSubtle text-textPrimary">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-surface border-borderSubtle">
+                      <SelectItem value="digital">Digital</SelectItem>
+                      <SelectItem value="nft">NFT</SelectItem>
+                      <SelectItem value="merch">Merch</SelectItem>
+                      <SelectItem value="ticket">Ticket</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <JInput
+                label="Stock (-1 for unlimited)"
+                type="number"
+                value={newProduct.stock}
+                onChange={(e) => setNewProduct({ ...newProduct, stock: parseInt(e.target.value) })}
+              />
+              <div className="flex justify-end gap-2 pt-4">
+                <JButton variant="ghost" onClick={() => setShowNewProduct(false)}>
+                  Cancel
+                </JButton>
+                <JButton onClick={handleCreateProduct} disabled={!newProduct.title || !newProduct.price}>
+                  Create Product
+                </JButton>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      }
+    >
+      {/* Stats */}
+      <SectionBlock>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <SlideUp delay={0}>
+            <StatCard title="Total Products" value={stats.totalProducts} icon={Package} />
+          </SlideUp>
+          <SlideUp delay={0.05}>
+            <StatCard 
+              title="Total Revenue" 
+              value={`${stats.totalRevenue.toLocaleString()} JC`} 
+              icon={DollarSign}
+              change="+18%"
+              changeType="positive"
+            />
+          </SlideUp>
+          <SlideUp delay={0.1}>
+            <StatCard title="Items Sold" value={stats.totalSold} icon={ShoppingCart} />
+          </SlideUp>
+          <SlideUp delay={0.15}>
+            <StatCard title="Active Listings" value={stats.activeListings} icon={Eye} />
+          </SlideUp>
+        </div>
+      </SectionBlock>
+
+      {/* Filters */}
+      <SectionBlock>
+        <Tabs value={filter} onValueChange={setFilter}>
+          <TabsList className="bg-surface border border-borderSubtle">
+            <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+              All
+            </TabsTrigger>
+            <TabsTrigger value="nft" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+              NFTs
+            </TabsTrigger>
+            <TabsTrigger value="digital" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+              Digital
+            </TabsTrigger>
+            <TabsTrigger value="merch" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+              Merch
+            </TabsTrigger>
+            <TabsTrigger value="ticket" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+              Tickets
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </SectionBlock>
+
+      {/* Products Grid */}
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {displayProducts.map((product, idx) => (
+          <SlideUp key={product.id} delay={idx * 0.05}>
+            <JCard className="overflow-hidden">
+              <div className="aspect-video overflow-hidden -m-6 mb-4">
+                <img 
+                  src={product.image_url || "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80"}
+                  alt={product.title}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <h3 className="font-semibold text-textPrimary">{product.title}</h3>
+                  <p className="text-sm text-textSecondary">{product.description}</p>
+                </div>
+                <JButton variant="ghost" size="sm">
+                  <MoreHorizontal className="h-4 w-4" />
+                </JButton>
+              </div>
+              
+              <div className="flex items-center gap-2 mb-4">
+                <JBadge variant={product.type === 'nft' ? 'info' : 'outline'} size="sm">
+                  {product.type === 'nft' && <Sparkles className="h-3 w-3 mr-1" />}
+                  {product.type.toUpperCase()}
+                </JBadge>
+                <JBadge variant={product.status === 'active' ? 'success' : 'secondary'} size="sm">
+                  {product.status}
+                </JBadge>
+              </div>
+
+              <div className="flex items-center justify-between pt-4 border-t border-borderSubtle">
+                <div>
+                  <p className="text-lg font-semibold text-primary">{product.price} JC</p>
+                  <p className="text-xs text-textSecondary">
+                    {product.sold || 0} sold • {product.stock === -1 ? '∞' : product.stock} left
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <JButton variant="ghost" size="sm">
+                    <Edit className="h-4 w-4" />
+                  </JButton>
+                  <JButton variant="ghost" size="sm" className="text-red-400 hover:text-red-300">
+                    <Trash2 className="h-4 w-4" />
+                  </JButton>
+                </div>
+              </div>
+            </JCard>
+          </SlideUp>
+        ))}
+      </div>
+    </PageShell>
+  );
+};
+
+export default ArtistStore;
