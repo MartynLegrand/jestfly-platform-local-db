@@ -1,0 +1,338 @@
+import React, { useState } from 'react';
+import { 
+  MousePointer, Hand, Undo2, Redo2, Square, Circle, Triangle, 
+  Star, Hexagon, Type, StickyNote, Smile, Minus, ArrowRight,
+  ZoomIn, ZoomOut, Maximize2, Lock, Unlock, Save, Play, Loader2
+} from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
+// Shape definitions
+export const SHAPE_TYPES = {
+  rectangle: { icon: Square, label: 'Retângulo', size: { w: 120, h: 80 } },
+  circle: { icon: Circle, label: 'Círculo', size: { w: 100, h: 100 } },
+  triangle: { icon: Triangle, label: 'Triângulo', size: { w: 100, h: 100 } },
+  star: { icon: Star, label: 'Estrela', size: { w: 100, h: 100 } },
+  hexagon: { icon: Hexagon, label: 'Hexágono', size: { w: 100, h: 100 } },
+  line: { icon: Minus, label: 'Linha', size: { w: 150, h: 4 } },
+  arrow: { icon: ArrowRight, label: 'Seta', size: { w: 150, h: 4 } },
+  text: { icon: Type, label: 'Texto', size: { w: 200, h: 40 } },
+  sticky: { icon: StickyNote, label: 'Nota', size: { w: 200, h: 150 } },
+};
+
+// Colors
+export const COLORS = [
+  '#4F46E5', '#8B5CF6', '#EC4899', '#EF4444', '#F59E0B', 
+  '#10B981', '#06B6D4', '#3B82F6', '#FFFFFF', '#000000'
+];
+
+// Emojis
+export const EMOJIS = [
+  '😀', '😎', '🔥', '⭐', '❤️', '👍', '🎉', '🚀', '💡', '✅', 
+  '❌', '⚠️', '📌', '🎯', '💎', '🏆', '🎨', '🎵', '💰', '🌟'
+];
+
+// Toolbar button component
+function ToolbarButton({ 
+  active, 
+  onClick, 
+  children, 
+  tooltip,
+  disabled = false,
+  className 
+}) {
+  const button = (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "w-10 h-10 rounded-xl flex items-center justify-center transition-all",
+        active 
+          ? "bg-primary text-white" 
+          : "text-gray-400 hover:text-white hover:bg-gray-800",
+        disabled && "opacity-40 cursor-not-allowed",
+        className
+      )}
+    >
+      {children}
+    </button>
+  );
+
+  if (tooltip) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent side="bottom" className="bg-gray-800 text-white border-gray-700">
+          {tooltip}
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return button;
+}
+
+// Divider
+function Divider() {
+  return <div className="w-px h-6 bg-gray-700 mx-0.5" />;
+}
+
+export default function CanvasToolbar({
+  tool,
+  setTool,
+  scale,
+  setScale,
+  setOffset,
+  activeColor,
+  setActiveColor,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
+  onAddShape,
+  onAddEmoji,
+  onSave,
+  onExecute,
+  isSaving,
+  isExecuting,
+  hasNodes,
+  isLocked,
+  setIsLocked
+}) {
+  const [shapesOpen, setShapesOpen] = useState(false);
+  const [emojisOpen, setEmojisOpen] = useState(false);
+  const [colorsOpen, setColorsOpen] = useState(false);
+
+  const handleZoom = (direction) => {
+    setScale(prev => Math.max(0.25, Math.min(2, prev + direction * 0.1)));
+  };
+
+  const handleFitToScreen = () => {
+    setScale(1);
+    setOffset({ x: 100, y: 100 });
+  };
+
+  return (
+    <TooltipProvider delayDuration={300}>
+      <div className="flex items-center gap-0.5 bg-gray-900/95 backdrop-blur-xl rounded-2xl border border-gray-700 p-1.5 shadow-2xl">
+        
+        {/* Selection Tools Group */}
+        <div className="flex items-center bg-gray-800/50 rounded-xl p-0.5">
+          <ToolbarButton 
+            active={tool === 'select'} 
+            onClick={() => setTool('select')}
+            tooltip="Selecionar (V)"
+          >
+            <MousePointer className="w-5 h-5" />
+          </ToolbarButton>
+          <ToolbarButton 
+            active={tool === 'pan'} 
+            onClick={() => setTool('pan')}
+            tooltip="Mover canvas (H)"
+          >
+            <Hand className="w-5 h-5" />
+          </ToolbarButton>
+        </div>
+
+        <Divider />
+
+        {/* History Group */}
+        <div className="flex items-center bg-gray-800/50 rounded-xl p-0.5">
+          <ToolbarButton 
+            onClick={onUndo} 
+            disabled={!canUndo}
+            tooltip="Desfazer (Ctrl+Z)"
+          >
+            <Undo2 className="w-5 h-5" />
+          </ToolbarButton>
+          <ToolbarButton 
+            onClick={onRedo} 
+            disabled={!canRedo}
+            tooltip="Refazer (Ctrl+Shift+Z)"
+          >
+            <Redo2 className="w-5 h-5" />
+          </ToolbarButton>
+        </div>
+
+        <Divider />
+
+        {/* Shapes Group */}
+        <div className="flex items-center bg-gray-800/50 rounded-xl p-0.5">
+          {/* Shape Picker */}
+          <Popover open={shapesOpen} onOpenChange={setShapesOpen}>
+            <PopoverTrigger asChild>
+              <div>
+                <ToolbarButton 
+                  active={shapesOpen}
+                  tooltip="Formas"
+                >
+                  <Square className="w-5 h-5" />
+                </ToolbarButton>
+              </div>
+            </PopoverTrigger>
+            <PopoverContent className="w-56 p-3 bg-gray-900 border-gray-700" align="center">
+              <p className="text-xs text-gray-500 mb-2 font-medium">Formas</p>
+              <div className="grid grid-cols-3 gap-2">
+                {Object.entries(SHAPE_TYPES).map(([key, shape]) => {
+                  const Icon = shape.icon;
+                  return (
+                    <button 
+                      key={key} 
+                      onClick={() => { onAddShape(key); setShapesOpen(false); }}
+                      className="p-3 rounded-xl hover:bg-gray-800 flex flex-col items-center gap-1.5 transition-colors border border-transparent hover:border-gray-700"
+                    >
+                      <Icon className="w-6 h-6 text-white" />
+                      <span className="text-[10px] text-gray-500">{shape.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {/* Emoji Picker */}
+          <Popover open={emojisOpen} onOpenChange={setEmojisOpen}>
+            <PopoverTrigger asChild>
+              <div>
+                <ToolbarButton 
+                  active={emojisOpen}
+                  tooltip="Emojis"
+                >
+                  <Smile className="w-5 h-5" />
+                </ToolbarButton>
+              </div>
+            </PopoverTrigger>
+            <PopoverContent className="w-72 p-3 bg-gray-900 border-gray-700" align="center">
+              <p className="text-xs text-gray-500 mb-2 font-medium">Emojis</p>
+              <div className="grid grid-cols-8 gap-1">
+                {EMOJIS.map(emoji => (
+                  <button 
+                    key={emoji} 
+                    onClick={() => { onAddEmoji(emoji); setEmojisOpen(false); }}
+                    className="p-2 rounded-lg hover:bg-gray-800 text-xl transition-transform hover:scale-125"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {/* Color Picker */}
+          <Popover open={colorsOpen} onOpenChange={setColorsOpen}>
+            <PopoverTrigger asChild>
+              <div>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-gray-800 transition-colors"
+                    >
+                      <div 
+                        className="w-6 h-6 rounded-lg border-2 border-gray-600 shadow-inner" 
+                        style={{ backgroundColor: activeColor }} 
+                      />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="bg-gray-800 text-white border-gray-700">
+                    Cor
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-3 bg-gray-900 border-gray-700" align="center">
+              <p className="text-xs text-gray-500 mb-2 font-medium">Cores</p>
+              <div className="grid grid-cols-5 gap-2">
+                {COLORS.map(color => (
+                  <button
+                    key={color}
+                    onClick={() => { setActiveColor(color); setColorsOpen(false); }}
+                    className={cn(
+                      "w-8 h-8 rounded-lg border-2 transition-transform hover:scale-110",
+                      color === activeColor ? "ring-2 ring-primary ring-offset-2 ring-offset-gray-900" : "border-gray-700"
+                    )}
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+
+        <Divider />
+
+        {/* Zoom Group */}
+        <div className="flex items-center bg-gray-800/50 rounded-xl p-0.5">
+          <ToolbarButton 
+            onClick={() => handleZoom(-1)}
+            tooltip="Diminuir zoom"
+          >
+            <ZoomOut className="w-5 h-5" />
+          </ToolbarButton>
+          
+          <button 
+            onClick={handleFitToScreen}
+            className="min-w-[52px] h-10 px-2 text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+          >
+            {Math.round(scale * 100)}%
+          </button>
+          
+          <ToolbarButton 
+            onClick={() => handleZoom(1)}
+            tooltip="Aumentar zoom"
+          >
+            <ZoomIn className="w-5 h-5" />
+          </ToolbarButton>
+          
+          <ToolbarButton 
+            onClick={handleFitToScreen}
+            tooltip="Ajustar à tela"
+          >
+            <Maximize2 className="w-5 h-5" />
+          </ToolbarButton>
+        </div>
+
+        <Divider />
+
+        {/* Lock/Actions Group */}
+        <div className="flex items-center bg-gray-800/50 rounded-xl p-0.5">
+          <ToolbarButton 
+            active={isLocked}
+            onClick={() => setIsLocked(!isLocked)}
+            tooltip={isLocked ? "Desbloquear edição" : "Bloquear edição"}
+          >
+            {isLocked ? <Lock className="w-5 h-5" /> : <Unlock className="w-5 h-5" />}
+          </ToolbarButton>
+          
+          <ToolbarButton 
+            onClick={onSave}
+            disabled={isSaving}
+            tooltip="Salvar (Ctrl+S)"
+          >
+            {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+          </ToolbarButton>
+        </div>
+
+        <Divider />
+
+        {/* Execute Button */}
+        <button
+          onClick={onExecute}
+          disabled={isExecuting || !hasNodes}
+          className={cn(
+            "h-10 px-4 rounded-xl flex items-center justify-center gap-2 font-medium transition-all",
+            isExecuting || !hasNodes
+              ? "bg-gray-800 text-gray-500 cursor-not-allowed"
+              : "bg-primary text-white hover:bg-primary/90 shadow-lg shadow-primary/25"
+          )}
+        >
+          {isExecuting ? (
+            <Loader2 className="w-5 h-5 animate-spin" />
+          ) : (
+            <Play className="w-5 h-5" />
+          )}
+        </button>
+      </div>
+    </TooltipProvider>
+  );
+}

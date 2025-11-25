@@ -5,23 +5,20 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import ReactQuill from 'react-quill';
 import {
-  Plus, Trash2, Save, ZoomIn, ZoomOut, Maximize2, Undo2, Redo2,
-  Play, Loader2, X, MousePointer, Hand, Layers,
-  Square, Circle, Triangle, Star, Hexagon, Type, StickyNote, Smile,
-  ArrowRight, Minus, FileText, ChevronLeft
+  Plus, Trash2, Save, Loader2, X, Layers, ChevronLeft
 } from "lucide-react";
 import JButton from "@/components/ui/JButton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 import NodeSidebar, { NODE_CATEGORIES } from './NodeSidebar';
 import FlowNode, { NODE_CONFIG } from './FlowNode';
 import MiniMap from './MiniMap';
 import FriendlyNodeEditor from './FriendlyNodeEditor';
+import CanvasToolbar, { SHAPE_TYPES, COLORS, EMOJIS } from './CanvasToolbar';
 
 // Quill config
 const quillModules = {
@@ -34,23 +31,6 @@ const quillModules = {
     ['link'],
     ['clean']
   ],
-};
-
-// Colors and emojis
-const COLORS = ['#4F46E5', '#8B5CF6', '#EC4899', '#EF4444', '#F59E0B', '#10B981', '#06B6D4', '#3B82F6', '#FFFFFF', '#000000'];
-const EMOJIS = ['😀', '😎', '🔥', '⭐', '❤️', '👍', '🎉', '🚀', '💡', '✅', '❌', '⚠️', '📌', '🎯', '💎', '🏆', '🎨', '🎵', '💰', '🌟'];
-
-// Shape types with defaults
-const SHAPE_TYPES = {
-  rectangle: { icon: Square, size: { w: 120, h: 80 } },
-  circle: { icon: Circle, size: { w: 100, h: 100 } },
-  triangle: { icon: Triangle, size: { w: 100, h: 100 } },
-  star: { icon: Star, size: { w: 100, h: 100 } },
-  hexagon: { icon: Hexagon, size: { w: 100, h: 100 } },
-  line: { icon: Minus, size: { w: 150, h: 4 } },
-  arrow: { icon: ArrowRight, size: { w: 150, h: 4 } },
-  text: { icon: Type, size: { w: 200, h: 40 } },
-  sticky: { icon: StickyNote, size: { w: 200, h: 150 } },
 };
 
 // Connection line
@@ -749,6 +729,7 @@ export default function PlannerCanvas({ flow, onSave }) {
   const [history, setHistory] = useState([{ nodes: [], edges: [], shapes: [] }]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [editingNote, setEditingNote] = useState(null); // Note being edited in fullscreen
+  const [isLocked, setIsLocked] = useState(false); // Lock canvas for view-only mode
 
   // Notes query
   const { data: allNotes = [] } = useQuery({
@@ -780,6 +761,7 @@ export default function PlannerCanvas({ flow, onSave }) {
   // Handle drop
   const handleDrop = useCallback((e) => {
     e.preventDefault();
+    if (isLocked) return;
     const data = e.dataTransfer.getData('application/json');
     if (!data) return;
     const { type, label } = JSON.parse(data);
@@ -791,10 +773,11 @@ export default function PlannerCanvas({ flow, onSave }) {
     setNodes(newNodes);
     setSelectedNode(newNode.id);
     saveHistory(newNodes, edges, shapes);
-  }, [nodes, edges, shapes, offset, scale, saveHistory]);
+  }, [nodes, edges, shapes, offset, scale, saveHistory, isLocked]);
 
   // Add shape
   const addShape = (shapeType) => {
+    if (isLocked) return;
     const config = SHAPE_TYPES[shapeType];
     const rect = canvasRef.current.getBoundingClientRect();
     const x = (rect.width / 2 - offset.x) / scale;
@@ -815,6 +798,7 @@ export default function PlannerCanvas({ flow, onSave }) {
   };
 
   const addEmoji = (emoji) => {
+    if (isLocked) return;
     const rect = canvasRef.current.getBoundingClientRect();
     const newShape = { id: `shape-${Date.now()}`, shapeType: 'emoji', x: (rect.width / 2 - offset.x) / scale, y: (rect.height / 2 - offset.y) / scale, width: 60, height: 60, emoji };
     setShapes([...shapes, newShape]);
@@ -827,7 +811,7 @@ export default function PlannerCanvas({ flow, onSave }) {
 
   // Drag handlers
   const handleDragStart = (e, id, isShape = false) => {
-    if (tool === 'pan') return;
+    if (tool === 'pan' || isLocked) return;
     const item = isShape ? shapes.find(s => s.id === id) : nodes.find(n => n.id === id);
     if (!item) return;
     if (isShape) { setDraggingShape(id); setSelectedShape(id); setSelectedNode(null); }
@@ -890,15 +874,22 @@ export default function PlannerCanvas({ flow, onSave }) {
   // Keyboard
   useEffect(() => {
     const handleKey = (e) => {
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+      // Delete
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !isLocked) {
         if (selectedNode) deleteNode(selectedNode);
         if (selectedShape) deleteShape(selectedShape);
       }
+      // Undo/Redo
       if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      // Save
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); handleSave(); }
+      // Tool shortcuts
+      if (e.key === 'v' || e.key === 'V') setTool('select');
+      if (e.key === 'h' || e.key === 'H') setTool('pan');
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [selectedNode, selectedShape]);
+  }, [selectedNode, selectedShape, isLocked]);
 
   const handleCanvasMouseDown = (e) => {
     if (e.target === canvasRef.current || e.target.closest('svg')) {
@@ -990,66 +981,28 @@ export default function PlannerCanvas({ flow, onSave }) {
       <div className="flex-1 flex flex-col relative overflow-hidden">
         {/* Toolbar */}
         <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20">
-          <div className="flex items-center gap-1 bg-gray-900/95 backdrop-blur-xl rounded-xl border border-gray-700 p-1.5 shadow-2xl">
-            {/* Tools */}
-            <JButton variant={tool === 'select' ? "default" : "ghost"} size="sm" onClick={() => setTool('select')}><MousePointer className="w-4 h-4" /></JButton>
-            <JButton variant={tool === 'pan' ? "default" : "ghost"} size="sm" onClick={() => setTool('pan')}><Hand className="w-4 h-4" /></JButton>
-            <div className="w-px h-5 bg-gray-700 mx-1" />
-            <JButton variant="ghost" size="sm" onClick={undo} disabled={historyIndex <= 0}><Undo2 className="w-4 h-4" /></JButton>
-            <JButton variant="ghost" size="sm" onClick={redo} disabled={historyIndex >= history.length - 1}><Redo2 className="w-4 h-4" /></JButton>
-            <div className="w-px h-5 bg-gray-700 mx-1" />
-
-            {/* Shapes */}
-            <Popover>
-              <PopoverTrigger asChild><JButton variant="ghost" size="sm"><Square className="w-4 h-4" /></JButton></PopoverTrigger>
-              <PopoverContent className="w-48 p-2 bg-gray-900 border-gray-700">
-                <div className="grid grid-cols-3 gap-1">
-                  {Object.entries(SHAPE_TYPES).map(([key, shape]) => {
-                    const Icon = shape.icon;
-                    return <button key={key} onClick={() => addShape(key)} className="p-2 rounded-lg hover:bg-gray-800 flex flex-col items-center gap-1"><Icon className="w-5 h-5 text-white" /><span className="text-[9px] text-gray-500">{key}</span></button>;
-                  })}
-                </div>
-              </PopoverContent>
-            </Popover>
-
-            {/* Emojis */}
-            <Popover>
-              <PopoverTrigger asChild><JButton variant="ghost" size="sm"><Smile className="w-4 h-4" /></JButton></PopoverTrigger>
-              <PopoverContent className="w-64 p-2 bg-gray-900 border-gray-700">
-                <div className="grid grid-cols-8 gap-1">
-                  {EMOJIS.map(e => <button key={e} onClick={() => addEmoji(e)} className="p-1.5 rounded hover:bg-gray-800 text-lg">{e}</button>)}
-                </div>
-              </PopoverContent>
-            </Popover>
-
-            {/* Colors */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <button className="w-7 h-7 rounded-lg border border-gray-700 hover:border-gray-500" style={{ backgroundColor: activeColor }} />
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-2 bg-gray-900 border-gray-700">
-                <div className="grid grid-cols-5 gap-1.5">
-                  {COLORS.map(c => <button key={c} onClick={() => setActiveColor(c)} className={cn("w-7 h-7 rounded-lg border transition-transform hover:scale-110", c === activeColor ? "ring-2 ring-primary" : "border-gray-700")} style={{ backgroundColor: c }} />)}
-                </div>
-              </PopoverContent>
-            </Popover>
-
-            <div className="w-px h-5 bg-gray-700 mx-1" />
-
-            {/* Zoom */}
-            <JButton variant="ghost" size="sm" onClick={() => handleZoom(-1)}><ZoomOut className="w-4 h-4" /></JButton>
-            <span className="text-xs text-gray-400 w-10 text-center font-medium">{Math.round(scale * 100)}%</span>
-            <JButton variant="ghost" size="sm" onClick={() => handleZoom(1)}><ZoomIn className="w-4 h-4" /></JButton>
-            <JButton variant="ghost" size="sm" onClick={() => { setScale(1); setOffset({ x: 100, y: 100 }); }}><Maximize2 className="w-4 h-4" /></JButton>
-
-            <div className="w-px h-5 bg-gray-700 mx-1" />
-
-            {/* Actions */}
-            <JButton variant="ghost" size="sm" onClick={handleSave} disabled={saveMutation.isPending}><Save className="w-4 h-4" /></JButton>
-            <JButton size="sm" onClick={executeFlow} disabled={isExecuting || nodes.length === 0} glow={!isExecuting && nodes.length > 0}>
-              {isExecuting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-            </JButton>
-          </div>
+          <CanvasToolbar
+            tool={tool}
+            setTool={setTool}
+            scale={scale}
+            setScale={setScale}
+            setOffset={setOffset}
+            activeColor={activeColor}
+            setActiveColor={setActiveColor}
+            onUndo={undo}
+            onRedo={redo}
+            canUndo={historyIndex > 0}
+            canRedo={historyIndex < history.length - 1}
+            onAddShape={addShape}
+            onAddEmoji={addEmoji}
+            onSave={handleSave}
+            onExecute={executeFlow}
+            isSaving={saveMutation.isPending}
+            isExecuting={isExecuting}
+            hasNodes={nodes.length > 0}
+            isLocked={isLocked}
+            setIsLocked={setIsLocked}
+          />
         </div>
 
         {/* Canvas */}
