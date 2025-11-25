@@ -1,158 +1,80 @@
-import React, { useState, useCallback } from 'react';
-import ReactFlow, {
-  MiniMap,
-  Controls,
-  Background,
-  useNodesState,
-  useEdgesState,
-  addEdge,
-  Panel
-} from 'reactflow';
-import 'reactflow/dist/style.css';
+import React, { useState, useRef } from 'react';
 import { toast } from "sonner";
 import { 
   Play, Save, Plus, Zap, Calendar, Bot, 
-  Trash2, Copy, Settings
+  Trash2, GripVertical, ArrowRight
 } from "lucide-react";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
+import JCard from "@/components/ui/JCard";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 
-// Custom Node Components
-const ActionNode = ({ data, selected }) => (
-  <div className={cn(
-    "px-4 py-3 rounded-xl border-2 min-w-[180px]",
-    "bg-gradient-to-br from-emerald-900/80 to-emerald-950/80",
-    "backdrop-blur-sm",
-    selected ? "border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.3)]" : "border-emerald-500/30"
-  )}>
-    <div className="flex items-center gap-2 mb-2">
-      <div className="p-1.5 rounded-lg bg-emerald-500/20">
-        <Zap className="w-4 h-4 text-emerald-400" />
-      </div>
-      <span className="text-xs font-medium text-emerald-400">Action</span>
-    </div>
-    <p className="font-semibold text-white text-sm">{data.label}</p>
-    {data.description && (
-      <p className="text-xs text-emerald-200/70 mt-1">{data.description}</p>
-    )}
-  </div>
-);
-
-const LLMNode = ({ data, selected }) => (
-  <div className={cn(
-    "px-4 py-3 rounded-xl border-2 min-w-[180px]",
-    "bg-gradient-to-br from-violet-900/80 to-violet-950/80",
-    "backdrop-blur-sm",
-    selected ? "border-violet-400 shadow-[0_0_20px_rgba(139,92,246,0.3)]" : "border-violet-500/30"
-  )}>
-    <div className="flex items-center gap-2 mb-2">
-      <div className="p-1.5 rounded-lg bg-violet-500/20">
-        <Bot className="w-4 h-4 text-violet-400" />
-      </div>
-      <span className="text-xs font-medium text-violet-400">LLM</span>
-    </div>
-    <p className="font-semibold text-white text-sm">{data.label}</p>
-    {data.llmPromptTemplate && (
-      <p className="text-xs text-violet-200/70 mt-1 line-clamp-2">{data.llmPromptTemplate}</p>
-    )}
-    {data.llmTargetChannel && (
-      <JBadge variant="secondary" size="sm" className="mt-2">
-        → {data.llmTargetChannel}
-      </JBadge>
-    )}
-  </div>
-);
-
-const EventNode = ({ data, selected }) => (
-  <div className={cn(
-    "px-4 py-3 rounded-xl border-2 min-w-[180px]",
-    "bg-gradient-to-br from-amber-900/80 to-amber-950/80",
-    "backdrop-blur-sm",
-    selected ? "border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.3)]" : "border-amber-500/30"
-  )}>
-    <div className="flex items-center gap-2 mb-2">
-      <div className="p-1.5 rounded-lg bg-amber-500/20">
-        <Calendar className="w-4 h-4 text-amber-400" />
-      </div>
-      <span className="text-xs font-medium text-amber-400">Event</span>
-    </div>
-    <p className="font-semibold text-white text-sm">{data.label}</p>
-    {data.date && (
-      <p className="text-xs text-amber-200/70 mt-1">{data.date}</p>
-    )}
-  </div>
-);
-
-const nodeTypes = {
-  action: ActionNode,
-  llm: LLMNode,
-  event: EventNode
+const nodeTypeConfig = {
+  action: { 
+    icon: Zap, 
+    label: "Action",
+    color: "emerald",
+    bgClass: "bg-emerald-500/10 border-emerald-500/30",
+    iconClass: "text-emerald-400"
+  },
+  llm: { 
+    icon: Bot, 
+    label: "LLM",
+    color: "violet",
+    bgClass: "bg-violet-500/10 border-violet-500/30",
+    iconClass: "text-violet-400"
+  },
+  event: { 
+    icon: Calendar, 
+    label: "Event",
+    color: "amber",
+    bgClass: "bg-amber-500/10 border-amber-500/30",
+    iconClass: "text-amber-400"
+  }
 };
 
 const initialNodes = [
-  {
-    id: '1',
-    type: 'event',
-    position: { x: 50, y: 100 },
-    data: { label: 'Campaign Start', date: 'Jan 15, 2025' }
-  },
-  {
-    id: '2',
-    type: 'llm',
-    position: { x: 300, y: 50 },
-    data: { 
-      label: 'Generate Promo Copy', 
-      llmPromptTemplate: 'Create promotional text for {{campaign_name}}',
-      llmTargetChannel: 'Twitter'
-    }
-  },
-  {
-    id: '3',
-    type: 'action',
-    position: { x: 300, y: 180 },
-    data: { label: 'Schedule Posts', description: 'Queue social media posts' }
-  },
-  {
-    id: '4',
-    type: 'action',
-    position: { x: 550, y: 100 },
-    data: { label: 'NFT Drop', description: 'Launch JestToken collection' }
-  }
+  { id: '1', type: 'event', label: 'Campaign Start', description: 'Jan 15, 2025' },
+  { id: '2', type: 'llm', label: 'Generate Promo Copy', llmPromptTemplate: 'Create promotional text for {{campaign_name}}', llmTargetChannel: 'Twitter' },
+  { id: '3', type: 'action', label: 'Schedule Posts', description: 'Queue social media posts' },
+  { id: '4', type: 'action', label: 'NFT Drop', description: 'Launch JestToken collection' },
 ];
 
-const initialEdges = [
-  { id: 'e1-2', source: '1', target: '2', animated: true, style: { stroke: '#8B5CF6' } },
-  { id: 'e1-3', source: '1', target: '3', style: { stroke: '#10B981' } },
-  { id: 'e2-4', source: '2', target: '4', style: { stroke: '#8B5CF6' } },
-  { id: 'e3-4', source: '3', target: '4', style: { stroke: '#10B981' } }
-];
-
-export default function FlowCanvas({ 
-  flow,
-  onSave,
-  readOnly = false 
-}) {
-  const [nodes, setNodes, onNodesChange] = useNodesState(flow?.nodes || initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(flow?.edges || initialEdges);
+export default function FlowCanvas({ flow, onSave, readOnly = false }) {
+  const [nodes, setNodes] = useState(flow?.nodes?.length ? flow.nodes : initialNodes);
   const [selectedNode, setSelectedNode] = useState(null);
-
-  const onConnect = useCallback(
-    (params) => setEdges((eds) => addEdge({ ...params, animated: true }, eds)),
-    [setEdges]
-  );
+  const [editingNode, setEditingNode] = useState(null);
 
   const addNode = (type) => {
     const newNode = {
       id: `node-${Date.now()}`,
       type,
-      position: { x: 250, y: 150 + nodes.length * 50 },
-      data: { 
-        label: type === 'action' ? 'New Action' : type === 'llm' ? 'AI Task' : 'Milestone',
-        ...(type === 'llm' && { llmPromptTemplate: '', llmTargetChannel: '' })
-      }
+      label: type === 'action' ? 'New Action' : type === 'llm' ? 'AI Task' : 'Milestone',
+      description: '',
+      ...(type === 'llm' && { llmPromptTemplate: '', llmTargetChannel: '' })
     };
-    setNodes((nds) => [...nds, newNode]);
+    setNodes([...nodes, newNode]);
+  };
+
+  const updateNode = (id, updates) => {
+    setNodes(nodes.map(n => n.id === id ? { ...n, ...updates } : n));
+  };
+
+  const deleteNode = (id) => {
+    setNodes(nodes.filter(n => n.id !== id));
+    if (selectedNode === id) setSelectedNode(null);
+    if (editingNode === id) setEditingNode(null);
+  };
+
+  const handleDragEnd = (result) => {
+    if (!result.destination) return;
+    const items = Array.from(nodes);
+    const [reorderedItem] = items.splice(result.source.index, 1);
+    items.splice(result.destination.index, 0, reorderedItem);
+    setNodes(items);
   };
 
   const handleRunFlow = () => {
@@ -160,25 +82,24 @@ export default function FlowCanvas({
       nodes: nodes.map(n => ({
         id: n.id,
         type: n.type,
-        data: n.data,
-        position: n.position
+        label: n.label,
+        ...(n.llmPromptTemplate && { llmPromptTemplate: n.llmPromptTemplate }),
+        ...(n.llmTargetChannel && { llmTargetChannel: n.llmTargetChannel })
       })),
-      edges: edges.map(e => ({
-        id: e.id,
-        source: e.source,
-        target: e.target
+      connections: nodes.slice(0, -1).map((n, i) => ({
+        from: n.id,
+        to: nodes[i + 1].id
       }))
     };
     
     console.log("=== FLOW EXECUTION (STUB) ===");
     console.log(JSON.stringify(flowData, null, 2));
     
-    // Show visible feedback
     toast.success(
       <div>
         <p className="font-semibold">Flow Ready for Execution</p>
         <p className="text-sm text-gray-400">
-          {nodes.length} nodes, {edges.length} connections
+          {nodes.length} nodes in sequence
         </p>
         <p className="text-xs text-gray-500 mt-1">
           JSON logged to console - LLM integration pending
@@ -190,38 +111,18 @@ export default function FlowCanvas({
 
   const handleSave = () => {
     if (onSave) {
-      onSave({ nodes, edges });
+      onSave({ nodes });
     } else {
       toast.success("Flow saved (stub)");
     }
   };
 
   return (
-    <div className="h-[600px] rounded-xl overflow-hidden border border-borderSubtle bg-gray-950">
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={readOnly ? undefined : onNodesChange}
-        onEdgesChange={readOnly ? undefined : onEdgesChange}
-        onConnect={readOnly ? undefined : onConnect}
-        nodeTypes={nodeTypes}
-        fitView
-        className="bg-gray-950"
-      >
-        <Background color="#333" gap={20} size={1} />
-        <Controls className="bg-surface border-borderSubtle" />
-        <MiniMap 
-          nodeColor={(n) => {
-            if (n.type === 'action') return '#10B981';
-            if (n.type === 'llm') return '#8B5CF6';
-            if (n.type === 'event') return '#F59E0B';
-            return '#666';
-          }}
-          className="bg-surface border-borderSubtle"
-        />
-        
-        {!readOnly && (
-          <Panel position="top-left" className="flex gap-2">
+    <div className="space-y-4">
+      {/* Toolbar */}
+      {!readOnly && (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex gap-2">
             <JButton variant="secondary" size="sm" onClick={() => addNode('action')}>
               <Zap className="w-4 h-4 mr-1 text-emerald-400" />
               Action
@@ -234,20 +135,207 @@ export default function FlowCanvas({
               <Calendar className="w-4 h-4 mr-1 text-amber-400" />
               Event
             </JButton>
-          </Panel>
-        )}
-        
-        <Panel position="top-right" className="flex gap-2">
-          <JButton variant="outline" size="sm" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" />
-            Save
-          </JButton>
-          <JButton size="sm" onClick={handleRunFlow} glow>
-            <Play className="w-4 h-4 mr-1" />
-            Run Flow
-          </JButton>
-        </Panel>
-      </ReactFlow>
+          </div>
+          <div className="flex gap-2">
+            <JButton variant="outline" size="sm" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" />
+              Save
+            </JButton>
+            <JButton size="sm" onClick={handleRunFlow} glow>
+              <Play className="w-4 h-4 mr-1" />
+              Run Flow
+            </JButton>
+          </div>
+        </div>
+      )}
+
+      {/* Flow Nodes */}
+      <div className="grid lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2">
+          <JCard variant="glass" className="min-h-[500px] p-4">
+            <DragDropContext onDragEnd={handleDragEnd}>
+              <Droppable droppableId="flow-nodes">
+                {(provided) => (
+                  <div 
+                    {...provided.droppableProps} 
+                    ref={provided.innerRef}
+                    className="space-y-3"
+                  >
+                    {nodes.map((node, index) => {
+                      const config = nodeTypeConfig[node.type];
+                      const IconComponent = config.icon;
+                      
+                      return (
+                        <Draggable 
+                          key={node.id} 
+                          draggableId={node.id} 
+                          index={index}
+                          isDragDisabled={readOnly}
+                        >
+                          {(provided, snapshot) => (
+                            <div
+                              ref={provided.innerRef}
+                              {...provided.draggableProps}
+                              className="relative"
+                            >
+                              {/* Connection Line */}
+                              {index < nodes.length - 1 && (
+                                <div className="absolute left-6 top-full w-0.5 h-3 bg-borderSubtle z-0" />
+                              )}
+                              
+                              <div
+                                className={cn(
+                                  "flex items-start gap-3 p-4 rounded-xl border-2 transition-all cursor-pointer",
+                                  config.bgClass,
+                                  selectedNode === node.id && "ring-2 ring-primary",
+                                  snapshot.isDragging && "shadow-lg"
+                                )}
+                                onClick={() => setSelectedNode(node.id)}
+                              >
+                                <div {...provided.dragHandleProps} className="mt-1 cursor-grab">
+                                  <GripVertical className="w-4 h-4 text-textSecondary" />
+                                </div>
+                                
+                                <div className={cn("p-2 rounded-lg", config.bgClass)}>
+                                  <IconComponent className={cn("w-5 h-5", config.iconClass)} />
+                                </div>
+                                
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <JBadge variant="secondary" size="sm">{config.label}</JBadge>
+                                    {node.llmTargetChannel && (
+                                      <JBadge variant="outline" size="sm">→ {node.llmTargetChannel}</JBadge>
+                                    )}
+                                  </div>
+                                  <p className="font-medium text-textPrimary">{node.label}</p>
+                                  {node.description && (
+                                    <p className="text-sm text-textSecondary mt-0.5">{node.description}</p>
+                                  )}
+                                  {node.llmPromptTemplate && (
+                                    <p className="text-xs text-textSecondary mt-1 line-clamp-1 italic">
+                                      "{node.llmPromptTemplate}"
+                                    </p>
+                                  )}
+                                </div>
+
+                                {!readOnly && (
+                                  <JButton 
+                                    variant="ghost" 
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      deleteNode(node.id);
+                                    }}
+                                  >
+                                    <Trash2 className="w-4 h-4 text-red-400" />
+                                  </JButton>
+                                )}
+                              </div>
+                              
+                              {/* Arrow indicator */}
+                              {index < nodes.length - 1 && (
+                                <div className="flex justify-center py-1">
+                                  <ArrowRight className="w-4 h-4 text-textSecondary rotate-90" />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </Draggable>
+                      );
+                    })}
+                    {provided.placeholder}
+                    
+                    {nodes.length === 0 && (
+                      <div className="text-center py-16 text-textSecondary">
+                        <Plus className="w-12 h-12 mx-auto mb-4 opacity-30" />
+                        <p>Add nodes using the toolbar above</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </Droppable>
+            </DragDropContext>
+          </JCard>
+        </div>
+
+        {/* Node Editor Panel */}
+        <div>
+          <JCard variant="elevated" className="sticky top-4">
+            <h3 className="font-semibold text-textPrimary mb-4">Node Editor</h3>
+            
+            {selectedNode ? (
+              <div className="space-y-4">
+                {(() => {
+                  const node = nodes.find(n => n.id === selectedNode);
+                  if (!node) return null;
+                  const config = nodeTypeConfig[node.type];
+                  
+                  return (
+                    <>
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className={cn("p-2 rounded-lg", config.bgClass)}>
+                          <config.icon className={cn("w-4 h-4", config.iconClass)} />
+                        </div>
+                        <JBadge variant="secondary">{config.label} Node</JBadge>
+                      </div>
+
+                      <div>
+                        <label className="text-sm text-textSecondary">Label</label>
+                        <Input
+                          value={node.label}
+                          onChange={(e) => updateNode(node.id, { label: e.target.value })}
+                          className="mt-1"
+                          disabled={readOnly}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-sm text-textSecondary">Description</label>
+                        <Input
+                          value={node.description || ''}
+                          onChange={(e) => updateNode(node.id, { description: e.target.value })}
+                          className="mt-1"
+                          disabled={readOnly}
+                        />
+                      </div>
+
+                      {node.type === 'llm' && (
+                        <>
+                          <div>
+                            <label className="text-sm text-textSecondary">Prompt Template</label>
+                            <Textarea
+                              value={node.llmPromptTemplate || ''}
+                              onChange={(e) => updateNode(node.id, { llmPromptTemplate: e.target.value })}
+                              className="mt-1"
+                              rows={3}
+                              placeholder="Create promotional text for {{campaign_name}}"
+                              disabled={readOnly}
+                            />
+                          </div>
+                          <div>
+                            <label className="text-sm text-textSecondary">Target Channel</label>
+                            <Input
+                              value={node.llmTargetChannel || ''}
+                              onChange={(e) => updateNode(node.id, { llmTargetChannel: e.target.value })}
+                              className="mt-1"
+                              placeholder="Twitter, Instagram, etc."
+                              disabled={readOnly}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            ) : (
+              <p className="text-textSecondary text-center py-8">
+                Select a node to edit its properties
+              </p>
+            )}
+          </JCard>
+        </div>
+      </div>
     </div>
   );
 }
