@@ -229,22 +229,22 @@ const AdminDashboard = () => {
                     Users
                   </JButton>
                 </Link>
-                <Link to={createPageUrl("AdminAnalytics")}>
+                <Link to={createPageUrl("AdminModules")}>
+                  <JButton variant="outline" size="sm" className="w-full">
+                    <Zap className="h-4 w-4 mr-1" />
+                    Modules
+                  </JButton>
+                </Link>
+                <Link to={createPageUrl("AdminNavigation")}>
                   <JButton variant="outline" size="sm" className="w-full">
                     <BarChart3 className="h-4 w-4 mr-1" />
-                    Analytics
+                    Navigation
                   </JButton>
                 </Link>
-                <Link to={createPageUrl("AdminMedia")}>
-                  <JButton variant="outline" size="sm" className="w-full">
-                    <Database className="h-4 w-4 mr-1" />
-                    Media
-                  </JButton>
-                </Link>
-                <Link to={createPageUrl("AdminDesignSystem")}>
+                <Link to={createPageUrl("AdminTheme")}>
                   <JButton variant="outline" size="sm" className="w-full">
                     <Shield className="h-4 w-4 mr-1" />
-                    Design
+                    Theme
                   </JButton>
                 </Link>
               </div>
