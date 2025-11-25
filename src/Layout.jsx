@@ -173,7 +173,7 @@ export default function Layout({ children, currentPageName }) {
       {/* Main Content */}
       <div 
         className={cn(
-          "transition-all duration-300",
+          "transition-all duration-300 min-h-screen",
           sidebarCollapsed ? "lg:ml-[72px]" : "lg:ml-64"
         )}
       >

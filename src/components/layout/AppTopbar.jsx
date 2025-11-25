@@ -36,7 +36,7 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton }) => {
   };
 
   return (
-    <header className="h-16 bg-background/80 backdrop-blur-xl border-b border-borderSubtle flex items-center justify-between px-6 sticky top-0 z-30">
+    <header className="h-16 bg-background/80 backdrop-blur-xl border-b border-borderSubtle flex items-center justify-between px-4 md:px-6 sticky top-0 z-30">
       <div className="flex items-center gap-4">
         {showMenuButton && (
           <button
@@ -51,9 +51,9 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton }) => {
         )}
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 md:gap-4">
         {/* Search */}
-        <div className="hidden md:block w-64">
+        <div className="hidden md:block w-48 lg:w-64">
           <JInput
             placeholder="Search..."
             icon={Search}
