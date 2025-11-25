@@ -9,6 +9,7 @@ import { NODE_CONFIG } from './FlowNode';
 import { SmartInput, SmartTextarea, SmartSelect, SmartSlider, ToggleButtons, ColorPicker, DateTimePicker } from './FieldWithHelp';
 import ConditionBuilder from './ConditionBuilder';
 import PromptTemplates from './PromptTemplates';
+import { validateNode } from './NodeValidation';
 
 // Node type configurations with friendly fields - NO EMOJIS
 const NODE_FIELDS = {
@@ -486,6 +487,10 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
   const config = NODE_CONFIG[node.type] || {};
   const Icon = config?.icon;
   const nodeFields = NODE_FIELDS[node.type] || { fields: [], description: "Configure este nó" };
+  
+  // Get validation status
+  const validation = validateNode({ ...node, data });
+  const hasErrors = !validation.valid;
 
   const handleChange = (key, value) => {
     const newData = { ...data, [key]: value };
@@ -754,6 +759,16 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
           <div className="flex items-start gap-2 p-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20">
             <Info className="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" />
             <p className="text-xs text-blue-300">{nodeFields.description}</p>
+          </div>
+        )}
+        
+        {/* Validation Errors */}
+        {hasErrors && (
+          <div className="mt-3 p-2.5 rounded-lg bg-red-500/10 border border-red-500/20">
+            <p className="text-xs font-medium text-red-400 mb-1">⚠️ Campos obrigatórios:</p>
+            {validation.errors.map((err, i) => (
+              <p key={i} className="text-xs text-red-300">• {err.message}</p>
+            ))}
           </div>
         )}
       </div>
