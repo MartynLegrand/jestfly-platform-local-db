@@ -16,6 +16,11 @@ import ArtistBookings from './pages/ArtistBookings';
 import ArtistNFT from './pages/ArtistNFT';
 import ArtistPlanner from './pages/ArtistPlanner';
 import ArtistSettings from './pages/ArtistSettings';
+import AdminDashboard from './pages/AdminDashboard';
+import AdminUsers from './pages/AdminUsers';
+import AdminAnalytics from './pages/AdminAnalytics';
+import AdminMedia from './pages/AdminMedia';
+import AdminDesignSystem from './pages/AdminDesignSystem';
 import __Layout from './Layout.jsx';
 
 
@@ -38,6 +43,11 @@ export const PAGES = {
     "ArtistNFT": ArtistNFT,
     "ArtistPlanner": ArtistPlanner,
     "ArtistSettings": ArtistSettings,
+    "AdminDashboard": AdminDashboard,
+    "AdminUsers": AdminUsers,
+    "AdminAnalytics": AdminAnalytics,
+    "AdminMedia": AdminMedia,
+    "AdminDesignSystem": AdminDesignSystem,
 }
 
 export const pagesConfig = {
