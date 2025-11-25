@@ -7,6 +7,21 @@ import { SlideUp } from "@/components/ui/FadeIn";
 
 const releases = [
   {
+    version: "2.2.0",
+    date: "November 25, 2025",
+    title: "Obsidian-Style Notes System",
+    type: "feature",
+    description: "Completely redesigned notes experience inspired by Obsidian, with unified sidebar, markdown editor, and enhanced file management.",
+    changes: [
+      "Unified Canvas & Notes sidebar panel",
+      "Drag-and-drop file/folder organization",
+      "Collapsible folder tree structure",
+      "Customizable folder and note colors",
+      "Full Markdown editor with preview",
+      "Internal note linking with [[syntax]]"
+    ]
+  },
+  {
     version: "2.1.0",
     date: "December 15, 2024",
     title: "JestFlow Planner Launch",
