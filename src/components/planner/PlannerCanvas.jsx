@@ -265,7 +265,7 @@ function NoteEditorFullscreen({ note, onSave, onClose }) {
   );
 }
 
-// Node editor panel
+// Complete Node editor panel with all fields
 function NodeEditor({ node, onUpdate, onDelete, onClose }) {
   const [data, setData] = useState(node.data || {});
   const config = NODE_CONFIG[node.type] || {};
@@ -304,27 +304,93 @@ function NodeEditor({ node, onUpdate, onDelete, onClose }) {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {/* Image URL - universal */}
         <div>
           <label className={labelClass}>Image URL</label>
           <Input value={data.image_url || ''} onChange={(e) => handleChange('image_url', e.target.value)} placeholder="https://..." className={inputClass} />
+          {data.image_url && <img src={data.image_url} alt="" className="mt-2 w-full h-24 object-cover rounded-lg" />}
         </div>
 
+        {/* Note */}
         {node.type === 'note' && (
           <div>
             <label className={labelClass}>Content</label>
-            <Textarea value={data.content || ''} onChange={(e) => handleChange('content', e.target.value)} rows={8} className={cn(inputClass, "font-mono text-sm")} />
+            <Textarea value={data.content || ''} onChange={(e) => handleChange('content', e.target.value)} rows={8} placeholder="Write your note..." className={cn(inputClass, "text-sm")} />
           </div>
         )}
 
-        {(node.type === 'llm' || node.type === 'analyzer' || node.type === 'summarizer') && (
+        {/* Text Input */}
+        {node.type === 'text_input' && (
           <>
-            <div><label className={labelClass}>Prompt</label><Textarea value={data.prompt || ''} onChange={(e) => handleChange('prompt', e.target.value)} rows={5} className={cn(inputClass, "text-sm")} /></div>
-            <div><label className={labelClass}>Temperature</label><Slider value={[data.temperature || 0.7]} onValueChange={([v]) => handleChange('temperature', v)} min={0} max={1} step={0.1} /></div>
+            <div><label className={labelClass}>Placeholder</label><Input value={data.placeholder || ''} onChange={(e) => handleChange('placeholder', e.target.value)} placeholder="Enter text..." className={inputClass} /></div>
+            <div><label className={labelClass}>Default Value</label><Input value={data.default_value || ''} onChange={(e) => handleChange('default_value', e.target.value)} className={inputClass} /></div>
           </>
         )}
 
+        {/* File Input */}
+        {node.type === 'file_input' && (
+          <>
+            <div><label className={labelClass}>Accepted Types</label>
+              <Select value={data.accept || 'image/*'} onValueChange={(v) => handleChange('accept', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="image/*">Images</SelectItem>
+                  <SelectItem value="audio/*">Audio</SelectItem>
+                  <SelectItem value="video/*">Video</SelectItem>
+                  <SelectItem value=".pdf">PDF</SelectItem>
+                  <SelectItem value="*">Any</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div><label className={labelClass}>Max Size (MB)</label><Input type="number" value={data.max_size || 10} onChange={(e) => handleChange('max_size', Number(e.target.value))} className={inputClass} /></div>
+          </>
+        )}
+
+        {/* LLM / AI */}
+        {(node.type === 'llm' || node.type === 'analyzer' || node.type === 'summarizer' || node.type === 'translator') && (
+          <>
+            <div><label className={labelClass}>Prompt</label><Textarea value={data.prompt || ''} onChange={(e) => handleChange('prompt', e.target.value)} rows={5} placeholder="Generate content about {{input}}..." className={cn(inputClass, "text-sm")} /></div>
+            <div><label className={labelClass}>Temperature: {data.temperature || 0.7}</label><Slider value={[data.temperature || 0.7]} onValueChange={([v]) => handleChange('temperature', v)} min={0} max={1} step={0.1} /></div>
+            {node.type === 'translator' && (
+              <div><label className={labelClass}>Target Language</label>
+                <Select value={data.target_language || 'en'} onValueChange={(v) => handleChange('target_language', v)}>
+                  <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="en">English</SelectItem>
+                    <SelectItem value="es">Spanish</SelectItem>
+                    <SelectItem value="pt">Portuguese</SelectItem>
+                    <SelectItem value="fr">French</SelectItem>
+                    <SelectItem value="de">German</SelectItem>
+                    <SelectItem value="ja">Japanese</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Image Generation */}
+        {node.type === 'image_gen' && (
+          <>
+            <div><label className={labelClass}>Prompt</label><Textarea value={data.prompt || ''} onChange={(e) => handleChange('prompt', e.target.value)} rows={4} placeholder="A beautiful sunset over mountains..." className={cn(inputClass, "text-sm")} /></div>
+            <div><label className={labelClass}>Style</label>
+              <Select value={data.style || 'realistic'} onValueChange={(v) => handleChange('style', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="realistic">Realistic</SelectItem>
+                  <SelectItem value="artistic">Artistic</SelectItem>
+                  <SelectItem value="anime">Anime</SelectItem>
+                  <SelectItem value="3d">3D Render</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </>
+        )}
+
+        {/* Store Item */}
         {node.type === 'store_item' && (
           <>
+            <div><label className={labelClass}>Description</label><Textarea value={data.description || ''} onChange={(e) => handleChange('description', e.target.value)} rows={3} className={cn(inputClass, "text-sm")} /></div>
             <div><label className={labelClass}>Price (JC)</label><Input type="number" value={data.price || ''} onChange={(e) => handleChange('price', Number(e.target.value))} className={inputClass} /></div>
             <div><label className={labelClass}>Type</label>
               <Select value={data.item_type || 'digital'} onValueChange={(v) => handleChange('item_type', v)}>
@@ -333,19 +399,147 @@ function NodeEditor({ node, onUpdate, onDelete, onClose }) {
                   <SelectItem value="digital">Digital</SelectItem>
                   <SelectItem value="physical">Physical</SelectItem>
                   <SelectItem value="nft">NFT</SelectItem>
+                  <SelectItem value="ticket">Ticket</SelectItem>
+                  <SelectItem value="merch">Merch</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div><label className={labelClass}>Stock (-1 = unlimited)</label><Input type="number" value={data.stock ?? -1} onChange={(e) => handleChange('stock', Number(e.target.value))} className={inputClass} /></div>
+          </>
+        )}
+
+        {/* NFT */}
+        {node.type === 'nft' && (
+          <>
+            <div><label className={labelClass}>Description</label><Textarea value={data.description || ''} onChange={(e) => handleChange('description', e.target.value)} rows={3} className={cn(inputClass, "text-sm")} /></div>
+            <div><label className={labelClass}>Rarity</label>
+              <Select value={data.rarity || 'common'} onValueChange={(v) => handleChange('rarity', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="common">Common</SelectItem>
+                  <SelectItem value="uncommon">Uncommon</SelectItem>
+                  <SelectItem value="rare">Rare</SelectItem>
+                  <SelectItem value="epic">Epic</SelectItem>
+                  <SelectItem value="legendary">Legendary</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div><label className={labelClass}>Token Type</label>
+              <Select value={data.token_type || 'collectible'} onValueChange={(v) => handleChange('token_type', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="artwork">Artwork</SelectItem>
+                  <SelectItem value="music">Music</SelectItem>
+                  <SelectItem value="collectible">Collectible</SelectItem>
+                  <SelectItem value="access_pass">Access Pass</SelectItem>
+                  <SelectItem value="membership">Membership</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div><label className={labelClass}>Price</label><Input type="number" value={data.price || ''} onChange={(e) => handleChange('price', Number(e.target.value))} className={inputClass} /></div>
+            <div><label className={labelClass}>Total Editions</label><Input type="number" value={data.total_editions || 1} onChange={(e) => handleChange('total_editions', Number(e.target.value))} className={inputClass} /></div>
+          </>
+        )}
+
+        {/* Airdrop */}
+        {node.type === 'airdrop' && (
+          <>
+            <div><label className={labelClass}>Description</label><Textarea value={data.description || ''} onChange={(e) => handleChange('description', e.target.value)} rows={2} className={cn(inputClass, "text-sm")} /></div>
+            <div><label className={labelClass}>Reward Type</label>
+              <Select value={data.reward_type || 'jestcoin'} onValueChange={(v) => handleChange('reward_type', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="jestcoin">JestCoin</SelectItem>
+                  <SelectItem value="nft">NFT</SelectItem>
+                  <SelectItem value="merch">Merch</SelectItem>
+                  <SelectItem value="access">Access Pass</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div><label className={labelClass}>Reward Amount</label><Input type="number" value={data.reward_amount || ''} onChange={(e) => handleChange('reward_amount', Number(e.target.value))} className={inputClass} /></div>
+            <div><label className={labelClass}>Max Claims</label><Input type="number" value={data.max_claims || 100} onChange={(e) => handleChange('max_claims', Number(e.target.value))} className={inputClass} /></div>
+          </>
+        )}
+
+        {/* Community Post */}
+        {node.type === 'community_post' && (
+          <>
+            <div><label className={labelClass}>Content</label><Textarea value={data.content || ''} onChange={(e) => handleChange('content', e.target.value)} rows={4} className={cn(inputClass, "text-sm")} /></div>
+            <div><label className={labelClass}>Post Type</label>
+              <Select value={data.post_type || 'general'} onValueChange={(v) => handleChange('post_type', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="general">General</SelectItem>
+                  <SelectItem value="announcement">Announcement</SelectItem>
+                  <SelectItem value="feedback">Feedback</SelectItem>
+                  <SelectItem value="question">Question</SelectItem>
+                  <SelectItem value="showcase">Showcase</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </>
         )}
 
-        {node.type === 'airdrop' && (
+        {/* Booking / Event */}
+        {(node.type === 'booking' || node.type === 'event') && (
           <>
+            <div><label className={labelClass}>Description</label><Textarea value={data.description || ''} onChange={(e) => handleChange('description', e.target.value)} rows={2} className={cn(inputClass, "text-sm")} /></div>
+            <div><label className={labelClass}>Date</label><Input type="date" value={data.date || ''} onChange={(e) => handleChange('date', e.target.value)} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><Input type="time" value={data.time_slot || ''} onChange={(e) => handleChange('time_slot', e.target.value)} className={inputClass} /></div>
+            <div><label className={labelClass}>Duration (min)</label><Input type="number" value={data.duration_minutes || 60} onChange={(e) => handleChange('duration_minutes', Number(e.target.value))} className={inputClass} /></div>
+            {node.type === 'booking' && (
+              <div><label className={labelClass}>Booking Type</label>
+                <Select value={data.booking_type || 'consultation'} onValueChange={(v) => handleChange('booking_type', v)}>
+                  <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="consultation">Consultation</SelectItem>
+                    <SelectItem value="performance">Performance</SelectItem>
+                    <SelectItem value="collaboration">Collaboration</SelectItem>
+                    <SelectItem value="interview">Interview</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Email */}
+        {node.type === 'email' && (
+          <>
+            <div><label className={labelClass}>To</label><Input value={data.to || ''} onChange={(e) => handleChange('to', e.target.value)} placeholder="email@example.com or {{user.email}}" className={inputClass} /></div>
+            <div><label className={labelClass}>Subject</label><Input value={data.subject || ''} onChange={(e) => handleChange('subject', e.target.value)} className={inputClass} /></div>
+            <div><label className={labelClass}>Body</label><Textarea value={data.body || ''} onChange={(e) => handleChange('body', e.target.value)} rows={5} className={cn(inputClass, "text-sm")} /></div>
+          </>
+        )}
+
+        {/* User Notify */}
+        {node.type === 'user_notify' && (
+          <>
+            <div><label className={labelClass}>User (ID or Email)</label><Input value={data.user_target || ''} onChange={(e) => handleChange('user_target', e.target.value)} placeholder="{{user.id}} or email" className={inputClass} /></div>
+            <div><label className={labelClass}>Message</label><Textarea value={data.message || ''} onChange={(e) => handleChange('message', e.target.value)} rows={3} className={cn(inputClass, "text-sm")} /></div>
+            <div><label className={labelClass}>Channel</label>
+              <Select value={data.channel || 'push'} onValueChange={(v) => handleChange('channel', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="push">Push Notification</SelectItem>
+                  <SelectItem value="email">Email</SelectItem>
+                  <SelectItem value="in_app">In-App</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </>
+        )}
+
+        {/* User Reward */}
+        {node.type === 'user_reward' && (
+          <>
+            <div><label className={labelClass}>User (ID or Email)</label><Input value={data.user_target || ''} onChange={(e) => handleChange('user_target', e.target.value)} className={inputClass} /></div>
             <div><label className={labelClass}>Reward Type</label>
               <Select value={data.reward_type || 'jestcoin'} onValueChange={(v) => handleChange('reward_type', v)}>
                 <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="jestcoin">JestCoin</SelectItem>
+                  <SelectItem value="badge">Badge</SelectItem>
                   <SelectItem value="nft">NFT</SelectItem>
                 </SelectContent>
               </Select>
@@ -354,19 +548,160 @@ function NodeEditor({ node, onUpdate, onDelete, onClose }) {
           </>
         )}
 
+        {/* Google Calendar */}
+        {node.type === 'google_calendar' && (
+          <>
+            <div><label className={labelClass}>Action</label>
+              <Select value={data.calendar_action || 'create'} onValueChange={(v) => handleChange('calendar_action', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="create">Create Event</SelectItem>
+                  <SelectItem value="list">List Events</SelectItem>
+                  <SelectItem value="update">Update Event</SelectItem>
+                  <SelectItem value="delete">Delete Event</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div><label className={labelClass}>Event Title</label><Input value={data.event_title || ''} onChange={(e) => handleChange('event_title', e.target.value)} className={inputClass} /></div>
+            <div><label className={labelClass}>Date/Time</label><Input type="datetime-local" value={data.event_datetime || ''} onChange={(e) => handleChange('event_datetime', e.target.value)} className={inputClass} /></div>
+            <div><label className={labelClass}>Duration (min)</label><Input type="number" value={data.duration_minutes || 60} onChange={(e) => handleChange('duration_minutes', Number(e.target.value))} className={inputClass} /></div>
+          </>
+        )}
+
+        {/* Schedule Trigger */}
+        {node.type === 'schedule' && (
+          <>
+            <div><label className={labelClass}>Interval</label>
+              <Select value={data.interval || 'daily'} onValueChange={(v) => handleChange('interval', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="hourly">Hourly</SelectItem>
+                  <SelectItem value="daily">Daily</SelectItem>
+                  <SelectItem value="weekly">Weekly</SelectItem>
+                  <SelectItem value="monthly">Monthly</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div><label className={labelClass}>Time</label><Input type="time" value={data.time || '09:00'} onChange={(e) => handleChange('time', e.target.value)} className={inputClass} /></div>
+            <div><label className={labelClass}>Cron (optional)</label><Input value={data.cron || ''} onChange={(e) => handleChange('cron', e.target.value)} placeholder="0 9 * * *" className={cn(inputClass, "font-mono text-sm")} /></div>
+          </>
+        )}
+
+        {/* Webhook */}
+        {(node.type === 'webhook' || node.type === 'webhook_trigger') && (
+          <>
+            <div><label className={labelClass}>URL</label><Input value={data.url || ''} onChange={(e) => handleChange('url', e.target.value)} placeholder="https://api.example.com/webhook" className={cn(inputClass, "font-mono text-sm")} /></div>
+            <div><label className={labelClass}>Method</label>
+              <Select value={data.method || 'POST'} onValueChange={(v) => handleChange('method', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="GET">GET</SelectItem>
+                  <SelectItem value="POST">POST</SelectItem>
+                  <SelectItem value="PUT">PUT</SelectItem>
+                  <SelectItem value="DELETE">DELETE</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div><label className={labelClass}>Headers (JSON)</label><Textarea value={data.headers || ''} onChange={(e) => handleChange('headers', e.target.value)} rows={2} placeholder='{"Authorization": "Bearer ..."}' className={cn(inputClass, "font-mono text-xs")} /></div>
+          </>
+        )}
+
+        {/* Condition */}
         {node.type === 'condition' && (
+          <>
+            <div><label className={labelClass}>Condition</label><Input value={data.condition || ''} onChange={(e) => handleChange('condition', e.target.value)} placeholder="{{value}} > 100" className={cn(inputClass, "font-mono")} /></div>
+            <p className="text-xs text-gray-500">True → Green output | False → Red output</p>
+          </>
+        )}
+
+        {/* Loop */}
+        {node.type === 'loop' && (
+          <>
+            <div><label className={labelClass}>Items Variable</label><Input value={data.items_var || ''} onChange={(e) => handleChange('items_var', e.target.value)} placeholder="{{items}}" className={cn(inputClass, "font-mono")} /></div>
+            <div><label className={labelClass}>Item Variable Name</label><Input value={data.item_var || 'item'} onChange={(e) => handleChange('item_var', e.target.value)} className={inputClass} /></div>
+          </>
+        )}
+
+        {/* Delay */}
+        {node.type === 'delay' && (
+          <>
+            <div><label className={labelClass}>Duration</label><Input type="number" value={data.delay_seconds || 5} onChange={(e) => handleChange('delay_seconds', Number(e.target.value))} className={inputClass} /></div>
+            <div><label className={labelClass}>Unit</label>
+              <Select value={data.delay_unit || 'seconds'} onValueChange={(v) => handleChange('delay_unit', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="seconds">Seconds</SelectItem>
+                  <SelectItem value="minutes">Minutes</SelectItem>
+                  <SelectItem value="hours">Hours</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </>
+        )}
+
+        {/* Code */}
+        {node.type === 'code' && (
           <div>
-            <label className={labelClass}>Condition</label>
-            <Input value={data.condition || ''} onChange={(e) => handleChange('condition', e.target.value)} placeholder="{{value}} > 100" className={cn(inputClass, "font-mono")} />
+            <label className={labelClass}>JavaScript</label>
+            <Textarea value={data.code || ''} onChange={(e) => handleChange('code', e.target.value)} rows={10} placeholder="// Access input with 'input' variable\nreturn input.toUpperCase();" className={cn(inputClass, "font-mono text-xs")} />
           </div>
         )}
 
-        {node.type === 'email' && (
+        {/* Transform */}
+        {node.type === 'transform' && (
           <>
-            <div><label className={labelClass}>To</label><Input value={data.to || ''} onChange={(e) => handleChange('to', e.target.value)} className={inputClass} /></div>
-            <div><label className={labelClass}>Subject</label><Input value={data.subject || ''} onChange={(e) => handleChange('subject', e.target.value)} className={inputClass} /></div>
-            <div><label className={labelClass}>Body</label><Textarea value={data.body || ''} onChange={(e) => handleChange('body', e.target.value)} rows={4} className={cn(inputClass, "text-sm")} /></div>
+            <div><label className={labelClass}>Transform Expression</label><Textarea value={data.transform || ''} onChange={(e) => handleChange('transform', e.target.value)} rows={3} placeholder="{ name: input.title, value: input.price * 2 }" className={cn(inputClass, "font-mono text-xs")} /></div>
           </>
+        )}
+
+        {/* Admin Config */}
+        {node.type === 'admin_config' && (
+          <>
+            <div><label className={labelClass}>Config Key</label><Input value={data.config_key || ''} onChange={(e) => handleChange('config_key', e.target.value)} placeholder="platform_name" className={inputClass} /></div>
+            <div><label className={labelClass}>Value</label><Textarea value={data.config_value || ''} onChange={(e) => handleChange('config_value', e.target.value)} rows={3} className={cn(inputClass, "text-sm")} /></div>
+          </>
+        )}
+
+        {/* Admin Theme */}
+        {node.type === 'admin_theme' && (
+          <>
+            <div><label className={labelClass}>Accent Color</label><Input type="color" value={data.accent_color || '#4F46E5'} onChange={(e) => handleChange('accent_color', e.target.value)} className="h-10 w-full" /></div>
+            <div><label className={labelClass}>Theme Mode</label>
+              <Select value={data.theme_mode || 'dark'} onValueChange={(v) => handleChange('theme_mode', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="dark">Dark</SelectItem>
+                  <SelectItem value="light">Light</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </>
+        )}
+
+        {/* Admin Broadcast */}
+        {node.type === 'admin_broadcast' && (
+          <>
+            <div><label className={labelClass}>Message</label><Textarea value={data.message || ''} onChange={(e) => handleChange('message', e.target.value)} rows={3} className={cn(inputClass, "text-sm")} /></div>
+            <div><label className={labelClass}>Target Audience</label>
+              <Select value={data.audience || 'all'} onValueChange={(v) => handleChange('audience', v)}>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Users</SelectItem>
+                  <SelectItem value="fans">Fans Only</SelectItem>
+                  <SelectItem value="artists">Artists Only</SelectItem>
+                  <SelectItem value="staff">Staff Only</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </>
+        )}
+
+        {/* Log */}
+        {node.type === 'log' && (
+          <div>
+            <label className={labelClass}>Message</label>
+            <Input value={data.message || ''} onChange={(e) => handleChange('message', e.target.value)} placeholder="{{input}}" className={inputClass} />
+          </div>
         )}
       </div>
     </motion.div>

@@ -120,7 +120,7 @@ const COLOR_MAP = {
   gray: { bg: '#6b728020', border: '#6b728050', text: '#9ca3af', gradient: 'from-gray-500/20 to-gray-600/10' },
 };
 
-// Main FlowNode component
+// Main FlowNode component with rich previews
 const FlowNode = memo(function FlowNode({ 
   node, 
   isSelected, 
@@ -133,6 +133,7 @@ const FlowNode = memo(function FlowNode({
   const config = NODE_CONFIG[node.type] || NODE_CONFIG.note;
   const Icon = config.icon;
   const colors = COLOR_MAP[config.color] || COLOR_MAP.blue;
+  const data = node.data || {};
 
   const statusStyles = {
     running: "ring-2 ring-amber-400 animate-pulse shadow-xl shadow-amber-500/30",
@@ -140,14 +141,165 @@ const FlowNode = memo(function FlowNode({
     error: "ring-2 ring-red-400 shadow-xl shadow-red-500/30"
   };
 
-  // Render note content as markdown
-  const renderNoteContent = () => {
-    if (node.type !== 'note' || !node.data?.content) return null;
-    const content = node.data.content.replace(/<[^>]*>/g, '');
-    if (!content) return null;
+  // Check if node has meaningful content to show
+  const hasImage = data.image_url;
+  const hasContent = data.content || data.prompt || data.description || data.body || data.message;
+  const hasConfig = data.price !== undefined || data.reward_amount !== undefined || data.condition || 
+                    data.to || data.event_title || data.config_key || data.user_target;
+
+  // Render preview content based on node type
+  const renderPreview = () => {
+    // Image preview (for image_gen, nft, store_item, etc)
+    if (hasImage) {
+      return (
+        <div className="relative w-full h-24 rounded-lg overflow-hidden mb-2">
+          <img src={data.image_url} alt="" className="w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+        </div>
+      );
+    }
+
+    // Text/content preview
+    if (node.type === 'note' && data.content) {
+      const text = data.content.replace(/<[^>]*>/g, '').slice(0, 120);
+      return (
+        <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 mb-2">
+          <p className="text-[11px] text-blue-200 line-clamp-3 leading-relaxed">{text}</p>
+        </div>
+      );
+    }
+
+    if (node.type === 'text_input' && data.placeholder) {
+      return (
+        <div className="p-2 rounded-lg bg-gray-800 border border-gray-700 mb-2">
+          <p className="text-[11px] text-gray-400 italic">{data.placeholder}</p>
+        </div>
+      );
+    }
+
+    if ((node.type === 'llm' || node.type === 'analyzer' || node.type === 'summarizer') && data.prompt) {
+      return (
+        <div className="p-2 rounded-lg bg-violet-500/10 border border-violet-500/20 mb-2">
+          <p className="text-[11px] text-violet-300 line-clamp-2 italic">"{data.prompt.slice(0, 80)}..."</p>
+        </div>
+      );
+    }
+
+    if (node.type === 'email') {
+      return (
+        <div className="space-y-1 mb-2">
+          {data.to && <div className="flex items-center gap-1 text-[10px]"><span className="text-gray-500">To:</span><span className="text-white truncate">{data.to}</span></div>}
+          {data.subject && <div className="flex items-center gap-1 text-[10px]"><span className="text-gray-500">Subject:</span><span className="text-white truncate">{data.subject}</span></div>}
+          {data.body && <p className="text-[10px] text-gray-400 line-clamp-2 mt-1">{data.body.slice(0, 60)}...</p>}
+        </div>
+      );
+    }
+
+    if (node.type === 'user_notify') {
+      return (
+        <div className="space-y-1 mb-2">
+          {data.user_target && <div className="flex items-center gap-1 text-[10px]"><span className="text-gray-500">To:</span><span className="text-amber-300 truncate">{data.user_target}</span></div>}
+          {data.message && <p className="text-[10px] text-gray-400 line-clamp-2">{data.message.slice(0, 60)}...</p>}
+          {data.channel && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">{data.channel}</span>}
+        </div>
+      );
+    }
+
+    if (node.type === 'community_post' && data.content) {
+      return (
+        <div className="p-2 rounded-lg bg-orange-500/10 border border-orange-500/20 mb-2">
+          <p className="text-[11px] text-orange-200 line-clamp-2">{data.content.slice(0, 80)}</p>
+          {data.post_type && <span className="text-[9px] px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 mt-1 inline-block">{data.post_type}</span>}
+        </div>
+      );
+    }
+
+    if (node.type === 'google_calendar' || node.type === 'event') {
+      return (
+        <div className="space-y-1 mb-2">
+          {data.event_title && <p className="text-[11px] text-teal-300 font-medium">{data.event_title}</p>}
+          {data.event_datetime && <p className="text-[10px] text-gray-400">📅 {new Date(data.event_datetime).toLocaleString()}</p>}
+          {data.calendar_action && <span className="text-[9px] px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300">{data.calendar_action}</span>}
+        </div>
+      );
+    }
+
+    if (node.type === 'schedule') {
+      return (
+        <div className="space-y-1 mb-2">
+          {data.cron && <p className="text-[11px] text-emerald-300 font-mono">{data.cron}</p>}
+          {data.interval && <p className="text-[10px] text-gray-400">Every {data.interval}</p>}
+        </div>
+      );
+    }
+
+    if (node.type === 'webhook' || node.type === 'webhook_trigger') {
+      return (
+        <div className="space-y-1 mb-2">
+          {data.url && <p className="text-[10px] text-slate-300 font-mono truncate">{data.url}</p>}
+          {data.method && <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-300">{data.method}</span>}
+        </div>
+      );
+    }
+
+    if (node.type === 'condition') {
+      return (
+        <div className="p-2 rounded-lg bg-cyan-500/10 border border-cyan-500/20 mb-2">
+          <code className="text-[11px] text-cyan-300 font-mono">{data.condition || 'if (condition)'}</code>
+        </div>
+      );
+    }
+
+    if (node.type === 'code') {
+      return (
+        <div className="p-2 rounded-lg bg-gray-800 border border-gray-700 mb-2">
+          <pre className="text-[10px] text-gray-300 font-mono line-clamp-3 overflow-hidden">{data.code?.slice(0, 80) || '// code'}</pre>
+        </div>
+      );
+    }
+
+    if (node.type === 'admin_config') {
+      return (
+        <div className="space-y-1 mb-2">
+          {data.config_key && <p className="text-[11px] text-red-300 font-mono">{data.config_key}</p>}
+          {data.config_value && <p className="text-[10px] text-gray-400 truncate">{data.config_value.slice(0, 40)}</p>}
+        </div>
+      );
+    }
+
+    return null;
+  };
+
+  // Render metadata badges
+  const renderBadges = () => {
+    const badges = [];
+
+    if (data.price !== undefined) badges.push({ label: `💰 ${data.price} JC`, color: 'pink' });
+    if (data.reward_amount !== undefined) badges.push({ label: `🎁 ${data.reward_amount} ${data.reward_type || ''}`, color: 'emerald' });
+    if (data.rarity) badges.push({ label: `✨ ${data.rarity}`, color: 'purple' });
+    if (data.item_type) badges.push({ label: data.item_type, color: 'pink' });
+    if (data.token_type) badges.push({ label: data.token_type, color: 'purple' });
+    if (data.total_editions) badges.push({ label: `#${data.total_editions} editions`, color: 'purple' });
+    if (data.duration_minutes) badges.push({ label: `${data.duration_minutes}min`, color: 'teal' });
+    if (data.temperature !== undefined) badges.push({ label: `temp: ${data.temperature}`, color: 'violet' });
+
+    if (badges.length === 0) return null;
+
     return (
-      <div className="text-[11px] text-white/70 leading-relaxed line-clamp-3">
-        <ReactMarkdown>{content.slice(0, 150)}</ReactMarkdown>
+      <div className="flex flex-wrap gap-1 mb-2">
+        {badges.slice(0, 4).map((badge, i) => (
+          <span 
+            key={i}
+            className="px-1.5 py-0.5 rounded-full text-[9px] font-medium"
+            style={{ 
+              background: COLOR_MAP[badge.color]?.bg || colors.bg, 
+              color: COLOR_MAP[badge.color]?.text || colors.text,
+              border: `1px solid ${COLOR_MAP[badge.color]?.border || colors.border}`
+            }}
+          >
+            {badge.label}
+          </span>
+        ))}
       </div>
     );
   };
@@ -156,100 +308,56 @@ const FlowNode = memo(function FlowNode({
     <motion.div
       initial={{ opacity: 0, scale: 0.9, y: 10 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      whileHover={{ scale: 1.02 }}
+      whileHover={{ scale: 1.01 }}
       transition={{ duration: 0.2 }}
-      className="absolute select-none w-[240px]"
+      className="absolute select-none"
       style={{
         left: node.x,
         top: node.y,
+        width: hasImage ? 260 : 240,
         zIndex: isSelected ? 100 : 10,
       }}
     >
-      {/* Input handle with glow */}
+      {/* Input handle */}
       <div 
         className="absolute -left-2 top-1/2 -translate-y-1/2 z-20 group"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="w-4 h-4 rounded-full bg-gray-800 border-2 border-gray-500 group-hover:border-primary group-hover:bg-primary/30 transition-all cursor-crosshair shadow-lg" />
-        <div className="absolute inset-0 rounded-full bg-primary/30 blur-md opacity-0 group-hover:opacity-100 transition-opacity" />
       </div>
 
-      {/* Node card with dotted pattern */}
+      {/* Node card */}
       <div
         className={cn(
           "rounded-2xl overflow-hidden transition-all duration-200 cursor-move",
-          "bg-gray-900/95 backdrop-blur-xl",
-          "border-2",
+          "bg-gray-900/95 backdrop-blur-xl border-2",
           isSelected ? "border-primary shadow-2xl shadow-primary/30" : "border-gray-700/50 hover:border-gray-600",
           executionStatus?.status && statusStyles[executionStatus.status]
         )}
-        style={{
-          boxShadow: isSelected 
-            ? `0 0 40px ${colors.bg}, 0 20px 40px rgba(0,0,0,0.3)` 
-            : '0 10px 30px rgba(0,0,0,0.3)'
-        }}
-        onMouseDown={(e) => {
-          e.stopPropagation();
-          onSelect(node.id);
-          onDragStart(e, node.id);
-        }}
+        onMouseDown={(e) => { e.stopPropagation(); onSelect(node.id); onDragStart(e, node.id); }}
       >
-        {/* Dotted pattern overlay */}
-        <div 
-          className="absolute inset-0 pointer-events-none opacity-30"
-          style={{
-            backgroundImage: `radial-gradient(${colors.text}40 1px, transparent 1px)`,
-            backgroundSize: '8px 8px'
-          }}
-        />
-
-        {/* Gradient header */}
-        <div 
-          className={cn("relative px-4 py-3 bg-gradient-to-r", colors.gradient)}
-          style={{ borderBottom: `1px solid ${colors.border}` }}
-        >
-          {/* Icon with image support */}
-          <div className="flex items-center gap-3">
-            {node.data?.image_url ? (
-              <div 
-                className="w-10 h-10 rounded-xl bg-cover bg-center border-2 shadow-lg"
-                style={{ 
-                  backgroundImage: `url(${node.data.image_url})`,
-                  borderColor: colors.border
-                }}
-              />
+        {/* Header */}
+        <div className="relative px-3 py-2.5 bg-gradient-to-r" style={{ background: `linear-gradient(135deg, ${colors.bg}, transparent)`, borderBottom: `1px solid ${colors.border}` }}>
+          <div className="flex items-center gap-2.5">
+            {hasImage ? (
+              <div className="w-8 h-8 rounded-lg bg-cover bg-center border shadow-md" style={{ backgroundImage: `url(${data.image_url})`, borderColor: colors.border }} />
             ) : (
-              <div 
-                className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg"
-                style={{ 
-                  background: `linear-gradient(135deg, ${colors.bg}, ${colors.border})`,
-                  border: `2px solid ${colors.border}`
-                }}
-              >
-                <Icon className="w-5 h-5" style={{ color: colors.text }} />
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shadow-md" style={{ background: colors.bg, border: `1px solid ${colors.border}` }}>
+                <Icon className="w-4 h-4" style={{ color: colors.text }} />
               </div>
             )}
             
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-white truncate text-sm">
-                {node.data?.title || config.label}
-              </p>
-              <p className="text-[10px] uppercase tracking-widest" style={{ color: colors.text }}>
-                {config.label}
-              </p>
+              <p className="font-semibold text-white truncate text-sm">{data.title || config.label}</p>
+              <p className="text-[9px] uppercase tracking-wider opacity-60" style={{ color: colors.text }}>{config.label}</p>
             </div>
 
-            {/* Status / Delete */}
             <div className="flex items-center gap-1">
-              {executionStatus?.status === 'running' && <Loader2 className="w-4 h-4 text-amber-400 animate-spin" />}
-              {executionStatus?.status === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
-              {executionStatus?.status === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
-              
+              {executionStatus?.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-amber-400 animate-spin" />}
+              {executionStatus?.status === 'success' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
+              {executionStatus?.status === 'error' && <AlertCircle className="w-3.5 h-3.5 text-red-400" />}
               {isSelected && (
-                <button 
-                  className="p-1 rounded-lg bg-red-500/20 hover:bg-red-500/40 transition-colors ml-1"
-                  onClick={(e) => { e.stopPropagation(); onDelete?.(node.id); }}
-                >
+                <button className="p-0.5 rounded hover:bg-red-500/30" onClick={(e) => { e.stopPropagation(); onDelete?.(node.id); }}>
                   <X className="w-3 h-3 text-red-400" />
                 </button>
               )}
@@ -257,107 +365,43 @@ const FlowNode = memo(function FlowNode({
           </div>
         </div>
 
-        {/* Body content */}
-        <div className="relative px-4 py-3 space-y-2">
-          {/* Note with markdown */}
-          {node.type === 'note' && node.data?.content && (
-            <div 
-              className="p-2.5 rounded-lg max-h-20 overflow-hidden"
-              style={{ background: colors.bg, border: `1px solid ${colors.border}` }}
-            >
-              {renderNoteContent()}
-            </div>
-          )}
-
-          {/* LLM prompt preview */}
-          {node.data?.prompt && (
-            <div 
-              className="p-2.5 rounded-lg"
-              style={{ background: colors.bg, border: `1px solid ${colors.border}` }}
-            >
-              <p className="text-xs italic line-clamp-2" style={{ color: colors.text }}>
-                "{node.data.prompt.slice(0, 60)}..."
-              </p>
-            </div>
-          )}
+        {/* Body with preview */}
+        <div className="px-3 py-2">
+          {renderPreview()}
+          {renderBadges()}
           
-          {/* Metadata badges */}
-          <div className="flex flex-wrap gap-1.5">
-            {node.data?.price !== undefined && (
-              <span 
-                className="px-2 py-0.5 rounded-full text-[10px] font-medium"
-                style={{ background: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}
-              >
-                💰 {node.data.price} JC
-              </span>
-            )}
-            
-            {node.data?.reward_amount !== undefined && (
-              <span 
-                className="px-2 py-0.5 rounded-full text-[10px] font-medium"
-                style={{ background: '#10b98120', color: '#34d399', border: '1px solid #10b98150' }}
-              >
-                🎁 {node.data.reward_amount} {node.data.reward_type}
-              </span>
-            )}
-
-            {node.data?.condition && (
-              <span 
-                className="px-2 py-0.5 rounded-full text-[10px] font-mono"
-                style={{ background: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}
-              >
-                ⚡ {node.data.condition.slice(0, 20)}
-              </span>
-            )}
-
-            {node.data?.rarity && (
-              <span 
-                className="px-2 py-0.5 rounded-full text-[10px] font-medium"
-                style={{ background: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}
-              >
-                ✨ {node.data.rarity}
-              </span>
-            )}
-          </div>
-
           {/* Execution result */}
-          {executionStatus?.result?.created && (
-            <div className="p-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40">
-              <p className="text-xs text-emerald-300 flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3" /> Created {executionStatus.result.entity}
+          {executionStatus?.result && (
+            <div className="p-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 mt-1">
+              <p className="text-[10px] text-emerald-300 flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                {executionStatus.result.entity ? `Created ${executionStatus.result.entity}` : 'Done'}
               </p>
             </div>
+          )}
+
+          {/* Show hint if no content configured */}
+          {!hasContent && !hasConfig && !hasImage && (
+            <p className="text-[10px] text-gray-600 italic">Click to configure...</p>
           )}
         </div>
       </div>
 
-      {/* Output handle with glow */}
+      {/* Output handles */}
       {config.hasMultipleOutputs ? (
         <>
-          <div className="absolute -right-2 top-[35%] -translate-y-1/2 z-20 group">
+          <div className="absolute -right-2 top-[35%] -translate-y-1/2 z-20">
             <div className="w-4 h-4 rounded-full bg-emerald-500 border-2 border-emerald-400 hover:scale-125 cursor-crosshair transition-transform shadow-lg"
-              onMouseDown={(e) => onConnectionStart?.(e, node.id, 'true')} />
-            <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[9px] text-emerald-400 opacity-0 group-hover:opacity-100">TRUE</span>
+              onMouseDown={(e) => onConnectionStart?.(e, node.id, 'true')} title="True" />
           </div>
-          <div className="absolute -right-2 top-[65%] -translate-y-1/2 z-20 group">
+          <div className="absolute -right-2 top-[65%] -translate-y-1/2 z-20">
             <div className="w-4 h-4 rounded-full bg-red-500 border-2 border-red-400 hover:scale-125 cursor-crosshair transition-transform shadow-lg"
-              onMouseDown={(e) => onConnectionStart?.(e, node.id, 'false')} />
-            <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[9px] text-red-400 opacity-0 group-hover:opacity-100">FALSE</span>
+              onMouseDown={(e) => onConnectionStart?.(e, node.id, 'false')} title="False" />
           </div>
         </>
       ) : (
-        <div 
-          className="absolute -right-2 top-1/2 -translate-y-1/2 z-20 group"
-          onMouseDown={(e) => { e.stopPropagation(); onConnectionStart?.(e, node.id, 'output'); }}
-        >
-          <div 
-            className="w-4 h-4 rounded-full border-2 hover:scale-125 cursor-crosshair transition-transform shadow-lg"
-            style={{ background: colors.text, borderColor: colors.text }}
-          />
-          <div 
-            className="absolute inset-0 rounded-full blur-md opacity-0 group-hover:opacity-100 transition-opacity"
-            style={{ background: colors.text }}
-          />
+        <div className="absolute -right-2 top-1/2 -translate-y-1/2 z-20" onMouseDown={(e) => { e.stopPropagation(); onConnectionStart?.(e, node.id, 'output'); }}>
+          <div className="w-4 h-4 rounded-full border-2 hover:scale-125 cursor-crosshair transition-transform shadow-lg" style={{ background: colors.text, borderColor: colors.text }} />
         </div>
       )}
     </motion.div>
