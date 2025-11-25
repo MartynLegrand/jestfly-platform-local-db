@@ -7,8 +7,9 @@ import {
   Brain, Wand2, Filter, Merge, Timer, Code, Mail, Bell, Webhook,
   Type, Image, Settings, Shield, BarChart3, Palette, Navigation,
   Layers, Globe, Ticket, Coins, Trophy, Radio, FileUp, Link2,
-  Repeat, GitBranch, PlayCircle, PauseCircle, Clock, Share2
+  Repeat, GitBranch, PlayCircle, PauseCircle, Clock, Share2, AlertTriangle
 } from "lucide-react";
+import { validateNode } from './NodeValidation';
 import JBadge from "@/components/ui/JBadge";
 import { cn } from "@/lib/utils";
 
@@ -135,6 +136,11 @@ const FlowNode = memo(function FlowNode({
   const Icon = config.icon;
   const colors = COLOR_MAP[config.color] || COLOR_MAP.blue;
   const data = node.data || {};
+  
+  // Validate node
+  const validation = validateNode(node);
+  const hasErrors = !validation.valid;
+  const hasWarnings = validation.warnings?.length > 0;
 
   const statusStyles = {
     running: "ring-2 ring-amber-400 animate-pulse shadow-xl shadow-amber-500/30",
@@ -335,6 +341,22 @@ const FlowNode = memo(function FlowNode({
         zIndex: isSelected ? 100 : 10,
       }}
     >
+      {/* Validation Badge */}
+      {hasErrors && (
+        <div className="absolute -top-2 -left-2 z-30" title={validation.errors[0]?.message}>
+          <div className="w-5 h-5 rounded-full bg-red-500 flex items-center justify-center shadow-lg animate-pulse">
+            <AlertTriangle className="w-3 h-3 text-white" />
+          </div>
+        </div>
+      )}
+      {!hasErrors && hasWarnings && (
+        <div className="absolute -top-2 -left-2 z-30" title={validation.warnings[0]?.message}>
+          <div className="w-5 h-5 rounded-full bg-amber-500 flex items-center justify-center shadow-lg">
+            <AlertCircle className="w-3 h-3 text-white" />
+          </div>
+        </div>
+      )}
+
       {/* Input handle */}
       <div 
         className="absolute -left-2 top-1/2 -translate-y-1/2 z-20 group"
