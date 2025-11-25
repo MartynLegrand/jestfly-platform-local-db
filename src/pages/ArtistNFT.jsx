@@ -30,8 +30,10 @@ const ArtistNFT = () => {
     token_type: "artwork",
     rarity: "rare",
     price: "",
-    total_editions: "10"
+    total_editions: "10",
+    image_url: ""
   });
+  const [uploading, setUploading] = useState(false);
 
   const queryClient = useQueryClient();
 
@@ -45,7 +47,7 @@ const ArtistNFT = () => {
     onSuccess: () => {
       queryClient.invalidateQueries(['artist-nfts']);
       setShowMint(false);
-      setNewToken({ name: "", description: "", token_type: "artwork", rarity: "rare", price: "", total_editions: "10" });
+      setNewToken({ name: "", description: "", token_type: "artwork", rarity: "rare", price: "", total_editions: "10", image_url: "" });
     }
   });
 
@@ -61,7 +63,11 @@ const ArtistNFT = () => {
 
   const handleMint = () => {
     createToken.mutate({
-      ...newToken,
+      name: newToken.name,
+      description: newToken.description,
+      token_type: newToken.token_type,
+      rarity: newToken.rarity,
+      image_url: newToken.image_url,
       price: parseFloat(newToken.price),
       total_editions: parseInt(newToken.total_editions),
       edition: 1,
@@ -102,14 +108,49 @@ const ArtistNFT = () => {
                 />
               </div>
               
-              <div className="border-2 border-dashed border-borderSubtle rounded-xl p-8 text-center">
-                <Upload className="h-8 w-8 text-textSecondary mx-auto mb-2" />
-                <p className="text-sm text-textSecondary">
-                  Drop your artwork here or click to upload
-                </p>
-                <p className="text-xs text-textSecondary/60 mt-1">
-                  PNG, JPG, GIF up to 10MB
-                </p>
+              <div className="border-2 border-dashed border-borderSubtle rounded-xl p-8 text-center relative">
+                {newToken.image_url ? (
+                  <div className="relative">
+                    <img src={newToken.image_url} alt="Preview" className="max-h-32 mx-auto rounded-lg" />
+                    <JButton 
+                      variant="ghost" 
+                      size="sm" 
+                      className="absolute top-0 right-0"
+                      onClick={() => setNewToken({ ...newToken, image_url: "" })}
+                    >
+                      ✕
+                    </JButton>
+                  </div>
+                ) : (
+                  <>
+                    <Upload className="h-8 w-8 text-textSecondary mx-auto mb-2" />
+                    <p className="text-sm text-textSecondary">
+                      {uploading ? "Uploading..." : "Click to upload artwork"}
+                    </p>
+                    <p className="text-xs text-textSecondary/60 mt-1">
+                      PNG, JPG, GIF up to 10MB
+                    </p>
+                  </>
+                )}
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                  disabled={uploading}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      setUploading(true);
+                      try {
+                        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+                        setNewToken({ ...newToken, image_url: file_url });
+                      } catch (err) {
+                        console.error(err);
+                      }
+                      setUploading(false);
+                    }
+                  }}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -164,9 +205,9 @@ const ArtistNFT = () => {
                 <JButton variant="ghost" onClick={() => setShowMint(false)}>
                   Cancel
                 </JButton>
-                <JButton onClick={handleMint} disabled={!newToken.name || !newToken.price}>
+                <JButton onClick={handleMint} disabled={!newToken.name || !newToken.price || !newToken.image_url || createToken.isPending}>
                   <Sparkles className="mr-2 h-4 w-4" />
-                  Mint Token
+                  {createToken.isPending ? "Minting..." : "Mint Token"}
                 </JButton>
               </div>
             </div>

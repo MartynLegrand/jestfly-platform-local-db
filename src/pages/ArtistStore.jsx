@@ -29,8 +29,10 @@ const ArtistStore = () => {
     description: "",
     price: "",
     type: "digital",
-    stock: -1
+    stock: -1,
+    image_url: ""
   });
+  const [uploading, setUploading] = useState(false);
 
   const queryClient = useQueryClient();
 
@@ -45,7 +47,7 @@ const ArtistStore = () => {
       queryClient.invalidateQueries(['artist-products']);
       setShowNewProduct(false);
       setEditingId(null);
-      setNewProduct({ title: "", description: "", price: "", type: "digital", stock: -1 });
+      setNewProduct({ title: "", description: "", price: "", type: "digital", stock: -1, image_url: "" });
     }
   });
 
@@ -55,7 +57,7 @@ const ArtistStore = () => {
       queryClient.invalidateQueries(['artist-products']);
       setShowNewProduct(false);
       setEditingId(null);
-      setNewProduct({ title: "", description: "", price: "", type: "digital", stock: -1 });
+      setNewProduct({ title: "", description: "", price: "", type: "digital", stock: -1, image_url: "" });
     }
   });
 
@@ -75,8 +77,12 @@ const ArtistStore = () => {
 
   const handleCreateProduct = () => {
     const productData = {
-      ...newProduct,
+      title: newProduct.title,
+      description: newProduct.description,
       price: parseFloat(newProduct.price),
+      type: newProduct.type,
+      stock: newProduct.stock,
+      image_url: newProduct.image_url,
       status: "active"
     };
     
@@ -148,6 +154,44 @@ const ArtistStore = () => {
                 value={newProduct.stock}
                 onChange={(e) => setNewProduct({ ...newProduct, stock: parseInt(e.target.value) })}
               />
+              <div className="border-2 border-dashed border-borderSubtle rounded-xl p-4 text-center relative">
+                {newProduct.image_url ? (
+                  <div className="relative">
+                    <img src={newProduct.image_url} alt="Preview" className="max-h-24 mx-auto rounded-lg" />
+                    <JButton 
+                      variant="ghost" 
+                      size="sm" 
+                      className="absolute top-0 right-0"
+                      onClick={() => setNewProduct({ ...newProduct, image_url: "" })}
+                    >
+                      ✕
+                    </JButton>
+                  </div>
+                ) : (
+                  <p className="text-sm text-textSecondary">
+                    {uploading ? "Uploading..." : "Click to upload image"}
+                  </p>
+                )}
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                  disabled={uploading}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      setUploading(true);
+                      try {
+                        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+                        setNewProduct({ ...newProduct, image_url: file_url });
+                      } catch (err) {
+                        console.error(err);
+                      }
+                      setUploading(false);
+                    }
+                  }}
+                />
+              </div>
               <div className="flex justify-end gap-2 pt-4">
                 <JButton variant="ghost" onClick={() => setShowNewProduct(false)}>
                   Cancel
