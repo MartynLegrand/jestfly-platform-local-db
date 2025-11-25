@@ -61,12 +61,12 @@ const ArtistPlanner = () => {
     });
   };
 
-  // Full canvas view when flow selected
+  // Full canvas view when flow selected - no scrollbars
   if (selectedFlow) {
     return (
-      <div className="h-screen flex flex-col bg-gray-950">
+      <div className="h-screen flex flex-col bg-gray-950 overflow-hidden" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
         {/* Compact Header */}
-        <div className="flex items-center justify-between px-4 py-2 border-b border-borderSubtle bg-surface/80 backdrop-blur-sm">
+        <div className="flex items-center justify-between px-4 h-[60px] flex-shrink-0 border-b border-gray-800 bg-gray-900/90 backdrop-blur-sm">
           <div className="flex items-center gap-3">
             <JButton 
               variant="ghost" 
@@ -76,7 +76,7 @@ const ArtistPlanner = () => {
               <ArrowLeft className="w-4 h-4" />
             </JButton>
             <div className="flex items-center gap-3">
-              <h1 className="text-base font-semibold text-textPrimary">{selectedFlow.title}</h1>
+              <h1 className="text-base font-semibold text-white">{selectedFlow.title}</h1>
               <JBadge variant={selectedFlow.status === 'active' ? 'success' : 'secondary'} size="sm">
                 {selectedFlow.status || 'draft'}
               </JBadge>
@@ -84,8 +84,8 @@ const ArtistPlanner = () => {
           </div>
         </div>
 
-        {/* Full Canvas */}
-        <div className="flex-1">
+        {/* Full Canvas - takes remaining height */}
+        <div className="flex-1 overflow-hidden">
           <PlannerCanvas 
             flow={selectedFlow}
             onSave={(data) => {
@@ -93,6 +93,14 @@ const ArtistPlanner = () => {
             }}
           />
         </div>
+        
+        {/* Hide scrollbars globally for this view */}
+        <style>{`
+          body::-webkit-scrollbar, 
+          #root::-webkit-scrollbar { 
+            display: none; 
+          }
+        `}</style>
       </div>
     );
   }
