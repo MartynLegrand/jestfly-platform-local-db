@@ -48,29 +48,19 @@ function ConnectionLine({ from, to, isTemp = false }) {
   );
 }
 
-// Connection handle component - reusable for all elements
-function ConnectionHandle({ position, onMouseDown, color = "#818cf8" }) {
-  const positions = {
-    left: { left: -6, top: '50%', transform: 'translateY(-50%)' },
-    right: { right: -6, top: '50%', transform: 'translateY(-50%)' },
-    top: { top: -6, left: '50%', transform: 'translateX(-50%)' },
-    bottom: { bottom: -6, left: '50%', transform: 'translateX(-50%)' },
-  };
 
-  return (
-    <div
-      className="absolute z-30 w-4 h-4 rounded-full cursor-crosshair transition-transform hover:scale-125 shadow-lg"
-      style={{ ...positions[position], background: color, border: `2px solid ${color}` }}
-      onMouseDown={onMouseDown}
-    />
-  );
-}
 
-// Canvas Shape component with connection handles and resize
-function CanvasShape({ shape, isSelected, onSelect, onDragStart, onDelete, onConnectionStart, onTextChange, onResizeStart }) {
-  const [editingText, setEditingText] = useState(false);
-  const { shapeType, x, y, width, height, color, text, emoji } = shape;
+// Canvas Shape component - NO connection handles, invisible resize, text editor popup
+function CanvasShape({ shape, isSelected, onSelect, onDragStart, onDelete, onTextChange, onResizeStart, onUpdateStyle }) {
+  const [showTextEditor, setShowTextEditor] = useState(false);
+  const { shapeType, x, y, width, height, color, text, emoji, fontSize, fontWeight, textAlign } = shape;
   const fill = color || '#4F46E5';
+  const textStyle = {
+    fontSize: fontSize || 16,
+    fontWeight: fontWeight || 'normal',
+    textAlign: textAlign || 'left',
+    color: fill
+  };
 
   const renderShape = () => {
     switch (shapeType) {
@@ -106,35 +96,23 @@ function CanvasShape({ shape, isSelected, onSelect, onDragStart, onDelete, onCon
           </svg>
         );
       case 'text':
-        return editingText ? (
-          <input
-            autoFocus
-            value={text || ''}
-            onChange={(e) => onTextChange(shape.id, e.target.value)}
-            onBlur={() => setEditingText(false)}
-            onKeyDown={(e) => e.key === 'Enter' && setEditingText(false)}
-            className="w-full h-full bg-transparent text-white text-lg font-medium outline-none"
-            style={{ color: fill }}
-          />
-        ) : (
-          <div className="w-full h-full flex items-center text-lg font-medium cursor-text" style={{ color: fill }} onDoubleClick={() => setEditingText(true)}>
-            {text || 'Double-click to edit'}
+        return (
+          <div 
+            className="w-full h-full flex items-center cursor-text select-none" 
+            style={textStyle}
+            onDoubleClick={() => setShowTextEditor(true)}
+          >
+            {text || 'Clique duplo para editar'}
           </div>
         );
       case 'sticky':
         return (
-          <div className="w-full h-full rounded-lg p-3 shadow-lg" style={{ backgroundColor: fill, color: ['#FFFFFF', '#F59E0B', '#10B981'].includes(fill) ? '#000' : '#fff' }}>
-            {editingText ? (
-              <textarea
-                autoFocus
-                value={text || ''}
-                onChange={(e) => onTextChange(shape.id, e.target.value)}
-                onBlur={() => setEditingText(false)}
-                className="w-full h-full bg-transparent outline-none resize-none text-sm"
-              />
-            ) : (
-              <p className="text-sm cursor-text" onDoubleClick={() => setEditingText(true)}>{text || 'Click to edit...'}</p>
-            )}
+          <div 
+            className="w-full h-full rounded-lg p-3 shadow-lg cursor-text" 
+            style={{ backgroundColor: fill, color: ['#FFFFFF', '#F59E0B', '#10B981'].includes(fill) ? '#000' : '#fff' }}
+            onDoubleClick={() => setShowTextEditor(true)}
+          >
+            <p className="text-sm whitespace-pre-wrap">{text || 'Clique duplo para editar...'}</p>
           </div>
         );
       case 'emoji':
@@ -145,41 +123,171 @@ function CanvasShape({ shape, isSelected, onSelect, onDragStart, onDelete, onCon
   };
 
   return (
-    <div
-      className={cn("absolute cursor-move select-none", isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-transparent rounded-lg")}
-      style={{ left: x, top: y, width, height, zIndex: isSelected ? 50 : 5 }}
-      onMouseDown={(e) => { e.stopPropagation(); onSelect(shape.id); onDragStart(e, shape.id); }}
-    >
-      {renderShape()}
-      
-      {/* Connection handles - visible on all shapes */}
-      <ConnectionHandle position="left" color={fill} onMouseDown={(e) => { e.stopPropagation(); }} />
-      <ConnectionHandle position="right" color={fill} onMouseDown={(e) => { e.stopPropagation(); onConnectionStart?.(e, shape.id, 'output'); }} />
-      
-      {isSelected && (
-        <>
+    <>
+      <div
+        className={cn("absolute select-none", isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-transparent rounded-lg")}
+        style={{ left: x, top: y, width, height, zIndex: isSelected ? 50 : 5, cursor: 'move' }}
+        onMouseDown={(e) => { e.stopPropagation(); onSelect(shape.id); onDragStart(e, shape.id); }}
+      >
+        {renderShape()}
+        
+        {/* Invisible resize handles - cursor changes on hover */}
+        <div className="absolute bottom-0 right-0 w-3 h-3 cursor-se-resize" onMouseDown={(e) => { e.stopPropagation(); onResizeStart?.(e, shape.id); }} />
+        <div className="absolute bottom-0 left-0 w-3 h-3 cursor-sw-resize" onMouseDown={(e) => { e.stopPropagation(); }} />
+        <div className="absolute top-0 right-0 w-3 h-3 cursor-ne-resize" onMouseDown={(e) => { e.stopPropagation(); }} />
+        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-8 cursor-e-resize" onMouseDown={(e) => { e.stopPropagation(); }} />
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-2 cursor-s-resize" onMouseDown={(e) => { e.stopPropagation(); }} />
+        
+        {isSelected && (
           <button
             className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center hover:bg-red-600 z-40"
             onClick={(e) => { e.stopPropagation(); onDelete(shape.id); }}
           >
             <X className="w-3 h-3 text-white" />
           </button>
-          {/* Resize handle */}
+        )}
+      </div>
+
+      {/* Text Editor Popup */}
+      {showTextEditor && (shapeType === 'text' || shapeType === 'sticky') && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50"
+          onClick={() => setShowTextEditor(false)}
+        >
           <div 
-            className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize z-40"
-            onMouseDown={(e) => onResizeStart?.(e, shape.id)}
+            className="bg-gray-900 rounded-xl border border-gray-700 shadow-2xl p-4 min-w-[320px] max-w-md"
+            onClick={(e) => e.stopPropagation()}
           >
-            <div className="absolute bottom-1 right-1 w-2 h-2 border-r-2 border-b-2 border-primary" />
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-sm font-medium text-white">Editar Texto</span>
+              <button onClick={() => setShowTextEditor(false)} className="text-gray-400 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            
+            {/* Text input */}
+            {shapeType === 'text' ? (
+              <input
+                autoFocus
+                value={text || ''}
+                onChange={(e) => onTextChange(shape.id, e.target.value)}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white mb-3"
+                placeholder="Digite seu texto..."
+              />
+            ) : (
+              <textarea
+                autoFocus
+                value={text || ''}
+                onChange={(e) => onTextChange(shape.id, e.target.value)}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white mb-3 resize-none"
+                rows={4}
+                placeholder="Digite seu texto..."
+              />
+            )}
+
+            {/* Typography controls */}
+            <div className="space-y-3">
+              {/* Font Size */}
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-gray-500 w-16">Tamanho</span>
+                <div className="flex items-center gap-1 flex-1">
+                  {[12, 14, 16, 20, 24, 32, 48].map(size => (
+                    <button
+                      key={size}
+                      onClick={() => onUpdateStyle(shape.id, { fontSize: size })}
+                      className={cn(
+                        "px-2 py-1 text-xs rounded",
+                        (fontSize || 16) === size ? "bg-primary text-white" : "bg-gray-800 text-gray-400 hover:text-white"
+                      )}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Font Weight */}
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-gray-500 w-16">Peso</span>
+                <div className="flex items-center gap-1">
+                  {[
+                    { value: 'normal', label: 'Regular' },
+                    { value: '500', label: 'Medium' },
+                    { value: 'bold', label: 'Bold' }
+                  ].map(w => (
+                    <button
+                      key={w.value}
+                      onClick={() => onUpdateStyle(shape.id, { fontWeight: w.value })}
+                      className={cn(
+                        "px-3 py-1 text-xs rounded",
+                        (fontWeight || 'normal') === w.value ? "bg-primary text-white" : "bg-gray-800 text-gray-400 hover:text-white"
+                      )}
+                      style={{ fontWeight: w.value }}
+                    >
+                      {w.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Text Align */}
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-gray-500 w-16">Alinhar</span>
+                <div className="flex items-center gap-1">
+                  {[
+                    { value: 'left', label: 'Esq' },
+                    { value: 'center', label: 'Centro' },
+                    { value: 'right', label: 'Dir' }
+                  ].map(a => (
+                    <button
+                      key={a.value}
+                      onClick={() => onUpdateStyle(shape.id, { textAlign: a.value })}
+                      className={cn(
+                        "px-3 py-1 text-xs rounded",
+                        (textAlign || 'left') === a.value ? "bg-primary text-white" : "bg-gray-800 text-gray-400 hover:text-white"
+                      )}
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Color */}
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-gray-500 w-16">Cor</span>
+                <div className="flex items-center gap-1">
+                  {COLORS.map(c => (
+                    <button
+                      key={c}
+                      onClick={() => onUpdateStyle(shape.id, { color: c })}
+                      className={cn(
+                        "w-6 h-6 rounded border",
+                        fill === c ? "ring-2 ring-primary ring-offset-1 ring-offset-gray-900" : "border-gray-700"
+                      )}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <button 
+              onClick={() => setShowTextEditor(false)}
+              className="w-full mt-4 bg-primary text-white py-2 rounded-lg text-sm font-medium hover:bg-primary/90"
+            >
+              Concluído
+            </button>
           </div>
-        </>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
-// Note editor that replaces canvas
-function NoteEditorFullscreen({ note, onSave, onClose }) {
-  const [title, setTitle] = useState(note?.title || 'Untitled');
+// Note editor modal overlay
+function NoteEditorModal({ note, onClose }) {
+  const [title, setTitle] = useState(note?.title || 'Sem título');
   const [content, setContent] = useState(note?.content || '');
   const [saving, setSaving] = useState(false);
   const queryClient = useQueryClient();
@@ -193,64 +301,73 @@ function NoteEditorFullscreen({ note, onSave, onClose }) {
         await base44.entities.PlannerNote.create({ title, content });
       }
       queryClient.invalidateQueries(['planner-notes']);
-      toast.success('Note saved');
+      toast.success('Nota salva!');
       onClose();
     } catch (e) {
-      toast.error('Failed to save');
+      toast.error('Erro ao salvar');
     }
     setSaving(false);
   };
 
   return (
-    <div className="flex flex-col h-full bg-gray-950">
-      {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-800 bg-gray-900">
-        <JButton variant="ghost" size="sm" onClick={onClose}>
-          <ChevronLeft className="w-4 h-4 mr-1" /> Back
-        </JButton>
-        <Input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="flex-1 bg-transparent border-none text-xl font-semibold text-white focus:ring-0"
-          placeholder="Note title..."
-        />
-        <JButton size="sm" onClick={handleSave} disabled={saving} glow>
-          {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Save className="w-4 h-4 mr-1" />}
-          Save
-        </JButton>
-      </div>
+    <div className="fixed inset-0 z-[200] bg-black/80 flex items-center justify-center p-4">
+      <div className="bg-gray-900 rounded-2xl border border-gray-700 shadow-2xl w-full max-w-4xl h-[80vh] flex flex-col overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-800 bg-gray-800/50 flex-shrink-0">
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="flex-1 bg-transparent text-xl font-semibold text-white focus:outline-none"
+            placeholder="Título da nota..."
+          />
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            Salvar
+          </button>
+          <button
+            onClick={onClose}
+            className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-gray-800"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
-      {/* Editor */}
-      <div className="flex-1 overflow-hidden">
-        <ReactQuill
-          theme="snow"
-          value={content}
-          onChange={setContent}
-          modules={quillModules}
-          className="h-full note-editor-full"
-          placeholder="Start writing..."
-        />
-      </div>
+        {/* Editor */}
+        <div className="flex-1 overflow-hidden">
+          <ReactQuill
+            theme="snow"
+            value={content}
+            onChange={setContent}
+            modules={quillModules}
+            className="h-full note-editor-modal"
+            placeholder="Comece a escrever..."
+          />
+        </div>
 
-      <style>{`
-        .note-editor-full { display: flex; flex-direction: column; height: 100%; }
-        .note-editor-full .ql-toolbar { background: #111827; border: none; border-bottom: 1px solid #1f2937; padding: 12px; flex-shrink: 0; }
-        .note-editor-full .ql-toolbar button { color: #6b7280; }
-        .note-editor-full .ql-toolbar button:hover, .note-editor-full .ql-toolbar button.ql-active { color: #818cf8; }
-        .note-editor-full .ql-stroke { stroke: currentColor; }
-        .note-editor-full .ql-fill { fill: currentColor; }
-        .note-editor-full .ql-picker { color: #6b7280; }
-        .note-editor-full .ql-picker:hover { color: #fff; }
-        .note-editor-full .ql-picker-options { background: #1f2937; border-color: #374151; }
-        .note-editor-full .ql-container { flex: 1; overflow-y: auto; font-size: 15px; background: #030712; border: none; }
-        .note-editor-full .ql-editor { color: #e5e7eb; padding: 32px 48px; line-height: 1.8; min-height: 100%; }
-        .note-editor-full .ql-editor::before { color: #4b5563; font-style: normal; }
-        .note-editor-full .ql-editor h1, .note-editor-full .ql-editor h2, .note-editor-full .ql-editor h3 { color: #fff; }
-        .note-editor-full .ql-editor a { color: #818cf8; }
-        .note-editor-full .ql-editor blockquote { border-left: 4px solid #818cf8; padding-left: 16px; color: #9ca3af; margin: 16px 0; }
-        .note-editor-full .ql-editor pre { background: #1f2937; border-radius: 8px; padding: 16px; }
-        .note-editor-full .ql-editor code { background: #374151; padding: 2px 6px; border-radius: 4px; color: #f472b6; }
-      `}</style>
+        <style>{`
+          .note-editor-modal { display: flex; flex-direction: column; height: 100%; }
+          .note-editor-modal .ql-toolbar { background: #1f2937; border: none; border-bottom: 1px solid #374151; padding: 12px; flex-shrink: 0; }
+          .note-editor-modal .ql-toolbar button { color: #9ca3af; }
+          .note-editor-modal .ql-toolbar button:hover, .note-editor-modal .ql-toolbar button.ql-active { color: #818cf8; }
+          .note-editor-modal .ql-stroke { stroke: currentColor; }
+          .note-editor-modal .ql-fill { fill: currentColor; }
+          .note-editor-modal .ql-picker { color: #9ca3af; }
+          .note-editor-modal .ql-picker:hover { color: #fff; }
+          .note-editor-modal .ql-picker-options { background: #1f2937; border-color: #374151; }
+          .note-editor-modal .ql-container { flex: 1; overflow-y: auto; font-size: 15px; background: #111827; border: none; }
+          .note-editor-modal .ql-editor { color: #e5e7eb; padding: 32px 48px; line-height: 1.8; min-height: 100%; }
+          .note-editor-modal .ql-editor::before { color: #6b7280; font-style: normal; }
+          .note-editor-modal .ql-editor h1, .note-editor-modal .ql-editor h2, .note-editor-modal .ql-editor h3 { color: #fff; }
+          .note-editor-modal .ql-editor a { color: #818cf8; }
+          .note-editor-modal .ql-editor blockquote { border-left: 4px solid #818cf8; padding-left: 16px; color: #9ca3af; margin: 16px 0; }
+          .note-editor-modal .ql-editor pre { background: #374151; border-radius: 8px; padding: 16px; }
+          .note-editor-modal .ql-editor code { background: #374151; padding: 2px 6px; border-radius: 4px; color: #f472b6; }
+        `}</style>
+      </div>
     </div>
   );
 }
@@ -809,6 +926,10 @@ export default function PlannerCanvas({ flow, onSave }) {
     setShapes(prev => prev.map(s => s.id === id ? { ...s, text } : s));
   };
 
+  const updateShapeStyle = (id, styles) => {
+    setShapes(prev => prev.map(s => s.id === id ? { ...s, ...styles } : s));
+  };
+
   // Drag handlers
   const handleDragStart = (e, id, isShape = false) => {
     if (tool === 'pan' || isLocked) return;
@@ -957,10 +1078,7 @@ export default function PlannerCanvas({ flow, onSave }) {
 
   const selectedNodeData = nodes.find(n => n.id === selectedNode);
 
-  // If editing a note, show fullscreen editor
-  if (editingNote) {
-    return <NoteEditorFullscreen note={editingNote} onClose={() => setEditingNote(null)} />;
-  }
+
 
   return (
     <div className="flex h-[calc(100vh-64px)] bg-gray-950 overflow-hidden" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
@@ -1043,8 +1161,8 @@ export default function PlannerCanvas({ flow, onSave }) {
                 onSelect={setSelectedShape}
                 onDragStart={(e, id) => handleDragStart(e, id, true)}
                 onDelete={deleteShape}
-                onConnectionStart={(e, id) => { e.stopPropagation(); setConnecting({ id }); setTempConnection(getItemCenter(id)); }}
                 onTextChange={updateShapeText}
+                onUpdateStyle={updateShapeStyle}
                 onResizeStart={(e, id) => {
                   e.stopPropagation();
                   const s = shapes.find(s => s.id === id);
@@ -1098,6 +1216,11 @@ export default function PlannerCanvas({ flow, onSave }) {
           <FriendlyNodeEditor node={selectedNodeData} onUpdate={updateNode} onDelete={deleteNode} onClose={() => setSelectedNode(null)} />
         )}
       </AnimatePresence>
+
+      {/* Note Editor Modal */}
+      {editingNote && (
+        <NoteEditorModal note={editingNote} onClose={() => setEditingNote(null)} />
+      )}
     </div>
   );
 }
