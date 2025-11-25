@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Textarea } from "@/components/ui/textarea";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import PlannerCanvas from "@/components/planner/PlannerCanvas";
+import PlannerWorkspace from "@/components/planner/PlannerWorkspace";
 
 const ArtistPlanner = () => {
   const [showNewFlow, setShowNewFlow] = useState(false);
@@ -61,12 +61,12 @@ const ArtistPlanner = () => {
     });
   };
 
-  // Full canvas view when flow selected - no scrollbars
+  // Full workspace view when flow selected - Canvas + Notes in same interface
   if (selectedFlow) {
     return (
       <div className="h-screen flex flex-col bg-gray-950 overflow-hidden" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
         {/* Compact Header */}
-        <div className="flex items-center justify-between px-4 h-[60px] flex-shrink-0 border-b border-gray-800 bg-gray-900/90 backdrop-blur-sm">
+        <div className="flex items-center justify-between px-4 h-[52px] flex-shrink-0 border-b border-gray-800 bg-gray-900/90 backdrop-blur-sm">
           <div className="flex items-center gap-3">
             <JButton 
               variant="ghost" 
@@ -84,13 +84,11 @@ const ArtistPlanner = () => {
           </div>
         </div>
 
-        {/* Full Canvas - takes remaining height */}
+        {/* Full Workspace - Canvas/Notes tabs in same interface */}
         <div className="flex-1 overflow-hidden">
-          <PlannerCanvas 
+          <PlannerWorkspace 
             flow={selectedFlow}
-            onSave={(data) => {
-              base44.entities.PlannerFlow.update(selectedFlow.id, data);
-            }}
+            onBack={() => setSelectedFlow(null)}
           />
         </div>
         
