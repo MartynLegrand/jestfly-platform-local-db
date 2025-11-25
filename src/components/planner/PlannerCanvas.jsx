@@ -110,7 +110,7 @@ function NoteSelectorModal({ notes, onSelect, onClose, position }) {
   );
 }
 
-// Node editor panel
+// Node editor panel - styled to match dark theme
 function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
   const [data, setData] = useState(node.data || {});
   const config = NODE_CONFIG[node.type] || NODE_CONFIG.note;
@@ -122,26 +122,29 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
     onUpdate(node.id, { data: newData });
   };
 
+  const inputClass = "bg-gray-800 border-gray-700 text-white placeholder:text-gray-500";
+  const labelClass = "text-sm font-medium text-gray-400 mb-1.5 block";
+
   return (
     <motion.div 
       initial={{ x: 320, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 320, opacity: 0 }}
-      className="w-80 bg-surface border-l border-borderSubtle h-full flex flex-col"
+      className="w-80 bg-gray-900 border-l border-gray-800 h-full flex flex-col"
     >
-      <div className="p-4 border-b border-borderSubtle bg-surfaceAlt/50">
+      <div className="p-4 border-b border-gray-800 bg-gray-800/50">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-3">
-            <div className={cn("p-2.5 rounded-xl", config?.bgColor || "bg-primary/20")}>
-              <Icon className="w-5 h-5" />
+            <div className="p-2.5 rounded-xl bg-primary/20 border border-primary/30">
+              <Icon className="w-5 h-5 text-primary" />
             </div>
             <div>
               <Input
                 value={data.title || config?.label || 'Node'}
                 onChange={(e) => handleChange('title', e.target.value)}
-                className="bg-transparent border-none p-0 h-auto text-lg font-semibold text-textPrimary"
+                className="bg-transparent border-none p-0 h-auto text-lg font-semibold text-white focus:ring-0"
               />
-              <p className="text-xs text-textSecondary">{config?.label || 'Node'}</p>
+              <p className="text-xs text-gray-500">{config?.label || 'Node'}</p>
             </div>
           </div>
           <JButton variant="ghost" size="sm" onClick={onClose}>
@@ -159,18 +162,29 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {/* Image URL */}
+        <div>
+          <label className={labelClass}>Image URL (optional)</label>
+          <Input 
+            value={data.image_url || ''} 
+            onChange={(e) => handleChange('image_url', e.target.value)} 
+            placeholder="https://..." 
+            className={inputClass} 
+          />
+        </div>
+
         {/* Note with rich content */}
         {node.type === 'note' && (
           <div>
-            <label className="text-sm font-medium text-textSecondary mb-1.5 block">Content (Markdown)</label>
+            <label className={labelClass}>Content (Markdown)</label>
             <Textarea
               value={data.content || ''}
               onChange={(e) => handleChange('content', e.target.value)}
               placeholder="# Heading\n\nWrite **markdown** or paste content..."
               rows={12}
-              className="bg-surfaceAlt font-mono text-sm"
+              className={cn(inputClass, "font-mono text-sm")}
             />
-            <p className="text-xs text-textSecondary mt-1">Supports markdown formatting</p>
+            <p className="text-xs text-gray-500 mt-1">Supports markdown formatting</p>
           </div>
         )}
 
@@ -178,17 +192,17 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {(node.type === 'llm' || node.type === 'analyzer' || node.type === 'summarizer') && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Prompt</label>
+              <label className={labelClass}>Prompt</label>
               <Textarea
                 value={data.prompt || ''}
                 onChange={(e) => handleChange('prompt', e.target.value)}
                 placeholder="Generate content about {{input}}..."
                 rows={5}
-                className="bg-surfaceAlt text-sm"
+                className={cn(inputClass, "text-sm")}
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Temperature</label>
+              <label className={labelClass}>Temperature</label>
               <Slider
                 value={[data.temperature || 0.7]}
                 onValueChange={([v]) => handleChange('temperature', v)}
@@ -202,13 +216,13 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {node.type === 'store_item' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Price (JC)</label>
-              <Input type="number" value={data.price || ''} onChange={(e) => handleChange('price', Number(e.target.value))} className="bg-surfaceAlt" />
+              <label className={labelClass}>Price (JC)</label>
+              <Input type="number" value={data.price || ''} onChange={(e) => handleChange('price', Number(e.target.value))} className={inputClass} />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Type</label>
+              <label className={labelClass}>Type</label>
               <Select value={data.item_type || 'digital'} onValueChange={(v) => handleChange('item_type', v)}>
-                <SelectTrigger className="bg-surfaceAlt"><SelectValue /></SelectTrigger>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="digital">Digital</SelectItem>
                   <SelectItem value="physical">Physical</SelectItem>
@@ -219,8 +233,8 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
               </Select>
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Description</label>
-              <Textarea value={data.description || ''} onChange={(e) => handleChange('description', e.target.value)} rows={3} className="bg-surfaceAlt text-sm" />
+              <label className={labelClass}>Description</label>
+              <Textarea value={data.description || ''} onChange={(e) => handleChange('description', e.target.value)} rows={3} className={cn(inputClass, "text-sm")} />
             </div>
           </>
         )}
@@ -229,9 +243,9 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {node.type === 'nft' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Rarity</label>
+              <label className={labelClass}>Rarity</label>
               <Select value={data.rarity || 'common'} onValueChange={(v) => handleChange('rarity', v)}>
-                <SelectTrigger className="bg-surfaceAlt"><SelectValue /></SelectTrigger>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="common">Common</SelectItem>
                   <SelectItem value="uncommon">Uncommon</SelectItem>
@@ -242,12 +256,12 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
               </Select>
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Price</label>
-              <Input type="number" value={data.price || ''} onChange={(e) => handleChange('price', Number(e.target.value))} className="bg-surfaceAlt" />
+              <label className={labelClass}>Price</label>
+              <Input type="number" value={data.price || ''} onChange={(e) => handleChange('price', Number(e.target.value))} className={inputClass} />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Editions</label>
-              <Input type="number" value={data.total_editions || ''} onChange={(e) => handleChange('total_editions', Number(e.target.value))} className="bg-surfaceAlt" />
+              <label className={labelClass}>Editions</label>
+              <Input type="number" value={data.total_editions || ''} onChange={(e) => handleChange('total_editions', Number(e.target.value))} className={inputClass} />
             </div>
           </>
         )}
@@ -256,9 +270,9 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {node.type === 'airdrop' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Reward Type</label>
+              <label className={labelClass}>Reward Type</label>
               <Select value={data.reward_type || 'jestcoin'} onValueChange={(v) => handleChange('reward_type', v)}>
-                <SelectTrigger className="bg-surfaceAlt"><SelectValue /></SelectTrigger>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="jestcoin">JestCoin</SelectItem>
                   <SelectItem value="nft">NFT</SelectItem>
@@ -268,8 +282,8 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
               </Select>
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Amount</label>
-              <Input type="number" value={data.reward_amount || ''} onChange={(e) => handleChange('reward_amount', Number(e.target.value))} className="bg-surfaceAlt" />
+              <label className={labelClass}>Amount</label>
+              <Input type="number" value={data.reward_amount || ''} onChange={(e) => handleChange('reward_amount', Number(e.target.value))} className={inputClass} />
             </div>
           </>
         )}
@@ -278,17 +292,17 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {node.type === 'user_notify' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">User ID or Email</label>
-              <Input value={data.user_target || ''} onChange={(e) => handleChange('user_target', e.target.value)} placeholder="{{user_id}} or email" className="bg-surfaceAlt" />
+              <label className={labelClass}>User ID or Email</label>
+              <Input value={data.user_target || ''} onChange={(e) => handleChange('user_target', e.target.value)} placeholder="{{user_id}} or email" className={inputClass} />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Message</label>
-              <Textarea value={data.message || ''} onChange={(e) => handleChange('message', e.target.value)} rows={3} className="bg-surfaceAlt text-sm" />
+              <label className={labelClass}>Message</label>
+              <Textarea value={data.message || ''} onChange={(e) => handleChange('message', e.target.value)} rows={3} className={cn(inputClass, "text-sm")} />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Channel</label>
+              <label className={labelClass}>Channel</label>
               <Select value={data.channel || 'push'} onValueChange={(v) => handleChange('channel', v)}>
-                <SelectTrigger className="bg-surfaceAlt"><SelectValue /></SelectTrigger>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="push">Push Notification</SelectItem>
                   <SelectItem value="email">Email</SelectItem>
@@ -303,9 +317,9 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {node.type === 'google_calendar' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Action</label>
+              <label className={labelClass}>Action</label>
               <Select value={data.calendar_action || 'create'} onValueChange={(v) => handleChange('calendar_action', v)}>
-                <SelectTrigger className="bg-surfaceAlt"><SelectValue /></SelectTrigger>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="create">Create Event</SelectItem>
                   <SelectItem value="list">List Events</SelectItem>
@@ -315,12 +329,12 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
               </Select>
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Event Title</label>
-              <Input value={data.event_title || ''} onChange={(e) => handleChange('event_title', e.target.value)} className="bg-surfaceAlt" />
+              <label className={labelClass}>Event Title</label>
+              <Input value={data.event_title || ''} onChange={(e) => handleChange('event_title', e.target.value)} className={inputClass} />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Date/Time</label>
-              <Input type="datetime-local" value={data.event_datetime || ''} onChange={(e) => handleChange('event_datetime', e.target.value)} className="bg-surfaceAlt" />
+              <label className={labelClass}>Date/Time</label>
+              <Input type="datetime-local" value={data.event_datetime || ''} onChange={(e) => handleChange('event_datetime', e.target.value)} className={inputClass} />
             </div>
           </>
         )}
@@ -329,12 +343,12 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {node.type === 'admin_config' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Config Key</label>
-              <Input value={data.config_key || ''} onChange={(e) => handleChange('config_key', e.target.value)} placeholder="platform_name" className="bg-surfaceAlt" />
+              <label className={labelClass}>Config Key</label>
+              <Input value={data.config_key || ''} onChange={(e) => handleChange('config_key', e.target.value)} placeholder="platform_name" className={inputClass} />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Value</label>
-              <Textarea value={data.config_value || ''} onChange={(e) => handleChange('config_value', e.target.value)} rows={3} className="bg-surfaceAlt text-sm" />
+              <label className={labelClass}>Value</label>
+              <Textarea value={data.config_value || ''} onChange={(e) => handleChange('config_value', e.target.value)} rows={3} className={cn(inputClass, "text-sm")} />
             </div>
           </>
         )}
@@ -342,9 +356,9 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {/* Condition */}
         {node.type === 'condition' && (
           <div>
-            <label className="text-sm font-medium text-textSecondary mb-1.5 block">Condition</label>
-            <Input value={data.condition || ''} onChange={(e) => handleChange('condition', e.target.value)} placeholder="{{value}} > 100" className="bg-surfaceAlt font-mono" />
-            <p className="text-xs text-textSecondary mt-1">True → Green | False → Red</p>
+            <label className={labelClass}>Condition</label>
+            <Input value={data.condition || ''} onChange={(e) => handleChange('condition', e.target.value)} placeholder="{{value}} > 100" className={cn(inputClass, "font-mono")} />
+            <p className="text-xs text-gray-500 mt-1">True → Green | False → Red</p>
           </div>
         )}
 
@@ -352,16 +366,16 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {node.type === 'email' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">To</label>
-              <Input value={data.to || ''} onChange={(e) => handleChange('to', e.target.value)} className="bg-surfaceAlt" />
+              <label className={labelClass}>To</label>
+              <Input value={data.to || ''} onChange={(e) => handleChange('to', e.target.value)} className={inputClass} />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Subject</label>
-              <Input value={data.subject || ''} onChange={(e) => handleChange('subject', e.target.value)} className="bg-surfaceAlt" />
+              <label className={labelClass}>Subject</label>
+              <Input value={data.subject || ''} onChange={(e) => handleChange('subject', e.target.value)} className={inputClass} />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Body</label>
-              <Textarea value={data.body || ''} onChange={(e) => handleChange('body', e.target.value)} rows={4} className="bg-surfaceAlt text-sm" />
+              <label className={labelClass}>Body</label>
+              <Textarea value={data.body || ''} onChange={(e) => handleChange('body', e.target.value)} rows={4} className={cn(inputClass, "text-sm")} />
             </div>
           </>
         )}
@@ -370,13 +384,13 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {node.type === 'community_post' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Content</label>
-              <Textarea value={data.content || ''} onChange={(e) => handleChange('content', e.target.value)} rows={5} className="bg-surfaceAlt text-sm" />
+              <label className={labelClass}>Content</label>
+              <Textarea value={data.content || ''} onChange={(e) => handleChange('content', e.target.value)} rows={5} className={cn(inputClass, "text-sm")} />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Type</label>
+              <label className={labelClass}>Type</label>
               <Select value={data.post_type || 'general'} onValueChange={(v) => handleChange('post_type', v)}>
-                <SelectTrigger className="bg-surfaceAlt"><SelectValue /></SelectTrigger>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="general">General</SelectItem>
                   <SelectItem value="announcement">Announcement</SelectItem>
@@ -390,8 +404,8 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {/* Code */}
         {node.type === 'code' && (
           <div>
-            <label className="text-sm font-medium text-textSecondary mb-1.5 block">JavaScript</label>
-            <Textarea value={data.code || ''} onChange={(e) => handleChange('code', e.target.value)} rows={10} className="bg-surfaceAlt font-mono text-sm" placeholder="return input.toUpperCase();" />
+            <label className={labelClass}>JavaScript</label>
+            <Textarea value={data.code || ''} onChange={(e) => handleChange('code', e.target.value)} rows={10} className={cn(inputClass, "font-mono text-sm")} placeholder="return input.toUpperCase();" />
           </div>
         )}
 
@@ -399,13 +413,13 @@ function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
         {node.type === 'webhook' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">URL</label>
-              <Input value={data.url || ''} onChange={(e) => handleChange('url', e.target.value)} className="bg-surfaceAlt font-mono text-sm" />
+              <label className={labelClass}>URL</label>
+              <Input value={data.url || ''} onChange={(e) => handleChange('url', e.target.value)} className={cn(inputClass, "font-mono text-sm")} />
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Method</label>
+              <label className={labelClass}>Method</label>
               <Select value={data.method || 'POST'} onValueChange={(v) => handleChange('method', v)}>
-                <SelectTrigger className="bg-surfaceAlt"><SelectValue /></SelectTrigger>
+                <SelectTrigger className={inputClass}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="GET">GET</SelectItem>
                   <SelectItem value="POST">POST</SelectItem>
@@ -845,7 +859,7 @@ export default function PlannerCanvas({ flow, onSave }) {
   const selectedNodeData = nodes.find(n => n.id === selectedNode);
 
   return (
-    <div className="flex h-full bg-gray-950 overflow-hidden">
+    <div className="flex h-[calc(100vh-60px)] bg-gray-950 overflow-hidden">
       {/* Sidebar */}
       <NodeSidebar 
         collapsed={sidebarCollapsed} 
@@ -866,22 +880,22 @@ export default function PlannerCanvas({ flow, onSave }) {
 
       {/* Canvas area */}
       <div className="flex-1 flex flex-col relative">
-        {/* Top toolbar */}
-        <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
-          <div className="flex items-center gap-2 pointer-events-auto">
-            <div className="flex items-center gap-1 bg-surface/95 backdrop-blur-sm rounded-lg border border-borderSubtle p-1">
-              <JButton variant={sidebarCollapsed ? "secondary" : "ghost"} size="sm" onClick={() => setSidebarCollapsed(!sidebarCollapsed)}>
-                {sidebarCollapsed ? <PanelLeft className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-              </JButton>
-              <div className="w-px h-5 bg-borderSubtle" />
-              <JButton variant={tool === 'select' ? "default" : "ghost"} size="sm" onClick={() => setTool('select')}><MousePointer className="w-4 h-4" /></JButton>
-              <JButton variant={tool === 'pan' ? "default" : "ghost"} size="sm" onClick={() => setTool('pan')}><Hand className="w-4 h-4" /></JButton>
-              <div className="w-px h-5 bg-borderSubtle" />
-              <JButton variant="ghost" size="sm" onClick={undo} disabled={historyIndex <= 0}><Undo2 className="w-4 h-4" /></JButton>
-              <JButton variant="ghost" size="sm" onClick={redo} disabled={historyIndex >= history.length - 1}><Redo2 className="w-4 h-4" /></JButton>
-            </div>
-
-            {/* Shapes toolbar */}
+        {/* Single consolidated toolbar */}
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+          <div className="flex items-center gap-1 bg-gray-900/95 backdrop-blur-xl rounded-xl border border-gray-700 p-1.5 shadow-2xl">
+            {/* Tools */}
+            <JButton variant={tool === 'select' ? "default" : "ghost"} size="sm" onClick={() => setTool('select')} title="Select"><MousePointer className="w-4 h-4" /></JButton>
+            <JButton variant={tool === 'pan' ? "default" : "ghost"} size="sm" onClick={() => setTool('pan')} title="Pan"><Hand className="w-4 h-4" /></JButton>
+            
+            <div className="w-px h-5 bg-gray-700 mx-1" />
+            
+            {/* Undo/Redo */}
+            <JButton variant="ghost" size="sm" onClick={undo} disabled={historyIndex <= 0} title="Undo"><Undo2 className="w-4 h-4" /></JButton>
+            <JButton variant="ghost" size="sm" onClick={redo} disabled={historyIndex >= history.length - 1} title="Redo"><Redo2 className="w-4 h-4" /></JButton>
+            
+            <div className="w-px h-5 bg-gray-700 mx-1" />
+            
+            {/* Shapes */}
             <ShapesToolbar
               activeTool={tool}
               onToolChange={setTool}
@@ -891,24 +905,23 @@ export default function PlannerCanvas({ flow, onSave }) {
               onAddEmoji={addEmoji}
               onAddText={() => addShape('text')}
             />
-          </div>
-
-          {/* Center zoom */}
-          <div className="flex items-center gap-1 bg-surface/95 backdrop-blur-sm rounded-lg border border-borderSubtle p-1 pointer-events-auto">
-            <JButton variant="ghost" size="sm" onClick={() => handleZoom(-1)}><ZoomOut className="w-4 h-4" /></JButton>
-            <span className="text-xs text-textSecondary w-10 text-center">{Math.round(scale * 100)}%</span>
-            <JButton variant="ghost" size="sm" onClick={() => handleZoom(1)}><ZoomIn className="w-4 h-4" /></JButton>
-            <JButton variant="ghost" size="sm" onClick={() => { setScale(1); setOffset({ x: 100, y: 100 }); }}><Maximize2 className="w-4 h-4" /></JButton>
-          </div>
-
-          {/* Actions */}
-          <div className="flex items-center gap-1 bg-surface/95 backdrop-blur-sm rounded-lg border border-borderSubtle p-1 pointer-events-auto">
+            
+            <div className="w-px h-5 bg-gray-700 mx-1" />
+            
+            {/* Zoom */}
+            <JButton variant="ghost" size="sm" onClick={() => handleZoom(-1)} title="Zoom Out"><ZoomOut className="w-4 h-4" /></JButton>
+            <span className="text-xs text-gray-400 w-10 text-center font-medium">{Math.round(scale * 100)}%</span>
+            <JButton variant="ghost" size="sm" onClick={() => handleZoom(1)} title="Zoom In"><ZoomIn className="w-4 h-4" /></JButton>
+            <JButton variant="ghost" size="sm" onClick={() => { setScale(1); setOffset({ x: 100, y: 100 }); }} title="Fit"><Maximize2 className="w-4 h-4" /></JButton>
+            
+            <div className="w-px h-5 bg-gray-700 mx-1" />
+            
+            {/* Actions */}
             <JButton variant="ghost" size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
-              <Save className="w-4 h-4 mr-1" /> Save
+              <Save className="w-4 h-4" />
             </JButton>
             <JButton size="sm" onClick={executeFlow} disabled={isExecuting || nodes.length === 0} glow={!isExecuting && nodes.length > 0}>
-              {isExecuting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Play className="w-4 h-4 mr-1" />}
-              {isExecuting ? "Running..." : "Run"}
+              {isExecuting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
             </JButton>
           </div>
         </div>
@@ -1003,11 +1016,11 @@ export default function PlannerCanvas({ flow, onSave }) {
         </div>
 
         {/* Status */}
-        <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 text-xs text-textSecondary bg-surface/80 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-borderSubtle">
+        <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 text-xs text-gray-500 bg-gray-900/90 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-gray-800">
           <span>{nodes.length} nodes</span>
-          <span className="w-px h-3 bg-borderSubtle" />
+          <span className="w-px h-3 bg-gray-700" />
           <span>{shapes.length} shapes</span>
-          <span className="w-px h-3 bg-borderSubtle" />
+          <span className="w-px h-3 bg-gray-700" />
           <span>{edges.length} connections</span>
         </div>
       </div>
