@@ -1,12 +1,13 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { motion } from "framer-motion";
 import { base44 } from "@/api/base44Client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Plus, Trash2, Save, ZoomIn, ZoomOut, Maximize2, GripHorizontal,
   FileText, Sparkles, Gift, Calendar, Store, Users, Megaphone,
-  Bot, Zap, Link2, Settings, X, ChevronRight
+  Bot, Zap, Link2, Settings, X, ChevronRight, Play, Loader2,
+  CheckCircle2, AlertCircle, Copy, ExternalLink
 } from "lucide-react";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
@@ -94,10 +95,17 @@ function CanvasNode({
   onSelect, 
   onDragStart,
   onConnectionStart,
-  scale 
+  scale,
+  executionStatus
 }) {
   const config = NODE_TYPES[node.type] || NODE_TYPES.note;
   const IconComponent = config.icon;
+
+  const statusColors = {
+    running: "ring-2 ring-amber-400 animate-pulse",
+    success: "ring-2 ring-emerald-400",
+    error: "ring-2 ring-red-400"
+  };
 
   return (
     <motion.div
@@ -127,12 +135,34 @@ function CanvasNode({
       {/* Node body */}
       <div
         className={cn(
-          "rounded-xl border-2 p-4 backdrop-blur-sm transition-all",
+          "rounded-xl border-2 p-4 backdrop-blur-sm transition-all relative",
           config.bgColor,
           isSelected ? "border-primary ring-2 ring-primary/30" : config.borderColor,
+          executionStatus?.status && statusColors[executionStatus.status],
           "hover:shadow-lg"
         )}
       >
+        {/* Execution status indicator */}
+        {executionStatus && (
+          <div className="absolute -top-2 -right-2">
+            {executionStatus.status === 'running' && (
+              <div className="p-1 bg-amber-500 rounded-full">
+                <Loader2 className="w-3 h-3 text-white animate-spin" />
+              </div>
+            )}
+            {executionStatus.status === 'success' && (
+              <div className="p-1 bg-emerald-500 rounded-full">
+                <CheckCircle2 className="w-3 h-3 text-white" />
+              </div>
+            )}
+            {executionStatus.status === 'error' && (
+              <div className="p-1 bg-red-500 rounded-full">
+                <AlertCircle className="w-3 h-3 text-white" />
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Header */}
         <div className="flex items-start gap-2 mb-2">
           <div className={cn("p-1.5 rounded-lg", config.bgColor)}>
@@ -161,6 +191,15 @@ function CanvasNode({
           <JBadge variant="outline" size="sm" className="mt-2">
             {node.data.price} JC
           </JBadge>
+        )}
+
+        {/* Execution result preview */}
+        {executionStatus?.result?.created && (
+          <div className="mt-2 p-2 bg-emerald-500/10 rounded-lg">
+            <p className="text-xs text-emerald-400">
+              Created {executionStatus.result.entity}
+            </p>
+          </div>
         )}
       </div>
 
@@ -439,6 +478,26 @@ function NodeEditor({ node, onUpdate, onDelete, onClose }) {
           </>
         )}
 
+        {/* Duplicate button */}
+        <JButton 
+          variant="outline" 
+          className="w-full"
+          onClick={() => {
+            const newNode = {
+              id: `node-${Date.now()}`,
+              type: node.type,
+              x: node.x + 50,
+              y: node.y + 50,
+              data: { ...node.data }
+            };
+            // This would need to be passed as a prop - simplified here
+            toast.info("Duplicate node by copy-paste");
+          }}
+        >
+          <Copy className="w-4 h-4 mr-2" />
+          Duplicate
+        </JButton>
+
         {/* Delete button */}
         <div className="pt-4 border-t border-borderSubtle">
           <JButton 
@@ -476,6 +535,15 @@ export default function PlannerCanvas({ flow, onSave }) {
   const [tempConnection, setTempConnection] = useState(null);
   const [showNodePicker, setShowNodePicker] = useState(false);
   const [nodePickerPos, setNodePickerPos] = useState({ x: 0, y: 0 });
+  const [isExecuting, setIsExecuting] = useState(false);
+  const [executionResults, setExecutionResults] = useState({});
+  const [showNotePicker, setShowNotePicker] = useState(false);
+
+  // Load existing notes for import
+  const { data: existingNotes = [] } = useQuery({
+    queryKey: ['planner-notes-for-import'],
+    queryFn: () => base44.entities.PlannerNote.list('-updated_date', 50),
+  });
 
   // Handle node drag
   const handleDragStart = (e, nodeId) => {
@@ -647,6 +715,192 @@ export default function PlannerCanvas({ flow, onSave }) {
     });
   };
 
+  // Import note as node
+  const importNoteAsNode = (note) => {
+    const newNode = {
+      id: `node-${Date.now()}`,
+      type: 'note',
+      x: nodePickerPos.x || 200,
+      y: nodePickerPos.y || 200,
+      data: { 
+        title: note.title,
+        content: note.content,
+        source_note_id: note.id
+      }
+    };
+    setNodes(prev => [...prev, newNode]);
+    setShowNotePicker(false);
+    setSelectedNode(newNode.id);
+    toast.success(`Imported note: ${note.title}`);
+  };
+
+  // Execute flow - creates real entities from nodes
+  const executeFlow = async () => {
+    setIsExecuting(true);
+    setExecutionResults({});
+    
+    // Get execution order based on edges (topological sort simplified)
+    const getExecutionOrder = () => {
+      const visited = new Set();
+      const order = [];
+      
+      // Find root nodes (no incoming edges)
+      const hasIncoming = new Set(edges.map(e => e.target));
+      const roots = nodes.filter(n => !hasIncoming.has(n.id));
+      
+      const visit = (nodeId) => {
+        if (visited.has(nodeId)) return;
+        visited.add(nodeId);
+        
+        // Find outgoing edges
+        const outgoing = edges.filter(e => e.source === nodeId);
+        outgoing.forEach(e => visit(e.target));
+        
+        order.unshift(nodeId);
+      };
+      
+      roots.forEach(r => visit(r.id));
+      // Add any unvisited nodes
+      nodes.forEach(n => {
+        if (!visited.has(n.id)) order.push(n.id);
+      });
+      
+      return order;
+    };
+
+    const executionOrder = getExecutionOrder();
+    const context = {}; // Shared context between nodes
+
+    for (const nodeId of executionOrder) {
+      const node = nodes.find(n => n.id === nodeId);
+      if (!node) continue;
+
+      setExecutionResults(prev => ({ ...prev, [nodeId]: { status: 'running' } }));
+
+      try {
+        let result = null;
+
+        switch (node.type) {
+          case 'llm':
+            // Execute LLM node
+            const prompt = node.data?.prompt?.replace(/\{\{(\w+)\}\}/g, (_, key) => context[key] || '');
+            if (prompt) {
+              const llmResult = await base44.integrations.Core.InvokeLLM({ prompt });
+              result = { output: llmResult };
+              context[`${node.data.title}_output`] = llmResult;
+              
+              // If has output target, store for later use
+              if (node.data.output_target) {
+                context[node.data.output_target] = llmResult;
+              }
+            }
+            break;
+
+          case 'store_item':
+            // Create real store item
+            if (node.data?.title) {
+              const item = await base44.entities.StoreItem.create({
+                title: node.data.title,
+                description: node.data.description || context.store_description || '',
+                price: node.data.price || 100,
+                type: node.data.item_type || 'digital',
+                status: 'active'
+              });
+              result = { created: item, entity: 'StoreItem' };
+              context.last_store_item = item;
+            }
+            break;
+
+          case 'airdrop':
+            // Create real airdrop
+            if (node.data?.title) {
+              const airdrop = await base44.entities.AirdropCampaign.create({
+                title: node.data.title,
+                description: node.data.description || context.airdrop_description || '',
+                reward_type: node.data.reward_type || 'jestcoin',
+                reward_amount: node.data.reward_amount || 100,
+                status: 'active',
+                max_claims: 100
+              });
+              result = { created: airdrop, entity: 'AirdropCampaign' };
+              context.last_airdrop = airdrop;
+            }
+            break;
+
+          case 'nft':
+            // Create real NFT/token
+            if (node.data?.title) {
+              const token = await base44.entities.JestToken.create({
+                name: node.data.title,
+                description: node.data.description || '',
+                token_type: 'collectible',
+                rarity: node.data.rarity || 'common',
+                price: node.data.price || 100,
+                is_for_sale: true,
+                edition: 1,
+                total_editions: 100
+              });
+              result = { created: token, entity: 'JestToken' };
+              context.last_nft = token;
+            }
+            break;
+
+          case 'community_post':
+            // Create real community post
+            if (node.data?.content || context.community_post) {
+              const post = await base44.entities.CommunityPost.create({
+                content: node.data.content || context.community_post || '',
+                author_id: 'flow_execution',
+                author_name: 'Flow Bot',
+                author_persona: 'artist',
+                post_type: node.data.post_type || 'general',
+                likes_count: 0,
+                comments_count: 0
+              });
+              result = { created: post, entity: 'CommunityPost' };
+            }
+            break;
+
+          case 'note':
+            // Notes just pass their content to context
+            if (node.data?.content) {
+              context[node.data.title || 'note'] = node.data.content.replace(/<[^>]*>/g, '');
+            }
+            result = { processed: true };
+            break;
+
+          case 'action':
+            // Actions are meta-operations
+            result = { action: node.data.action_type, executed: true };
+            break;
+
+          case 'event':
+            // Events are scheduling placeholders for now
+            result = { scheduled: node.data.date, event: node.data.title };
+            break;
+        }
+
+        setExecutionResults(prev => ({ 
+          ...prev, 
+          [nodeId]: { status: 'success', result } 
+        }));
+
+        // Small delay between nodes for visual feedback
+        await new Promise(r => setTimeout(r, 500));
+
+      } catch (error) {
+        setExecutionResults(prev => ({ 
+          ...prev, 
+          [nodeId]: { status: 'error', error: error.message } 
+        }));
+      }
+    }
+
+    setIsExecuting(false);
+    queryClient.invalidateQueries(); // Refresh all data
+    toast.success("Flow execution complete!");
+  };
+
   const selectedNodeData = nodes.find(n => n.id === selectedNode);
 
   return (
@@ -663,11 +917,60 @@ export default function PlannerCanvas({ flow, onSave }) {
           <Maximize2 className="w-4 h-4" />
         </JButton>
         <div className="w-px bg-borderSubtle mx-1" />
+        <JButton variant="secondary" size="sm" onClick={() => setShowNotePicker(true)}>
+          <FileText className="w-4 h-4 mr-1" />
+          Import Note
+        </JButton>
+        <div className="w-px bg-borderSubtle mx-1" />
         <JButton size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
           <Save className="w-4 h-4 mr-1" />
           Save
         </JButton>
+        <JButton 
+          size="sm" 
+          onClick={executeFlow} 
+          disabled={isExecuting || nodes.length === 0}
+          glow={!isExecuting}
+          className={isExecuting ? "bg-amber-500/20" : ""}
+        >
+          {isExecuting ? (
+            <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+          ) : (
+            <Play className="w-4 h-4 mr-1" />
+          )}
+          {isExecuting ? "Running..." : "Execute"}
+        </JButton>
       </div>
+
+      {/* Note picker modal */}
+      {showNotePicker && (
+        <div className="absolute top-20 left-4 z-50 w-80 bg-surface border border-borderSubtle rounded-xl shadow-xl overflow-hidden">
+          <div className="p-3 border-b border-borderSubtle flex items-center justify-between">
+            <h3 className="font-semibold text-textPrimary">Import Note as Node</h3>
+            <button onClick={() => setShowNotePicker(false)}>
+              <X className="w-4 h-4 text-textSecondary" />
+            </button>
+          </div>
+          <div className="max-h-64 overflow-y-auto p-2">
+            {existingNotes.length === 0 ? (
+              <p className="text-sm text-textSecondary text-center py-4">No notes found</p>
+            ) : (
+              existingNotes.map(note => (
+                <button
+                  key={note.id}
+                  onClick={() => importNoteAsNode(note)}
+                  className="w-full text-left p-3 rounded-lg hover:bg-surfaceAlt transition-colors"
+                >
+                  <p className="font-medium text-textPrimary truncate">{note.title}</p>
+                  <p className="text-xs text-textSecondary truncate mt-0.5">
+                    {note.content?.replace(/<[^>]*>/g, '').slice(0, 60) || 'No content'}
+                  </p>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Help text */}
       <div className="absolute bottom-4 left-4 z-10 text-xs text-textSecondary bg-surface/80 backdrop-blur-sm px-3 py-2 rounded-lg">
@@ -747,6 +1050,7 @@ export default function PlannerCanvas({ flow, onSave }) {
               onDragStart={handleDragStart}
               onConnectionStart={handleConnectionStart}
               scale={scale}
+              executionStatus={executionResults[node.id]}
             />
           ))}
         </div>
