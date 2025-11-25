@@ -1,0 +1,169 @@
+import React, { useState } from 'react';
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { cn } from "@/lib/utils";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Home, Store, Users, Gift, BookOpen, Calendar, Music, 
+  Settings, BarChart3, Layers, FileText, Image, ChevronLeft,
+  ChevronRight, Sparkles, Compass, Shield, Terminal, Radio
+} from "lucide-react";
+
+const iconMap = {
+  Home, Store, Users, Gift, BookOpen, Calendar, Music,
+  Settings, BarChart3, Layers, FileText, Image, Sparkles,
+  Compass, Shield, Terminal, Radio
+};
+
+const getNavItems = (persona) => {
+  const items = {
+    fan: [
+      { group: "Main", items: [
+        { id: "dashboard", label: "Dashboard", icon: "Home", path: "FanDashboard" },
+        { id: "community", label: "Community", icon: "Users", path: "FanCommunity" },
+        { id: "store", label: "Store", icon: "Store", path: "FanStore" },
+        { id: "airdrop", label: "Airdrops", icon: "Gift", path: "FanAirdrop" },
+      ]},
+      { group: "Account", items: [
+        { id: "profile", label: "Profile", icon: "Settings", path: "FanProfile" },
+      ]},
+    ],
+    artist: [
+      { group: "Overview", items: [
+        { id: "dashboard", label: "Dashboard", icon: "Home", path: "ArtistDashboard" },
+        { id: "fanbase", label: "Fanbase", icon: "Users", path: "ArtistFanbase" },
+      ]},
+      { group: "Content", items: [
+        { id: "community", label: "Community", icon: "Users", path: "ArtistCommunity" },
+        { id: "store", label: "Store", icon: "Store", path: "ArtistStore" },
+        { id: "airdrop", label: "Airdrops", icon: "Gift", path: "ArtistAirdrop" },
+      ]},
+      { group: "Tools", items: [
+        { id: "planner", label: "Planner", icon: "Layers", path: "ArtistPlanner" },
+        { id: "bookings", label: "Bookings", icon: "Calendar", path: "ArtistBookings" },
+        { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
+      ]},
+      { group: "Settings", items: [
+        { id: "settings", label: "Settings", icon: "Settings", path: "ArtistSettings" },
+      ]},
+    ],
+    admin: [
+      { group: "Admin", items: [
+        { id: "dashboard", label: "Dashboard", icon: "Home", path: "AdminDashboard" },
+        { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
+        { id: "analytics", label: "Analytics", icon: "BarChart3", path: "AdminAnalytics" },
+        { id: "media", label: "Media", icon: "Image", path: "AdminMedia" },
+        { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" },
+      ]},
+    ],
+  };
+  return items[persona] || items.fan;
+};
+
+const AppSidebar = ({ persona = "fan", collapsed, onToggle }) => {
+  const navGroups = getNavItems(persona);
+
+  return (
+    <motion.aside
+      initial={false}
+      animate={{ width: collapsed ? 72 : 256 }}
+      className={cn(
+        "fixed left-0 top-0 h-screen bg-background border-r border-borderSubtle",
+        "flex flex-col z-40"
+      )}
+    >
+      {/* Logo */}
+      <div className="h-16 flex items-center px-4 border-b border-borderSubtle">
+        <Link to={createPageUrl("Landing")} className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
+            <Sparkles className="h-5 w-5 text-white" />
+          </div>
+          <AnimatePresence>
+            {!collapsed && (
+              <motion.span
+                initial={{ opacity: 0, width: 0 }}
+                animate={{ opacity: 1, width: "auto" }}
+                exit={{ opacity: 0, width: 0 }}
+                className="font-semibold text-textPrimary text-lg overflow-hidden whitespace-nowrap"
+              >
+                Jestfly
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </Link>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 overflow-y-auto py-4 px-3">
+        {navGroups.map((group, idx) => (
+          <div key={group.group} className={cn(idx > 0 && "mt-6")}>
+            <AnimatePresence>
+              {!collapsed && (
+                <motion.p
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="text-[10px] uppercase tracking-wider text-textSecondary/60 font-medium px-3 mb-2"
+                >
+                  {group.group}
+                </motion.p>
+              )}
+            </AnimatePresence>
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const Icon = iconMap[item.icon] || Home;
+                return (
+                  <Link
+                    key={item.id}
+                    to={createPageUrl(item.path)}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200",
+                      "text-textSecondary hover:text-textPrimary hover:bg-surface",
+                      "group"
+                    )}
+                  >
+                    <Icon className="h-5 w-5 flex-shrink-0 group-hover:text-primary transition-colors" />
+                    <AnimatePresence>
+                      {!collapsed && (
+                        <motion.span
+                          initial={{ opacity: 0, width: 0 }}
+                          animate={{ opacity: 1, width: "auto" }}
+                          exit={{ opacity: 0, width: 0 }}
+                          className="text-sm font-medium overflow-hidden whitespace-nowrap"
+                        >
+                          {item.label}
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Toggle Button */}
+      <div className="p-3 border-t border-borderSubtle">
+        <button
+          onClick={onToggle}
+          className={cn(
+            "w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg",
+            "text-textSecondary hover:text-textPrimary hover:bg-surface transition-colors"
+          )}
+        >
+          {collapsed ? (
+            <ChevronRight className="h-5 w-5" />
+          ) : (
+            <>
+              <ChevronLeft className="h-5 w-5" />
+              <span className="text-sm">Collapse</span>
+            </>
+          )}
+        </button>
+      </div>
+    </motion.aside>
+  );
+};
+
+export default AppSidebar;
