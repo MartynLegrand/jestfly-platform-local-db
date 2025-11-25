@@ -188,7 +188,7 @@ const ArtistCommunity = () => {
                   </div>
                 </JCard>
               </SlideUp>
-            )}
+            ))}
           </div>
         </div>
 

@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import React from 'react';
 import { 
   Users, Coins, Sparkles, TrendingUp, ArrowRight, Calendar,
   Gift, Store, BarChart3, Eye, Heart, MessageCircle
@@ -91,7 +90,7 @@ const ArtistDashboard = () => {
   ].slice(0, 4);
 
   // Chart data from transactions
-  const chartData = React.useMemo(() => {
+  const chartData = useMemo(() => {
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return days.map((name, idx) => ({
       name,

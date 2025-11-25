@@ -199,7 +199,7 @@ const FanCommunity = () => {
                   </div>
                 </JCard>
               </SlideUp>
-            )}
+            ))}
           </div>
         </div>
 
