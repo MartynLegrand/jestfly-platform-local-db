@@ -7,14 +7,14 @@ import {
   Home, Store, Users, Gift, BookOpen, Calendar, Music, 
   Settings, BarChart3, Layers, FileText, Image, ChevronLeft,
   ChevronRight, Sparkles, Compass, Shield, Terminal, Radio,
-  Palette, Navigation, LayoutGrid, Award, Zap
+  Palette, Navigation, LayoutGrid, Award, Zap, Wand2
 } from "lucide-react";
 
 const iconMap = {
   Home, Store, Users, Gift, BookOpen, Calendar, Music,
   Settings, BarChart3, Layers, FileText, Image, Sparkles,
   Compass, Shield, Terminal, Radio, Palette, Navigation,
-  LayoutGrid, Award, Zap
+  LayoutGrid, Award, Zap, Wand2
 };
 
 const getNavItems = (persona) => {
@@ -44,7 +44,6 @@ const getNavItems = (persona) => {
       ]},
       { group: "Tools", items: [
         { id: "planner", label: "Planner", icon: "Layers", path: "ArtistPlanner" },
-        { id: "nftlab", label: "NFT Lab", icon: "Award", path: "ArtistNftGenerator" },
         { id: "bookings", label: "Bookings", icon: "Calendar", path: "ArtistBookings" },
         { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
         { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftLab" },
