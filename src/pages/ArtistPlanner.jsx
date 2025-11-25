@@ -64,32 +64,28 @@ const ArtistPlanner = () => {
   // Full canvas view when flow selected
   if (selectedFlow) {
     return (
-      <div className="h-screen flex flex-col bg-background">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-borderSubtle bg-surface">
-          <div className="flex items-center gap-4">
+      <div className="h-screen flex flex-col bg-gray-950">
+        {/* Compact Header */}
+        <div className="flex items-center justify-between px-4 py-2 border-b border-borderSubtle bg-surface/80 backdrop-blur-sm">
+          <div className="flex items-center gap-3">
             <JButton 
               variant="ghost" 
               size="sm"
               onClick={() => setSelectedFlow(null)}
             >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back
+              <ArrowLeft className="w-4 h-4" />
             </JButton>
-            <div>
-              <h1 className="text-lg font-semibold text-textPrimary">{selectedFlow.title}</h1>
-              <p className="text-sm text-textSecondary">{selectedFlow.description || "Visual flow editor"}</p>
+            <div className="flex items-center gap-3">
+              <h1 className="text-base font-semibold text-textPrimary">{selectedFlow.title}</h1>
+              <JBadge variant={selectedFlow.status === 'active' ? 'success' : 'secondary'} size="sm">
+                {selectedFlow.status || 'draft'}
+              </JBadge>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <JBadge variant={selectedFlow.status === 'active' ? 'success' : 'secondary'}>
-              {selectedFlow.status || 'draft'}
-            </JBadge>
           </div>
         </div>
 
-        {/* Canvas */}
-        <div className="flex-1 p-4">
+        {/* Full Canvas */}
+        <div className="flex-1">
           <PlannerCanvas 
             flow={selectedFlow}
             onSave={(data) => {
