@@ -1,0 +1,56 @@
+import React from 'react';
+import { cn } from "@/lib/utils";
+import { motion } from "framer-motion";
+import { TrendingUp, TrendingDown } from "lucide-react";
+
+const StatCard = ({ 
+  title,
+  value,
+  change,
+  changeType = "neutral",
+  icon: Icon,
+  className,
+  ...props 
+}) => {
+  const changeColors = {
+    positive: "text-emerald-400",
+    negative: "text-red-400",
+    neutral: "text-textSecondary",
+  };
+
+  return (
+    <motion.div
+      whileHover={{ y: -2 }}
+      className={cn(
+        "bg-surface border border-borderSubtle rounded-xl p-5 transition-all duration-300",
+        "hover:border-primary/20 hover:shadow-soft",
+        className
+      )}
+      {...props}
+    >
+      <div className="flex items-start justify-between">
+        <div className="space-y-2">
+          <p className="text-sm text-textSecondary">{title}</p>
+          <p className="text-2xl font-semibold text-textPrimary tracking-tight">
+            {value}
+          </p>
+        </div>
+        {Icon && (
+          <div className="p-2.5 bg-primary/10 rounded-lg">
+            <Icon className="h-5 w-5 text-primary" />
+          </div>
+        )}
+      </div>
+      
+      {change !== undefined && (
+        <div className={cn("flex items-center gap-1 mt-3 text-sm", changeColors[changeType])}>
+          {changeType === "positive" && <TrendingUp className="h-4 w-4" />}
+          {changeType === "negative" && <TrendingDown className="h-4 w-4" />}
+          <span>{change}</span>
+        </div>
+      )}
+    </motion.div>
+  );
+};
+
+export default StatCard;
