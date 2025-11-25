@@ -37,45 +37,21 @@ const ArtistCommunity = () => {
     }
   });
 
-  const mockPosts = [
-    {
-      id: 1,
-      content: "Just dropped my new single 'Midnight Dreams' 🌙 What do you all think? Would love to hear your feedback!",
-      post_type: "announcement",
-      likes_count: 234,
-      comments_count: 45,
-      views: 1250,
-      is_pinned: true,
-      created_date: "2024-12-15T10:30:00Z",
-    },
-    {
-      id: 2,
-      content: "Working on something special for you all... stay tuned! 🎵",
-      post_type: "general",
-      likes_count: 156,
-      comments_count: 28,
-      views: 890,
-      is_pinned: false,
-      created_date: "2024-12-14T18:00:00Z",
-    },
-    {
-      id: 3,
-      content: "What type of content would you like to see more of? Drop your suggestions below! 👇",
-      post_type: "feedback",
-      likes_count: 89,
-      comments_count: 67,
-      views: 650,
-      is_pinned: false,
-      created_date: "2024-12-13T14:00:00Z",
-    },
-  ];
+  const [user, setUser] = React.useState(null);
+  
+  React.useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
 
-  const displayPosts = posts.length > 0 ? posts : mockPosts;
+  const displayPosts = posts;
 
   const handleSubmitPost = () => {
     if (!newPost.trim()) return;
     createPost.mutate({
       content: newPost,
+      author_id: user?.email,
+      author_name: user?.full_name || "Artist",
+      author_persona: "artist",
       post_type: postType,
       likes_count: 0,
       comments_count: 0

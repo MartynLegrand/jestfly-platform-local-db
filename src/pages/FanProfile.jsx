@@ -73,13 +73,13 @@ const FanProfile = () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const mockTokens = [
-    { id: 1, name: "Cosmic Dreams", artist_name: "Luna Star", image_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80", rarity: "rare" },
-    { id: 2, name: "Neon Nights", artist_name: "DJ Blaze", image_url: "https://images.unsplash.com/photo-1634017839464-5c339bbe3c35?w=400&q=80", rarity: "uncommon" },
-    { id: 3, name: "Sound Wave", artist_name: "Echo", image_url: "https://images.unsplash.com/photo-1633218388467-539651dcf81a?w=400&q=80", rarity: "epic" },
-  ];
+  const { data: transactions = [] } = useQuery({
+    queryKey: ['user-transactions', user?.email],
+    queryFn: () => base44.entities.Transaction.filter({ user_id: user?.email }, '-created_date', 10),
+    enabled: !!user?.email
+  });
 
-  const displayTokens = tokens.length > 0 ? tokens : mockTokens;
+  const displayTokens = tokens;
 
   return (
     <PageShell
@@ -280,17 +280,19 @@ const FanProfile = () => {
               <TabsContent value="activity">
                 <JCard>
                   <div className="space-y-4">
-                    {[
-                      { action: "Claimed airdrop", detail: "50 JC from Luna Star", time: "2 hours ago" },
-                      { action: "Purchased NFT", detail: "Cosmic Dreams", time: "Yesterday" },
-                      { action: "Joined community", detail: "DJ Blaze fan club", time: "3 days ago" },
-                    ].map((item, idx) => (
-                      <div key={idx} className="flex items-center justify-between py-3 border-b border-borderSubtle last:border-0">
+                    {transactions.length === 0 ? (
+                      <p className="text-center text-textSecondary py-4">No activity yet</p>
+                    ) : transactions.map((tx, idx) => (
+                      <div key={tx.id || idx} className="flex items-center justify-between py-3 border-b border-borderSubtle last:border-0">
                         <div>
-                          <p className="text-sm font-medium text-textPrimary">{item.action}</p>
-                          <p className="text-xs text-textSecondary">{item.detail}</p>
+                          <p className="text-sm font-medium text-textPrimary">
+                            {tx.type === 'earn' ? 'Earned' : 'Spent'} {tx.amount} JC
+                          </p>
+                          <p className="text-xs text-textSecondary">{tx.description || tx.source}</p>
                         </div>
-                        <span className="text-xs text-textSecondary">{item.time}</span>
+                        <span className="text-xs text-textSecondary">
+                          {tx.created_date ? new Date(tx.created_date).toLocaleDateString() : 'Recently'}
+                        </span>
                       </div>
                     ))}
                   </div>

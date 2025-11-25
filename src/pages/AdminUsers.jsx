@@ -16,24 +16,33 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SlideUp } from "@/components/ui/FadeIn";
 
-const mockUsers = [
-  { id: 1, full_name: "Luna Star", email: "luna@jestfly.com", role: "admin", persona: "artist", status: "active", created_date: "2024-01-15", avatar: "photo-1494790108377-be9c29b29330" },
-  { id: 2, full_name: "Alex Morrison", email: "alex@example.com", role: "user", persona: "fan", status: "active", created_date: "2024-03-20", avatar: "photo-1472099645785-5658abf4ff4e" },
-  { id: 3, full_name: "DJ Blaze", email: "blaze@jestfly.com", role: "user", persona: "artist", status: "active", created_date: "2024-02-10", avatar: "photo-1507003211169-0a1dd7228f2d" },
-  { id: 4, full_name: "Sarah Kim", email: "sarah@example.com", role: "user", persona: "fan", status: "active", created_date: "2024-04-05", avatar: "photo-1534528741775-53994a69daeb" },
-  { id: 5, full_name: "Echo", email: "echo@jestfly.com", role: "user", persona: "artist", status: "suspended", created_date: "2024-01-25", avatar: "photo-1438761681033-6461ffad8d80" },
-];
+
 
 const AdminUsers = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState("all");
 
-  const { data: users = mockUsers } = useQuery({
+  const { data: users = [] } = useQuery({
     queryKey: ['admin-users'],
     queryFn: () => base44.entities.User.list('-created_date', 100),
   });
 
-  const displayUsers = (users.length > 0 ? users : mockUsers)
+  const { data: profiles = [] } = useQuery({
+    queryKey: ['admin-profiles'],
+    queryFn: () => base44.entities.Profile.list('-created_date', 100),
+  });
+
+  // Merge user data with profiles
+  const usersWithProfiles = users.map(u => {
+    const profile = profiles.find(p => p.created_by === u.email);
+    return {
+      ...u,
+      persona: profile?.persona_type || 'fan',
+      status: 'active'
+    };
+  });
+
+  const displayUsers = usersWithProfiles
     .filter(u => filter === "all" || u.persona === filter || u.role === filter)
     .filter(u => 
       searchQuery === "" || 
@@ -42,10 +51,10 @@ const AdminUsers = () => {
     );
 
   const stats = {
-    total: mockUsers.length,
-    artists: mockUsers.filter(u => u.persona === 'artist').length,
-    fans: mockUsers.filter(u => u.persona === 'fan').length,
-    admins: mockUsers.filter(u => u.role === 'admin').length
+    total: users.length,
+    artists: usersWithProfiles.filter(u => u.persona === 'artist').length,
+    fans: usersWithProfiles.filter(u => u.persona === 'fan').length,
+    admins: users.filter(u => u.role === 'admin').length
   };
 
   return (

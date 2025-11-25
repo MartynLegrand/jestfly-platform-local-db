@@ -58,17 +58,10 @@ const FanDashboard = () => {
 
   const stats = {
     jestcoin: userProfile?.jestcoin_balance || 0,
-    tokens: 8,
-    following: 12,
-    rewards: 3
+    tokens: tokens.length,
+    following: 0,
+    rewards: airdrops.length
   };
-
-  const recentActivity = [
-    { type: "airdrop", title: "Claimed 50 JC from Luna Star", time: "2 hours ago", icon: Gift },
-    { type: "nft", title: "Purchased 'Cosmic Dreams' NFT", time: "Yesterday", icon: Sparkles },
-    { type: "follow", title: "Started following DJ Blaze", time: "2 days ago", icon: Users },
-    { type: "community", title: "Commented on Echo's post", time: "3 days ago", icon: Music },
-  ];
 
   return (
     <PageShell
@@ -128,10 +121,12 @@ const FanDashboard = () => {
             }
           >
             <div className="grid sm:grid-cols-2 gap-4">
-              {(airdrops.length > 0 ? airdrops : [
-                { id: 1, title: "Fan Appreciation Drop", artist_name: "Luna Star", reward_amount: 100, reward_type: "jestcoin", claimed_count: 234, max_claims: 500 },
-                { id: 2, title: "New Album Launch", artist_name: "DJ Blaze", reward_amount: 1, reward_type: "nft", claimed_count: 89, max_claims: 100 },
-              ]).map((drop, idx) => (
+              {airdrops.length === 0 ? (
+              <JCard className="col-span-2 text-center py-8">
+                <Gift className="h-8 w-8 text-textSecondary mx-auto mb-2" />
+                <p className="text-textSecondary">No active airdrops at the moment</p>
+              </JCard>
+            ) : airdrops.map((drop, idx) => (
                 <SlideUp key={drop.id} delay={idx * 0.05}>
                   <JCard className="group cursor-pointer">
                     <div className="flex items-start justify-between mb-3">
@@ -175,12 +170,12 @@ const FanDashboard = () => {
             }
           >
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {(tokens.length > 0 ? tokens : [
-                { id: 1, name: "Cosmic Dreams", artist_name: "Luna Star", price: 250, rarity: "rare", image_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80" },
-                { id: 2, name: "Neon Nights", artist_name: "DJ Blaze", price: 180, rarity: "uncommon", image_url: "https://images.unsplash.com/photo-1634017839464-5c339bbe3c35?w=400&q=80" },
-                { id: 3, name: "Sound Wave", artist_name: "Echo", price: 320, rarity: "epic", image_url: "https://images.unsplash.com/photo-1633218388467-539651dcf81a?w=400&q=80" },
-                { id: 4, name: "Digital Soul", artist_name: "Aria", price: 420, rarity: "legendary", image_url: "https://images.unsplash.com/photo-1614680376573-df3480f0c6ff?w=400&q=80" },
-              ]).map((token, idx) => (
+              {tokens.length === 0 ? (
+              <div className="col-span-4 text-center py-8">
+                <Sparkles className="h-8 w-8 text-textSecondary mx-auto mb-2" />
+                <p className="text-textSecondary">No tokens available yet</p>
+              </div>
+            ) : tokens.map((token, idx) => (
                 <SlideUp key={token.id} delay={idx * 0.05}>
                   <motion.div
                     whileHover={{ y: -4 }}
@@ -224,11 +219,7 @@ const FanDashboard = () => {
           {/* Transaction History */}
           <SlideUp delay={0.1}>
             <TransactionList 
-              transactions={transactions.length > 0 ? transactions : [
-                { id: 1, type: "earn", source: "airdrop", amount: 50, description: "Claimed from Luna Star", created_date: new Date().toISOString() },
-                { id: 2, type: "spend", source: "store", amount: 180, description: "Neon Nights NFT", created_date: new Date(Date.now() - 86400000).toISOString() },
-                { id: 3, type: "earn", source: "reward", amount: 25, description: "Daily login bonus", created_date: new Date(Date.now() - 172800000).toISOString() },
-              ]}
+              transactions={transactions}
               limit={5}
             />
           </SlideUp>
