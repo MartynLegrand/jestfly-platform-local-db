@@ -6,13 +6,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Home, Store, Users, Gift, BookOpen, Calendar, Music, 
   Settings, BarChart3, Layers, FileText, Image, ChevronLeft,
-  ChevronRight, Sparkles, Compass, Shield, Terminal, Radio
+  ChevronRight, Sparkles, Compass, Shield, Terminal, Radio,
+  Palette, Navigation, LayoutGrid, Award, Zap
 } from "lucide-react";
 
 const iconMap = {
   Home, Store, Users, Gift, BookOpen, Calendar, Music,
   Settings, BarChart3, Layers, FileText, Image, Sparkles,
-  Compass, Shield, Terminal, Radio
+  Compass, Shield, Terminal, Radio, Palette, Navigation,
+  LayoutGrid, Award, Zap
 };
 
 const getNavItems = (persona) => {
@@ -40,6 +42,7 @@ const getNavItems = (persona) => {
       ]},
       { group: "Tools", items: [
         { id: "planner", label: "Planner", icon: "Layers", path: "ArtistPlanner" },
+        { id: "nftlab", label: "NFT Lab", icon: "Award", path: "ArtistNftGenerator" },
         { id: "bookings", label: "Bookings", icon: "Calendar", path: "ArtistBookings" },
         { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
       ]},
@@ -48,10 +51,17 @@ const getNavItems = (persona) => {
       ]},
     ],
     admin: [
-      { group: "Admin", items: [
+      { group: "Overview", items: [
         { id: "dashboard", label: "Dashboard", icon: "Home", path: "AdminDashboard" },
-        { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
         { id: "analytics", label: "Analytics", icon: "BarChart3", path: "AdminAnalytics" },
+      ]},
+      { group: "Platform Config", items: [
+        { id: "modules", label: "Modules", icon: "LayoutGrid", path: "AdminModules" },
+        { id: "navigation", label: "Navigation", icon: "Navigation", path: "AdminNavigation" },
+        { id: "theme", label: "Theme", icon: "Palette", path: "AdminTheme" },
+      ]},
+      { group: "Content", items: [
+        { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
         { id: "media", label: "Media", icon: "Image", path: "AdminMedia" },
         { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" },
       ]},
