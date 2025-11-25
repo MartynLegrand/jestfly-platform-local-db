@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import AppSidebar from "@/components/layout/AppSidebar";
 import AppTopbar from "@/components/layout/AppTopbar";
 import SiteHeader from "@/components/layout/SiteHeader";
+import InstallPrompt from "@/components/pwa/InstallPrompt";
 
 // Public pages that use the marketing header
 const publicPages = ["Landing", "Changelog", "About", "PressKit"];
@@ -22,12 +23,16 @@ const pageTitles = {
   ArtistPlanner: "Planner",
   ArtistBookings: "Bookings",
   ArtistNFT: "NFT Manager",
+  ArtistNftGenerator: "NFT Card Lab",
   ArtistSettings: "Settings",
   AdminDashboard: "Admin Dashboard",
   AdminUsers: "Users",
   AdminAnalytics: "Analytics",
   AdminMedia: "Media Library",
   AdminDesignSystem: "Design System",
+  AdminModules: "Platform Modules",
+  AdminNavigation: "Navigation Config",
+  AdminTheme: "Theme & Branding",
 };
 
 // Determine persona from page name
@@ -181,6 +186,9 @@ export default function Layout({ children, currentPageName }) {
           {children}
         </main>
       </div>
+
+      {/* PWA Install Prompt */}
+      <InstallPrompt />
     </div>
   );
 }
