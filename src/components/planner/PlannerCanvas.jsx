@@ -20,6 +20,10 @@ import MiniMap from './MiniMap';
 import FriendlyNodeEditor from './FriendlyNodeEditor';
 import CanvasToolbar, { SHAPE_TYPES, COLORS, EMOJIS } from './CanvasToolbar';
 import PlannerAI from './PlannerAI';
+import FlowExporter from './FlowExporter';
+import ExecutionMode from './ExecutionMode';
+import { CollaborationChat, CollaboratorsPanel, ActivityNotification } from './CanvasCollaboration';
+import { executeWebhook, executeApiCall } from './ApiExecutor';
 
 // Quill config
 const quillModules = {
@@ -849,6 +853,11 @@ export default function PlannerCanvas({ flow, onSave }) {
   const [editingNote, setEditingNote] = useState(null); // Note being edited in fullscreen
   const [isLocked, setIsLocked] = useState(false); // Lock canvas for view-only mode
   const [showAI, setShowAI] = useState(false); // AI assistant panel
+  const [showExporter, setShowExporter] = useState(false); // Export panel
+  const [executionPath, setExecutionPath] = useState([]); // Track execution path
+  const [currentExecutingNode, setCurrentExecutingNode] = useState(null); // Currently executing
+  const [collaborators] = useState([]); // Simulated collaborators
+  const [activities, setActivities] = useState([]); // Activity notifications
 
   // Notes query
   const { data: allNotes = [] } = useQuery({
@@ -1039,26 +1048,82 @@ export default function PlannerCanvas({ flow, onSave }) {
   });
   const handleSave = () => { saveMutation.mutate({ title: flow?.title || "Untitled", nodes, edges, shapes, status: "draft" }); };
 
-  // Execute
+  // Execute with path tracking
   const executeFlow = async () => {
     if (nodes.length === 0) return;
     setIsExecuting(true);
-    for (const node of nodes) {
+    setExecutionPath([]);
+    setExecutionResults({});
+    
+    // Find start nodes (nodes with no incoming edges)
+    const targetNodes = new Set(edges.map(e => e.target));
+    const startNodes = nodes.filter(n => !targetNodes.has(n.id));
+    const executionQueue = startNodes.length > 0 ? [...startNodes] : [nodes[0]];
+    const executed = new Set();
+    
+    while (executionQueue.length > 0) {
+      const node = executionQueue.shift();
+      if (executed.has(node.id)) continue;
+      executed.add(node.id);
+      
+      setCurrentExecutingNode(node.id);
+      setExecutionPath(prev => [...prev, node.id]);
       setExecutionResults(prev => ({ ...prev, [node.id]: { status: 'running' } }));
+      
       try {
         let result = null;
+        
+        // Execute based on node type
         if (node.type === 'llm' && node.data?.prompt) {
           const r = await base44.integrations.Core.InvokeLLM({ prompt: node.data.prompt });
           result = { output: r };
+        } else if (node.type === 'webhook' && node.data?.url) {
+          result = await executeWebhook(node.data);
+        } else if (node.type === 'api_call' && node.data?.url) {
+          result = await executeApiCall(node.data, {});
+        } else if (node.type === 'email' && node.data?.to) {
+          await base44.integrations.Core.SendEmail({
+            to: node.data.to,
+            subject: node.data.subject || 'Notification',
+            body: node.data.body || ''
+          });
+          result = { sent: true };
+        } else if (node.type === 'image_gen' && node.data?.prompt) {
+          const r = await base44.integrations.Core.GenerateImage({ prompt: node.data.prompt });
+          result = r;
+        } else if (node.type === 'delay') {
+          const seconds = node.data?.delay_seconds || 5;
+          await new Promise(r => setTimeout(r, seconds * 1000));
+          result = { delayed: seconds };
         }
+        
         setExecutionResults(prev => ({ ...prev, [node.id]: { status: 'success', result } }));
+        
+        // Find next nodes
+        const outgoingEdges = edges.filter(e => e.source === node.id);
+        outgoingEdges.forEach(edge => {
+          const targetNode = nodes.find(n => n.id === edge.target);
+          if (targetNode && !executed.has(targetNode.id)) {
+            executionQueue.push(targetNode);
+          }
+        });
+        
         await new Promise(r => setTimeout(r, 300));
       } catch (err) {
         setExecutionResults(prev => ({ ...prev, [node.id]: { status: 'error', error: err.message } }));
+        toast.error(`Erro em ${node.data?.title || node.type}: ${err.message}`);
       }
     }
+    
     setIsExecuting(false);
+    setCurrentExecutingNode(null);
     toast.success("Flow executed!");
+  };
+  
+  const resetExecution = () => {
+    setExecutionResults({});
+    setExecutionPath([]);
+    setCurrentExecutingNode(null);
   };
 
   // Get edge positions
@@ -1122,8 +1187,11 @@ export default function PlannerCanvas({ flow, onSave }) {
             hasNodes={nodes.length > 0}
             isLocked={isLocked}
             setIsLocked={setIsLocked}
-            onToggleAI={() => setShowAI(!showAI)}
+            onToggleAI={() => { setShowAI(!showAI); setShowExporter(false); }}
             aiOpen={showAI}
+            onToggleExport={() => { setShowExporter(!showExporter); setShowAI(false); }}
+            exportOpen={showExporter}
+            collaborators={collaborators}
           />
         </div>
 
@@ -1219,6 +1287,32 @@ export default function PlannerCanvas({ flow, onSave }) {
             onClose={() => setShowAI(false)}
           />
         )}
+        
+        {/* Exporter */}
+        {showExporter && (
+          <FlowExporter
+            canvasRef={canvasRef}
+            nodes={nodes}
+            edges={edges}
+            flowTitle={flow?.title}
+            onClose={() => setShowExporter(false)}
+          />
+        )}
+        
+        {/* Execution Mode Panel */}
+        {(isExecuting || executionPath.length > 0) && (
+          <ExecutionMode
+            isExecuting={isExecuting}
+            executionPath={executionPath}
+            executionResults={executionResults}
+            currentNodeId={currentExecutingNode}
+            onReset={resetExecution}
+            totalNodes={nodes.length}
+          />
+        )}
+        
+        {/* Collaboration Chat */}
+        <CollaborationChat flowId={flow?.id} />
 
         {/* Minimap */}
         <div className="absolute bottom-4 right-4 z-10">
