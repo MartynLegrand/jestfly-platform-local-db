@@ -67,7 +67,16 @@ const NODE_FIELDS = {
     fields: [
       { type: 'templates', key: 'prompt', templateType: 'llm' },
       { type: 'textarea', key: 'prompt', label: 'O que a IA deve fazer?', emoji: '🤖', rows: 6, placeholder: 'Escreva um post sobre...', help: 'Instrução clara para a IA. Quanto mais detalhada, melhor o resultado!' },
+      { type: 'toggle', key: 'add_context_from_internet', label: 'Buscar na Internet?', emoji: '🌐', options: [
+        { value: true, label: 'Sim', emoji: '✅' },
+        { value: false, label: 'Não', emoji: '❌' },
+      ], help: 'Se ativado, a IA buscará informações atualizadas na internet' },
       { type: 'slider', key: 'temperature', label: 'Criatividade', emoji: '🎨', min: 0, max: 1, step: 0.1, help: 'Baixo = respostas mais diretas e previsíveis. Alto = respostas mais criativas e variadas', tip: 'Use 0.3-0.5 para tarefas objetivas e 0.7-0.9 para textos criativos' },
+      { type: 'toggle', key: 'output_format', label: 'Formato da Resposta', emoji: '📄', options: [
+        { value: 'text', label: 'Texto', emoji: '📝' },
+        { value: 'json', label: 'JSON', emoji: '{ }' },
+      ], help: 'Texto para respostas livres, JSON para dados estruturados' },
+      { type: 'textarea', key: 'json_schema', label: 'Estrutura JSON (opcional)', emoji: '🔧', rows: 4, placeholder: '{\n  "titulo": "string",\n  "resumo": "string"\n}', help: 'Se formato JSON, defina a estrutura esperada', condition: { key: 'output_format', value: 'json' } },
     ]
   },
   image_gen: {
@@ -371,6 +380,10 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
           />
         );
       case 'textarea':
+        // Check condition if exists
+        if (field.condition) {
+          if (data[field.condition.key] !== field.condition.value) return null;
+        }
         return (
           <SmartTextarea
             key={field.key}
