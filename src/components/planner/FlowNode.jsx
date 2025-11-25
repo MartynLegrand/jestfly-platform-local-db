@@ -69,6 +69,7 @@ const NODE_CONFIG = {
   email: { icon: Mail, label: "Email", color: "slate", bgColor: "bg-slate-500/15", borderColor: "border-slate-500/40" },
   notification: { icon: Bell, label: "Push Notify", color: "slate", bgColor: "bg-slate-500/15", borderColor: "border-slate-500/40" },
   webhook: { icon: Webhook, label: "Webhook", color: "slate", bgColor: "bg-slate-500/15", borderColor: "border-slate-500/40" },
+  api_call: { icon: Globe, label: "API Call", color: "slate", bgColor: "bg-slate-500/15", borderColor: "border-slate-500/40" },
   google_calendar: { icon: Calendar, label: "Google Calendar", color: "slate", bgColor: "bg-slate-500/15", borderColor: "border-slate-500/40" },
   social_share: { icon: Share2, label: "Social Share", color: "slate", bgColor: "bg-slate-500/15", borderColor: "border-slate-500/40" },
   
@@ -237,7 +238,23 @@ const FlowNode = memo(function FlowNode({
       return (
         <div className="space-y-1 mb-2">
           {data.url && <p className="text-[10px] text-slate-300 font-mono truncate">{data.url}</p>}
-          {data.method && <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-300">{data.method}</span>}
+          <div className="flex gap-1">
+            {data.method && <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-300">{data.method}</span>}
+            {data.auth_type && data.auth_type !== 'none' && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">🔑 {data.auth_type}</span>}
+          </div>
+        </div>
+      );
+    }
+
+    if (node.type === 'api_call') {
+      return (
+        <div className="space-y-1 mb-2">
+          {data.url && <p className="text-[10px] text-slate-300 font-mono truncate">{data.url}</p>}
+          <div className="flex gap-1 flex-wrap">
+            {data.method && <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">{data.method}</span>}
+            {data.auth_type && data.auth_type !== 'none' && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">🔑</span>}
+            {data.response_path && <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300">→ {data.response_path}</span>}
+          </div>
         </div>
       );
     }
