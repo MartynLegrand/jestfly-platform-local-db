@@ -207,7 +207,7 @@ export default function NodeSidebar({ collapsed = false, onDragStart, onAddNote 
   }
 
   return (
-    <div className="w-72 bg-surface border-r border-borderSubtle flex flex-col h-full">
+    <div className="w-72 bg-gray-900 border-r border-gray-800 flex flex-col h-full">
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full">
         <TabsList className="grid grid-cols-2 m-3 p-1 bg-gray-800/80 border border-gray-700 rounded-xl">
@@ -230,14 +230,14 @@ export default function NodeSidebar({ collapsed = false, onDragStart, onAddNote 
         {/* Nodes Tab */}
         <TabsContent value="nodes" className="flex-1 flex flex-col m-0 overflow-hidden">
           {/* Search */}
-          <div className="p-2 border-b border-borderSubtle">
+          <div className="p-3 border-b border-gray-800">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-textSecondary" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
               <Input
                 placeholder="Search nodes..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 bg-surfaceAlt border-borderSubtle h-9 text-sm"
+                className="pl-9 bg-gray-800 border-gray-700 h-10 text-sm text-white placeholder:text-gray-500 rounded-xl"
               />
             </div>
           </div>
@@ -269,17 +269,17 @@ export default function NodeSidebar({ collapsed = false, onDragStart, onAddNote 
                     {/* Category header */}
                     <button
                       onClick={() => toggleCategory(catKey)}
-                      className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-surfaceAlt transition-colors"
+                      className="w-full flex items-center gap-2 p-2.5 rounded-xl hover:bg-gray-800/50 transition-colors"
                     >
-                      <category.icon className={cn("w-4 h-4", `text-${category.color}-400`)} />
-                      <span className="flex-1 text-left text-sm font-medium text-textPrimary">
+                      <category.icon className={cn("w-4 h-4", ITEM_COLORS[category.color]?.text || 'text-gray-400')} />
+                      <span className="flex-1 text-left text-sm font-semibold text-white">
                         {category.label}
                       </span>
-                      <span className="text-xs text-textSecondary mr-1">{category.nodes.length}</span>
+                      <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full mr-1">{category.nodes.length}</span>
                       {expandedCategories[catKey] ? (
-                        <ChevronDown className="w-4 h-4 text-textSecondary" />
+                        <ChevronDown className="w-4 h-4 text-gray-500" />
                       ) : (
-                        <ChevronRight className="w-4 h-4 text-textSecondary" />
+                        <ChevronRight className="w-4 h-4 text-gray-500" />
                       )}
                     </button>
 
@@ -332,28 +332,46 @@ export default function NodeSidebar({ collapsed = false, onDragStart, onAddNote 
   );
 }
 
+// Color map for node items
+const ITEM_COLORS = {
+  emerald: { bg: 'bg-emerald-500/20', border: 'border-emerald-500/30', text: 'text-emerald-400' },
+  blue: { bg: 'bg-blue-500/20', border: 'border-blue-500/30', text: 'text-blue-400' },
+  violet: { bg: 'bg-violet-500/20', border: 'border-violet-500/30', text: 'text-violet-400' },
+  cyan: { bg: 'bg-cyan-500/20', border: 'border-cyan-500/30', text: 'text-cyan-400' },
+  pink: { bg: 'bg-pink-500/20', border: 'border-pink-500/30', text: 'text-pink-400' },
+  amber: { bg: 'bg-amber-500/20', border: 'border-amber-500/30', text: 'text-amber-400' },
+  red: { bg: 'bg-red-500/20', border: 'border-red-500/30', text: 'text-red-400' },
+  slate: { bg: 'bg-slate-500/20', border: 'border-slate-500/30', text: 'text-slate-400' },
+  gray: { bg: 'bg-gray-500/20', border: 'border-gray-500/30', text: 'text-gray-400' },
+};
+
 // Individual node item (draggable)
 function NodeItem({ node, category, color = "gray", onDragStart }) {
   const Icon = node.icon;
+  const colors = ITEM_COLORS[color] || ITEM_COLORS.gray;
   
   return (
     <div
       draggable
       onDragStart={(e) => onDragStart(e, node, category)}
       className={cn(
-        "flex items-center gap-2 p-2 rounded-lg cursor-grab active:cursor-grabbing",
-        "border border-transparent hover:border-borderSubtle",
-        "bg-surfaceAlt/30 hover:bg-surfaceAlt transition-all",
-        "group"
+        "flex items-center gap-2.5 p-2.5 rounded-xl cursor-grab active:cursor-grabbing",
+        "border transition-all duration-200",
+        "bg-gray-800/50 hover:bg-gray-700/50",
+        "border-gray-700/50 hover:border-gray-600",
+        "group hover:shadow-lg hover:shadow-black/20"
       )}
     >
-      <GripVertical className="w-3 h-3 text-textSecondary opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
-      <div className={cn("p-1.5 rounded-md flex-shrink-0", `bg-${color}-500/20`)}>
-        <Icon className={cn("w-3.5 h-3.5", `text-${color}-400`)} />
+      <GripVertical className="w-3 h-3 text-gray-600 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+      <div className={cn(
+        "p-2 rounded-lg flex-shrink-0 border",
+        colors.bg, colors.border
+      )}>
+        <Icon className={cn("w-4 h-4", colors.text)} />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-textPrimary truncate">{node.label}</p>
-        <p className="text-[11px] text-textSecondary truncate">{node.description}</p>
+        <p className="text-sm font-medium text-white truncate">{node.label}</p>
+        <p className="text-[10px] text-gray-500 truncate">{node.description}</p>
       </div>
     </div>
   );
