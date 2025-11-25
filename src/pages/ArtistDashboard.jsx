@@ -6,11 +6,12 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   Users, Coins, Sparkles, TrendingUp, ArrowRight, Calendar,
-  Gift, Store, BarChart3, Eye, Heart, MessageCircle
+  Gift, Store, BarChart3, Eye, Heart, MessageCircle, Layers
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import StatCard from "@/components/ui/StatCard";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
+import CoinBalanceCard from "@/components/economy/CoinBalanceCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
@@ -282,8 +283,13 @@ const ArtistDashboard = () => {
             </JCard>
           </SlideUp>
 
-          {/* Top Fans */}
+          {/* JestCoin Balance */}
           <SlideUp delay={0.2}>
+            <CoinBalanceCard balance={user?.jestcoin_balance || 4580} />
+          </SlideUp>
+
+          {/* Top Fans */}
+          <SlideUp delay={0.25}>
             <JCard>
               <JCardHeader>
                 <JCardTitle className="flex items-center gap-2">
