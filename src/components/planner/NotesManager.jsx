@@ -1,0 +1,375 @@
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from "framer-motion";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import ReactQuill from 'react-quill';
+import ReactMarkdown from 'react-markdown';
+import { 
+  FileText, Plus, Search, Trash2, Edit2, Save, X, 
+  Folder, FolderOpen, ChevronRight, ChevronDown, Clock,
+  Tag, Star, StarOff, MoreHorizontal, Copy, ExternalLink
+} from "lucide-react";
+import { Input } from "@/components/ui/input";
+import JButton from "@/components/ui/JButton";
+import JBadge from "@/components/ui/JBadge";
+import { cn } from "@/lib/utils";
+
+// Quill modules configuration
+const quillModules = {
+  toolbar: [
+    [{ 'header': [1, 2, 3, false] }],
+    ['bold', 'italic', 'underline', 'strike'],
+    [{ 'color': [] }, { 'background': [] }],
+    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+    ['blockquote', 'code-block'],
+    ['link', 'image'],
+    ['clean']
+  ],
+};
+
+const quillFormats = [
+  'header', 'bold', 'italic', 'underline', 'strike',
+  'color', 'background', 'list', 'bullet',
+  'blockquote', 'code-block', 'link', 'image'
+];
+
+// Note colors
+const NOTE_COLORS = [
+  { name: 'default', bg: 'bg-surface', border: 'border-borderSubtle' },
+  { name: 'blue', bg: 'bg-blue-500/10', border: 'border-blue-500/30' },
+  { name: 'purple', bg: 'bg-purple-500/10', border: 'border-purple-500/30' },
+  { name: 'pink', bg: 'bg-pink-500/10', border: 'border-pink-500/30' },
+  { name: 'amber', bg: 'bg-amber-500/10', border: 'border-amber-500/30' },
+  { name: 'emerald', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30' },
+  { name: 'red', bg: 'bg-red-500/10', border: 'border-red-500/30' },
+];
+
+export default function NotesManager({ onSelectNote, onAddNoteToCanvas }) {
+  const [search, setSearch] = useState('');
+  const [selectedNote, setSelectedNote] = useState(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editContent, setEditContent] = useState('');
+  const [editTitle, setEditTitle] = useState('');
+  const [showNewNote, setShowNewNote] = useState(false);
+  const [newNoteTitle, setNewNoteTitle] = useState('');
+  
+  const queryClient = useQueryClient();
+
+  const { data: notes = [], isLoading } = useQuery({
+    queryKey: ['planner-notes'],
+    queryFn: () => base44.entities.PlannerNote.list('-updated_date', 100),
+  });
+
+  const createNote = useMutation({
+    mutationFn: (data) => base44.entities.PlannerNote.create(data),
+    onSuccess: (newNote) => {
+      queryClient.invalidateQueries(['planner-notes']);
+      setShowNewNote(false);
+      setNewNoteTitle('');
+      setSelectedNote(newNote);
+      setIsEditing(true);
+      setEditTitle(newNote.title);
+      setEditContent(newNote.content || '');
+    }
+  });
+
+  const updateNote = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.PlannerNote.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['planner-notes']);
+      setIsEditing(false);
+    }
+  });
+
+  const deleteNote = useMutation({
+    mutationFn: (id) => base44.entities.PlannerNote.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['planner-notes']);
+      setSelectedNote(null);
+    }
+  });
+
+  const filteredNotes = notes.filter(note => 
+    note.title?.toLowerCase().includes(search.toLowerCase()) ||
+    note.content?.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const pinnedNotes = filteredNotes.filter(n => n.is_pinned);
+  const regularNotes = filteredNotes.filter(n => !n.is_pinned);
+
+  const handleSave = () => {
+    if (selectedNote) {
+      updateNote.mutate({
+        id: selectedNote.id,
+        data: { title: editTitle, content: editContent }
+      });
+    }
+  };
+
+  const handleCreateNote = () => {
+    if (!newNoteTitle.trim()) return;
+    createNote.mutate({
+      title: newNoteTitle,
+      content: '',
+      color: 'default'
+    });
+  };
+
+  // If a note is selected, show the editor
+  if (selectedNote && isEditing) {
+    return (
+      <div className="flex flex-col h-full">
+        {/* Editor header */}
+        <div className="p-3 border-b border-borderSubtle flex items-center gap-2">
+          <JButton variant="ghost" size="sm" onClick={() => { setSelectedNote(null); setIsEditing(false); }}>
+            <X className="w-4 h-4" />
+          </JButton>
+          <Input
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            className="flex-1 bg-transparent border-none text-lg font-semibold"
+            placeholder="Note title..."
+          />
+          <JButton size="sm" onClick={handleSave} disabled={updateNote.isPending}>
+            <Save className="w-4 h-4 mr-1" />
+            Save
+          </JButton>
+        </div>
+
+        {/* Rich text editor */}
+        <div className="flex-1 overflow-hidden">
+          <ReactQuill
+            theme="snow"
+            value={editContent}
+            onChange={setEditContent}
+            modules={quillModules}
+            formats={quillFormats}
+            className="h-full planner-quill"
+            placeholder="Write your note... Supports markdown and rich text"
+          />
+        </div>
+
+        <style>{`
+          .planner-quill {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+          }
+          .planner-quill .ql-container {
+            flex: 1;
+            overflow-y: auto;
+            font-size: 14px;
+            background: transparent;
+          }
+          .planner-quill .ql-editor {
+            color: var(--text-primary, #fff);
+            padding: 16px;
+          }
+          .planner-quill .ql-toolbar {
+            background: rgba(255,255,255,0.05);
+            border-color: rgba(255,255,255,0.1);
+          }
+          .planner-quill .ql-stroke {
+            stroke: rgba(255,255,255,0.6);
+          }
+          .planner-quill .ql-fill {
+            fill: rgba(255,255,255,0.6);
+          }
+          .planner-quill .ql-picker-label {
+            color: rgba(255,255,255,0.6);
+          }
+          .planner-quill .ql-container {
+            border-color: rgba(255,255,255,0.1);
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  // Note preview mode
+  if (selectedNote && !isEditing) {
+    const colorConfig = NOTE_COLORS.find(c => c.name === selectedNote.color) || NOTE_COLORS[0];
+    
+    return (
+      <div className="flex flex-col h-full">
+        {/* Preview header */}
+        <div className="p-3 border-b border-borderSubtle flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <JButton variant="ghost" size="sm" onClick={() => setSelectedNote(null)}>
+              <X className="w-4 h-4" />
+            </JButton>
+            <h3 className="font-semibold text-textPrimary truncate">{selectedNote.title}</h3>
+          </div>
+          <div className="flex items-center gap-1">
+            <JButton variant="ghost" size="sm" onClick={() => onAddNoteToCanvas?.(selectedNote)} title="Add to canvas">
+              <ExternalLink className="w-4 h-4" />
+            </JButton>
+            <JButton variant="ghost" size="sm" onClick={() => { setIsEditing(true); setEditTitle(selectedNote.title); setEditContent(selectedNote.content || ''); }}>
+              <Edit2 className="w-4 h-4" />
+            </JButton>
+            <JButton variant="ghost" size="sm" onClick={() => deleteNote.mutate(selectedNote.id)}>
+              <Trash2 className="w-4 h-4 text-red-400" />
+            </JButton>
+          </div>
+        </div>
+
+        {/* Preview content */}
+        <div className={cn("flex-1 overflow-y-auto p-4", colorConfig.bg)}>
+          <div 
+            className="prose prose-invert prose-sm max-w-none"
+            dangerouslySetInnerHTML={{ __html: selectedNote.content || '<p class="text-textSecondary">Empty note</p>' }}
+          />
+        </div>
+
+        {/* Footer */}
+        <div className="p-2 border-t border-borderSubtle text-xs text-textSecondary flex items-center gap-2">
+          <Clock className="w-3 h-3" />
+          Updated {new Date(selectedNote.updated_date).toLocaleDateString()}
+        </div>
+      </div>
+    );
+  }
+
+  // Notes list view
+  return (
+    <div className="flex flex-col h-full">
+      {/* Header */}
+      <div className="p-3 border-b border-borderSubtle space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold text-textPrimary flex items-center gap-2">
+            <FileText className="w-4 h-4" />
+            Notes
+          </h3>
+          <JButton size="sm" onClick={() => setShowNewNote(true)}>
+            <Plus className="w-4 h-4" />
+          </JButton>
+        </div>
+
+        {/* New note input */}
+        <AnimatePresence>
+          {showNewNote && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="flex gap-2">
+                <Input
+                  value={newNoteTitle}
+                  onChange={(e) => setNewNoteTitle(e.target.value)}
+                  placeholder="Note title..."
+                  className="flex-1 h-8 text-sm"
+                  onKeyDown={(e) => e.key === 'Enter' && handleCreateNote()}
+                  autoFocus
+                />
+                <JButton size="sm" onClick={handleCreateNote} disabled={!newNoteTitle.trim()}>
+                  Create
+                </JButton>
+                <JButton variant="ghost" size="sm" onClick={() => { setShowNewNote(false); setNewNoteTitle(''); }}>
+                  <X className="w-4 h-4" />
+                </JButton>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-textSecondary" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search notes..."
+            className="pl-9 h-8 text-sm"
+          />
+        </div>
+      </div>
+
+      {/* Notes list */}
+      <div className="flex-1 overflow-y-auto p-2 space-y-1">
+        {isLoading ? (
+          <div className="space-y-2">
+            {[1,2,3].map(i => (
+              <div key={i} className="h-16 bg-surfaceAlt animate-pulse rounded-lg" />
+            ))}
+          </div>
+        ) : filteredNotes.length === 0 ? (
+          <div className="text-center py-8">
+            <FileText className="w-10 h-10 text-textSecondary/30 mx-auto mb-2" />
+            <p className="text-sm text-textSecondary">No notes yet</p>
+          </div>
+        ) : (
+          <>
+            {/* Pinned notes */}
+            {pinnedNotes.length > 0 && (
+              <div className="mb-3">
+                <p className="text-xs text-textSecondary px-2 py-1 flex items-center gap-1">
+                  <Star className="w-3 h-3" /> Pinned
+                </p>
+                {pinnedNotes.map(note => (
+                  <NoteItem 
+                    key={note.id} 
+                    note={note} 
+                    onClick={() => setSelectedNote(note)}
+                    onAddToCanvas={() => onAddNoteToCanvas?.(note)}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Regular notes */}
+            {regularNotes.map(note => (
+              <NoteItem 
+                key={note.id} 
+                note={note} 
+                onClick={() => setSelectedNote(note)}
+                onAddToCanvas={() => onAddNoteToCanvas?.(note)}
+              />
+            ))}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NoteItem({ note, onClick, onAddToCanvas }) {
+  const colorConfig = NOTE_COLORS.find(c => c.name === note.color) || NOTE_COLORS[0];
+  const preview = note.content?.replace(/<[^>]*>/g, '').slice(0, 80) || 'Empty note';
+
+  return (
+    <div
+      onClick={onClick}
+      className={cn(
+        "p-3 rounded-lg cursor-pointer transition-all group",
+        "border hover:shadow-md",
+        colorConfig.bg, colorConfig.border
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-textPrimary text-sm truncate flex items-center gap-1">
+            {note.is_pinned && <Star className="w-3 h-3 text-amber-400 flex-shrink-0" />}
+            {note.title}
+          </p>
+          <p className="text-xs text-textSecondary line-clamp-2 mt-0.5">{preview}</p>
+        </div>
+        <button 
+          onClick={(e) => { e.stopPropagation(); onAddToCanvas(); }}
+          className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-surfaceAlt transition-all"
+          title="Add to canvas"
+        >
+          <ExternalLink className="w-3 h-3 text-textSecondary" />
+        </button>
+      </div>
+      {note.tags?.length > 0 && (
+        <div className="flex gap-1 mt-2">
+          {note.tags.slice(0, 3).map(tag => (
+            <JBadge key={tag} variant="outline" size="sm">{tag}</JBadge>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
