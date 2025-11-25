@@ -41,6 +41,7 @@ const getPersona = (pageName) => {
   if (pageName?.startsWith("Artist")) return "artist";
   if (pageName?.startsWith("Admin")) return "admin";
   if (pageName?.startsWith("Staff")) return "staff";
+  if (pageName?.startsWith("Sys")) return "admin";
   return "fan";
 };
 
