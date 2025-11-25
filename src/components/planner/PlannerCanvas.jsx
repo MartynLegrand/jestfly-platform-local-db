@@ -1,251 +1,79 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { motion } from "framer-motion";
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  Plus, Trash2, Save, ZoomIn, ZoomOut, Maximize2, GripHorizontal,
-  FileText, Sparkles, Gift, Calendar, Store, Users, Megaphone,
-  Bot, Zap, Link2, Settings, X, ChevronRight, Play, Loader2,
-  CheckCircle2, AlertCircle, Copy, ExternalLink
+  Plus, Trash2, Save, ZoomIn, ZoomOut, Maximize2, Undo2, Redo2,
+  Play, Loader2, X, MousePointer, Hand, Lock, Unlock, Download,
+  Upload, Copy, Clipboard, Settings2, Layers, PanelLeftClose, PanelLeft
 } from "lucide-react";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 
-// Node type definitions - each represents a configurable element
-const NODE_TYPES = {
-  note: { 
-    icon: FileText, 
-    label: "Note", 
-    color: "blue",
-    bgColor: "bg-blue-500/20", 
-    borderColor: "border-blue-500/50",
-    fields: ["title", "content"]
-  },
-  llm: { 
-    icon: Bot, 
-    label: "AI/LLM", 
-    color: "violet",
-    bgColor: "bg-violet-500/20", 
-    borderColor: "border-violet-500/50",
-    fields: ["title", "prompt", "output_target"]
-  },
-  action: { 
-    icon: Zap, 
-    label: "Action", 
-    color: "emerald",
-    bgColor: "bg-emerald-500/20", 
-    borderColor: "border-emerald-500/50",
-    fields: ["title", "action_type", "config"]
-  },
-  store_item: { 
-    icon: Store, 
-    label: "Store Item", 
-    color: "pink",
-    bgColor: "bg-pink-500/20", 
-    borderColor: "border-pink-500/50",
-    fields: ["title", "price", "type", "description"],
-    entity: "StoreItem"
-  },
-  airdrop: { 
-    icon: Gift, 
-    label: "Airdrop", 
-    color: "amber",
-    bgColor: "bg-amber-500/20", 
-    borderColor: "border-amber-500/50",
-    fields: ["title", "reward_type", "reward_amount", "description"],
-    entity: "AirdropCampaign"
-  },
-  nft: { 
-    icon: Sparkles, 
-    label: "NFT/Token", 
-    color: "purple",
-    bgColor: "bg-purple-500/20", 
-    borderColor: "border-purple-500/50",
-    fields: ["title", "rarity", "price", "description"],
-    entity: "JestToken"
-  },
-  event: { 
-    icon: Calendar, 
-    label: "Event", 
-    color: "cyan",
-    bgColor: "bg-cyan-500/20", 
-    borderColor: "border-cyan-500/50",
-    fields: ["title", "date", "description"]
-  },
-  community_post: { 
-    icon: Megaphone, 
-    label: "Post", 
-    color: "orange",
-    bgColor: "bg-orange-500/20", 
-    borderColor: "border-orange-500/50",
-    fields: ["title", "content", "post_type"],
-    entity: "CommunityPost"
-  },
-};
+import NodeSidebar, { NODE_CATEGORIES } from './NodeSidebar';
+import FlowNode, { NODE_CONFIG } from './FlowNode';
+import MiniMap from './MiniMap';
 
-// Mini node component
-function CanvasNode({ 
-  node, 
-  isSelected, 
-  onSelect, 
-  onDragStart,
-  onConnectionStart,
-  scale,
-  executionStatus
-}) {
-  const config = NODE_TYPES[node.type] || NODE_TYPES.note;
-  const IconComponent = config.icon;
-
-  const statusColors = {
-    running: "ring-2 ring-amber-400 animate-pulse",
-    success: "ring-2 ring-emerald-400",
-    error: "ring-2 ring-red-400"
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.8 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className={cn(
-        "absolute cursor-move select-none",
-        "min-w-[180px] max-w-[280px]"
-      )}
-      style={{
-        left: node.x,
-        top: node.y,
-        zIndex: isSelected ? 100 : 10,
-      }}
-      onMouseDown={(e) => {
-        e.stopPropagation();
-        onSelect(node.id);
-        onDragStart(e, node.id);
-      }}
-    >
-      {/* Input connector */}
-      <div 
-        className="absolute -left-3 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-surface border-2 border-textSecondary hover:border-primary hover:scale-125 transition-all cursor-crosshair z-20"
-        title="Connect from another node"
-      />
-
-      {/* Node body */}
-      <div
-        className={cn(
-          "rounded-xl border-2 p-4 backdrop-blur-sm transition-all relative",
-          config.bgColor,
-          isSelected ? "border-primary ring-2 ring-primary/30" : config.borderColor,
-          executionStatus?.status && statusColors[executionStatus.status],
-          "hover:shadow-lg"
-        )}
-      >
-        {/* Execution status indicator */}
-        {executionStatus && (
-          <div className="absolute -top-2 -right-2">
-            {executionStatus.status === 'running' && (
-              <div className="p-1 bg-amber-500 rounded-full">
-                <Loader2 className="w-3 h-3 text-white animate-spin" />
-              </div>
-            )}
-            {executionStatus.status === 'success' && (
-              <div className="p-1 bg-emerald-500 rounded-full">
-                <CheckCircle2 className="w-3 h-3 text-white" />
-              </div>
-            )}
-            {executionStatus.status === 'error' && (
-              <div className="p-1 bg-red-500 rounded-full">
-                <AlertCircle className="w-3 h-3 text-white" />
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Header */}
-        <div className="flex items-start gap-2 mb-2">
-          <div className={cn("p-1.5 rounded-lg", config.bgColor)}>
-            <IconComponent className="w-4 h-4 text-current" style={{ color: `var(--${config.color}-400, currentColor)` }} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-medium text-textPrimary text-sm truncate">
-              {node.data?.title || config.label}
-            </p>
-            <p className="text-xs text-textSecondary">{config.label}</p>
-          </div>
-        </div>
-
-        {/* Preview content */}
-        {node.data?.content && (
-          <p className="text-xs text-textSecondary line-clamp-2 mt-2">
-            {node.data.content.replace(/<[^>]*>/g, '').slice(0, 80)}
-          </p>
-        )}
-        {node.data?.prompt && (
-          <p className="text-xs text-violet-300 line-clamp-2 mt-2 italic">
-            "{node.data.prompt.slice(0, 60)}..."
-          </p>
-        )}
-        {node.data?.price && (
-          <JBadge variant="outline" size="sm" className="mt-2">
-            {node.data.price} JC
-          </JBadge>
-        )}
-
-        {/* Execution result preview */}
-        {executionStatus?.result?.created && (
-          <div className="mt-2 p-2 bg-emerald-500/10 rounded-lg">
-            <p className="text-xs text-emerald-400">
-              Created {executionStatus.result.entity}
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Output connector */}
-      <div 
-        className="absolute -right-3 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-primary border-2 border-primary hover:scale-125 transition-all cursor-crosshair z-20"
-        onMouseDown={(e) => {
-          e.stopPropagation();
-          onConnectionStart(e, node.id);
-        }}
-        title="Drag to connect"
-      />
-    </motion.div>
-  );
-}
-
-// Connection line component
-function ConnectionLine({ from, to, isTemp = false }) {
+// Connection line with animated flow
+function ConnectionLine({ from, to, isTemp = false, isSelected = false }) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   
-  // Bezier curve control points
-  const cx1 = from.x + Math.abs(dx) * 0.5;
+  // Bezier curve for smooth connections
+  const cpOffset = Math.min(Math.abs(dx) * 0.5, 150);
+  const cx1 = from.x + cpOffset;
   const cy1 = from.y;
-  const cx2 = to.x - Math.abs(dx) * 0.5;
+  const cx2 = to.x - cpOffset;
   const cy2 = to.y;
 
   const path = `M ${from.x} ${from.y} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${to.x} ${to.y}`;
 
   return (
-    <path
-      d={path}
-      fill="none"
-      stroke={isTemp ? "rgba(79, 70, 229, 0.5)" : "rgba(79, 70, 229, 0.4)"}
-      strokeWidth={isTemp ? 2 : 3}
-      strokeDasharray={isTemp ? "5,5" : "none"}
-      className="pointer-events-none"
-    />
+    <g>
+      {/* Shadow/glow */}
+      <path
+        d={path}
+        fill="none"
+        stroke={isTemp ? "rgba(79, 70, 229, 0.2)" : "rgba(79, 70, 229, 0.15)"}
+        strokeWidth={isTemp ? 4 : 8}
+        className="pointer-events-none"
+      />
+      {/* Main line */}
+      <path
+        d={path}
+        fill="none"
+        stroke={isTemp ? "rgba(79, 70, 229, 0.6)" : isSelected ? "#8b5cf6" : "rgba(79, 70, 229, 0.5)"}
+        strokeWidth={isTemp ? 2 : 3}
+        strokeDasharray={isTemp ? "8,4" : "none"}
+        className={cn(
+          isTemp ? "animate-dash" : "",
+          !isTemp && "hover:stroke-[#8b5cf6] cursor-pointer"
+        )}
+        style={{
+          filter: isSelected ? 'drop-shadow(0 0 4px rgba(139, 92, 246, 0.5))' : 'none'
+        }}
+      />
+      {/* Animated dots for active connections */}
+      {!isTemp && (
+        <circle r="3" fill="#8b5cf6">
+          <animateMotion dur="2s" repeatCount="indefinite" path={path} />
+        </circle>
+      )}
+    </g>
   );
 }
 
-// Node editor panel
-function NodeEditor({ node, onUpdate, onDelete, onClose }) {
+// Node editor panel (Flowise-style)
+function NodeEditor({ node, onUpdate, onDelete, onClose, onDuplicate }) {
   const [data, setData] = useState(node.data || {});
-  const config = NODE_TYPES[node.type] || NODE_TYPES.note;
-  const IconComponent = config.icon;
+  const config = NODE_CONFIG[node.type] || NODE_CONFIG.note;
+  const Icon = config.icon;
 
   const handleChange = (field, value) => {
     const newData = { ...data, [field]: value };
@@ -254,104 +82,138 @@ function NodeEditor({ node, onUpdate, onDelete, onClose }) {
   };
 
   return (
-    <div className="w-80 bg-surface border-l border-borderSubtle h-full overflow-y-auto">
-      <div className="p-4 border-b border-borderSubtle sticky top-0 bg-surface z-10">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className={cn("p-2 rounded-lg", config.bgColor)}>
-              <IconComponent className="w-5 h-5" />
+    <motion.div 
+      initial={{ x: 320, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ x: 320, opacity: 0 }}
+      className="w-80 bg-surface border-l border-borderSubtle h-full flex flex-col"
+    >
+      {/* Header */}
+      <div className="p-4 border-b border-borderSubtle bg-surfaceAlt/50">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-3">
+            <div className={cn("p-2.5 rounded-xl", config.bgColor)}>
+              <Icon className={cn("w-5 h-5", `text-${config.color}-400`)} />
             </div>
             <div>
-              <p className="font-semibold text-textPrimary">{config.label}</p>
-              <p className="text-xs text-textSecondary">Node Editor</p>
+              <Input
+                value={data.title || config.label}
+                onChange={(e) => handleChange('title', e.target.value)}
+                className="bg-transparent border-none p-0 h-auto text-lg font-semibold text-textPrimary focus:ring-0"
+              />
+              <p className="text-xs text-textSecondary">{config.label}</p>
             </div>
           </div>
           <JButton variant="ghost" size="sm" onClick={onClose}>
             <X className="w-4 h-4" />
           </JButton>
         </div>
+        
+        {/* Quick actions */}
+        <div className="flex gap-2">
+          <JButton variant="outline" size="sm" className="flex-1" onClick={onDuplicate}>
+            <Copy className="w-3 h-3 mr-1" /> Duplicate
+          </JButton>
+          <JButton variant="danger" size="sm" className="flex-1" onClick={() => onDelete(node.id)}>
+            <Trash2 className="w-3 h-3 mr-1" /> Delete
+          </JButton>
+        </div>
       </div>
 
-      <div className="p-4 space-y-4">
-        {/* Title field - always present */}
-        <div>
-          <label className="text-sm font-medium text-textSecondary mb-1.5 block">Title</label>
-          <Input
-            value={data.title || ''}
-            onChange={(e) => handleChange('title', e.target.value)}
-            placeholder={`${config.label} title...`}
-            className="bg-surfaceAlt"
-          />
-        </div>
-
-        {/* Type-specific fields */}
+      {/* Scrollable content */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        
+        {/* Note type */}
         {node.type === 'note' && (
           <div>
             <label className="text-sm font-medium text-textSecondary mb-1.5 block">Content</label>
             <Textarea
               value={data.content || ''}
               onChange={(e) => handleChange('content', e.target.value)}
-              placeholder="Write your note..."
-              rows={6}
-              className="bg-surfaceAlt"
+              placeholder="Write your note or markdown..."
+              rows={8}
+              className="bg-surfaceAlt font-mono text-sm"
             />
           </div>
         )}
 
-        {node.type === 'llm' && (
+        {/* LLM type */}
+        {(node.type === 'llm' || node.type === 'analyzer') && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Prompt</label>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">System Prompt</label>
+              <Textarea
+                value={data.system_prompt || ''}
+                onChange={(e) => handleChange('system_prompt', e.target.value)}
+                placeholder="You are a helpful assistant..."
+                rows={3}
+                className="bg-surfaceAlt text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Prompt Template</label>
               <Textarea
                 value={data.prompt || ''}
                 onChange={(e) => handleChange('prompt', e.target.value)}
-                placeholder="Create a promotional post for {{title}}..."
+                placeholder="Create a promotional post about {{input}}..."
                 rows={4}
-                className="bg-surfaceAlt"
+                className="bg-surfaceAlt text-sm"
               />
-              <p className="text-xs text-textSecondary mt-1">Use {"{{variable}}"} for dynamic values</p>
+              <p className="text-xs text-textSecondary mt-1">
+                Use <code className="bg-violet-500/20 px-1 rounded">{"{{variable}}"}</code> for dynamic values
+              </p>
             </div>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Output Target</label>
-              <Select value={data.output_target || ''} onValueChange={(v) => handleChange('output_target', v)}>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Temperature</label>
+              <div className="flex items-center gap-3">
+                <Slider
+                  value={[data.temperature || 0.7]}
+                  onValueChange={([v]) => handleChange('temperature', v)}
+                  min={0}
+                  max={1}
+                  step={0.1}
+                  className="flex-1"
+                />
+                <span className="text-sm text-textPrimary w-8">{data.temperature || 0.7}</span>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Image Gen type */}
+        {node.type === 'image_gen' && (
+          <>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Image Prompt</label>
+              <Textarea
+                value={data.prompt || ''}
+                onChange={(e) => handleChange('prompt', e.target.value)}
+                placeholder="A futuristic cityscape at sunset..."
+                rows={4}
+                className="bg-surfaceAlt text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Style</label>
+              <Select value={data.style || 'vivid'} onValueChange={(v) => handleChange('style', v)}>
                 <SelectTrigger className="bg-surfaceAlt">
-                  <SelectValue placeholder="Select target..." />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="community_post">Community Post</SelectItem>
-                  <SelectItem value="store_description">Store Description</SelectItem>
-                  <SelectItem value="airdrop_description">Airdrop Description</SelectItem>
+                  <SelectItem value="vivid">Vivid</SelectItem>
+                  <SelectItem value="natural">Natural</SelectItem>
+                  <SelectItem value="artistic">Artistic</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </>
         )}
 
-        {node.type === 'action' && (
+        {/* Store Item type */}
+        {node.type === 'store_item' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Action Type</label>
-              <Select value={data.action_type || ''} onValueChange={(v) => handleChange('action_type', v)}>
-                <SelectTrigger className="bg-surfaceAlt">
-                  <SelectValue placeholder="Select action..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="create_store_item">Create Store Item</SelectItem>
-                  <SelectItem value="launch_airdrop">Launch Airdrop</SelectItem>
-                  <SelectItem value="mint_nft">Mint NFT</SelectItem>
-                  <SelectItem value="create_post">Create Post</SelectItem>
-                  <SelectItem value="schedule_event">Schedule Event</SelectItem>
-                  <SelectItem value="send_notification">Send Notification</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </>
-        )}
-
-        {(node.type === 'store_item' || node.type === 'nft') && (
-          <>
-            <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Price (JC)</label>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Price (JestCoin)</label>
               <Input
                 type="number"
                 value={data.price || ''}
@@ -361,61 +223,82 @@ function NodeEditor({ node, onUpdate, onDelete, onClose }) {
               />
             </div>
             <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Item Type</label>
+              <Select value={data.item_type || 'digital'} onValueChange={(v) => handleChange('item_type', v)}>
+                <SelectTrigger className="bg-surfaceAlt">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="digital">Digital</SelectItem>
+                  <SelectItem value="physical">Physical</SelectItem>
+                  <SelectItem value="nft">NFT</SelectItem>
+                  <SelectItem value="ticket">Ticket</SelectItem>
+                  <SelectItem value="merch">Merch</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
               <label className="text-sm font-medium text-textSecondary mb-1.5 block">Description</label>
               <Textarea
                 value={data.description || ''}
                 onChange={(e) => handleChange('description', e.target.value)}
                 placeholder="Describe this item..."
                 rows={3}
+                className="bg-surfaceAlt text-sm"
+              />
+            </div>
+          </>
+        )}
+
+        {/* NFT type */}
+        {node.type === 'nft' && (
+          <>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Rarity</label>
+              <Select value={data.rarity || 'common'} onValueChange={(v) => handleChange('rarity', v)}>
+                <SelectTrigger className="bg-surfaceAlt">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="common">Common</SelectItem>
+                  <SelectItem value="uncommon">Uncommon</SelectItem>
+                  <SelectItem value="rare">Rare</SelectItem>
+                  <SelectItem value="epic">Epic</SelectItem>
+                  <SelectItem value="legendary">Legendary</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Price (JestCoin)</label>
+              <Input
+                type="number"
+                value={data.price || ''}
+                onChange={(e) => handleChange('price', Number(e.target.value))}
+                placeholder="500"
+                className="bg-surfaceAlt"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Total Editions</label>
+              <Input
+                type="number"
+                value={data.total_editions || ''}
+                onChange={(e) => handleChange('total_editions', Number(e.target.value))}
+                placeholder="100"
                 className="bg-surfaceAlt"
               />
             </div>
           </>
         )}
 
-        {node.type === 'store_item' && (
-          <div>
-            <label className="text-sm font-medium text-textSecondary mb-1.5 block">Type</label>
-            <Select value={data.item_type || ''} onValueChange={(v) => handleChange('item_type', v)}>
-              <SelectTrigger className="bg-surfaceAlt">
-                <SelectValue placeholder="Select type..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="digital">Digital</SelectItem>
-                <SelectItem value="physical">Physical</SelectItem>
-                <SelectItem value="nft">NFT</SelectItem>
-                <SelectItem value="ticket">Ticket</SelectItem>
-                <SelectItem value="merch">Merch</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-
-        {node.type === 'nft' && (
-          <div>
-            <label className="text-sm font-medium text-textSecondary mb-1.5 block">Rarity</label>
-            <Select value={data.rarity || ''} onValueChange={(v) => handleChange('rarity', v)}>
-              <SelectTrigger className="bg-surfaceAlt">
-                <SelectValue placeholder="Select rarity..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="common">Common</SelectItem>
-                <SelectItem value="uncommon">Uncommon</SelectItem>
-                <SelectItem value="rare">Rare</SelectItem>
-                <SelectItem value="epic">Epic</SelectItem>
-                <SelectItem value="legendary">Legendary</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-
+        {/* Airdrop type */}
         {node.type === 'airdrop' && (
           <>
             <div>
               <label className="text-sm font-medium text-textSecondary mb-1.5 block">Reward Type</label>
-              <Select value={data.reward_type || ''} onValueChange={(v) => handleChange('reward_type', v)}>
+              <Select value={data.reward_type || 'jestcoin'} onValueChange={(v) => handleChange('reward_type', v)}>
                 <SelectTrigger className="bg-surfaceAlt">
-                  <SelectValue placeholder="Select reward..." />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="jestcoin">JestCoin</SelectItem>
@@ -435,31 +318,30 @@ function NodeEditor({ node, onUpdate, onDelete, onClose }) {
                 className="bg-surfaceAlt"
               />
             </div>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Max Claims</label>
+              <Input
+                type="number"
+                value={data.max_claims || ''}
+                onChange={(e) => handleChange('max_claims', Number(e.target.value))}
+                placeholder="1000"
+                className="bg-surfaceAlt"
+              />
+            </div>
           </>
         )}
 
-        {node.type === 'event' && (
-          <div>
-            <label className="text-sm font-medium text-textSecondary mb-1.5 block">Date</label>
-            <Input
-              type="date"
-              value={data.date || ''}
-              onChange={(e) => handleChange('date', e.target.value)}
-              className="bg-surfaceAlt"
-            />
-          </div>
-        )}
-
+        {/* Community Post type */}
         {node.type === 'community_post' && (
           <>
             <div>
-              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Content</label>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Post Content</label>
               <Textarea
                 value={data.content || ''}
                 onChange={(e) => handleChange('content', e.target.value)}
                 placeholder="Write your post..."
-                rows={4}
-                className="bg-surfaceAlt"
+                rows={5}
+                className="bg-surfaceAlt text-sm"
               />
             </div>
             <div>
@@ -471,46 +353,165 @@ function NodeEditor({ node, onUpdate, onDelete, onClose }) {
                 <SelectContent>
                   <SelectItem value="general">General</SelectItem>
                   <SelectItem value="announcement">Announcement</SelectItem>
-                  <SelectItem value="feedback">Feedback</SelectItem>
+                  <SelectItem value="question">Question</SelectItem>
+                  <SelectItem value="showcase">Showcase</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </>
         )}
 
-        {/* Duplicate button */}
-        <JButton 
-          variant="outline" 
-          className="w-full"
-          onClick={() => {
-            const newNode = {
-              id: `node-${Date.now()}`,
-              type: node.type,
-              x: node.x + 50,
-              y: node.y + 50,
-              data: { ...node.data }
-            };
-            // This would need to be passed as a prop - simplified here
-            toast.info("Duplicate node by copy-paste");
-          }}
-        >
-          <Copy className="w-4 h-4 mr-2" />
-          Duplicate
-        </JButton>
+        {/* Event type */}
+        {node.type === 'event' && (
+          <>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Event Date</label>
+              <Input
+                type="datetime-local"
+                value={data.date || ''}
+                onChange={(e) => handleChange('date', e.target.value)}
+                className="bg-surfaceAlt"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Description</label>
+              <Textarea
+                value={data.description || ''}
+                onChange={(e) => handleChange('description', e.target.value)}
+                placeholder="Event description..."
+                rows={3}
+                className="bg-surfaceAlt text-sm"
+              />
+            </div>
+          </>
+        )}
 
-        {/* Delete button */}
-        <div className="pt-4 border-t border-borderSubtle">
-          <JButton 
-            variant="danger" 
-            className="w-full"
-            onClick={() => onDelete(node.id)}
-          >
-            <Trash2 className="w-4 h-4 mr-2" />
-            Delete Node
-          </JButton>
-        </div>
+        {/* Condition type */}
+        {node.type === 'condition' && (
+          <>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Condition</label>
+              <Input
+                value={data.condition || ''}
+                onChange={(e) => handleChange('condition', e.target.value)}
+                placeholder="{{input}} > 100"
+                className="bg-surfaceAlt font-mono"
+              />
+            </div>
+            <p className="text-xs text-textSecondary">
+              Outputs: <span className="text-emerald-400">True</span> / <span className="text-red-400">False</span>
+            </p>
+          </>
+        )}
+
+        {/* Action type */}
+        {node.type === 'action' && (
+          <div>
+            <label className="text-sm font-medium text-textSecondary mb-1.5 block">Action Type</label>
+            <Select value={data.action_type || ''} onValueChange={(v) => handleChange('action_type', v)}>
+              <SelectTrigger className="bg-surfaceAlt">
+                <SelectValue placeholder="Select action..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="create_entity">Create Entity</SelectItem>
+                <SelectItem value="update_entity">Update Entity</SelectItem>
+                <SelectItem value="delete_entity">Delete Entity</SelectItem>
+                <SelectItem value="send_email">Send Email</SelectItem>
+                <SelectItem value="webhook">Call Webhook</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
+        {/* Email type */}
+        {node.type === 'email' && (
+          <>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">To</label>
+              <Input
+                value={data.to || ''}
+                onChange={(e) => handleChange('to', e.target.value)}
+                placeholder="{{user_email}} or email@example.com"
+                className="bg-surfaceAlt"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Subject</label>
+              <Input
+                value={data.subject || ''}
+                onChange={(e) => handleChange('subject', e.target.value)}
+                placeholder="Email subject..."
+                className="bg-surfaceAlt"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Body</label>
+              <Textarea
+                value={data.body || ''}
+                onChange={(e) => handleChange('body', e.target.value)}
+                placeholder="Email body..."
+                rows={4}
+                className="bg-surfaceAlt text-sm"
+              />
+            </div>
+          </>
+        )}
+
+        {/* Webhook type */}
+        {node.type === 'webhook' && (
+          <>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">URL</label>
+              <Input
+                value={data.url || ''}
+                onChange={(e) => handleChange('url', e.target.value)}
+                placeholder="https://api.example.com/webhook"
+                className="bg-surfaceAlt font-mono text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-textSecondary mb-1.5 block">Method</label>
+              <Select value={data.method || 'POST'} onValueChange={(v) => handleChange('method', v)}>
+                <SelectTrigger className="bg-surfaceAlt">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="GET">GET</SelectItem>
+                  <SelectItem value="POST">POST</SelectItem>
+                  <SelectItem value="PUT">PUT</SelectItem>
+                  <SelectItem value="DELETE">DELETE</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </>
+        )}
+
+        {/* Code type */}
+        {node.type === 'code' && (
+          <div>
+            <label className="text-sm font-medium text-textSecondary mb-1.5 block">JavaScript Code</label>
+            <Textarea
+              value={data.code || ''}
+              onChange={(e) => handleChange('code', e.target.value)}
+              placeholder="return input.toUpperCase();"
+              rows={8}
+              className="bg-surfaceAlt font-mono text-sm"
+            />
+            <p className="text-xs text-textSecondary mt-1">
+              Use <code className="bg-surfaceAlt px-1 rounded">input</code> for incoming data
+            </p>
+          </div>
+        )}
+
       </div>
-    </div>
+
+      {/* Footer */}
+      <div className="p-3 border-t border-borderSubtle bg-surfaceAlt/30">
+        <p className="text-xs text-textSecondary text-center">
+          Node ID: <code className="bg-surfaceAlt px-1 rounded">{node.id.slice(-8)}</code>
+        </p>
+      </div>
+    </motion.div>
   );
 }
 
@@ -523,45 +524,121 @@ export default function PlannerCanvas({ flow, onSave }) {
   const [nodes, setNodes] = useState(flow?.nodes || []);
   const [edges, setEdges] = useState(flow?.edges || []);
   const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [offset, setOffset] = useState({ x: 100, y: 100 });
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   
-  // Interaction state
+  // UI state
   const [selectedNode, setSelectedNode] = useState(null);
+  const [selectedEdge, setSelectedEdge] = useState(null);
   const [draggingNode, setDraggingNode] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [connecting, setConnecting] = useState(null);
   const [tempConnection, setTempConnection] = useState(null);
-  const [showNodePicker, setShowNodePicker] = useState(false);
-  const [nodePickerPos, setNodePickerPos] = useState({ x: 0, y: 0 });
   const [isExecuting, setIsExecuting] = useState(false);
   const [executionResults, setExecutionResults] = useState({});
-  const [showNotePicker, setShowNotePicker] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [tool, setTool] = useState('select'); // 'select' | 'pan'
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
 
-  // Load existing notes for import
-  const { data: existingNotes = [] } = useQuery({
-    queryKey: ['planner-notes-for-import'],
-    queryFn: () => base44.entities.PlannerNote.list('-updated_date', 50),
-  });
+  // History for undo/redo
+  const [history, setHistory] = useState([{ nodes: [], edges: [] }]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+
+  // Update canvas size
+  useEffect(() => {
+    const updateSize = () => {
+      if (canvasRef.current) {
+        setCanvasSize({
+          width: canvasRef.current.offsetWidth,
+          height: canvasRef.current.offsetHeight
+        });
+      }
+    };
+    updateSize();
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, []);
+
+  // Save to history
+  const saveToHistory = useCallback((newNodes, newEdges) => {
+    const newHistory = history.slice(0, historyIndex + 1);
+    newHistory.push({ nodes: newNodes, edges: newEdges });
+    setHistory(newHistory.slice(-50)); // Keep last 50 states
+    setHistoryIndex(newHistory.length - 1);
+  }, [history, historyIndex]);
+
+  // Undo/Redo
+  const undo = () => {
+    if (historyIndex > 0) {
+      setHistoryIndex(historyIndex - 1);
+      const state = history[historyIndex - 1];
+      setNodes(state.nodes);
+      setEdges(state.edges);
+    }
+  };
+
+  const redo = () => {
+    if (historyIndex < history.length - 1) {
+      setHistoryIndex(historyIndex + 1);
+      const state = history[historyIndex + 1];
+      setNodes(state.nodes);
+      setEdges(state.edges);
+    }
+  };
+
+  // Handle drag and drop from sidebar
+  const handleDrop = useCallback((e) => {
+    e.preventDefault();
+    const data = e.dataTransfer.getData('application/json');
+    if (!data) return;
+
+    const { type, label } = JSON.parse(data);
+    const rect = canvasRef.current.getBoundingClientRect();
+    const x = (e.clientX - rect.left - offset.x) / scale;
+    const y = (e.clientY - rect.top - offset.y) / scale;
+
+    const newNode = {
+      id: `node-${Date.now()}`,
+      type,
+      x,
+      y,
+      data: { title: label }
+    };
+
+    const newNodes = [...nodes, newNode];
+    setNodes(newNodes);
+    setSelectedNode(newNode.id);
+    saveToHistory(newNodes, edges);
+  }, [nodes, edges, offset, scale, saveToHistory]);
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
 
   // Handle node drag
   const handleDragStart = (e, nodeId) => {
+    if (tool === 'pan') return;
     const node = nodes.find(n => n.id === nodeId);
     if (!node) return;
     
     setDraggingNode(nodeId);
+    const rect = canvasRef.current.getBoundingClientRect();
     setDragOffset({
-      x: e.clientX - node.x,
-      y: e.clientY - node.y
+      x: (e.clientX - rect.left - offset.x) / scale - node.x,
+      y: (e.clientY - rect.top - offset.y) / scale - node.y
     });
   };
 
   const handleMouseMove = useCallback((e) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
     // Handle node dragging
     if (draggingNode) {
-      const newX = (e.clientX - dragOffset.x - offset.x) / scale;
-      const newY = (e.clientY - dragOffset.y - offset.y) / scale;
+      const newX = (e.clientX - rect.left - offset.x) / scale - dragOffset.x;
+      const newY = (e.clientY - rect.top - offset.y) / scale - dragOffset.y;
       
       setNodes(prev => prev.map(n => 
         n.id === draggingNode 
@@ -580,18 +657,16 @@ export default function PlannerCanvas({ flow, onSave }) {
 
     // Handle connection drawing
     if (connecting) {
-      const rect = canvasRef.current?.getBoundingClientRect();
-      if (rect) {
-        setTempConnection({
-          x: (e.clientX - rect.left - offset.x) / scale,
-          y: (e.clientY - rect.top - offset.y) / scale
-        });
-      }
+      setTempConnection({
+        x: (e.clientX - rect.left - offset.x) / scale,
+        y: (e.clientY - rect.top - offset.y) / scale
+      });
     }
   }, [draggingNode, dragOffset, scale, offset, isPanning, panStart, connecting]);
 
   const handleMouseUp = useCallback((e) => {
     if (draggingNode) {
+      saveToHistory(nodes, edges);
       setDraggingNode(null);
     }
     
@@ -600,31 +675,41 @@ export default function PlannerCanvas({ flow, onSave }) {
     }
 
     if (connecting && tempConnection) {
-      // Check if we're over a node input
       const rect = canvasRef.current?.getBoundingClientRect();
       const mouseX = (e.clientX - rect.left - offset.x) / scale;
       const mouseY = (e.clientY - rect.top - offset.y) / scale;
 
+      // Find target node
       const targetNode = nodes.find(n => {
         const dx = mouseX - n.x;
-        const dy = mouseY - (n.y + 40);
-        return dx >= -20 && dx <= 0 && Math.abs(dy) <= 30;
+        const dy = mouseY - (n.y + 50);
+        return dx >= -20 && dx <= 30 && Math.abs(dy) <= 40;
       });
 
-      if (targetNode && targetNode.id !== connecting) {
-        // Create edge
-        const newEdge = {
-          id: `edge-${Date.now()}`,
-          source: connecting,
-          target: targetNode.id
-        };
-        setEdges(prev => [...prev, newEdge]);
+      if (targetNode && targetNode.id !== connecting.nodeId) {
+        // Check for duplicate edges
+        const exists = edges.some(e => 
+          e.source === connecting.nodeId && e.target === targetNode.id
+        );
+        
+        if (!exists) {
+          const newEdge = {
+            id: `edge-${Date.now()}`,
+            source: connecting.nodeId,
+            sourceHandle: connecting.handle,
+            target: targetNode.id,
+            targetHandle: 'input'
+          };
+          const newEdges = [...edges, newEdge];
+          setEdges(newEdges);
+          saveToHistory(nodes, newEdges);
+        }
       }
 
       setConnecting(null);
       setTempConnection(null);
     }
-  }, [draggingNode, isPanning, connecting, tempConnection, nodes, offset, scale]);
+  }, [draggingNode, isPanning, connecting, tempConnection, nodes, edges, offset, scale, saveToHistory]);
 
   useEffect(() => {
     window.addEventListener('mousemove', handleMouseMove);
@@ -635,62 +720,134 @@ export default function PlannerCanvas({ flow, onSave }) {
     };
   }, [handleMouseMove, handleMouseUp]);
 
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedNode) {
+          deleteNode(selectedNode);
+        } else if (selectedEdge) {
+          deleteEdge(selectedEdge);
+        }
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          redo();
+        } else {
+          undo();
+        }
+      }
+      if (e.key === ' ') {
+        setTool(t => t === 'pan' ? 'select' : 'pan');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedNode, selectedEdge]);
+
   // Canvas interactions
   const handleCanvasMouseDown = (e) => {
-    if (e.target === canvasRef.current || e.target.tagName === 'svg') {
+    if (e.target === canvasRef.current || e.target.closest('svg')) {
       setSelectedNode(null);
-      setIsPanning(true);
-      setPanStart({ x: e.clientX - offset.x, y: e.clientY - offset.y });
+      setSelectedEdge(null);
+      
+      if (tool === 'pan' || e.button === 1 || e.altKey) {
+        setIsPanning(true);
+        setPanStart({ x: e.clientX - offset.x, y: e.clientY - offset.y });
+      }
     }
   };
 
   const handleCanvasDoubleClick = (e) => {
+    // Open node picker at position - for now just add a note
     const rect = canvasRef.current.getBoundingClientRect();
     const x = (e.clientX - rect.left - offset.x) / scale;
     const y = (e.clientY - rect.top - offset.y) / scale;
-    setNodePickerPos({ x, y });
-    setShowNodePicker(true);
+    
+    const newNode = {
+      id: `node-${Date.now()}`,
+      type: 'note',
+      x,
+      y,
+      data: { title: 'New Note' }
+    };
+    const newNodes = [...nodes, newNode];
+    setNodes(newNodes);
+    setSelectedNode(newNode.id);
+    saveToHistory(newNodes, edges);
   };
 
-  const handleConnectionStart = (e, nodeId) => {
+  const handleConnectionStart = (e, nodeId, handle) => {
     e.stopPropagation();
-    setConnecting(nodeId);
+    setConnecting({ nodeId, handle });
     const node = nodes.find(n => n.id === nodeId);
     if (node) {
-      setTempConnection({ x: node.x + 180, y: node.y + 40 });
+      setTempConnection({ x: node.x + 220, y: node.y + 50 });
     }
   };
 
   // Node operations
-  const addNode = (type) => {
-    const newNode = {
-      id: `node-${Date.now()}`,
-      type,
-      x: nodePickerPos.x,
-      y: nodePickerPos.y,
-      data: { title: NODE_TYPES[type].label }
-    };
-    setNodes(prev => [...prev, newNode]);
-    setShowNodePicker(false);
-    setSelectedNode(newNode.id);
-  };
-
   const updateNode = (nodeId, updates) => {
-    setNodes(prev => prev.map(n => 
+    const newNodes = nodes.map(n => 
       n.id === nodeId ? { ...n, ...updates } : n
-    ));
+    );
+    setNodes(newNodes);
   };
 
   const deleteNode = (nodeId) => {
-    setNodes(prev => prev.filter(n => n.id !== nodeId));
-    setEdges(prev => prev.filter(e => e.source !== nodeId && e.target !== nodeId));
+    const newNodes = nodes.filter(n => n.id !== nodeId);
+    const newEdges = edges.filter(e => e.source !== nodeId && e.target !== nodeId);
+    setNodes(newNodes);
+    setEdges(newEdges);
     setSelectedNode(null);
+    saveToHistory(newNodes, newEdges);
+  };
+
+  const deleteEdge = (edgeId) => {
+    const newEdges = edges.filter(e => e.id !== edgeId);
+    setEdges(newEdges);
+    setSelectedEdge(null);
+    saveToHistory(nodes, newEdges);
+  };
+
+  const duplicateNode = (nodeId) => {
+    const node = nodes.find(n => n.id === nodeId);
+    if (!node) return;
+    
+    const newNode = {
+      ...node,
+      id: `node-${Date.now()}`,
+      x: node.x + 50,
+      y: node.y + 50,
+      data: { ...node.data }
+    };
+    const newNodes = [...nodes, newNode];
+    setNodes(newNodes);
+    setSelectedNode(newNode.id);
+    saveToHistory(newNodes, edges);
   };
 
   // Zoom controls
   const handleZoom = (direction) => {
-    setScale(prev => Math.max(0.3, Math.min(2, prev + direction * 0.1)));
+    setScale(prev => Math.max(0.25, Math.min(2, prev + direction * 0.1)));
   };
+
+  const handleWheel = useCallback((e) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.1 : 0.1;
+      setScale(prev => Math.max(0.25, Math.min(2, prev + delta)));
+    }
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (canvas) {
+      canvas.addEventListener('wheel', handleWheel, { passive: false });
+      return () => canvas.removeEventListener('wheel', handleWheel);
+    }
+  }, [handleWheel]);
 
   // Save flow
   const saveMutation = useMutation({
@@ -715,61 +872,34 @@ export default function PlannerCanvas({ flow, onSave }) {
     });
   };
 
-  // Import note as node
-  const importNoteAsNode = (note) => {
-    const newNode = {
-      id: `node-${Date.now()}`,
-      type: 'note',
-      x: nodePickerPos.x || 200,
-      y: nodePickerPos.y || 200,
-      data: { 
-        title: note.title,
-        content: note.content,
-        source_note_id: note.id
-      }
-    };
-    setNodes(prev => [...prev, newNode]);
-    setShowNotePicker(false);
-    setSelectedNode(newNode.id);
-    toast.success(`Imported note: ${note.title}`);
-  };
-
-  // Execute flow - creates real entities from nodes
+  // Execute flow
   const executeFlow = async () => {
+    if (nodes.length === 0) return;
+    
     setIsExecuting(true);
     setExecutionResults({});
     
-    // Get execution order based on edges (topological sort simplified)
+    // Topological sort for execution order
     const getExecutionOrder = () => {
       const visited = new Set();
       const order = [];
-      
-      // Find root nodes (no incoming edges)
       const hasIncoming = new Set(edges.map(e => e.target));
       const roots = nodes.filter(n => !hasIncoming.has(n.id));
       
       const visit = (nodeId) => {
         if (visited.has(nodeId)) return;
         visited.add(nodeId);
-        
-        // Find outgoing edges
-        const outgoing = edges.filter(e => e.source === nodeId);
-        outgoing.forEach(e => visit(e.target));
-        
+        edges.filter(e => e.source === nodeId).forEach(e => visit(e.target));
         order.unshift(nodeId);
       };
       
       roots.forEach(r => visit(r.id));
-      // Add any unvisited nodes
-      nodes.forEach(n => {
-        if (!visited.has(n.id)) order.push(n.id);
-      });
-      
+      nodes.forEach(n => { if (!visited.has(n.id)) order.push(n.id); });
       return order;
     };
 
     const executionOrder = getExecutionOrder();
-    const context = {}; // Shared context between nodes
+    const context = {};
 
     for (const nodeId of executionOrder) {
       const node = nodes.find(n => n.id === nodeId);
@@ -782,53 +912,53 @@ export default function PlannerCanvas({ flow, onSave }) {
 
         switch (node.type) {
           case 'llm':
-            // Execute LLM node
+          case 'analyzer':
             const prompt = node.data?.prompt?.replace(/\{\{(\w+)\}\}/g, (_, key) => context[key] || '');
             if (prompt) {
               const llmResult = await base44.integrations.Core.InvokeLLM({ prompt });
               result = { output: llmResult };
-              context[`${node.data.title}_output`] = llmResult;
-              
-              // If has output target, store for later use
-              if (node.data.output_target) {
-                context[node.data.output_target] = llmResult;
-              }
+              context[node.data.title || 'llm_output'] = llmResult;
+            }
+            break;
+
+          case 'image_gen':
+            if (node.data?.prompt) {
+              const imgResult = await base44.integrations.Core.GenerateImage({ 
+                prompt: node.data.prompt.replace(/\{\{(\w+)\}\}/g, (_, key) => context[key] || '')
+              });
+              result = { output: imgResult.url };
+              context[node.data.title || 'image_url'] = imgResult.url;
             }
             break;
 
           case 'store_item':
-            // Create real store item
             if (node.data?.title) {
               const item = await base44.entities.StoreItem.create({
                 title: node.data.title,
-                description: node.data.description || context.store_description || '',
+                description: node.data.description || context.description || '',
                 price: node.data.price || 100,
                 type: node.data.item_type || 'digital',
                 status: 'active'
               });
               result = { created: item, entity: 'StoreItem' };
-              context.last_store_item = item;
             }
             break;
 
           case 'airdrop':
-            // Create real airdrop
             if (node.data?.title) {
               const airdrop = await base44.entities.AirdropCampaign.create({
                 title: node.data.title,
-                description: node.data.description || context.airdrop_description || '',
+                description: node.data.description || '',
                 reward_type: node.data.reward_type || 'jestcoin',
                 reward_amount: node.data.reward_amount || 100,
-                status: 'active',
-                max_claims: 100
+                max_claims: node.data.max_claims || 100,
+                status: 'active'
               });
               result = { created: airdrop, entity: 'AirdropCampaign' };
-              context.last_airdrop = airdrop;
             }
             break;
 
           case 'nft':
-            // Create real NFT/token
             if (node.data?.title) {
               const token = await base44.entities.JestToken.create({
                 name: node.data.title,
@@ -837,271 +967,295 @@ export default function PlannerCanvas({ flow, onSave }) {
                 rarity: node.data.rarity || 'common',
                 price: node.data.price || 100,
                 is_for_sale: true,
-                edition: 1,
-                total_editions: 100
+                total_editions: node.data.total_editions || 100
               });
               result = { created: token, entity: 'JestToken' };
-              context.last_nft = token;
             }
             break;
 
           case 'community_post':
-            // Create real community post
-            if (node.data?.content || context.community_post) {
+            if (node.data?.content || context.post_content) {
               const post = await base44.entities.CommunityPost.create({
-                content: node.data.content || context.community_post || '',
-                author_id: 'flow_execution',
+                content: node.data.content || context.post_content || '',
+                author_id: 'flow',
                 author_name: 'Flow Bot',
                 author_persona: 'artist',
-                post_type: node.data.post_type || 'general',
-                likes_count: 0,
-                comments_count: 0
+                post_type: node.data.post_type || 'general'
               });
               result = { created: post, entity: 'CommunityPost' };
             }
             break;
 
+          case 'email':
+            if (node.data?.to && node.data?.subject) {
+              await base44.integrations.Core.SendEmail({
+                to: node.data.to.replace(/\{\{(\w+)\}\}/g, (_, key) => context[key] || ''),
+                subject: node.data.subject.replace(/\{\{(\w+)\}\}/g, (_, key) => context[key] || ''),
+                body: (node.data.body || '').replace(/\{\{(\w+)\}\}/g, (_, key) => context[key] || '')
+              });
+              result = { sent: true };
+            }
+            break;
+
           case 'note':
-            // Notes just pass their content to context
             if (node.data?.content) {
               context[node.data.title || 'note'] = node.data.content.replace(/<[^>]*>/g, '');
             }
             result = { processed: true };
             break;
 
-          case 'action':
-            // Actions are meta-operations
-            result = { action: node.data.action_type, executed: true };
-            break;
-
-          case 'event':
-            // Events are scheduling placeholders for now
-            result = { scheduled: node.data.date, event: node.data.title };
-            break;
+          default:
+            result = { executed: true };
         }
 
-        setExecutionResults(prev => ({ 
-          ...prev, 
-          [nodeId]: { status: 'success', result } 
-        }));
-
-        // Small delay between nodes for visual feedback
-        await new Promise(r => setTimeout(r, 500));
+        setExecutionResults(prev => ({ ...prev, [nodeId]: { status: 'success', result } }));
+        await new Promise(r => setTimeout(r, 300));
 
       } catch (error) {
-        setExecutionResults(prev => ({ 
-          ...prev, 
-          [nodeId]: { status: 'error', error: error.message } 
-        }));
+        setExecutionResults(prev => ({ ...prev, [nodeId]: { status: 'error', error: error.message } }));
       }
     }
 
     setIsExecuting(false);
-    queryClient.invalidateQueries(); // Refresh all data
-    toast.success("Flow execution complete!");
+    queryClient.invalidateQueries();
+    toast.success("Flow executed successfully!");
   };
 
   const selectedNodeData = nodes.find(n => n.id === selectedNode);
 
   return (
-    <div className="flex h-[calc(100vh-200px)] min-h-[600px] bg-gray-950 rounded-xl overflow-hidden border border-borderSubtle">
-      {/* Toolbar */}
-      <div className="absolute top-4 left-4 z-20 flex gap-2">
-        <JButton variant="secondary" size="sm" onClick={() => handleZoom(1)}>
-          <ZoomIn className="w-4 h-4" />
-        </JButton>
-        <JButton variant="secondary" size="sm" onClick={() => handleZoom(-1)}>
-          <ZoomOut className="w-4 h-4" />
-        </JButton>
-        <JButton variant="secondary" size="sm" onClick={() => { setScale(1); setOffset({ x: 0, y: 0 }); }}>
-          <Maximize2 className="w-4 h-4" />
-        </JButton>
-        <div className="w-px bg-borderSubtle mx-1" />
-        <JButton variant="secondary" size="sm" onClick={() => setShowNotePicker(true)}>
-          <FileText className="w-4 h-4 mr-1" />
-          Import Note
-        </JButton>
-        <div className="w-px bg-borderSubtle mx-1" />
-        <JButton size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
-          <Save className="w-4 h-4 mr-1" />
-          Save
-        </JButton>
-        <JButton 
-          size="sm" 
-          onClick={executeFlow} 
-          disabled={isExecuting || nodes.length === 0}
-          glow={!isExecuting}
-          className={isExecuting ? "bg-amber-500/20" : ""}
-        >
-          {isExecuting ? (
-            <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-          ) : (
-            <Play className="w-4 h-4 mr-1" />
-          )}
-          {isExecuting ? "Running..." : "Execute"}
-        </JButton>
-      </div>
+    <div className="flex h-full bg-gray-950 overflow-hidden">
+      {/* Node sidebar */}
+      <NodeSidebar 
+        collapsed={sidebarCollapsed} 
+        onDragStart={() => {}}
+      />
 
-      {/* Note picker modal */}
-      {showNotePicker && (
-        <div className="absolute top-20 left-4 z-50 w-80 bg-surface border border-borderSubtle rounded-xl shadow-xl overflow-hidden">
-          <div className="p-3 border-b border-borderSubtle flex items-center justify-between">
-            <h3 className="font-semibold text-textPrimary">Import Note as Node</h3>
-            <button onClick={() => setShowNotePicker(false)}>
-              <X className="w-4 h-4 text-textSecondary" />
-            </button>
+      {/* Main canvas area */}
+      <div className="flex-1 flex flex-col relative">
+        {/* Top toolbar */}
+        <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between">
+          {/* Left tools */}
+          <div className="flex items-center gap-1 bg-surface/95 backdrop-blur-sm rounded-lg border border-borderSubtle p-1">
+            <JButton 
+              variant={sidebarCollapsed ? "secondary" : "ghost"} 
+              size="sm"
+              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              title="Toggle sidebar"
+            >
+              {sidebarCollapsed ? <PanelLeft className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </JButton>
+            <div className="w-px h-5 bg-borderSubtle" />
+            <JButton 
+              variant={tool === 'select' ? "default" : "ghost"} 
+              size="sm"
+              onClick={() => setTool('select')}
+              title="Select (V)"
+            >
+              <MousePointer className="w-4 h-4" />
+            </JButton>
+            <JButton 
+              variant={tool === 'pan' ? "default" : "ghost"} 
+              size="sm"
+              onClick={() => setTool('pan')}
+              title="Pan (Space)"
+            >
+              <Hand className="w-4 h-4" />
+            </JButton>
+            <div className="w-px h-5 bg-borderSubtle" />
+            <JButton variant="ghost" size="sm" onClick={undo} disabled={historyIndex <= 0} title="Undo (Cmd+Z)">
+              <Undo2 className="w-4 h-4" />
+            </JButton>
+            <JButton variant="ghost" size="sm" onClick={redo} disabled={historyIndex >= history.length - 1} title="Redo (Cmd+Shift+Z)">
+              <Redo2 className="w-4 h-4" />
+            </JButton>
           </div>
-          <div className="max-h-64 overflow-y-auto p-2">
-            {existingNotes.length === 0 ? (
-              <p className="text-sm text-textSecondary text-center py-4">No notes found</p>
-            ) : (
-              existingNotes.map(note => (
-                <button
-                  key={note.id}
-                  onClick={() => importNoteAsNode(note)}
-                  className="w-full text-left p-3 rounded-lg hover:bg-surfaceAlt transition-colors"
-                >
-                  <p className="font-medium text-textPrimary truncate">{note.title}</p>
-                  <p className="text-xs text-textSecondary truncate mt-0.5">
-                    {note.content?.replace(/<[^>]*>/g, '').slice(0, 60) || 'No content'}
-                  </p>
-                </button>
-              ))
-            )}
+
+          {/* Center - zoom */}
+          <div className="flex items-center gap-1 bg-surface/95 backdrop-blur-sm rounded-lg border border-borderSubtle p-1">
+            <JButton variant="ghost" size="sm" onClick={() => handleZoom(-1)}>
+              <ZoomOut className="w-4 h-4" />
+            </JButton>
+            <span className="text-xs text-textSecondary w-12 text-center">{Math.round(scale * 100)}%</span>
+            <JButton variant="ghost" size="sm" onClick={() => handleZoom(1)}>
+              <ZoomIn className="w-4 h-4" />
+            </JButton>
+            <JButton variant="ghost" size="sm" onClick={() => { setScale(1); setOffset({ x: 100, y: 100 }); }} title="Reset view">
+              <Maximize2 className="w-4 h-4" />
+            </JButton>
+          </div>
+
+          {/* Right - actions */}
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 bg-surface/95 backdrop-blur-sm rounded-lg border border-borderSubtle p-1">
+              <JButton variant="ghost" size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
+                <Save className="w-4 h-4 mr-1" />
+                Save
+              </JButton>
+              <JButton 
+                size="sm" 
+                onClick={executeFlow} 
+                disabled={isExecuting || nodes.length === 0}
+                glow={!isExecuting && nodes.length > 0}
+              >
+                {isExecuting ? (
+                  <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                ) : (
+                  <Play className="w-4 h-4 mr-1" />
+                )}
+                {isExecuting ? "Running..." : "Run Flow"}
+              </JButton>
+            </div>
           </div>
         </div>
-      )}
 
-      {/* Help text */}
-      <div className="absolute bottom-4 left-4 z-10 text-xs text-textSecondary bg-surface/80 backdrop-blur-sm px-3 py-2 rounded-lg">
-        Double-click to add node • Drag to move • Connect nodes via dots
-      </div>
-
-      {/* Canvas */}
-      <div 
-        ref={canvasRef}
-        className="flex-1 relative overflow-hidden cursor-grab active:cursor-grabbing"
-        onMouseDown={handleCanvasMouseDown}
-        onDoubleClick={handleCanvasDoubleClick}
-      >
-        {/* Grid background */}
+        {/* Canvas */}
         <div 
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            backgroundImage: `
-              linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)
-            `,
-            backgroundSize: `${40 * scale}px ${40 * scale}px`,
-            backgroundPosition: `${offset.x}px ${offset.y}px`
-          }}
-        />
-
-        {/* SVG layer for connections */}
-        <svg 
-          className="absolute inset-0 w-full h-full pointer-events-none"
-          style={{
-            transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-            transformOrigin: '0 0'
-          }}
-        >
-          {/* Existing edges */}
-          {edges.map(edge => {
-            const sourceNode = nodes.find(n => n.id === edge.source);
-            const targetNode = nodes.find(n => n.id === edge.target);
-            if (!sourceNode || !targetNode) return null;
-
-            return (
-              <ConnectionLine
-                key={edge.id}
-                from={{ x: sourceNode.x + 180, y: sourceNode.y + 40 }}
-                to={{ x: targetNode.x, y: targetNode.y + 40 }}
-              />
-            );
-          })}
-
-          {/* Temp connection while dragging */}
-          {connecting && tempConnection && (
-            <ConnectionLine
-              from={{ 
-                x: nodes.find(n => n.id === connecting)?.x + 180 || 0, 
-                y: nodes.find(n => n.id === connecting)?.y + 40 || 0 
-              }}
-              to={tempConnection}
-              isTemp
-            />
+          ref={canvasRef}
+          className={cn(
+            "flex-1 relative overflow-hidden",
+            tool === 'pan' ? "cursor-grab active:cursor-grabbing" : "cursor-default"
           )}
-        </svg>
-
-        {/* Nodes layer */}
-        <div 
-          className="absolute inset-0"
-          style={{
-            transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-            transformOrigin: '0 0'
-          }}
+          onMouseDown={handleCanvasMouseDown}
+          onDoubleClick={handleCanvasDoubleClick}
+          onDrop={handleDrop}
+          onDragOver={handleDragOver}
         >
-          {nodes.map(node => (
-            <CanvasNode
-              key={node.id}
-              node={node}
-              isSelected={selectedNode === node.id}
-              onSelect={setSelectedNode}
-              onDragStart={handleDragStart}
-              onConnectionStart={handleConnectionStart}
-              scale={scale}
-              executionStatus={executionResults[node.id]}
-            />
-          ))}
-        </div>
-
-        {/* Node picker popup */}
-        {showNodePicker && (
+          {/* Grid background */}
           <div 
-            className="absolute z-50 bg-surface border border-borderSubtle rounded-xl p-2 shadow-xl"
+            className="absolute inset-0 pointer-events-none"
             style={{
-              left: nodePickerPos.x * scale + offset.x,
-              top: nodePickerPos.y * scale + offset.y
+              backgroundImage: `
+                radial-gradient(circle, rgba(255,255,255,0.03) 1px, transparent 1px)
+              `,
+              backgroundSize: `${20 * scale}px ${20 * scale}px`,
+              backgroundPosition: `${offset.x}px ${offset.y}px`
+            }}
+          />
+
+          {/* SVG layer for connections */}
+          <svg 
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            style={{
+              transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+              transformOrigin: '0 0'
             }}
           >
-            <p className="text-xs text-textSecondary px-2 py-1 mb-1">Add Node</p>
-            <div className="grid grid-cols-2 gap-1 max-w-xs">
-              {Object.entries(NODE_TYPES).map(([type, config]) => {
-                const IconComponent = config.icon;
-                return (
-                  <button
-                    key={type}
-                    onClick={() => addNode(type)}
-                    className={cn(
-                      "flex items-center gap-2 p-2 rounded-lg text-left hover:bg-surfaceAlt transition-colors",
-                      config.bgColor
-                    )}
-                  >
-                    <IconComponent className="w-4 h-4" />
-                    <span className="text-sm text-textPrimary">{config.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <button 
-              className="absolute -top-2 -right-2 p-1 bg-surface rounded-full border border-borderSubtle"
-              onClick={() => setShowNodePicker(false)}
-            >
-              <X className="w-3 h-3 text-textSecondary" />
-            </button>
+            <style>
+              {`
+                @keyframes dash {
+                  to { stroke-dashoffset: -12; }
+                }
+                .animate-dash {
+                  animation: dash 0.5s linear infinite;
+                }
+              `}
+            </style>
+            
+            {/* Existing edges */}
+            {edges.map(edge => {
+              const sourceNode = nodes.find(n => n.id === edge.source);
+              const targetNode = nodes.find(n => n.id === edge.target);
+              if (!sourceNode || !targetNode) return null;
+
+              return (
+                <g key={edge.id} onClick={() => setSelectedEdge(edge.id)} style={{ cursor: 'pointer' }}>
+                  <ConnectionLine
+                    from={{ x: sourceNode.x + 220, y: sourceNode.y + 50 }}
+                    to={{ x: targetNode.x, y: targetNode.y + 50 }}
+                    isSelected={selectedEdge === edge.id}
+                  />
+                </g>
+              );
+            })}
+
+            {/* Temp connection while dragging */}
+            {connecting && tempConnection && (
+              <ConnectionLine
+                from={{ 
+                  x: nodes.find(n => n.id === connecting.nodeId)?.x + 220 || 0, 
+                  y: nodes.find(n => n.id === connecting.nodeId)?.y + 50 || 0 
+                }}
+                to={tempConnection}
+                isTemp
+              />
+            )}
+          </svg>
+
+          {/* Nodes layer */}
+          <div 
+            className="absolute inset-0"
+            style={{
+              transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+              transformOrigin: '0 0'
+            }}
+          >
+            {nodes.map(node => (
+              <FlowNode
+                key={node.id}
+                node={node}
+                isSelected={selectedNode === node.id}
+                onSelect={setSelectedNode}
+                onDragStart={handleDragStart}
+                onConnectionStart={handleConnectionStart}
+                executionStatus={executionResults[node.id]}
+                onDelete={deleteNode}
+              />
+            ))}
           </div>
-        )}
+
+          {/* Empty state */}
+          {nodes.length === 0 && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="text-center">
+                <Layers className="w-16 h-16 text-textSecondary/30 mx-auto mb-4" />
+                <p className="text-textSecondary text-lg">Drag nodes from sidebar or double-click to add</p>
+                <p className="text-textSecondary/60 text-sm mt-1">Connect nodes to create flows</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Minimap */}
+        <div className="absolute bottom-4 right-4 z-10">
+          <MiniMap
+            nodes={nodes}
+            edges={edges}
+            scale={scale}
+            offset={offset}
+            viewportBounds={canvasSize}
+            onNavigate={setOffset}
+          />
+        </div>
+
+        {/* Status bar */}
+        <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 text-xs text-textSecondary bg-surface/80 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-borderSubtle">
+          <span>{nodes.length} nodes</span>
+          <span className="w-px h-3 bg-borderSubtle" />
+          <span>{edges.length} connections</span>
+          {isExecuting && (
+            <>
+              <span className="w-px h-3 bg-borderSubtle" />
+              <span className="text-amber-400 flex items-center gap-1">
+                <Loader2 className="w-3 h-3 animate-spin" /> Executing...
+              </span>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Node editor sidebar */}
-      {selectedNodeData && (
-        <NodeEditor
-          node={selectedNodeData}
-          onUpdate={updateNode}
-          onDelete={deleteNode}
-          onClose={() => setSelectedNode(null)}
-        />
-      )}
+      <AnimatePresence>
+        {selectedNodeData && (
+          <NodeEditor
+            node={selectedNodeData}
+            onUpdate={updateNode}
+            onDelete={deleteNode}
+            onClose={() => setSelectedNode(null)}
+            onDuplicate={() => duplicateNode(selectedNode)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
