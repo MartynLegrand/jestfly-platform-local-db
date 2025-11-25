@@ -27,6 +27,9 @@ import AdminTheme from './pages/AdminTheme';
 import ArtistNftGenerator from './pages/ArtistNftGenerator';
 import AdminIntegrations from './pages/AdminIntegrations';
 import FanResources from './pages/FanResources';
+import FanDemoSubmission from './pages/FanDemoSubmission';
+import StaffDashboard from './pages/StaffDashboard';
+import ArtistPresskit from './pages/ArtistPresskit';
 import __Layout from './Layout.jsx';
 
 
@@ -60,6 +63,9 @@ export const PAGES = {
     "ArtistNftGenerator": ArtistNftGenerator,
     "AdminIntegrations": AdminIntegrations,
     "FanResources": FanResources,
+    "FanDemoSubmission": FanDemoSubmission,
+    "StaffDashboard": StaffDashboard,
+    "ArtistPresskit": ArtistPresskit,
 }
 
 export const pagesConfig = {
