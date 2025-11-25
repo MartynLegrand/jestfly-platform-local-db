@@ -47,6 +47,7 @@ const getNavItems = (persona) => {
         { id: "nftlab", label: "NFT Lab", icon: "Award", path: "ArtistNftGenerator" },
         { id: "bookings", label: "Bookings", icon: "Calendar", path: "ArtistBookings" },
         { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
+        { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftLab" },
       ]},
       { group: "Settings", items: [
         { id: "presskit", label: "Press Kit", icon: "FileText", path: "ArtistPresskit" },
