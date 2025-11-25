@@ -19,6 +19,7 @@ import FlowNode, { NODE_CONFIG } from './FlowNode';
 import MiniMap from './MiniMap';
 import FriendlyNodeEditor from './FriendlyNodeEditor';
 import CanvasToolbar, { SHAPE_TYPES, COLORS, EMOJIS } from './CanvasToolbar';
+import PlannerAI from './PlannerAI';
 
 // Quill config
 const quillModules = {
@@ -847,6 +848,7 @@ export default function PlannerCanvas({ flow, onSave }) {
   const [historyIndex, setHistoryIndex] = useState(0);
   const [editingNote, setEditingNote] = useState(null); // Note being edited in fullscreen
   const [isLocked, setIsLocked] = useState(false); // Lock canvas for view-only mode
+  const [showAI, setShowAI] = useState(false); // AI assistant panel
 
   // Notes query
   const { data: allNotes = [] } = useQuery({
@@ -1120,6 +1122,8 @@ export default function PlannerCanvas({ flow, onSave }) {
             hasNodes={nodes.length > 0}
             isLocked={isLocked}
             setIsLocked={setIsLocked}
+            onToggleAI={() => setShowAI(!showAI)}
+            aiOpen={showAI}
           />
         </div>
 
@@ -1194,6 +1198,27 @@ export default function PlannerCanvas({ flow, onSave }) {
             </div>
           )}
         </div>
+
+        {/* AI Assistant */}
+        {showAI && (
+          <PlannerAI
+            nodes={nodes}
+            edges={edges}
+            onGenerateFlow={(newNodes, newEdges) => {
+              setNodes(newNodes);
+              setEdges(newEdges);
+              saveHistory(newNodes, newEdges, shapes);
+            }}
+            onAddSuggestedNodes={(newNodes, newEdges) => {
+              const updatedNodes = [...nodes, ...newNodes];
+              const updatedEdges = [...edges, ...newEdges];
+              setNodes(updatedNodes);
+              setEdges(updatedEdges);
+              saveHistory(updatedNodes, updatedEdges, shapes);
+            }}
+            onClose={() => setShowAI(false)}
+          />
+        )}
 
         {/* Minimap */}
         <div className="absolute bottom-4 right-4 z-10">
