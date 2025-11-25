@@ -25,6 +25,8 @@ import AdminModules from './pages/AdminModules';
 import AdminNavigation from './pages/AdminNavigation';
 import AdminTheme from './pages/AdminTheme';
 import ArtistNftGenerator from './pages/ArtistNftGenerator';
+import AdminIntegrations from './pages/AdminIntegrations';
+import FanResources from './pages/FanResources';
 import __Layout from './Layout.jsx';
 
 
@@ -56,6 +58,8 @@ export const PAGES = {
     "AdminNavigation": AdminNavigation,
     "AdminTheme": AdminTheme,
     "ArtistNftGenerator": ArtistNftGenerator,
+    "AdminIntegrations": AdminIntegrations,
+    "FanResources": FanResources,
 }
 
 export const pagesConfig = {
