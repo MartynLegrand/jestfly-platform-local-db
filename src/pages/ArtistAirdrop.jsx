@@ -18,44 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Progress } from "@/components/ui/progress";
 import { SlideUp } from "@/components/ui/FadeIn";
 
-const mockCampaigns = [
-  {
-    id: 1,
-    title: "Fan Appreciation Drop",
-    description: "Thank you for being an amazing supporter!",
-    reward_type: "jestcoin",
-    reward_amount: 100,
-    total_budget: 50000,
-    claimed_count: 234,
-    max_claims: 500,
-    status: "active",
-    end_date: "2024-12-31",
-  },
-  {
-    id: 2,
-    title: "Exclusive NFT Giveaway",
-    description: "Win a rare NFT from my latest collection.",
-    reward_type: "nft",
-    reward_amount: 1,
-    total_budget: 10,
-    claimed_count: 8,
-    max_claims: 10,
-    status: "active",
-    end_date: "2024-12-25",
-  },
-  {
-    id: 3,
-    title: "New Album Launch",
-    description: "Celebrate my new album with bonus rewards.",
-    reward_type: "jestcoin",
-    reward_amount: 50,
-    total_budget: 25000,
-    claimed_count: 500,
-    max_claims: 500,
-    status: "ended",
-    end_date: "2024-12-10",
-  },
-];
+
 
 const ArtistAirdrop = () => {
   const [filter, setFilter] = useState("all");
@@ -71,7 +34,7 @@ const ArtistAirdrop = () => {
 
   const queryClient = useQueryClient();
 
-  const { data: campaigns = mockCampaigns } = useQuery({
+  const { data: campaigns = [] } = useQuery({
     queryKey: ['artist-campaigns'],
     queryFn: () => base44.entities.AirdropCampaign.list('-created_date', 20),
   });
@@ -85,14 +48,16 @@ const ArtistAirdrop = () => {
     }
   });
 
-  const displayCampaigns = (campaigns.length > 0 ? campaigns : mockCampaigns)
-    .filter(c => filter === "all" || c.status === filter);
+  const displayCampaigns = campaigns.filter(c => filter === "all" || c.status === filter);
+
+  const totalClaims = campaigns.reduce((sum, c) => sum + (c.claimed_count || 0), 0);
+  const totalMax = campaigns.reduce((sum, c) => sum + (c.max_claims || 1), 0);
 
   const stats = {
-    activeCampaigns: mockCampaigns.filter(c => c.status === 'active').length,
-    totalDistributed: 73400,
-    totalClaims: 742,
-    avgClaimRate: 78
+    activeCampaigns: campaigns.filter(c => c.status === 'active').length,
+    totalDistributed: campaigns.reduce((sum, c) => sum + ((c.claimed_count || 0) * (c.reward_amount || 0)), 0),
+    totalClaims: totalClaims,
+    avgClaimRate: totalMax > 0 ? Math.round((totalClaims / totalMax) * 100) : 0
   };
 
   const handleCreateCampaign = () => {

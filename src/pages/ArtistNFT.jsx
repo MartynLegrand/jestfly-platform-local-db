@@ -17,12 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SlideUp } from "@/components/ui/FadeIn";
 
-const mockTokens = [
-  { id: 1, name: "Cosmic Dreams", description: "A journey through the cosmos", token_type: "artwork", rarity: "legendary", price: 500, edition: 1, total_editions: 10, is_for_sale: true, image_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80" },
-  { id: 2, name: "Neon Nights", description: "City lights and beats", token_type: "music", rarity: "rare", price: 250, edition: 1, total_editions: 50, is_for_sale: true, image_url: "https://images.unsplash.com/photo-1634017839464-5c339bbe3c35?w=600&q=80" },
-  { id: 3, name: "Sound Wave", description: "Feel the rhythm", token_type: "collectible", rarity: "epic", price: 350, edition: 1, total_editions: 25, is_for_sale: false, image_url: "https://images.unsplash.com/photo-1633218388467-539651dcf81a?w=600&q=80" },
-  { id: 4, name: "VIP Pass 2025", description: "Exclusive access all year", token_type: "access_pass", rarity: "legendary", price: 1000, edition: 1, total_editions: 100, is_for_sale: true, image_url: "https://images.unsplash.com/photo-1635322966219-b75ed372eb01?w=600&q=80" },
-];
+
 
 
 
@@ -40,7 +35,7 @@ const ArtistNFT = () => {
 
   const queryClient = useQueryClient();
 
-  const { data: tokens = mockTokens } = useQuery({
+  const { data: tokens = [] } = useQuery({
     queryKey: ['artist-nfts'],
     queryFn: () => base44.entities.JestToken.list('-created_date', 50),
   });
@@ -54,14 +49,14 @@ const ArtistNFT = () => {
     }
   });
 
-  const displayTokens = (tokens.length > 0 ? tokens : mockTokens)
-    .filter(t => filter === "all" || t.token_type === filter);
+  const displayTokens = tokens.filter(t => filter === "all" || t.token_type === filter);
 
+  const prices = tokens.filter(t => t.price > 0).map(t => t.price);
   const stats = {
-    totalMinted: 85,
-    totalSales: 12450,
-    floorPrice: 150,
-    uniqueOwners: 67
+    totalMinted: tokens.length,
+    totalSales: tokens.reduce((sum, t) => sum + (t.price || 0), 0),
+    floorPrice: prices.length > 0 ? Math.min(...prices) : 0,
+    uniqueOwners: new Set(tokens.map(t => t.owner_id).filter(Boolean)).size
   };
 
   const handleMint = () => {

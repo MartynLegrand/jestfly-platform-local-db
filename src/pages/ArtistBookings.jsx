@@ -14,57 +14,7 @@ import JAvatar from "@/components/ui/JAvatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
 
-const mockBookings = [
-  {
-    id: 1,
-    title: "Music Consultation",
-    requester_name: "Alex Morrison",
-    requester_email: "alex@example.com",
-    booking_type: "consultation",
-    date: "2024-12-20",
-    time_slot: "14:00",
-    duration_minutes: 60,
-    status: "pending",
-    notes: "Looking for feedback on my new EP"
-  },
-  {
-    id: 2,
-    title: "Collaboration Discussion",
-    requester_name: "Sarah Kim",
-    requester_email: "sarah@example.com",
-    booking_type: "collaboration",
-    date: "2024-12-22",
-    time_slot: "16:00",
-    duration_minutes: 45,
-    status: "pending",
-    notes: "Interested in a remix collaboration"
-  },
-  {
-    id: 3,
-    title: "Live Performance",
-    requester_name: "Event Corp",
-    requester_email: "events@corp.com",
-    booking_type: "performance",
-    date: "2024-12-25",
-    time_slot: "20:00",
-    duration_minutes: 120,
-    status: "accepted",
-    price: 500,
-    notes: "Virtual NYE party performance"
-  },
-  {
-    id: 4,
-    title: "Interview Session",
-    requester_name: "Music Blog",
-    requester_email: "press@musicblog.com",
-    booking_type: "interview",
-    date: "2024-12-18",
-    time_slot: "11:00",
-    duration_minutes: 30,
-    status: "completed",
-    notes: "Article feature interview"
-  },
-];
+
 
 const bookingTypeConfig = {
   consultation: { label: "Consultation", color: "text-blue-400", bg: "bg-blue-400/10" },
@@ -85,7 +35,7 @@ const ArtistBookings = () => {
   const [filter, setFilter] = useState("pending");
   const queryClient = useQueryClient();
 
-  const { data: bookings = mockBookings } = useQuery({
+  const { data: bookings = [] } = useQuery({
     queryKey: ['artist-bookings'],
     queryFn: () => base44.entities.Booking.list('-created_date', 50),
   });
@@ -95,14 +45,13 @@ const ArtistBookings = () => {
     onSuccess: () => queryClient.invalidateQueries(['artist-bookings']),
   });
 
-  const displayBookings = (bookings.length > 0 ? bookings : mockBookings)
-    .filter(b => filter === "all" || b.status === filter);
+  const displayBookings = bookings.filter(b => filter === "all" || b.status === filter);
 
   const stats = {
-    pending: mockBookings.filter(b => b.status === 'pending').length,
-    accepted: mockBookings.filter(b => b.status === 'accepted').length,
-    completed: mockBookings.filter(b => b.status === 'completed').length,
-    totalEarnings: 2450
+    pending: bookings.filter(b => b.status === 'pending').length,
+    accepted: bookings.filter(b => b.status === 'accepted').length,
+    completed: bookings.filter(b => b.status === 'completed').length,
+    totalEarnings: bookings.filter(b => b.status === 'completed').reduce((sum, b) => sum + (b.price || 0), 0)
   };
 
   const handleAccept = (id) => updateBooking.mutate({ id, status: 'accepted' });

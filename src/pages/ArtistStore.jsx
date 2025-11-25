@@ -18,12 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SlideUp } from "@/components/ui/FadeIn";
 
-const mockProducts = [
-  { id: 1, title: "Cosmic Dreams NFT", description: "Limited edition artwork", price: 250, type: "nft", status: "active", stock: 50, sold: 45, image_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80" },
-  { id: 2, title: "VIP Concert Pass", description: "Access to virtual concert", price: 150, type: "ticket", status: "active", stock: 200, sold: 120, image_url: "https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?w=600&q=80" },
-  { id: 3, title: "Exclusive Hoodie", description: "Limited merch drop", price: 89, type: "merch", status: "active", stock: 50, sold: 35, image_url: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=600&q=80" },
-  { id: 4, title: "Remix Pack", description: "Stems and samples", price: 75, type: "digital", status: "active", stock: -1, sold: 89, image_url: "https://images.unsplash.com/photo-1571330735066-03aaa9429d89?w=600&q=80" },
-];
+
 
 const ArtistStore = () => {
   const [filter, setFilter] = useState("all");
@@ -38,7 +33,7 @@ const ArtistStore = () => {
 
   const queryClient = useQueryClient();
 
-  const { data: products = mockProducts, isLoading } = useQuery({
+  const { data: products = [], isLoading } = useQuery({
     queryKey: ['artist-products'],
     queryFn: () => base44.entities.StoreItem.list('-created_date', 50),
   });
@@ -52,14 +47,13 @@ const ArtistStore = () => {
     }
   });
 
-  const displayProducts = (products.length > 0 ? products : mockProducts)
-    .filter(p => filter === "all" || p.type === filter);
+  const displayProducts = products.filter(p => filter === "all" || p.type === filter);
 
   const stats = {
-    totalProducts: displayProducts.length,
-    totalRevenue: 12450,
-    totalSold: 289,
-    activeListings: displayProducts.filter(p => p.status === 'active').length
+    totalProducts: products.length,
+    totalRevenue: products.reduce((sum, p) => sum + ((p.sold || 0) * (p.price || 0)), 0),
+    totalSold: products.reduce((sum, p) => sum + (p.sold || 0), 0),
+    activeListings: products.filter(p => p.status === 'active').length
   };
 
   const handleCreateProduct = () => {
