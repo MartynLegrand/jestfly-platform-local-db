@@ -12,12 +12,12 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-import NodeSidebar from './NodeSidebar';
 import FlowNode, { NODE_CONFIG } from './FlowNode';
 import MiniMap from './MiniMap';
 import FriendlyNodeEditor from './FriendlyNodeEditor';
 import CanvasToolbar, { SHAPE_TYPES, COLORS, EMOJIS } from './CanvasToolbar';
-import ObsidianNotes from './ObsidianNotes';
+import UnifiedSidebar from './UnifiedSidebar';
+import MarkdownEditor from './MarkdownEditor';
 
 // Connection line
 function ConnectionLine({ from, to, isTemp = false }) {
@@ -248,6 +248,10 @@ export default function PlannerWorkspace({ flow, onBack }) {
   // View mode: 'canvas' or 'notes'
   const [viewMode, setViewMode] = useState('canvas');
   const [selectedNote, setSelectedNote] = useState(null);
+  const [noteContent, setNoteContent] = useState('');
+  const [noteTitle, setNoteTitle] = useState('');
+  const [hasNoteChanges, setHasNoteChanges] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   
   // Canvas state
   const [nodes, setNodes] = useState(flow?.nodes || []);
@@ -275,6 +279,84 @@ export default function PlannerWorkspace({ flow, onBack }) {
   const [history, setHistory] = useState([{ nodes: [], edges: [], shapes: [] }]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [isLocked, setIsLocked] = useState(false);
+  
+  // Fetch all notes for linking
+  const { data: allNotes = [] } = useQuery({
+    queryKey: ['planner-notes-all'],
+    queryFn: () => base44.entities.PlannerNote.list('-updated_date', 500),
+  });
+  
+  // Note mutations
+  const updateNoteMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.PlannerNote.update(id, data),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries(['planner-notes-all']);
+      setHasNoteChanges(false);
+      if (selectedNote?.id === updated.id) {
+        setSelectedNote(prev => ({ ...prev, ...updated }));
+      }
+      toast.success('Saved');
+    }
+  });
+  
+  // Handle note selection
+  const handleSelectNote = (note) => {
+    if (hasNoteChanges && selectedNote) {
+      if (confirm('Save changes before switching?')) {
+        handleSaveNote();
+      }
+    }
+    setSelectedNote(note);
+    setNoteContent(note.content || '');
+    setNoteTitle(note.title || '');
+    setHasNoteChanges(false);
+    setViewMode('notes');
+  };
+  
+  const handleSaveNote = () => {
+    if (!selectedNote) return;
+    
+    // Extract linked notes
+    const linkRegex = /\[\[([^\]]+)\]\]/g;
+    const linkedTitles = [];
+    let match;
+    while ((match = linkRegex.exec(noteContent)) !== null) {
+      linkedTitles.push(match[1]);
+    }
+    const linkedNoteIds = allNotes
+      .filter(n => linkedTitles.some(t => t.toLowerCase() === n.title?.toLowerCase()))
+      .map(n => n.id);
+    
+    updateNoteMutation.mutate({
+      id: selectedNote.id,
+      data: { 
+        title: noteTitle,
+        content: noteContent,
+        linked_notes: linkedNoteIds
+      }
+    });
+  };
+  
+  const handleDeleteNote = () => {
+    if (!selectedNote) return;
+    if (confirm(`Delete "${selectedNote.title}"?`)) {
+      base44.entities.PlannerNote.delete(selectedNote.id).then(() => {
+        queryClient.invalidateQueries(['planner-notes-all']);
+        setSelectedNote(null);
+        setNoteContent('');
+        setNoteTitle('');
+        toast.success('Deleted');
+      });
+    }
+  };
+  
+  const handleToggleNotePin = () => {
+    if (!selectedNote) return;
+    updateNoteMutation.mutate({
+      id: selectedNote.id,
+      data: { is_pinned: !selectedNote.is_pinned }
+    });
+  };
 
 
 
@@ -498,52 +580,21 @@ export default function PlannerWorkspace({ flow, onBack }) {
 
   return (
     <div className="flex h-full bg-gray-950 overflow-hidden">
-      {/* Left Sidebar - Only show when in canvas mode */}
-      {viewMode === 'canvas' && (
-        <div className="w-64 flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
-          {/* View Mode Tabs */}
-          <div className="flex border-b border-gray-800">
-            <button
-              onClick={() => setViewMode('canvas')}
-              className={cn(
-                "flex-1 py-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors",
-                viewMode === 'canvas' 
-                  ? "text-white bg-gray-800 border-b-2 border-primary" 
-                  : "text-gray-500 hover:text-white"
-              )}
-            >
-              <Grid3X3 className="w-4 h-4" />
-              Canvas
-            </button>
-            <button
-              onClick={() => setViewMode('notes')}
-              className={cn(
-                "flex-1 py-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors",
-                viewMode === 'notes' 
-                  ? "text-white bg-gray-800 border-b-2 border-primary" 
-                  : "text-gray-500 hover:text-white"
-              )}
-            >
-              <FileText className="w-4 h-4" />
-              Notes
-            </button>
-          </div>
-
-          <NodeSidebar 
-            collapsed={false}
-            onAddNote={(note) => {
-              const newNode = { id: `node-${Date.now()}`, type: 'note', x: 200, y: 200, data: { title: note.title, content: note.content } };
-              setNodes([...nodes, newNode]);
-              setSelectedNode(newNode.id);
-              saveHistory([...nodes, newNode], edges, shapes);
-            }}
-            onEditNote={(note) => {
-              setViewMode('notes');
-            }}
-            embedded
-          />
-        </div>
-      )}
+      {/* Unified Sidebar */}
+      <UnifiedSidebar
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        selectedNoteId={selectedNote?.id}
+        onSelectNote={handleSelectNote}
+        onAddNodeToCanvas={(node) => {
+          const newNode = { id: `node-${Date.now()}`, type: 'note', x: 200, y: 200, data: { title: node.title, content: node.content } };
+          setNodes([...nodes, newNode]);
+          setSelectedNode(newNode.id);
+          saveHistory([...nodes, newNode], edges, shapes);
+        }}
+        collapsed={!sidebarOpen}
+        onToggleCollapse={() => setSidebarOpen(!sidebarOpen)}
+      />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col relative overflow-hidden">
@@ -662,8 +713,51 @@ export default function PlannerWorkspace({ flow, onBack }) {
             </div>
           </>
         ) : (
-          /* Notes Editor - Obsidian Style */
-          <ObsidianNotes />
+          /* Notes Editor - Markdown */
+          <div className="flex-1 flex flex-col">
+            {selectedNote && !selectedNote.is_folder ? (
+              <>
+                {/* Note Title */}
+                <div className="flex items-center gap-3 px-6 py-3 border-b border-gray-800">
+                  <FileText className="w-5 h-5 text-blue-400" />
+                  <input
+                    value={noteTitle}
+                    onChange={(e) => { setNoteTitle(e.target.value); setHasNoteChanges(true); }}
+                    className="flex-1 text-lg font-semibold bg-transparent text-white border-none focus:outline-none"
+                    placeholder="Note title..."
+                  />
+                  {hasNoteChanges && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400">
+                      Unsaved
+                    </span>
+                  )}
+                </div>
+                
+                {/* Markdown Editor */}
+                <div className="flex-1 overflow-hidden">
+                  <MarkdownEditor
+                    note={selectedNote}
+                    content={noteContent}
+                    onChange={(c) => { setNoteContent(c); setHasNoteChanges(true); }}
+                    onSave={handleSaveNote}
+                    onDelete={handleDeleteNote}
+                    onTogglePin={handleToggleNotePin}
+                    notes={allNotes}
+                    onNavigateToNote={handleSelectNote}
+                    hasChanges={hasNoteChanges}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="flex-1 flex items-center justify-center text-gray-500">
+                <div className="text-center">
+                  <FileText className="w-16 h-16 mx-auto mb-4 opacity-30" />
+                  <p className="text-lg mb-2">No note selected</p>
+                  <p className="text-sm">Select a note from the sidebar</p>
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
