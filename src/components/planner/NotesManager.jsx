@@ -285,15 +285,15 @@ export default function NotesManager({ onSelectNote, onAddNoteToCanvas }) {
 
   // Notes list view
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full bg-gray-900">
       {/* Header */}
-      <div className="p-3 border-b border-borderSubtle space-y-3">
+      <div className="p-3 border-b border-gray-800 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-textPrimary flex items-center gap-2">
-            <FileText className="w-4 h-4" />
+          <h3 className="font-semibold text-white flex items-center gap-2">
+            <FileText className="w-4 h-4 text-primary" />
             Notes
           </h3>
-          <JButton size="sm" onClick={() => setShowNewNote(true)}>
+          <JButton size="sm" onClick={() => setShowNewNote(true)} glow>
             <Plus className="w-4 h-4" />
           </JButton>
         </div>
@@ -329,12 +329,12 @@ export default function NotesManager({ onSelectNote, onAddNoteToCanvas }) {
 
         {/* Search */}
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-textSecondary" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search notes..."
-            className="pl-9 h-8 text-sm"
+            className="pl-9 h-10 text-sm bg-gray-800 border-gray-700 text-white placeholder:text-gray-500 rounded-xl"
           />
         </div>
       </div>
@@ -388,38 +388,39 @@ export default function NotesManager({ onSelectNote, onAddNoteToCanvas }) {
 }
 
 function NoteItem({ note, onClick, onAddToCanvas }) {
-  const colorConfig = NOTE_COLORS.find(c => c.name === note.color) || NOTE_COLORS[0];
   const preview = note.content?.replace(/<[^>]*>/g, '').slice(0, 80) || 'Empty note';
 
   return (
     <div
       onClick={onClick}
       className={cn(
-        "p-3 rounded-lg cursor-pointer transition-all group",
-        "border hover:shadow-md",
-        colorConfig.bg, colorConfig.border
+        "p-3 rounded-xl cursor-pointer transition-all group",
+        "border border-gray-700/50 hover:border-gray-600",
+        "bg-gray-800/50 hover:bg-gray-700/50",
+        "hover:shadow-lg hover:shadow-black/20"
       )}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
-          <p className="font-medium text-textPrimary text-sm truncate flex items-center gap-1">
+          <p className="font-medium text-white text-sm truncate flex items-center gap-1.5">
             {note.is_pinned && <Star className="w-3 h-3 text-amber-400 flex-shrink-0" />}
+            <FileText className="w-3 h-3 text-blue-400 flex-shrink-0" />
             {note.title}
           </p>
-          <p className="text-xs text-textSecondary line-clamp-2 mt-0.5">{preview}</p>
+          <p className="text-xs text-gray-500 line-clamp-2 mt-1">{preview}</p>
         </div>
         <button 
           onClick={(e) => { e.stopPropagation(); onAddToCanvas(); }}
-          className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-surfaceAlt transition-all"
+          className="p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-gray-600 transition-all"
           title="Add to canvas"
         >
-          <ExternalLink className="w-3 h-3 text-textSecondary" />
+          <ExternalLink className="w-3 h-3 text-gray-400" />
         </button>
       </div>
       {note.tags?.length > 0 && (
         <div className="flex gap-1 mt-2">
           {note.tags.slice(0, 3).map(tag => (
-            <JBadge key={tag} variant="outline" size="sm">{tag}</JBadge>
+            <span key={tag} className="text-[10px] px-2 py-0.5 rounded-full bg-gray-700 text-gray-400">{tag}</span>
           ))}
         </div>
       )}
