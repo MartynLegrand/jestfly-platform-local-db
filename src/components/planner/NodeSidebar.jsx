@@ -243,7 +243,7 @@ export default function NodeSidebar({ collapsed = false, onDragStart, onAddNote,
           </div>
 
           {/* Node list */}
-          <div className="flex-1 overflow-y-auto p-2">
+          <div className="flex-1 overflow-y-auto p-2" style={{ scrollbarWidth: 'thin', scrollbarColor: '#374151 transparent' }}>
             {/* Search results */}
             {filteredNodes ? (
               <div className="space-y-1">

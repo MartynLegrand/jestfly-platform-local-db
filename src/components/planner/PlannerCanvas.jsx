@@ -952,7 +952,7 @@ export default function PlannerCanvas({ flow, onSave }) {
   }
 
   return (
-    <div className="flex h-[calc(100vh-60px)] bg-gray-950 overflow-hidden">
+    <div className="flex h-[calc(100vh-64px)] bg-gray-950 overflow-hidden" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
       {/* Sidebar */}
       <NodeSidebar 
         collapsed={sidebarCollapsed} 

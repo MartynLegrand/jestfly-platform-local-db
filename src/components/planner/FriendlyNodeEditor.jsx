@@ -533,7 +533,7 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
       </div>
 
       {/* Fields */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4" style={{ scrollbarWidth: 'thin', scrollbarColor: '#374151 transparent' }}>
         {/* Image URL - always available */}
         <SmartInput
           label="Imagem do Nó"
