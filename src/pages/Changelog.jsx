@@ -7,6 +7,23 @@ import { SlideUp } from "@/components/ui/FadeIn";
 
 const releases = [
   {
+    version: "2.3.0",
+    date: "November 25, 2025",
+    title: "AI Integration & Advanced Features",
+    type: "major",
+    description: "Major update bringing AI-powered flow generation, API integrations, advanced execution visualization, export options, and real-time collaboration tools.",
+    changes: [
+      "AI Assistant: Generate flows from text descriptions",
+      "AI Suggestions: Smart next-step recommendations",
+      "AI Insights: Flow analysis and summaries",
+      "Webhook nodes with custom auth (Bearer, API Key)",
+      "API Call nodes to consume external APIs",
+      "Execution Mode with real-time path highlighting",
+      "Export flows as PNG, SVG, or JSON",
+      "Collaboration chat for team communication"
+    ]
+  },
+  {
     version: "2.2.0",
     date: "November 25, 2025",
     title: "Obsidian-Style Notes System",
