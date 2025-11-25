@@ -15,6 +15,9 @@ import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
 import { SlideUp } from "@/components/ui/FadeIn";
+import CoinBalanceCard from "@/components/economy/CoinBalanceCard";
+import TransactionList from "@/components/economy/TransactionList";
+import ArtistBadge from "@/components/ui/ArtistBadge";
 
 const FanDashboard = () => {
   const [user, setUser] = useState(null);
@@ -39,8 +42,22 @@ const FanDashboard = () => {
     queryFn: () => base44.entities.JestToken.list('-created_date', 4),
   });
 
+  const { data: profile } = useQuery({
+    queryKey: ['user-profile', user?.email],
+    queryFn: () => base44.entities.Profile.filter({ created_by: user?.email }),
+    enabled: !!user?.email
+  });
+
+  const { data: transactions = [] } = useQuery({
+    queryKey: ['user-transactions', user?.email],
+    queryFn: () => base44.entities.Transaction.filter({ user_id: user?.email }, '-created_date', 5),
+    enabled: !!user?.email
+  });
+
+  const userProfile = profile?.[0];
+
   const stats = {
-    jestcoin: user?.jestcoin_balance || 1250,
+    jestcoin: userProfile?.jestcoin_balance || 0,
     tokens: 8,
     following: 12,
     rewards: 3
@@ -195,29 +212,25 @@ const FanDashboard = () => {
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* Recent Activity */}
+          {/* JestCoin Balance Card */}
+          <SlideUp delay={0.05}>
+            <CoinBalanceCard 
+              balance={stats.jestcoin}
+              change={120}
+              changeType="earn"
+            />
+          </SlideUp>
+
+          {/* Transaction History */}
           <SlideUp delay={0.1}>
-            <JCard>
-              <JCardHeader>
-                <JCardTitle className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-textSecondary" />
-                  Recent Activity
-                </JCardTitle>
-              </JCardHeader>
-              <div className="space-y-4">
-                {recentActivity.map((activity, idx) => (
-                  <div key={idx} className="flex items-start gap-3">
-                    <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center flex-shrink-0">
-                      <activity.icon className="h-4 w-4 text-primary" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-textPrimary">{activity.title}</p>
-                      <p className="text-xs text-textSecondary">{activity.time}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </JCard>
+            <TransactionList 
+              transactions={transactions.length > 0 ? transactions : [
+                { id: 1, type: "earn", source: "airdrop", amount: 50, description: "Claimed from Luna Star", created_date: new Date().toISOString() },
+                { id: 2, type: "spend", source: "store", amount: 180, description: "Neon Nights NFT", created_date: new Date(Date.now() - 86400000).toISOString() },
+                { id: 3, type: "earn", source: "reward", amount: 25, description: "Daily login bonus", created_date: new Date(Date.now() - 172800000).toISOString() },
+              ]}
+              limit={5}
+            />
           </SlideUp>
 
           {/* Top Artists */}
