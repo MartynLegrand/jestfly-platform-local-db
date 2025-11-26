@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Zap, Gift, CheckCircle, Star, MessageSquare, Heart,
-  ShoppingBag, Eye, Coins, Flame
+  ShoppingBag, Eye, Coins, Flame, Trophy
 } from "lucide-react";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -11,7 +11,10 @@ import JBadge from "@/components/ui/JBadge";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 import moment from 'moment';
+import { addXP, updateStreak, checkAchievements, XP_VALUES } from "./XPService";
 
 const MISSION_ICONS = {
   post: MessageSquare,
@@ -66,27 +69,15 @@ export default function DailyMissions({ user, profile, compact = false }) {
         });
       }
 
-      // Add XP
-      if (userLevel) {
-        const newXP = (userLevel.xp || 0) + (mission.xp_reward || 10);
-        const xpToNext = userLevel.xp_to_next || 100;
-        
-        if (newXP >= xpToNext) {
-          // Level up!
-          await base44.entities.UserLevel.update(userLevel.id, {
-            level: (userLevel.level || 1) + 1,
-            xp: newXP - xpToNext,
-            xp_to_next: Math.floor(xpToNext * 1.5),
-            total_missions_completed: (userLevel.total_missions_completed || 0) + 1
-          });
-          toast.success(`🎉 Level Up! Você agora é nível ${(userLevel.level || 1) + 1}!`);
-        } else {
-          await base44.entities.UserLevel.update(userLevel.id, {
-            xp: newXP,
-            total_missions_completed: (userLevel.total_missions_completed || 0) + 1
-          });
-        }
+      // Add XP using XPService
+      const result = await addXP(user.email, mission.xp_reward || XP_VALUES.mission_complete, 'mission_complete');
+      
+      if (result.leveledUp) {
+        toast.success(`Level Up! Você agora é nível ${result.newLevel}!`);
       }
+
+      // Check for new achievements
+      await checkAchievements(user.email);
 
       // Create transaction
       await base44.entities.Transaction.create({
@@ -101,6 +92,7 @@ export default function DailyMissions({ user, profile, compact = false }) {
       queryClient.invalidateQueries(['mission-progress']);
       queryClient.invalidateQueries(['user-profile']);
       queryClient.invalidateQueries(['user-level']);
+      queryClient.invalidateQueries(['user-achievements']);
       toast.success('Recompensa resgatada!');
     }
   });
@@ -227,6 +219,16 @@ export default function DailyMissions({ user, profile, compact = false }) {
             <div className="flex items-center gap-2">
               <Star className="h-5 w-5 text-amber-400" />
               <span className="font-medium text-textPrimary">Nível {userLevel.level || 1}</span>
+              <span className={cn(
+                "text-[10px] px-1.5 py-0.5 rounded uppercase font-medium",
+                userLevel.tier === 'bronze' && "bg-amber-900/30 text-amber-600",
+                userLevel.tier === 'silver' && "bg-slate-400/20 text-slate-400",
+                userLevel.tier === 'gold' && "bg-yellow-500/20 text-yellow-500",
+                userLevel.tier === 'platinum' && "bg-cyan-400/20 text-cyan-400",
+                userLevel.tier === 'diamond' && "bg-purple-400/20 text-purple-400"
+              )}>
+                {userLevel.tier || 'bronze'}
+              </span>
             </div>
             <span className="text-sm text-textSecondary">
               {userLevel.xp || 0}/{userLevel.xp_to_next || 100} XP
@@ -236,6 +238,14 @@ export default function DailyMissions({ user, profile, compact = false }) {
             value={((userLevel.xp || 0) / (userLevel.xp_to_next || 100)) * 100} 
             className="h-2"
           />
+          
+          <Link 
+            to={createPageUrl('Achievements')}
+            className="mt-3 flex items-center justify-center gap-2 p-2 rounded-lg bg-surface hover:bg-surfaceAlt transition-colors text-textSecondary hover:text-primary"
+          >
+            <Trophy className="h-4 w-4" />
+            <span className="text-sm font-medium">Ver Conquistas</span>
+          </Link>
         </div>
       )}
     </JCard>
