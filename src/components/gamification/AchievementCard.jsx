@@ -2,10 +2,11 @@ import React from 'react';
 import { motion } from "framer-motion";
 import { 
   Trophy, Star, Users, Coins, Flame, Target, Crown,
-  Zap, Heart, MessageCircle, Disc3, Lock, Check, Gift
+  Zap, Heart, MessageCircle, Disc3, Lock, Check, Gift, Share2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import JButton from "@/components/ui/JButton";
+import ShareButton from "@/components/social/ShareButton";
 import moment from 'moment';
 
 const CATEGORY_CONFIG = {
@@ -134,11 +135,18 @@ export default function AchievementCard({
             <Check className="h-4 w-4" />
             <span className="text-sm font-medium">Conquistado</span>
           </div>
-          {earnedAt && (
-            <span className="text-xs text-textSecondary">
-              {moment(earnedAt).format('DD/MM/YYYY')}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {earnedAt && (
+              <span className="text-xs text-textSecondary">
+                {moment(earnedAt).format('DD/MM/YYYY')}
+              </span>
+            )}
+            <ShareButton
+              title={`Desbloqueei "${achievement.name}" na Jestfly!`}
+              description={achievement.description}
+              type="achievement"
+            />
+          </div>
         </div>
       ) : (
         !isSecret && (

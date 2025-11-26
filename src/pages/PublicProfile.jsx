@@ -3,8 +3,9 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   User, Trophy, Coins, Calendar, ExternalLink, UserPlus, UserMinus,
-  Sparkles, Grid3X3, MessageSquare, Link as LinkIcon
+  Sparkles, Grid3X3, MessageSquare, Link as LinkIcon, Share2
 } from "lucide-react";
+import ShareButton from "@/components/social/ShareButton";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -254,26 +255,36 @@ export default function PublicProfile() {
                 </div>
               </div>
 
-              {!isOwnProfile && currentUser && (
-                <JButton 
-                  variant={isFollowing ? "outline" : "default"}
-                  glow={!isFollowing}
-                  onClick={() => followMutation.mutate()}
-                  disabled={followMutation.isPending}
-                >
-                  {isFollowing ? (
-                    <>
-                      <UserMinus className="h-4 w-4 mr-2" />
-                      Seguindo
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus className="h-4 w-4 mr-2" />
-                      Seguir
-                    </>
-                  )}
-                </JButton>
-              )}
+              <div className="flex items-center gap-2">
+                {!isOwnProfile && currentUser && (
+                  <JButton 
+                    variant={isFollowing ? "outline" : "default"}
+                    glow={!isFollowing}
+                    onClick={() => followMutation.mutate()}
+                    disabled={followMutation.isPending}
+                  >
+                    {isFollowing ? (
+                      <>
+                        <UserMinus className="h-4 w-4 mr-2" />
+                        Seguindo
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        Seguir
+                      </>
+                    )}
+                  </JButton>
+                )}
+                <ShareButton
+                  title={`${profile.display_name} na Jestfly`}
+                  description={profile.bio || `Confira o perfil de ${profile.display_name}`}
+                  url={window.location.href}
+                  image={profile.avatar_url}
+                  type="profile"
+                  variant="button"
+                />
+              </div>
             </div>
           </div>
 
@@ -344,8 +355,8 @@ export default function PublicProfile() {
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {nfts.map((nft, idx) => (
                 <SlideUp key={nft.id} delay={idx * 0.03}>
-                  <JCard className="overflow-hidden">
-                    <div className="aspect-square bg-surface">
+                  <JCard className="overflow-hidden group">
+                    <div className="aspect-square bg-surface relative">
                       {nft.image_url ? (
                         <img src={nft.image_url} alt="" className="w-full h-full object-cover" />
                       ) : (
@@ -353,6 +364,15 @@ export default function PublicProfile() {
                           <Sparkles className="h-12 w-12 text-primary/30" />
                         </div>
                       )}
+                      <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ShareButton
+                          title={nft.name}
+                          description={`NFT ${nft.rarity} na Jestfly`}
+                          url={`${window.location.origin}/NFTMarketplace?nft=${nft.id}`}
+                          image={nft.image_url}
+                          type="nft"
+                        />
+                      </div>
                     </div>
                     <div className="p-3">
                       <h4 className="font-medium text-textPrimary truncate">{nft.name}</h4>
