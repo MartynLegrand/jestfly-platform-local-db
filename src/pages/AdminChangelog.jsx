@@ -471,20 +471,30 @@ export default function AdminChangelog() {
 
       {/* Roadmap Modal */}
       <Dialog open={showRoadmapModal} onOpenChange={setShowRoadmapModal}>
-        <DialogContent className="bg-surface border-borderSubtle max-w-lg">
+        <DialogContent className="bg-surface border-borderSubtle max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-textPrimary">
               {editingRoadmap ? "Editar Item" : "Novo Item do Roadmap"}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div>
-              <Label>Título *</Label>
-              <Input
-                value={newRoadmapItem.title}
-                onChange={(e) => setNewRoadmapItem({ ...newRoadmapItem, title: e.target.value })}
-                placeholder="Título da feature"
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Título *</Label>
+                <Input
+                  value={newRoadmapItem.title}
+                  onChange={(e) => setNewRoadmapItem({ ...newRoadmapItem, title: e.target.value })}
+                  placeholder="Título da feature"
+                />
+              </div>
+              <div>
+                <Label>Versão</Label>
+                <Input
+                  value={newRoadmapItem.version || ""}
+                  onChange={(e) => setNewRoadmapItem({ ...newRoadmapItem, version: e.target.value })}
+                  placeholder="1.0.0"
+                />
+              </div>
             </div>
             <div>
               <Label>Descrição</Label>
@@ -494,7 +504,7 @@ export default function AdminChangelog() {
                 rows={2}
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-4 gap-4">
               <div>
                 <Label>Status</Label>
                 <Select value={newRoadmapItem.status} onValueChange={(v) => setNewRoadmapItem({ ...newRoadmapItem, status: v })}>
@@ -519,6 +529,40 @@ export default function AdminChangelog() {
                   </SelectContent>
                 </Select>
               </div>
+              <div>
+                <Label>Módulo</Label>
+                <Select value={newRoadmapItem.module || "core"} onValueChange={(v) => setNewRoadmapItem({ ...newRoadmapItem, module: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="core">Core</SelectItem>
+                    <SelectItem value="auth">Autenticação</SelectItem>
+                    <SelectItem value="wallet">Carteira</SelectItem>
+                    <SelectItem value="nft">NFT</SelectItem>
+                    <SelectItem value="gamification">Gamificação</SelectItem>
+                    <SelectItem value="community">Comunidade</SelectItem>
+                    <SelectItem value="store">Loja</SelectItem>
+                    <SelectItem value="planner">Planner</SelectItem>
+                    <SelectItem value="admin">Admin</SelectItem>
+                    <SelectItem value="radio">Rádio</SelectItem>
+                    <SelectItem value="airdrop">Airdrop</SelectItem>
+                    <SelectItem value="booking">Booking</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Tipo</Label>
+                <Select value={newRoadmapItem.type || "feature"} onValueChange={(v) => setNewRoadmapItem({ ...newRoadmapItem, type: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="page">Página</SelectItem>
+                    <SelectItem value="component">Componente</SelectItem>
+                    <SelectItem value="entity">Entidade</SelectItem>
+                    <SelectItem value="service">Serviço</SelectItem>
+                    <SelectItem value="integration">Integração</SelectItem>
+                    <SelectItem value="feature">Feature</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -530,7 +574,10 @@ export default function AdminChangelog() {
                     <SelectItem value="backend">Backend</SelectItem>
                     <SelectItem value="database">Database</SelectItem>
                     <SelectItem value="ux">UX</SelectItem>
+                    <SelectItem value="infrastructure">Infraestrutura</SelectItem>
                     <SelectItem value="feature">Feature</SelectItem>
+                    <SelectItem value="security">Segurança</SelectItem>
+                    <SelectItem value="api">API</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -543,6 +590,95 @@ export default function AdminChangelog() {
                 />
               </div>
             </div>
+
+            {/* Technical Details */}
+            <div className="pt-4 border-t border-borderSubtle">
+              <Label className="text-sm font-medium text-textSecondary mb-3 block">Detalhes Técnicos</Label>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-xs">Páginas (separar por vírgula)</Label>
+                  <Input
+                    value={newRoadmapItem.details?.pages?.join(", ") || ""}
+                    onChange={(e) => setNewRoadmapItem({ 
+                      ...newRoadmapItem, 
+                      details: { ...newRoadmapItem.details, pages: e.target.value.split(",").map(s => s.trim()).filter(Boolean) }
+                    })}
+                    placeholder="FanDashboard, AdminUsers"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Componentes (separar por vírgula)</Label>
+                  <Input
+                    value={newRoadmapItem.details?.components?.join(", ") || ""}
+                    onChange={(e) => setNewRoadmapItem({ 
+                      ...newRoadmapItem, 
+                      details: { ...newRoadmapItem.details, components: e.target.value.split(",").map(s => s.trim()).filter(Boolean) }
+                    })}
+                    placeholder="WalletCard, NFTPreview"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Entidades (separar por vírgula)</Label>
+                  <Input
+                    value={newRoadmapItem.details?.entities?.join(", ") || ""}
+                    onChange={(e) => setNewRoadmapItem({ 
+                      ...newRoadmapItem, 
+                      details: { ...newRoadmapItem.details, entities: e.target.value.split(",").map(s => s.trim()).filter(Boolean) }
+                    })}
+                    placeholder="Wallet, Transaction"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Serviços (separar por vírgula)</Label>
+                  <Input
+                    value={newRoadmapItem.details?.services?.join(", ") || ""}
+                    onChange={(e) => setNewRoadmapItem({ 
+                      ...newRoadmapItem, 
+                      details: { ...newRoadmapItem.details, services: e.target.value.split(",").map(s => s.trim()).filter(Boolean) }
+                    })}
+                    placeholder="WalletService, SealService"
+                  />
+                </div>
+              </div>
+              <div className="mt-4">
+                <Label className="text-xs">Rotas/URLs (separar por vírgula)</Label>
+                <Input
+                  value={newRoadmapItem.details?.routes?.join(", ") || ""}
+                  onChange={(e) => setNewRoadmapItem({ 
+                    ...newRoadmapItem, 
+                    details: { ...newRoadmapItem.details, routes: e.target.value.split(",").map(s => s.trim()).filter(Boolean) }
+                  })}
+                  placeholder="/wallet, /nft/staking"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4 mt-4">
+                <div>
+                  <Label className="text-xs">Notas Técnicas</Label>
+                  <Textarea
+                    value={newRoadmapItem.details?.technical_notes || ""}
+                    onChange={(e) => setNewRoadmapItem({ 
+                      ...newRoadmapItem, 
+                      details: { ...newRoadmapItem.details, technical_notes: e.target.value }
+                    })}
+                    rows={2}
+                    placeholder="Detalhes de implementação..."
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Notas de UX</Label>
+                  <Textarea
+                    value={newRoadmapItem.details?.ux_notes || ""}
+                    onChange={(e) => setNewRoadmapItem({ 
+                      ...newRoadmapItem, 
+                      details: { ...newRoadmapItem.details, ux_notes: e.target.value }
+                    })}
+                    rows={2}
+                    placeholder="Decisões de design..."
+                  />
+                </div>
+              </div>
+            </div>
+
             {newRoadmapItem.status === 'in_progress' && (
               <div>
                 <Label>Progresso: {newRoadmapItem.progress}%</Label>
