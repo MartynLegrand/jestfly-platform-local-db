@@ -31,6 +31,7 @@ import KeyboardShortcuts, { useKeyboardShortcuts } from './KeyboardShortcuts';
 import OnboardingTutorial, { useTutorial } from './OnboardingTutorial';
 import { useAutoSave, AutoSaveIndicator } from './AutoSave';
 import { validateNode, validateFlow, ValidationBadge } from './NodeValidation';
+import { FlowExecutionEngine, useFlowExecution } from './FlowExecutionEngine';
 
 // Quill config
 const quillModules = {
@@ -873,6 +874,9 @@ export default function PlannerCanvas({ flow, onSave }) {
   // Tutorial
   const { showTutorial, setShowTutorial, resetTutorial } = useTutorial();
   
+  // Flow execution with real engine
+  const flowExecution = useFlowExecution(flow ? { ...flow, nodes, edges } : null);
+  
   // Auto-save
   const autoSave = useAutoSave({
     data: { nodes, edges, shapes },
@@ -1114,79 +1118,22 @@ export default function PlannerCanvas({ flow, onSave }) {
   });
   const handleSave = () => { saveMutation.mutate({ title: flow?.title || "Untitled", nodes, edges, shapes, status: "draft" }); };
 
-  // Execute with path tracking
+  // Execute with real engine (creates entities, persists notes, etc.)
   const executeFlow = async () => {
     if (nodes.length === 0) return;
+    
+    // Use the real execution engine
     setIsExecuting(true);
-    setExecutionPath([]);
-    setExecutionResults({});
-    
-    // Find start nodes (nodes with no incoming edges)
-    const targetNodes = new Set(edges.map(e => e.target));
-    const startNodes = nodes.filter(n => !targetNodes.has(n.id));
-    const executionQueue = startNodes.length > 0 ? [...startNodes] : [nodes[0]];
-    const executed = new Set();
-    
-    while (executionQueue.length > 0) {
-      const node = executionQueue.shift();
-      if (executed.has(node.id)) continue;
-      executed.add(node.id);
-      
-      setCurrentExecutingNode(node.id);
-      setExecutionPath(prev => [...prev, node.id]);
-      setExecutionResults(prev => ({ ...prev, [node.id]: { status: 'running' } }));
-      
-      try {
-        let result = null;
-        
-        // Execute based on node type
-        if (node.type === 'llm' && node.data?.prompt) {
-          const r = await base44.integrations.Core.InvokeLLM({ prompt: node.data.prompt });
-          result = { output: r };
-        } else if (node.type === 'webhook' && node.data?.url) {
-          result = await executeWebhook(node.data);
-        } else if (node.type === 'api_call' && node.data?.url) {
-          result = await executeApiCall(node.data, {});
-        } else if (node.type === 'email' && node.data?.to) {
-          await base44.integrations.Core.SendEmail({
-            to: node.data.to,
-            subject: node.data.subject || 'Notification',
-            body: node.data.body || ''
-          });
-          result = { sent: true };
-        } else if (node.type === 'image_gen' && node.data?.prompt) {
-          const r = await base44.integrations.Core.GenerateImage({ prompt: node.data.prompt });
-          result = r;
-        } else if (node.type === 'delay') {
-          const seconds = node.data?.delay_seconds || 5;
-          await new Promise(r => setTimeout(r, seconds * 1000));
-          result = { delayed: seconds };
-        }
-        
-        setExecutionResults(prev => ({ ...prev, [node.id]: { status: 'success', result } }));
-        
-        // Find next nodes
-        const outgoingEdges = edges.filter(e => e.source === node.id);
-        outgoingEdges.forEach(edge => {
-          const targetNode = nodes.find(n => n.id === edge.target);
-          if (targetNode && !executed.has(targetNode.id)) {
-            executionQueue.push(targetNode);
-          }
-        });
-        
-        await new Promise(r => setTimeout(r, 300));
-      } catch (err) {
-        setExecutionResults(prev => ({ ...prev, [node.id]: { status: 'error', error: err.message } }));
-        toast.error(`Erro em ${node.data?.title || node.type}: ${err.message}`);
-      }
-    }
-    
+    const result = await flowExecution.execute();
     setIsExecuting(false);
-    setCurrentExecutingNode(null);
-    toast.success("Flow executed!");
+    
+    if (result?.notesCreated?.length > 0) {
+      queryClient.invalidateQueries(['planner-notes']);
+    }
   };
   
   const resetExecution = () => {
+    flowExecution.reset();
     setExecutionResults({});
     setExecutionPath([]);
     setCurrentExecutingNode(null);
@@ -1336,7 +1283,7 @@ export default function PlannerCanvas({ flow, onSave }) {
                 onSelect={setSelectedNode}
                 onDragStart={(e, id) => handleDragStart(e, id, false)}
                 onConnectionStart={(e, nodeId) => { e.stopPropagation(); setConnecting({ id: nodeId }); setTempConnection(getItemCenter(nodeId)); }}
-                executionStatus={executionResults[node.id]}
+                executionStatus={flowExecution.executionResults[node.id] || executionResults[node.id]}
                 onDelete={deleteNode}
               />
             ))}
@@ -1383,12 +1330,12 @@ export default function PlannerCanvas({ flow, onSave }) {
         )}
         
         {/* Execution Mode Panel */}
-        {(isExecuting || executionPath.length > 0) && (
+        {(flowExecution.isExecuting || flowExecution.executionPath.length > 0) && (
           <ExecutionMode
-            isExecuting={isExecuting}
-            executionPath={executionPath}
-            executionResults={executionResults}
-            currentNodeId={currentExecutingNode}
+            isExecuting={flowExecution.isExecuting}
+            executionPath={flowExecution.executionPath}
+            executionResults={flowExecution.executionResults}
+            currentNodeId={flowExecution.currentNode}
             onReset={resetExecution}
             totalNodes={nodes.length}
           />
