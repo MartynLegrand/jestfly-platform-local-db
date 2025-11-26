@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Plus, Layers, FileText, ArrowLeft, MoreHorizontal, 
-  Clock, Tag, Trash2, Edit2
+  Clock, Tag, Trash2, Edit2, Activity
 } from "lucide-react";
 import PageShell from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
@@ -12,9 +12,11 @@ import JBadge from "@/components/ui/JBadge";
 import JInput from "@/components/ui/JInput";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import PlannerWorkspace from "@/components/planner/PlannerWorkspace";
+import FlowMonitor from "@/components/planner/FlowMonitor";
 
 const ArtistPlanner = () => {
   const [showNewFlow, setShowNewFlow] = useState(false);
@@ -115,6 +117,19 @@ const ArtistPlanner = () => {
         </JButton>
       }
     >
+      <Tabs defaultValue="flows" className="mb-6">
+        <TabsList className="bg-surface border border-borderSubtle">
+          <TabsTrigger value="flows" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+            <Layers className="h-4 w-4 mr-2" />
+            Flows
+          </TabsTrigger>
+          <TabsTrigger value="monitor" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+            <Activity className="h-4 w-4 mr-2" />
+            Monitor
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="flows">
       {/* Info card */}
       <SlideUp>
         <JCard variant="glass" className="mb-6 p-4">
@@ -224,6 +239,12 @@ const ArtistPlanner = () => {
           ))}
         </div>
       )}
+        </TabsContent>
+
+        <TabsContent value="monitor">
+          <FlowMonitor flows={flows} />
+        </TabsContent>
+      </Tabs>
 
       {/* Create flow dialog */}
       <Dialog open={showNewFlow} onOpenChange={setShowNewFlow}>
