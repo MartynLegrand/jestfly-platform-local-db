@@ -19,6 +19,7 @@ import { PageLoading, CardSkeleton } from "@/components/ui/LoadingState";
 import { PageError } from "@/components/ui/ErrorState";
 import EmptyState from "@/components/ui/EmptyState";
 import { logAuditEvent, AuditActions } from "@/components/audit/AuditLogger";
+import { notifyPurchaseComplete } from "@/components/notifications/NotificationService";
 
 
 
@@ -100,6 +101,9 @@ const FanStore = () => {
         },
         persona: 'fan'
       });
+
+      // Send notification
+      await notifyPurchaseComplete(user.email, item);
 
       return item;
     },
