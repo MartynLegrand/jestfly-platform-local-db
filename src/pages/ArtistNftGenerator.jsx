@@ -13,6 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import TokenCard3D from "@/components/ui/TokenCard3D";
+import RoleGuard from "@/components/auth/RoleGuard";
+import { logAuditEvent, AuditActions } from "@/components/audit/AuditLogger";
 
 const defaultConfig = {
   title: "Cosmic Dreams #001",
@@ -73,7 +75,7 @@ const ArtistNftGenerator = () => {
   // Save to JestToken entity
   const saveMutation = useMutation({
     mutationFn: async () => {
-      await base44.entities.JestToken.create({
+      const token = await base44.entities.JestToken.create({
         name: config.title,
         description: config.utilityText || config.subtitle,
         image_url: config.mediaUrl,
@@ -93,6 +95,20 @@ const ArtistNftGenerator = () => {
           tags: config.tags
         }
       });
+      
+      // Audit log
+      await logAuditEvent(AuditActions.CREATE_NFT, {
+        entityType: 'JestToken',
+        entityId: token.id,
+        details: {
+          name: config.title,
+          variant: config.variant,
+          supply: config.supply
+        },
+        persona: 'artist'
+      });
+      
+      return token;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['artist-tokens']);
@@ -394,4 +410,11 @@ const ArtistNftGenerator = () => {
   );
 };
 
-export default ArtistNftGenerator;
+// Wrap with role guard - only artists and admins can access
+const GuardedArtistNftGenerator = () => (
+  <RoleGuard allowedRoles={["artist", "admin"]}>
+    <ArtistNftGenerator />
+  </RoleGuard>
+);
+
+export default GuardedArtistNftGenerator;

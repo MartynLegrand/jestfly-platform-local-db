@@ -1,7 +1,9 @@
 import React from 'react';
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Palette, Type, Box, Sparkles, MousePointer, 
-  Layers, Circle, Square, Zap
+  Layers, Circle, Square, Zap, Save
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle, JCardDescription } from "@/components/ui/JCard";
@@ -12,6 +14,8 @@ import JAvatar from "@/components/ui/JAvatar";
 import StatCard from "@/components/ui/StatCard";
 import DottedGlowBackground from "@/components/ui/DottedGlowBackground";
 import { SlideUp } from "@/components/ui/FadeIn";
+import RoleGuard from "@/components/auth/RoleGuard";
+import { toast } from "sonner";
 
 const colors = [
   { name: "Primary", var: "--primary", hex: "#4F46E5" },
@@ -25,7 +29,16 @@ const colors = [
 ];
 
 const AdminDesignSystem = () => {
+  // Fetch platform config to show current theme
+  const { data: configs = [] } = useQuery({
+    queryKey: ['platform-config'],
+    queryFn: () => base44.entities.PlatformConfig.filter({ config_key: 'main' }),
+  });
+
+  const currentConfig = configs[0];
+
   return (
+    <RoleGuard allowedRoles={["admin"]}>
     <PageShell
       title="Design System"
       subtitle="JestUI component library reference"
@@ -204,6 +217,30 @@ const AdminDesignSystem = () => {
         </div>
       </SectionBlock>
     </PageShell>
+  );
+};
+
+      {/* Current Theme Info */}
+      {currentConfig && (
+        <SectionBlock title="Current Platform Theme">
+          <JCard className="p-4">
+            <div className="flex items-center gap-4">
+              <div 
+                className="w-12 h-12 rounded-lg border border-borderSubtle"
+                style={{ backgroundColor: currentConfig.accent_color || '#4F46E5' }}
+              />
+              <div>
+                <p className="font-medium text-textPrimary">{currentConfig.platform_name || 'Jestfly'}</p>
+                <p className="text-sm text-textSecondary">
+                  Theme: {currentConfig.theme_mode || 'dark'} • 
+                  Accent: {currentConfig.accent_color || '#4F46E5'}
+                </p>
+              </div>
+            </div>
+          </JCard>
+        </SectionBlock>
+      )}
+    </RoleGuard>
   );
 };
 

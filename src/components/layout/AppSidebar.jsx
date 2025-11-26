@@ -10,6 +10,14 @@ import {
   Palette, Navigation, LayoutGrid, Award, Zap, Wand2
 } from "lucide-react";
 
+// Map string icon names to components
+const iconMap = {
+  Home, Store, Users, Gift, BookOpen, Calendar, Music,
+  Settings, BarChart3, Layers, FileText, Image, Sparkles,
+  Compass, Shield, Terminal, Radio, Palette, Navigation,
+  LayoutGrid, Award, Zap, Wand2
+};
+
 const iconMap = {
   Home, Store, Users, Gift, BookOpen, Calendar, Music,
   Settings, BarChart3, Layers, FileText, Image, Sparkles,
@@ -78,6 +86,7 @@ const getNavItems = (persona) => {
       ]},
       { group: "System", items: [
         { id: "integrations", label: "Integrations", icon: "Zap", path: "AdminIntegrations" },
+        { id: "audit", label: "Audit Log", icon: "Shield", path: "AdminAudit" },
       ]},
     ],
   };

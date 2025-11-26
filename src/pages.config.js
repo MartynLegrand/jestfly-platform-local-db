@@ -31,6 +31,7 @@ import FanDemoSubmission from './pages/FanDemoSubmission';
 import StaffDashboard from './pages/StaffDashboard';
 import ArtistPresskit from './pages/ArtistPresskit';
 import ArtistNftLab from './pages/ArtistNftLab';
+import AdminAudit from './pages/AdminAudit';
 import __Layout from './Layout.jsx';
 
 
@@ -68,6 +69,7 @@ export const PAGES = {
     "StaffDashboard": StaffDashboard,
     "ArtistPresskit": ArtistPresskit,
     "ArtistNftLab": ArtistNftLab,
+    "AdminAudit": AdminAudit,
 }
 
 export const pagesConfig = {
