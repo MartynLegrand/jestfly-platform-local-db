@@ -25,6 +25,7 @@ import { Switch } from "@/components/ui/switch";
 import ChangelogEntryCard from "@/components/changelog/ChangelogEntryCard";
 import RoadmapView from "@/components/changelog/RoadmapView";
 import CopilotAssistant from "@/components/changelog/CopilotAssistant";
+import DevLockGate from "@/components/admin/DevLockGate";
 import { toast } from "sonner";
 import moment from "moment";
 import { cn } from "@/lib/utils";
@@ -173,6 +174,7 @@ export default function AdminChangelog() {
   const lastUpdate = entries[0]?.created_date ? moment(entries[0].created_date).format('DD/MM/YYYY HH:mm') : '-';
 
   return (
+    <DevLockGate title="Dev Lock - Changelog">
     <PageShell
       title="Changelog & Roadmap"
       subtitle="Documentação viva do sistema"
@@ -553,5 +555,6 @@ export default function AdminChangelog() {
         </DialogContent>
       </Dialog>
     </PageShell>
+    </DevLockGate>
   );
 }

@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Slider } from "@/components/ui/slider";
 import { PLATFORM_KNOWLEDGE, generateSystemPrompt, invokeBrain } from "@/components/brain/PlatformBrainService";
+import DevLockGate from "@/components/admin/DevLockGate";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -128,8 +129,9 @@ export default function AdminBrain() {
   ];
 
   return (
+    <DevLockGate title="Dev Lock - JestBrain AI">
     <PageShell
-      title="Jestfly Brain"
+      title="JestBrain AI"
       subtitle="Cérebro central da plataforma"
       actions={
         <JButton variant="outline" onClick={() => queryClient.invalidateQueries(['brain-config', 'brain-stats'])}>
@@ -346,7 +348,7 @@ export default function AdminBrain() {
 
           {/* Quick Info */}
           <JCard className="p-4">
-            <h4 className="font-semibold text-textPrimary mb-3">Onde o Brain atua</h4>
+            <h4 className="font-semibold text-textPrimary mb-3">Onde o JestBrain atua</h4>
             <ul className="space-y-2 text-sm">
               <li className="flex items-center gap-2 text-textSecondary">
                 <Sparkles className="h-4 w-4 text-primary" />
@@ -369,5 +371,6 @@ export default function AdminBrain() {
         </div>
       </div>
     </PageShell>
+    </DevLockGate>
   );
 }

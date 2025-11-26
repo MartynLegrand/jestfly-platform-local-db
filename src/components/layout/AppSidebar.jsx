@@ -115,7 +115,10 @@ const getNavItems = (persona, isOfficialArtist = false) => {
       { group: "Overview", items: [
         { id: "dashboard", label: "Dashboard", icon: "Home", path: "AdminDashboard" },
         { id: "analytics", label: "Analytics", icon: "BarChart3", path: "AdminAnalytics" },
+      ]},
+      { group: "Dev Lock", items: [
         { id: "changelog", label: "Changelog", icon: "FileText", path: "AdminChangelog" },
+        { id: "brain", label: "JestBrain AI", icon: "Sparkles", path: "AdminBrain" },
       ]},
       { group: "Platform Config", items: [
         { id: "modules", label: "Modules", icon: "LayoutGrid", path: "AdminModules" },
@@ -135,7 +138,6 @@ const getNavItems = (persona, isOfficialArtist = false) => {
         { id: "radio", label: "Jestfly Radio", icon: "Radio", path: "AdminRadio" },
       ]},
       { group: "System", items: [
-        { id: "brain", label: "Jestfly Brain", icon: "Sparkles", path: "AdminBrain" },
         { id: "integrations", label: "Integrations", icon: "Zap", path: "AdminIntegrations" },
         { id: "audit", label: "Audit Log", icon: "Shield", path: "AdminAudit" },
       ]},
