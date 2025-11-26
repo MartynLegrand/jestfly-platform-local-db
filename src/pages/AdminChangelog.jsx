@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import ChangelogEntryCard from "@/components/changelog/ChangelogEntryCard";
 import RoadmapView from "@/components/changelog/RoadmapView";
+import RoadmapDetailedView from "@/components/changelog/RoadmapDetailedView";
 import CopilotAssistant from "@/components/changelog/CopilotAssistant";
 import DevLockGate from "@/components/admin/DevLockGate";
 import { toast } from "sonner";
@@ -61,10 +62,22 @@ const defaultRoadmapItem = {
   status: "backlog",
   priority: "medium",
   category: "feature",
+  module: "core",
+  type: "feature",
+  version: "",
   tags: [],
   milestone: "",
   progress: 0,
   is_visible: true,
+  details: {
+    pages: [],
+    components: [],
+    entities: [],
+    services: [],
+    routes: [],
+    technical_notes: "",
+    ux_notes: "",
+  },
 };
 
 export default function AdminChangelog() {
@@ -288,7 +301,7 @@ export default function AdminChangelog() {
 
         {/* Roadmap Tab */}
         <TabsContent value="roadmap" className="space-y-6">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
             <JButton onClick={() => { setEditingRoadmap(null); setNewRoadmapItem(defaultRoadmapItem); setShowRoadmapModal(true); }}>
               <Plus className="h-4 w-4 mr-2" />
               Novo Item
@@ -300,7 +313,7 @@ export default function AdminChangelog() {
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
           ) : (
-            <RoadmapView items={roadmapItems} showCopilotHelp={copilotEnabled} />
+            <RoadmapDetailedView items={roadmapItems} />
           )}
         </TabsContent>
 
