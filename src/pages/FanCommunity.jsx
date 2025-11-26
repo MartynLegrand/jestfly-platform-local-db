@@ -1,35 +1,37 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  Heart, MessageCircle, Share2, Image as ImageIcon,
-  Send, Filter, TrendingUp, Clock, Sparkles, UserPlus, X
+  Send, Image as ImageIcon, X, Filter, Loader2,
+  Video, Link as LinkIcon, Mic
 } from "lucide-react";
-import PageShell, { SectionBlock } from "@/components/ui/PageShell";
+import PageShell from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
-import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
-import PostCard from "@/components/community/PostCard";
+import ActivityCard from "@/components/community/ActivityCard";
+import FeaturedBanner from "@/components/community/FeaturedBanner";
+import TrendingSidebar from "@/components/community/TrendingSidebar";
 import DailyMissions from "@/components/gamification/DailyMissions";
-import LeaderboardWidget from "@/components/gamification/LeaderboardWidget";
 import { toast } from "sonner";
-import { Link } from "react-router-dom";
-import { createPageUrl } from "@/utils";
+import { cn } from "@/lib/utils";
 
 const FanCommunity = () => {
   const [newPost, setNewPost] = useState("");
   const [filter, setFilter] = useState("all");
   const [showComposer, setShowComposer] = useState(false);
   const [mediaFiles, setMediaFiles] = useState([]);
+  const [mediaType, setMediaType] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [externalLink, setExternalLink] = useState('');
+  const fileInputRef = useRef(null);
   const queryClient = useQueryClient();
 
-  const [user, setUser] = React.useState(null);
+  const [user, setUser] = useState(null);
   
   React.useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -52,46 +54,31 @@ const FanCommunity = () => {
 
   const followingIds = following.map(f => f.following_id);
 
-  const { data: posts = [], isLoading } = useQuery({
-    queryKey: ['community-posts', filter],
-    queryFn: () => base44.entities.CommunityPost.list('-created_date', 30),
+  // Fetch unified activity feed
+  const { data: activities = [], isLoading, isFetching } = useQuery({
+    queryKey: ['activity-feed', filter],
+    queryFn: () => base44.entities.ActivityFeed.list('-created_date', 50),
+    refetchInterval: 30000, // Auto refresh every 30s
   });
-
-  // Fetch suggested artists to follow
-  const { data: suggestedArtists = [] } = useQuery({
-    queryKey: ['suggested-artists', user?.email],
-    queryFn: async () => {
-      const artistProfiles = await base44.entities.Profile.filter({ 
-        persona_type: 'artist',
-        is_official_artist: true 
-      }, '-followers_count', 10);
-      return artistProfiles.filter(a => 
-        a.created_by !== user?.email && !followingIds.includes(a.created_by)
-      );
-    },
-    enabled: !!user?.email,
-  });
-
-  // Fetch trending tags from recent posts
-  const trendingTags = React.useMemo(() => {
-    const tagCounts = {};
-    posts.forEach(p => {
-      p.tags?.forEach(tag => {
-        tagCounts[tag] = (tagCounts[tag] || 0) + 1;
-      });
-    });
-    return Object.entries(tagCounts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([tag, count]) => ({ tag, count }));
-  }, [posts]);
 
   // Create post mutation
   const createPost = useMutation({
     mutationFn: async (data) => {
-      const post = await base44.entities.CommunityPost.create(data);
-      
-      // Update daily mission progress for 'post' action
+      const activity = await base44.entities.ActivityFeed.create({
+        activity_type: 'post',
+        user_id: user.email,
+        user_name: profile?.display_name || user.full_name,
+        user_avatar: profile?.avatar_url,
+        user_persona: profile?.persona_type || 'fan',
+        content: data.content,
+        media_url: data.media_url,
+        media_type: data.media_type,
+        external_url: data.external_url,
+        likes_count: 0,
+        comments_count: 0
+      });
+
+      // Update mission progress
       const today = new Date().toISOString().split('T')[0];
       const missions = await base44.entities.DailyMission.filter({ action_type: 'post', is_active: true });
       
@@ -121,78 +108,43 @@ const FanCommunity = () => {
         }
       }
 
-      return post;
+      return activity;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['community-posts']);
+      queryClient.invalidateQueries(['activity-feed']);
       queryClient.invalidateQueries(['mission-progress']);
-      setNewPost("");
-      setMediaFiles([]);
-      setShowComposer(false);
-      toast.success('Post publicado!');
+      resetComposer();
+      toast.success('Publicado');
     }
   });
 
-  // Follow mutation
-  const followMutation = useMutation({
-    mutationFn: async (artistProfile) => {
-      await base44.entities.UserFollow.create({
-        follower_id: user.email,
-        following_id: artistProfile.created_by,
-        following_name: artistProfile.display_name,
-        following_avatar: artistProfile.avatar_url
-      });
-
-      // Update counts
-      await base44.entities.Profile.update(artistProfile.id, {
-        followers_count: (artistProfile.followers_count || 0) + 1
-      });
-
-      if (profile) {
-        await base44.entities.Profile.update(profile.id, {
-          following_count: (profile.following_count || 0) + 1
-        });
-      }
-
-      // Notify artist
-      await base44.entities.Notification.create({
-        user_id: artistProfile.created_by,
-        type: 'community',
-        title: 'Novo seguidor!',
-        message: `${user.full_name} começou a seguir você`,
-        icon: 'user-plus'
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['user-following']);
-      queryClient.invalidateQueries(['suggested-artists']);
-      toast.success('Seguindo!');
-    }
-  });
-
-  // Delete post mutation
-  const deletePost = useMutation({
-    mutationFn: (postId) => base44.entities.CommunityPost.delete(postId),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['community-posts']);
-      toast.success('Post excluído');
-    }
-  });
+  const resetComposer = () => {
+    setNewPost('');
+    setMediaFiles([]);
+    setMediaType(null);
+    setExternalLink('');
+    setShowComposer(false);
+  };
 
   // Handle media upload
   const handleMediaUpload = async (e) => {
-    const files = Array.from(e.target.files);
-    setUploading(true);
+    const file = e.target.files?.[0];
+    if (!file) return;
     
+    setUploading(true);
     try {
-      const urls = [];
-      for (const file of files.slice(0, 4)) {
-        const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        urls.push(file_url);
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      setMediaFiles([file_url]);
+      
+      if (file.type.startsWith('video/')) {
+        setMediaType('video');
+      } else if (file.type.startsWith('audio/')) {
+        setMediaType('audio');
+      } else {
+        setMediaType('image');
       }
-      setMediaFiles(prev => [...prev, ...urls].slice(0, 4));
     } catch (err) {
-      toast.error('Erro ao fazer upload');
+      toast.error('Erro no upload');
     }
     setUploading(false);
   };
@@ -200,246 +152,221 @@ const FanCommunity = () => {
   const handleSubmitPost = () => {
     if (!newPost.trim() && mediaFiles.length === 0) return;
     
-    // Extract tags from content
-    const tags = newPost.match(/#\w+/g)?.map(t => t.slice(1)) || [];
-    
     createPost.mutate({
       content: newPost,
-      author_id: user?.email,
-      author_name: profile?.display_name || user?.full_name || "Anônimo",
-      author_avatar: profile?.avatar_url,
-      author_persona: profile?.persona_type || "fan",
-      post_type: "general",
-      media_urls: mediaFiles,
-      tags,
-      likes_count: 0,
-      comments_count: 0
+      media_url: mediaFiles[0] || null,
+      media_type: mediaType,
+      external_url: externalLink || null
     });
   };
 
-  // Filter posts
-  const displayPosts = posts.filter(p => {
-    if (filter === 'following') {
-      return followingIds.includes(p.author_id);
-    }
-    if (filter === 'artists') {
-      return p.author_persona === 'artist';
-    }
+  // Filter activities
+  const filteredActivities = activities.filter(a => {
+    if (filter === 'following') return followingIds.includes(a.user_id);
+    if (filter === 'artists') return a.user_persona === 'artist';
+    if (filter === 'nfts') return ['nft_mint', 'nft_purchase'].includes(a.activity_type);
+    if (filter === 'demos') return a.activity_type === 'demo_submission';
     return true;
   });
 
   return (
-    <PageShell
-      title="Comunidade"
-      subtitle="Conecte-se com artistas e fãs"
-      actions={
-        <JButton onClick={() => setShowComposer(!showComposer)} glow>
-          <Send className="mr-2 h-4 w-4" />
-          Novo Post
-        </JButton>
-      }
-    >
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Main Feed */}
-        <div className="lg:col-span-2 space-y-6">
+    <PageShell title="" maxWidth="7xl">
+      <div className="grid lg:grid-cols-12 gap-6">
+        {/* Main Content */}
+        <div className="lg:col-span-8 space-y-5">
+          {/* Featured Banner */}
+          <FeaturedBanner />
+
+          {/* Composer Toggle */}
+          {user && !showComposer && (
+            <button
+              onClick={() => setShowComposer(true)}
+              className="w-full flex items-center gap-3 p-4 bg-surface/50 backdrop-blur-sm rounded-xl border border-borderSubtle hover:border-primary/30 transition-all"
+            >
+              <JAvatar src={profile?.avatar_url} fallback={user?.full_name} size="sm" />
+              <span className="text-textSecondary text-sm">O que está acontecendo?</span>
+            </button>
+          )}
+
           {/* Composer */}
           <AnimatePresence>
             {showComposer && (
               <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="bg-surface/80 backdrop-blur-sm rounded-xl border border-borderSubtle overflow-hidden"
               >
-                <JCard>
+                <div className="p-4">
                   <div className="flex items-start gap-3">
-                    <JAvatar 
-                      src={profile?.avatar_url} 
-                      fallback={user?.full_name}
-                      size="default"
-                    />
+                    <JAvatar src={profile?.avatar_url} fallback={user?.full_name} size="default" />
                     <div className="flex-1">
                       <Textarea
-                        placeholder="O que está acontecendo? Use #tags para categorizar..."
+                        placeholder="Compartilhe algo..."
                         value={newPost}
                         onChange={(e) => setNewPost(e.target.value)}
-                        className="min-h-[100px] bg-surface border-borderSubtle text-textPrimary placeholder:text-textSecondary/50 resize-none"
+                        className="min-h-[100px] bg-transparent border-0 text-textPrimary placeholder:text-textSecondary/50 resize-none p-0 focus-visible:ring-0"
+                        autoFocus
                       />
-                      
-                      {/* Media Preview */}
-                      {mediaFiles.length > 0 && (
-                        <div className="grid grid-cols-2 gap-2 mt-3">
-                          {mediaFiles.map((url, i) => (
-                            <div key={i} className="relative rounded-lg overflow-hidden">
-                              <img src={url} alt="" className="w-full h-24 object-cover" />
-                              <button
-                                onClick={() => setMediaFiles(prev => prev.filter((_, idx) => idx !== i))}
-                                className="absolute top-1 right-1 p-1 bg-black/50 rounded-full"
-                              >
-                                <X className="h-3 w-3 text-white" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between mt-4">
-                        <div className="flex items-center gap-2">
-                          <label className="cursor-pointer">
-                            <input
-                              type="file"
-                              accept="image/*"
-                              multiple
-                              className="hidden"
-                              onChange={handleMediaUpload}
-                              disabled={uploading || mediaFiles.length >= 4}
-                            />
-                            <JButton variant="ghost" size="sm" asChild>
-                              <span>
-                                <ImageIcon className="h-4 w-4" />
-                                {uploading && "..."}
-                              </span>
-                            </JButton>
-                          </label>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <JButton variant="ghost" size="sm" onClick={() => {
-                            setShowComposer(false);
-                            setNewPost('');
-                            setMediaFiles([]);
-                          }}>
-                            Cancelar
-                          </JButton>
-                          <JButton 
-                            onClick={handleSubmitPost}
-                            disabled={(!newPost.trim() && mediaFiles.length === 0) || createPost.isPending}
-                          >
-                            Publicar
-                          </JButton>
-                        </div>
-                      </div>
                     </div>
                   </div>
-                </JCard>
+
+                  {/* Media Preview */}
+                  {mediaFiles.length > 0 && (
+                    <div className="relative mt-3 rounded-lg overflow-hidden bg-background">
+                      {mediaType === 'video' ? (
+                        <video src={mediaFiles[0]} controls className="w-full max-h-64" />
+                      ) : mediaType === 'audio' ? (
+                        <div className="p-4">
+                          <audio src={mediaFiles[0]} controls className="w-full" />
+                        </div>
+                      ) : (
+                        <img src={mediaFiles[0]} alt="" className="w-full max-h-64 object-cover" />
+                      )}
+                      <button
+                        onClick={() => { setMediaFiles([]); setMediaType(null); }}
+                        className="absolute top-2 right-2 p-1.5 bg-black/60 rounded-full hover:bg-black/80"
+                      >
+                        <X className="h-4 w-4 text-white" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* External Link */}
+                  {externalLink && (
+                    <div className="mt-3 flex items-center gap-2 p-2 bg-background rounded-lg">
+                      <LinkIcon className="h-4 w-4 text-textSecondary" />
+                      <input
+                        type="text"
+                        value={externalLink}
+                        onChange={(e) => setExternalLink(e.target.value)}
+                        className="flex-1 bg-transparent text-sm text-textPrimary outline-none"
+                        placeholder="Cole a URL..."
+                      />
+                      <button onClick={() => setExternalLink('')} className="p-1 hover:bg-surface rounded">
+                        <X className="h-3 w-3 text-textSecondary" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between px-4 py-3 border-t border-borderSubtle/50 bg-background/30">
+                  <div className="flex items-center gap-1">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*,video/*,audio/*"
+                      className="hidden"
+                      onChange={handleMediaUpload}
+                    />
+                    <button 
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading}
+                      className="p-2 rounded-lg text-textSecondary hover:text-primary hover:bg-primary/10 transition-colors"
+                    >
+                      {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
+                    </button>
+                    <button 
+                      onClick={() => setExternalLink(externalLink ? '' : ' ')}
+                      className={cn(
+                        "p-2 rounded-lg transition-colors",
+                        externalLink ? "text-primary bg-primary/10" : "text-textSecondary hover:text-primary hover:bg-primary/10"
+                      )}
+                    >
+                      <LinkIcon className="h-5 w-5" />
+                    </button>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <JButton variant="ghost" size="sm" onClick={resetComposer}>
+                      Cancelar
+                    </JButton>
+                    <JButton 
+                      size="sm"
+                      onClick={handleSubmitPost}
+                      disabled={(!newPost.trim() && mediaFiles.length === 0) || createPost.isPending}
+                    >
+                      {createPost.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                      <span className="ml-2">Publicar</span>
+                    </JButton>
+                  </div>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
 
           {/* Filters */}
-          <div className="flex items-center gap-4">
-            <Tabs value={filter} onValueChange={setFilter}>
-              <TabsList className="bg-surface border border-borderSubtle">
-                <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  Todos
-                </TabsTrigger>
-                <TabsTrigger value="following" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  Seguindo
-                </TabsTrigger>
-                <TabsTrigger value="artists" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  Artistas
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+            {[
+              { id: 'all', label: 'Tudo' },
+              { id: 'following', label: 'Seguindo' },
+              { id: 'artists', label: 'Artistas' },
+              { id: 'nfts', label: 'NFTs' },
+              { id: 'demos', label: 'Demos' },
+            ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setFilter(tab.id)}
+                className={cn(
+                  "px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all",
+                  filter === tab.id 
+                    ? "bg-primary text-white" 
+                    : "bg-surface/50 text-textSecondary hover:text-textPrimary hover:bg-surface"
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+            
+            {isFetching && !isLoading && (
+              <Loader2 className="h-4 w-4 animate-spin text-primary ml-2" />
+            )}
           </div>
 
-          {/* Posts */}
+          {/* Feed */}
           <div className="space-y-4">
-            {displayPosts.length === 0 ? (
-              <JCard className="text-center py-8">
-                <MessageCircle className="h-8 w-8 text-textSecondary mx-auto mb-2" />
+            {isLoading ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="bg-surface/50 rounded-xl p-4 animate-pulse">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-full bg-surface" />
+                      <div className="flex-1">
+                        <div className="h-4 w-32 bg-surface rounded" />
+                        <div className="h-3 w-20 bg-surface rounded mt-1" />
+                      </div>
+                    </div>
+                    <div className="h-20 bg-surface rounded" />
+                  </div>
+                ))}
+              </div>
+            ) : filteredActivities.length === 0 ? (
+              <div className="text-center py-12 bg-surface/30 rounded-xl border border-borderSubtle">
                 <p className="text-textSecondary">
                   {filter === 'following' 
-                    ? "Nenhum post de quem você segue ainda" 
-                    : "Nenhum post ainda. Seja o primeiro!"}
+                    ? "Nenhuma atividade de quem você segue" 
+                    : "Nenhuma atividade ainda"}
                 </p>
-              </JCard>
-            ) : displayPosts.map((post, idx) => (
-              <SlideUp key={post.id} delay={idx * 0.03}>
-                <PostCard 
-                  post={post} 
-                  user={user}
-                  onDelete={(id) => deletePost.mutate(id)}
-                />
-              </SlideUp>
-            ))}
+              </div>
+            ) : (
+              filteredActivities.map((activity, idx) => (
+                <SlideUp key={activity.id} delay={Math.min(idx * 0.02, 0.2)}>
+                  <ActivityCard activity={activity} user={user} />
+                </SlideUp>
+              ))
+            )}
           </div>
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-6">
+        <div className="lg:col-span-4 space-y-5">
           {/* Daily Missions */}
           {user && (
-            <SlideUp delay={0.05}>
-              <DailyMissions user={user} profile={profile} />
-            </SlideUp>
+            <DailyMissions user={user} profile={profile} />
           )}
 
-          {/* Trending */}
-          {trendingTags.length > 0 && (
-            <SlideUp delay={0.1}>
-              <JCard>
-                <h3 className="font-semibold text-textPrimary flex items-center gap-2 mb-4">
-                  <TrendingUp className="h-4 w-4 text-primary" />
-                  Trending
-                </h3>
-                <div className="space-y-3">
-                  {trendingTags.map(({ tag, count }) => (
-                    <div key={tag} className="flex items-center justify-between">
-                      <span className="text-primary font-medium">#{tag}</span>
-                      <span className="text-xs text-textSecondary">{count} posts</span>
-                    </div>
-                  ))}
-                </div>
-              </JCard>
-            </SlideUp>
-          )}
-
-          {/* Suggested Artists */}
-          {suggestedArtists.length > 0 && (
-            <SlideUp delay={0.15}>
-              <JCard>
-                <h3 className="font-semibold text-textPrimary flex items-center gap-2 mb-4">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  Artistas Sugeridos
-                </h3>
-                <div className="space-y-3">
-                  {suggestedArtists.slice(0, 5).map((artist) => (
-                    <div key={artist.id} className="flex items-center justify-between">
-                      <Link 
-                        to={`${createPageUrl('PublicProfile')}?id=${artist.created_by}`}
-                        className="flex items-center gap-3 hover:opacity-80"
-                      >
-                        <JAvatar 
-                          src={artist.avatar_url}
-                          fallback={artist.display_name}
-                          size="sm"
-                        />
-                        <div>
-                          <p className="text-sm font-medium text-textPrimary">{artist.display_name}</p>
-                          <p className="text-xs text-textSecondary">
-                            {artist.followers_count || 0} seguidores
-                          </p>
-                        </div>
-                      </Link>
-                      <JButton 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => followMutation.mutate(artist)}
-                        disabled={followMutation.isPending}
-                      >
-                        <UserPlus className="h-3 w-3 mr-1" />
-                        Seguir
-                      </JButton>
-                    </div>
-                  ))}
-                </div>
-              </JCard>
-            </SlideUp>
-          )}
-
-          {/* Leaderboard */}
-          <SlideUp delay={0.2}>
-            <LeaderboardWidget user={user} />
-          </SlideUp>
+          {/* Trending Sidebar */}
+          <TrendingSidebar user={user} following={following} />
         </div>
       </div>
     </PageShell>
