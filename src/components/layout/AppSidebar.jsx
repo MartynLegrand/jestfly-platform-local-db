@@ -8,7 +8,7 @@ import {
   Settings, BarChart3, Layers, FileText, Image, ChevronLeft,
   ChevronRight, Sparkles, Compass, Shield, Terminal, Radio,
   Palette, Navigation, LayoutGrid, Award, Zap, Wand2, Trophy, Target,
-  Activity, User, ShoppingBag, Lock, Crown, Coins
+  Activity, User, ShoppingBag, Lock, Crown, Coins, Wallet
 } from "lucide-react";
 
 const iconMap = {
@@ -16,7 +16,7 @@ const iconMap = {
   Settings, BarChart3, Layers, FileText, Image, Sparkles,
   Compass, Shield, Terminal, Radio, Palette, Navigation,
   LayoutGrid, Award, Zap, Wand2, Trophy, Target, Activity, User,
-  ShoppingBag, Lock, Crown, Coins
+  ShoppingBag, Lock, Crown, Coins, Wallet
 };
 
 // Navegação para artistas NÃO oficiais (mesma visão do fan, mas com opção de solicitar verificação)
@@ -30,6 +30,9 @@ const getArtistUnofficialNav = () => [
   { group: "NFTs", items: [
     { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
     { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
+  ]},
+  { group: "Carteira", items: [
+    { id: "wallet", label: "Minha Carteira", icon: "Wallet", path: "Wallet" },
   ]},
   { group: "Gamificação", items: [
     { id: "seal", label: "Meu Selo", icon: "Award", path: "SealProgress" },
@@ -55,9 +58,12 @@ const getArtistOfficialNav = () => [
   ]},
   { group: "NFTs", items: [
     { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
-    { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftLab" },
+    { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftGenerator" },
     { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
     { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
+  ]},
+  { group: "Carteira", items: [
+    { id: "wallet", label: "Minha Carteira", icon: "Wallet", path: "Wallet" },
   ]},
   { group: "Tools", items: [
     { id: "planner", label: "Planner", icon: "Layers", path: "ArtistPlanner" },
@@ -82,6 +88,9 @@ const getNavItems = (persona, isOfficialArtist = false) => {
       { group: "NFTs", items: [
         { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
         { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
+      ]},
+      { group: "Carteira", items: [
+        { id: "wallet", label: "Minha Carteira", icon: "Wallet", path: "Wallet" },
       ]},
       { group: "Gamificação", items: [
         { id: "seal", label: "Meu Selo", icon: "Award", path: "SealProgress" },
