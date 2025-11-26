@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
-import { Menu, LogOut, User, Settings } from "lucide-react";
+import { Menu, LogOut, User, Settings, Wallet } from "lucide-react";
 import JAvatar from "@/components/ui/JAvatar";
+import { useQuery } from "@tanstack/react-query";
+import { formatJC, getOrCreateWallet } from "@/components/wallet/WalletService";
 import GlobalSearch from "@/components/layout/GlobalSearch";
 import NotificationDropdown from "@/components/notifications/NotificationDropdown";
 import {
@@ -30,6 +32,14 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton }) => {
     loadUser();
   }, []);
 
+  // Buscar carteira para mostrar saldo
+  const { data: wallet } = useQuery({
+    queryKey: ['topbar-wallet', user?.email],
+    queryFn: () => getOrCreateWallet(user.email),
+    enabled: !!user?.email,
+    staleTime: 30000,
+  });
+
   const handleLogout = () => {
     base44.auth.logout();
   };
@@ -53,6 +63,19 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton }) => {
       <div className="flex items-center gap-2 md:gap-4">
         {/* Global Search */}
         <GlobalSearch className="hidden md:block w-48 lg:w-72" />
+
+        {/* Wallet Balance */}
+        {wallet && (
+          <Link 
+            to={createPageUrl("Wallet")}
+            className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 transition-colors"
+          >
+            <Wallet className="h-4 w-4 text-amber-500" />
+            <span className="text-sm font-medium text-amber-400">
+              {formatJC(wallet.jestcoin_balance)}
+            </span>
+          </Link>
+        )}
 
         {/* Notifications */}
         <NotificationDropdown userId={user?.email} />
