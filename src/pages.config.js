@@ -41,6 +41,7 @@ import Leaderboard from './pages/Leaderboard';
 import Achievements from './pages/Achievements';
 import AdminAchievements from './pages/AdminAchievements';
 import AdminRadio from './pages/AdminRadio';
+import SealProgress from './pages/SealProgress';
 import __Layout from './Layout.jsx';
 
 
@@ -88,6 +89,7 @@ export const PAGES = {
     "Achievements": Achievements,
     "AdminAchievements": AdminAchievements,
     "AdminRadio": AdminRadio,
+    "SealProgress": SealProgress,
 }
 
 export const pagesConfig = {
