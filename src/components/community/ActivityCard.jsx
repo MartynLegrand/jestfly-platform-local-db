@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import moment from 'moment';
+import { addXP, checkAchievements, XP_VALUES } from "@/components/gamification/XPService";
 
 const ACTIVITY_CONFIG = {
   post: { 
@@ -123,11 +124,16 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
         await base44.entities.ActivityFeed.update(activity.id, {
           likes_count: (activity.likes_count || 0) + 1
         });
+        
+        // Add XP for liking
+        await addXP(user.email, XP_VALUES.like, 'like');
+        await checkAchievements(user.email);
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['activity-like', activity.id]);
       queryClient.invalidateQueries(['activity-feed']);
+      queryClient.invalidateQueries(['user-level']);
     }
   });
 
@@ -143,10 +149,15 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
       await base44.entities.ActivityFeed.update(activity.id, {
         comments_count: (activity.comments_count || 0) + 1
       });
+      
+      // Add XP for commenting
+      await addXP(user.email, XP_VALUES.comment, 'comment');
+      await checkAchievements(user.email);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['activity-comments', activity.id]);
       queryClient.invalidateQueries(['activity-feed']);
+      queryClient.invalidateQueries(['user-level']);
       setNewComment('');
     }
   });
