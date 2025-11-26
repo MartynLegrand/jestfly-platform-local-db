@@ -13,24 +13,72 @@ import JSwitch from "@/components/ui/JSwitch";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { toast } from "sonner";
 
-const integrations = [
+// Base44 Core integrations that are always available
+const coreIntegrations = [
+  {
+    id: "invoke_llm",
+    name: "InvokeLLM",
+    description: "AI text generation with optional web context",
+    icon: MessageSquare,
+    category: "ai",
+    status: "connected",
+    isCore: true
+  },
+  {
+    id: "send_email",
+    name: "SendEmail",
+    description: "Send transactional and marketing emails",
+    icon: Mail,
+    category: "communication",
+    status: "connected",
+    isCore: true
+  },
+  {
+    id: "upload_file",
+    name: "UploadFile",
+    description: "Upload and store files publicly",
+    icon: Cloud,
+    category: "storage",
+    status: "connected",
+    isCore: true
+  },
+  {
+    id: "generate_image",
+    name: "GenerateImage",
+    description: "AI image generation from text prompts",
+    icon: Video,
+    category: "ai",
+    status: "connected",
+    isCore: true
+  },
+  {
+    id: "extract_data",
+    name: "ExtractDataFromUploadedFile",
+    description: "Extract structured data from CSV, PDF, images",
+    icon: Database,
+    category: "data",
+    status: "connected",
+    isCore: true
+  },
+  {
+    id: "private_file",
+    name: "UploadPrivateFile",
+    description: "Upload files with signed URL access",
+    icon: Lock,
+    category: "storage",
+    status: "connected",
+    isCore: true
+  },
+];
+
+const externalIntegrations = [
   {
     id: "stripe",
     name: "Stripe",
     description: "Payment processing for JestCoin purchases",
     icon: CreditCard,
     category: "payments",
-    status: "connected",
-    lastSync: "2 hours ago"
-  },
-  {
-    id: "sendgrid",
-    name: "SendGrid",
-    description: "Email notifications and marketing",
-    icon: Mail,
-    category: "communication",
-    status: "connected",
-    lastSync: "30 min ago"
+    status: "available",
   },
   {
     id: "discord",
@@ -49,23 +97,6 @@ const integrations = [
     status: "available",
   },
   {
-    id: "youtube",
-    name: "YouTube",
-    description: "Video content and live streaming",
-    icon: Video,
-    category: "media",
-    status: "available",
-  },
-  {
-    id: "cloudflare",
-    name: "Cloudflare",
-    description: "CDN and media storage",
-    icon: Cloud,
-    category: "infrastructure",
-    status: "connected",
-    lastSync: "1 hour ago"
-  },
-  {
     id: "webhook",
     name: "Custom Webhooks",
     description: "Send data to external services",
@@ -73,22 +104,18 @@ const integrations = [
     category: "developer",
     status: "available",
   },
-  {
-    id: "database",
-    name: "External Database",
-    description: "Sync with external databases",
-    icon: Database,
-    category: "developer",
-    status: "available",
-  },
 ];
+
+const integrations = [...coreIntegrations, ...externalIntegrations];
 
 const categories = [
   { id: "all", label: "All" },
-  { id: "payments", label: "Payments" },
+  { id: "ai", label: "AI" },
+  { id: "storage", label: "Storage" },
+  { id: "data", label: "Data" },
   { id: "communication", label: "Communication" },
+  { id: "payments", label: "Payments" },
   { id: "media", label: "Media" },
-  { id: "infrastructure", label: "Infrastructure" },
   { id: "developer", label: "Developer" },
 ];
 
@@ -184,11 +211,14 @@ const AdminIntegrations = () => {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <h3 className="font-semibold text-textPrimary">{integration.name}</h3>
+                      {integration.isCore && (
+                        <JBadge variant="info" size="sm">Core</JBadge>
+                      )}
                       <JBadge 
                         variant={isConnected ? "success" : "secondary"} 
                         size="sm"
                       >
-                        {isConnected ? "Connected" : "Available"}
+                        {isConnected ? "Active" : "Available"}
                       </JBadge>
                     </div>
                     <p className="text-sm text-textSecondary mb-3">{integration.description}</p>
@@ -200,7 +230,9 @@ const AdminIntegrations = () => {
                     )}
 
                     <div className="flex items-center gap-2">
-                      {isConnected ? (
+                      {integration.isCore ? (
+                        <JBadge variant="outline" size="sm">Always Available</JBadge>
+                      ) : isConnected ? (
                         <>
                           <JButton 
                             variant="ghost" 

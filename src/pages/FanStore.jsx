@@ -270,6 +270,21 @@ const FanStore = () => {
                   {item.stock > 0 && item.stock < 100 && (
                     <p className="text-xs text-textSecondary mt-2">{item.stock} remaining</p>
                   )}
+                  <JButton 
+                    className="w-full mt-3" 
+                    size="sm"
+                    onClick={() => handlePurchase(item)}
+                    disabled={purchasingId === item.id}
+                  >
+                    {purchasingId === item.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <>
+                        <ShoppingCart className="h-3 w-3 mr-1" />
+                        Buy Now
+                      </>
+                    )}
+                  </JButton>
                 </div>
               </motion.div>
             </SlideUp>
