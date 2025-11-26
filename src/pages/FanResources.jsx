@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   FileText, Download, ExternalLink, Search, Filter,
-  BookOpen, Video, Music, Image, File, Folder
+  BookOpen, Video, Music, Image, File, Folder, Loader2
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
@@ -13,86 +15,64 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { toast } from "sonner";
 
-const resources = [
-  {
-    id: 1,
-    title: "Getting Started Guide",
-    description: "Complete guide to navigating the Jestfly platform",
-    type: "guide",
-    format: "pdf",
-    size: "2.4 MB",
-    icon: BookOpen,
-    downloads: 1234,
-    featured: true
-  },
-  {
-    id: 2,
-    title: "JestCoin Explainer Video",
-    description: "Learn how JestCoin works and how to earn rewards",
-    type: "video",
-    format: "mp4",
-    size: "45 MB",
-    icon: Video,
-    downloads: 892,
-    featured: true
-  },
-  {
-    id: 3,
-    title: "Platform Wallpapers Pack",
-    description: "High-res Jestfly wallpapers for all devices",
-    type: "media",
-    format: "zip",
-    size: "15 MB",
-    icon: Image,
-    downloads: 567
-  },
-  {
-    id: 4,
-    title: "NFT Collector's Handbook",
-    description: "Everything you need to know about JestTokens",
-    type: "guide",
-    format: "pdf",
-    size: "4.1 MB",
-    icon: FileText,
-    downloads: 445
-  },
-  {
-    id: 5,
-    title: "Community Guidelines",
-    description: "Rules and best practices for our community",
-    type: "document",
-    format: "pdf",
-    size: "1.2 MB",
-    icon: File,
-    downloads: 321
-  },
-  {
-    id: 6,
-    title: "Sample Music Pack",
-    description: "Royalty-free samples from featured artists",
-    type: "audio",
-    format: "zip",
-    size: "120 MB",
-    icon: Music,
-    downloads: 789
-  },
-];
+// Icon mapping based on resource type
+const TYPE_ICONS = {
+  guide: BookOpen,
+  video: Video,
+  audio: Music,
+  media: Image,
+  document: File
+};
 
 const FanResources = () => {
   const [typeFilter, setTypeFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const queryClient = useQueryClient();
+
+  // Fetch resources from Base44
+  const { data: resources = [], isLoading } = useQuery({
+    queryKey: ['fan-resources'],
+    queryFn: () => base44.entities.Resource.filter({ status: 'active' }, '-downloads', 100),
+  });
+
+  // Update download count
+  const downloadMutation = useMutation({
+    mutationFn: async (resource) => {
+      await base44.entities.Resource.update(resource.id, { 
+        downloads: (resource.downloads || 0) + 1 
+      });
+      return resource;
+    },
+    onSuccess: (resource) => {
+      queryClient.invalidateQueries(['fan-resources']);
+      if (resource.file_url) {
+        window.open(resource.file_url, '_blank');
+      }
+      toast.success(`Downloading ${resource.title}...`);
+    }
+  });
 
   const filteredResources = resources
     .filter(r => typeFilter === "all" || r.type === typeFilter)
     .filter(r => 
       searchQuery === "" || 
-      r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.description.toLowerCase().includes(searchQuery.toLowerCase())
+      r.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      r.description?.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
   const handleDownload = (resource) => {
-    toast.success(`Downloading ${resource.title}...`);
+    downloadMutation.mutate(resource);
   };
+
+  if (isLoading) {
+    return (
+      <PageShell title="Resources" subtitle="Guides, tutorials, and downloadable content">
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </PageShell>
+    );
+  }
 
   return (
     <PageShell
@@ -130,11 +110,11 @@ const FanResources = () => {
       </SectionBlock>
 
       {/* Featured Resources */}
-      {typeFilter === "all" && (
+      {typeFilter === "all" && filteredResources.filter(r => r.featured).length > 0 && (
         <SectionBlock title="Featured">
           <div className="grid md:grid-cols-2 gap-4">
-            {resources.filter(r => r.featured).map((resource, idx) => {
-              const Icon = resource.icon;
+            {filteredResources.filter(r => r.featured).map((resource, idx) => {
+              const Icon = TYPE_ICONS[resource.type] || File;
               return (
                 <SlideUp key={resource.id} delay={idx * 0.05}>
                   <JCard className="p-5 bg-gradient-to-br from-primary/10 to-transparent border-primary/20">
@@ -146,12 +126,12 @@ const FanResources = () => {
                         <h3 className="font-semibold text-textPrimary mb-1">{resource.title}</h3>
                         <p className="text-sm text-textSecondary mb-3">{resource.description}</p>
                         <div className="flex items-center gap-3">
-                          <JBadge variant="outline" size="sm">{resource.format.toUpperCase()}</JBadge>
-                          <span className="text-xs text-textSecondary">{resource.size}</span>
-                          <span className="text-xs text-textSecondary">{resource.downloads} downloads</span>
+                          <JBadge variant="outline" size="sm">{(resource.format || 'file').toUpperCase()}</JBadge>
+                          {resource.size && <span className="text-xs text-textSecondary">{resource.size}</span>}
+                          <span className="text-xs text-textSecondary">{resource.downloads || 0} downloads</span>
                         </div>
                       </div>
-                      <JButton onClick={() => handleDownload(resource)}>
+                      <JButton onClick={() => handleDownload(resource)} disabled={downloadMutation.isPending}>
                         <Download className="h-4 w-4 mr-1" />
                         Download
                       </JButton>
@@ -168,7 +148,7 @@ const FanResources = () => {
       <SectionBlock title={typeFilter === "all" ? "All Resources" : undefined}>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredResources.map((resource, idx) => {
-            const Icon = resource.icon;
+            const Icon = TYPE_ICONS[resource.type] || File;
             return (
               <SlideUp key={resource.id} delay={idx * 0.03}>
                 <JCard className="p-4 h-full flex flex-col">
@@ -183,10 +163,10 @@ const FanResources = () => {
                   </div>
                   <div className="flex items-center justify-between mt-auto pt-3 border-t border-borderSubtle">
                     <div className="flex items-center gap-2">
-                      <JBadge variant="outline" size="sm">{resource.format.toUpperCase()}</JBadge>
-                      <span className="text-xs text-textSecondary">{resource.size}</span>
+                      <JBadge variant="outline" size="sm">{(resource.format || 'file').toUpperCase()}</JBadge>
+                      {resource.size && <span className="text-xs text-textSecondary">{resource.size}</span>}
                     </div>
-                    <JButton variant="ghost" size="sm" onClick={() => handleDownload(resource)}>
+                    <JButton variant="ghost" size="sm" onClick={() => handleDownload(resource)} disabled={downloadMutation.isPending}>
                       <Download className="h-4 w-4" />
                     </JButton>
                   </div>

@@ -54,12 +54,36 @@ const FanDemoSubmission = () => {
 
     setIsSubmitting(true);
     
-    // Simulate submission
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    try {
+      let fileUrl = null;
+      
+      // Upload file if provided
+      if (file) {
+        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+        fileUrl = file_url;
+      }
+      
+      // Create demo submission in Base44
+      await base44.entities.DemoSubmission.create({
+        artist_name: formData.artist_name,
+        track_title: formData.track_title,
+        genre: formData.genre,
+        description: formData.description,
+        file_url: fileUrl,
+        streaming_link: formData.streaming_link,
+        social_link: formData.social_link,
+        email: formData.email,
+        status: 'pending'
+      });
+      
+      setSubmitted(true);
+      toast.success("Demo submitted successfully!");
+    } catch (error) {
+      toast.error("Failed to submit demo. Please try again.");
+      console.error(error);
+    }
     
     setIsSubmitting(false);
-    setSubmitted(true);
-    toast.success("Demo submitted successfully!");
   };
 
   if (submitted) {
