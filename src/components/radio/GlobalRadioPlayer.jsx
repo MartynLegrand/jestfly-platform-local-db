@@ -39,9 +39,9 @@ export default function GlobalRadioPlayer() {
 
   const [showPlaylist, setShowPlaylist] = useState(false);
 
-  if (tracks.length === 0) return null;
-
+  // Always show the player - even without tracks (shows "No tracks" state)
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const hasContent = tracks.length > 0;
 
   return (
     <>
@@ -86,28 +86,30 @@ export default function GlobalRadioPlayer() {
                       )}
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <Disc3 className={cn(
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/20 to-purple-500/20">
+                      <Radio className={cn(
                         "h-6 w-6 text-primary",
-                        isPlaying && "animate-spin"
-                      )} style={{ animationDuration: '3s' }} />
+                        isPlaying && "animate-pulse"
+                      )} />
                     </div>
                   )}
                   
                   {/* Live indicator */}
-                  <div className="absolute top-1 right-1 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-500/90 backdrop-blur">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                    <span className="text-[8px] font-bold text-white">LIVE</span>
-                  </div>
+                  {hasContent && (
+                    <div className="absolute top-1 right-1 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-500/90 backdrop-blur">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                      <span className="text-[8px] font-bold text-white">LIVE</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Track Info */}
                 <div className="flex-1 min-w-0 hidden sm:block">
                   <p className="text-sm font-medium text-textPrimary truncate">
-                    {currentTrack?.title || 'Jestfly Radio'}
+                    {hasContent ? (currentTrack?.title || 'Jestfly Radio') : 'Jestfly Radio'}
                   </p>
                   <p className="text-xs text-textSecondary truncate">
-                    {currentTrack?.artist || 'Jestfly Records'}
+                    {hasContent ? (currentTrack?.artist || 'Jestfly Records') : 'Em breve...'}
                   </p>
                 </div>
 
@@ -115,15 +117,17 @@ export default function GlobalRadioPlayer() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    togglePlay();
+                    if (hasContent) togglePlay();
                   }}
+                  disabled={!hasContent}
                   className={cn(
                     "w-10 h-10 rounded-full flex items-center justify-center",
-                    "bg-primary text-white hover:bg-primary/90 transition-colors",
-                    "shadow-lg shadow-primary/30"
+                    "bg-primary text-white transition-colors",
+                    "shadow-lg shadow-primary/30",
+                    hasContent ? "hover:bg-primary/90" : "opacity-50 cursor-not-allowed"
                   )}
                 >
-                  {isLoading ? (
+                  {isLoading && hasContent ? (
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   ) : isPlaying ? (
                     <Pause className="h-4 w-4" />
@@ -215,20 +219,28 @@ export default function GlobalRadioPlayer() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={playPrevious}
-                      className="p-2 rounded-lg hover:bg-surfaceAlt text-textSecondary hover:text-textPrimary transition-colors"
+                      disabled={!hasContent}
+                      className={cn(
+                        "p-2 rounded-lg transition-colors",
+                        hasContent 
+                          ? "hover:bg-surfaceAlt text-textSecondary hover:text-textPrimary" 
+                          : "text-textSecondary/30 cursor-not-allowed"
+                      )}
                     >
                       <SkipBack className="h-5 w-5" />
                     </button>
 
                     <button
                       onClick={togglePlay}
+                      disabled={!hasContent}
                       className={cn(
                         "w-12 h-12 rounded-full flex items-center justify-center",
-                        "bg-primary text-white hover:bg-primary/90 transition-colors",
-                        "shadow-lg shadow-primary/30"
+                        "bg-primary text-white transition-colors",
+                        "shadow-lg shadow-primary/30",
+                        hasContent ? "hover:bg-primary/90" : "opacity-50 cursor-not-allowed"
                       )}
                     >
-                      {isLoading ? (
+                      {isLoading && hasContent ? (
                         <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                       ) : isPlaying ? (
                         <Pause className="h-5 w-5" />
@@ -239,7 +251,13 @@ export default function GlobalRadioPlayer() {
 
                     <button
                       onClick={playNext}
-                      className="p-2 rounded-lg hover:bg-surfaceAlt text-textSecondary hover:text-textPrimary transition-colors"
+                      disabled={!hasContent}
+                      className={cn(
+                        "p-2 rounded-lg transition-colors",
+                        hasContent 
+                          ? "hover:bg-surfaceAlt text-textSecondary hover:text-textPrimary" 
+                          : "text-textSecondary/30 cursor-not-allowed"
+                      )}
                     >
                       <SkipForward className="h-5 w-5" />
                     </button>
@@ -294,46 +312,54 @@ export default function GlobalRadioPlayer() {
                           <h5 className="font-medium text-textPrimary">Playlist</h5>
                           <span className="text-xs text-textSecondary">{tracks.length} faixas</span>
                         </div>
-                        <div className="grid gap-2 max-h-48 overflow-y-auto pr-2">
-                          {tracks.map((track, idx) => (
-                            <button
-                              key={track.id}
-                              onClick={() => playTrack(idx)}
-                              className={cn(
-                                "flex items-center gap-3 p-2 rounded-lg text-left transition-all",
-                                idx === currentIndex 
-                                  ? "bg-primary/10 border border-primary/30" 
-                                  : "hover:bg-surfaceAlt"
-                              )}
-                            >
-                              <div className="w-10 h-10 rounded-lg overflow-hidden bg-surface flex-shrink-0">
-                                {track.cover_url ? (
-                                  <img src={track.cover_url} alt="" className="w-full h-full object-cover" />
-                                ) : (
-                                  <div className="w-full h-full flex items-center justify-center">
-                                    <Music className="h-4 w-4 text-textSecondary" />
+                        {hasContent ? (
+                          <div className="grid gap-2 max-h-48 overflow-y-auto pr-2">
+                            {tracks.map((track, idx) => (
+                              <button
+                                key={track.id}
+                                onClick={() => playTrack(idx)}
+                                className={cn(
+                                  "flex items-center gap-3 p-2 rounded-lg text-left transition-all",
+                                  idx === currentIndex 
+                                    ? "bg-primary/10 border border-primary/30" 
+                                    : "hover:bg-surfaceAlt"
+                                )}
+                              >
+                                <div className="w-10 h-10 rounded-lg overflow-hidden bg-surface flex-shrink-0">
+                                  {track.cover_url ? (
+                                    <img src={track.cover_url} alt="" className="w-full h-full object-cover" />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center">
+                                      <Music className="h-4 w-4 text-textSecondary" />
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <p className={cn(
+                                    "text-sm font-medium truncate",
+                                    idx === currentIndex ? "text-primary" : "text-textPrimary"
+                                  )}>
+                                    {track.title}
+                                  </p>
+                                  <p className="text-xs text-textSecondary truncate">{track.artist}</p>
+                                </div>
+                                {idx === currentIndex && isPlaying && (
+                                  <div className="flex items-end gap-0.5 h-4">
+                                    <span className="w-1 bg-primary rounded-full animate-pulse" style={{ height: '60%', animationDelay: '0ms' }} />
+                                    <span className="w-1 bg-primary rounded-full animate-pulse" style={{ height: '100%', animationDelay: '150ms' }} />
+                                    <span className="w-1 bg-primary rounded-full animate-pulse" style={{ height: '40%', animationDelay: '300ms' }} />
                                   </div>
                                 )}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className={cn(
-                                  "text-sm font-medium truncate",
-                                  idx === currentIndex ? "text-primary" : "text-textPrimary"
-                                )}>
-                                  {track.title}
-                                </p>
-                                <p className="text-xs text-textSecondary truncate">{track.artist}</p>
-                              </div>
-                              {idx === currentIndex && isPlaying && (
-                                <div className="flex items-end gap-0.5 h-4">
-                                  <span className="w-1 bg-primary rounded-full animate-pulse" style={{ height: '60%', animationDelay: '0ms' }} />
-                                  <span className="w-1 bg-primary rounded-full animate-pulse" style={{ height: '100%', animationDelay: '150ms' }} />
-                                  <span className="w-1 bg-primary rounded-full animate-pulse" style={{ height: '40%', animationDelay: '300ms' }} />
-                                </div>
-                              )}
-                            </button>
-                          ))}
-                        </div>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="text-center py-8">
+                            <Radio className="h-10 w-10 mx-auto mb-3 text-textSecondary/30" />
+                            <p className="text-textSecondary text-sm">Nenhuma faixa na rádio ainda</p>
+                            <p className="text-textSecondary/60 text-xs mt-1">Adicione faixas no painel Admin &gt; Jestfly Radio</p>
+                          </div>
+                        )}
                       </div>
                     </motion.div>
                   )}
