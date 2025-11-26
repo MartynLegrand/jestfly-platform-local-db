@@ -7,14 +7,15 @@ import {
   Home, Store, Users, Gift, BookOpen, Calendar, Music, 
   Settings, BarChart3, Layers, FileText, Image, ChevronLeft,
   ChevronRight, Sparkles, Compass, Shield, Terminal, Radio,
-  Palette, Navigation, LayoutGrid, Award, Zap, Wand2
+  Palette, Navigation, LayoutGrid, Award, Zap, Wand2, Trophy, Target,
+  Activity, User
 } from "lucide-react";
 
 const iconMap = {
   Home, Store, Users, Gift, BookOpen, Calendar, Music,
   Settings, BarChart3, Layers, FileText, Image, Sparkles,
   Compass, Shield, Terminal, Radio, Palette, Navigation,
-  LayoutGrid, Award, Zap, Wand2
+  LayoutGrid, Award, Zap, Wand2, Trophy, Target, Activity, User
 };
 
 const getNavItems = (persona) => {
@@ -29,7 +30,8 @@ const getNavItems = (persona) => {
         { id: "demos", label: "Submit Demo", icon: "Music", path: "FanDemoSubmission" },
       ]},
       { group: "Account", items: [
-        { id: "profile", label: "Profile", icon: "Settings", path: "FanProfile" },
+        { id: "myprofile", label: "My Profile", icon: "User", path: "UserProfile" },
+        { id: "profile", label: "Settings", icon: "Settings", path: "FanProfile" },
       ]},
     ],
     artist: [
@@ -50,6 +52,7 @@ const getNavItems = (persona) => {
       ]},
       { group: "Settings", items: [
         { id: "presskit", label: "Press Kit", icon: "FileText", path: "ArtistPresskit" },
+        { id: "myprofile", label: "My Profile", icon: "User", path: "UserProfile" },
         { id: "settings", label: "Settings", icon: "Settings", path: "ArtistSettings" },
       ]},
     ],
@@ -75,6 +78,9 @@ const getNavItems = (persona) => {
         { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
         { id: "media", label: "Media", icon: "Image", path: "AdminMedia" },
         { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" },
+      ]},
+      { group: "Gamification", items: [
+        { id: "challenges", label: "Challenges", icon: "Target", path: "AdminChallenges" },
       ]},
       { group: "System", items: [
         { id: "integrations", label: "Integrations", icon: "Zap", path: "AdminIntegrations" },
