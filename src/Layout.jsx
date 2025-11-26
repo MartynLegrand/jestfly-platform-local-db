@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { cn } from "@/lib/utils";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
 import AppSidebar from "@/components/layout/AppSidebar";
 import AppTopbar from "@/components/layout/AppTopbar";
 import SiteHeader from "@/components/layout/SiteHeader";
@@ -61,6 +63,22 @@ export default function Layout({ children, currentPageName }) {
   const isPublicPage = publicPages.includes(currentPageName);
   const persona = getPersona(currentPageName);
   const pageTitle = pageTitles[currentPageName] || "";
+
+  // Buscar perfil do usuário para verificar se é artista oficial
+  const { data: userProfile } = useQuery({
+    queryKey: ['layout-user-profile'],
+    queryFn: async () => {
+      const user = await base44.auth.me();
+      if (!user) return null;
+      const profiles = await base44.entities.Profile.filter({ created_by: user.email });
+      return profiles[0] || null;
+    },
+    enabled: !isPublicPage,
+    staleTime: 60000, // Cache por 1 minuto
+  });
+
+  // Verificar se é artista oficial
+  const isOfficialArtist = userProfile?.persona_type === 'artist' && userProfile?.is_official_artist === true;
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -159,6 +177,7 @@ export default function Layout({ children, currentPageName }) {
         <div className="hidden lg:block">
           <AppSidebar 
             persona={persona}
+            isOfficialArtist={isOfficialArtist}
             collapsed={sidebarCollapsed}
             onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
           />
@@ -179,6 +198,7 @@ export default function Layout({ children, currentPageName }) {
         )}>
           <AppSidebar 
             persona={persona}
+            isOfficialArtist={isOfficialArtist}
             collapsed={false}
             onToggle={() => setMobileMenuOpen(false)}
           />
