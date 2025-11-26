@@ -123,10 +123,35 @@ export default function NFTMarketplace() {
         message: `${user.full_name} comprou ${listing.token_name} por ${listing.price} JC`,
         icon: 'coins'
       });
+
+      // Post to activity feed
+      const profiles = await base44.entities.Profile.filter({ created_by: user.email }).catch(() => []);
+      const buyerProfile = profiles[0];
+      
+      await base44.entities.ActivityFeed.create({
+        activity_type: 'nft_purchase',
+        user_id: user.email,
+        user_name: buyerProfile?.display_name || user.full_name,
+        user_avatar: buyerProfile?.avatar_url,
+        user_persona: buyerProfile?.persona_type || 'fan',
+        title: listing.token_name,
+        content: `Adquiriu o NFT "${listing.token_name}"`,
+        media_url: listing.token_image,
+        media_type: 'image',
+        reference_id: listing.token_id,
+        reference_type: 'JestToken',
+        metadata: {
+          name: listing.token_name,
+          image: listing.token_image,
+          rarity: listing.token_rarity,
+          price: listing.price
+        }
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['nft-listings']);
       queryClient.invalidateQueries(['user-profile']);
+      queryClient.invalidateQueries(['activity-feed']);
       setSelectedListing(null);
       toast.success('NFT comprado com sucesso!');
     },
