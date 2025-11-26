@@ -8,14 +8,15 @@ import {
   Settings, BarChart3, Layers, FileText, Image, ChevronLeft,
   ChevronRight, Sparkles, Compass, Shield, Terminal, Radio,
   Palette, Navigation, LayoutGrid, Award, Zap, Wand2, Trophy, Target,
-  Activity, User
+  Activity, User, ShoppingBag, Lock, Crown, Coins
 } from "lucide-react";
 
 const iconMap = {
   Home, Store, Users, Gift, BookOpen, Calendar, Music,
   Settings, BarChart3, Layers, FileText, Image, Sparkles,
   Compass, Shield, Terminal, Radio, Palette, Navigation,
-  LayoutGrid, Award, Zap, Wand2, Trophy, Target, Activity, User
+  LayoutGrid, Award, Zap, Wand2, Trophy, Target, Activity, User,
+  ShoppingBag, Lock, Crown, Coins
 };
 
 const getNavItems = (persona) => {
@@ -23,15 +24,20 @@ const getNavItems = (persona) => {
     fan: [
       { group: "Main", items: [
         { id: "dashboard", label: "Dashboard", icon: "Home", path: "FanDashboard" },
-        { id: "community", label: "Community", icon: "Users", path: "FanCommunity" },
-        { id: "store", label: "Store", icon: "Store", path: "FanStore" },
+        { id: "community", label: "Comunidade", icon: "Users", path: "FanCommunity" },
+        { id: "store", label: "Loja", icon: "Store", path: "FanStore" },
         { id: "airdrop", label: "Airdrops", icon: "Gift", path: "FanAirdrop" },
-        { id: "resources", label: "Resources", icon: "FileText", path: "FanResources" },
-        { id: "demos", label: "Submit Demo", icon: "Music", path: "FanDemoSubmission" },
+      ]},
+      { group: "NFTs", items: [
+        { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
+        { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
+      ]},
+      { group: "Rankings", items: [
+        { id: "leaderboard", label: "Ranking", icon: "Crown", path: "Leaderboard" },
       ]},
       { group: "Account", items: [
-        { id: "myprofile", label: "My Profile", icon: "User", path: "UserProfile" },
-        { id: "profile", label: "Settings", icon: "Settings", path: "FanProfile" },
+        { id: "myprofile", label: "Meu Perfil", icon: "User", path: "UserProfile" },
+        { id: "profile", label: "Configurações", icon: "Settings", path: "FanProfile" },
       ]},
     ],
     artist: [
@@ -40,20 +46,24 @@ const getNavItems = (persona) => {
         { id: "fanbase", label: "Fanbase", icon: "Users", path: "ArtistFanbase" },
       ]},
       { group: "Content", items: [
-        { id: "community", label: "Community", icon: "Users", path: "ArtistCommunity" },
-        { id: "store", label: "Store", icon: "Store", path: "ArtistStore" },
+        { id: "community", label: "Comunidade", icon: "Users", path: "ArtistCommunity" },
+        { id: "store", label: "Loja", icon: "Store", path: "ArtistStore" },
         { id: "airdrop", label: "Airdrops", icon: "Gift", path: "ArtistAirdrop" },
+      ]},
+      { group: "NFTs", items: [
+        { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
+        { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftLab" },
+        { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
+        { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
       ]},
       { group: "Tools", items: [
         { id: "planner", label: "Planner", icon: "Layers", path: "ArtistPlanner" },
         { id: "bookings", label: "Bookings", icon: "Calendar", path: "ArtistBookings" },
-        { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
-        { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftLab" },
       ]},
       { group: "Settings", items: [
         { id: "presskit", label: "Press Kit", icon: "FileText", path: "ArtistPresskit" },
-        { id: "myprofile", label: "My Profile", icon: "User", path: "UserProfile" },
-        { id: "settings", label: "Settings", icon: "Settings", path: "ArtistSettings" },
+        { id: "myprofile", label: "Meu Perfil", icon: "User", path: "UserProfile" },
+        { id: "settings", label: "Configurações", icon: "Settings", path: "ArtistSettings" },
       ]},
     ],
     staff: [
