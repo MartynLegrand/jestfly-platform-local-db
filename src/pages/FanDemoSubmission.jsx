@@ -64,7 +64,7 @@ const FanDemoSubmission = () => {
       }
       
       // Create demo submission in Base44
-      await base44.entities.DemoSubmission.create({
+      const demo = await base44.entities.DemoSubmission.create({
         artist_name: formData.artist_name,
         track_title: formData.track_title,
         genre: formData.genre,
@@ -75,6 +75,32 @@ const FanDemoSubmission = () => {
         email: formData.email,
         status: 'pending'
       });
+
+      // Post to activity feed
+      const user = await base44.auth.me().catch(() => null);
+      if (user) {
+        const profiles = await base44.entities.Profile.filter({ created_by: user.email }).catch(() => []);
+        const profile = profiles[0];
+        
+        await base44.entities.ActivityFeed.create({
+          activity_type: 'demo_submission',
+          user_id: user.email,
+          user_name: formData.artist_name,
+          user_avatar: profile?.avatar_url,
+          user_persona: profile?.persona_type || 'fan',
+          title: formData.track_title,
+          content: `Nova demo submetida: "${formData.track_title}" - ${formData.genre || 'Music'}`,
+          media_url: fileUrl || null,
+          media_type: fileUrl ? 'audio' : null,
+          external_url: formData.streaming_link || null,
+          reference_id: demo.id,
+          reference_type: 'DemoSubmission',
+          metadata: {
+            genre: formData.genre,
+            artist_name: formData.artist_name
+          }
+        });
+      }
       
       setSubmitted(true);
       toast.success("Demo submitted successfully!");
