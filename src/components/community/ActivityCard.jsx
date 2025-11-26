@@ -24,6 +24,7 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import moment from 'moment';
 import { addXP, checkAchievements, XP_VALUES } from "@/components/gamification/XPService";
+import { addSealPoints } from "@/components/gamification/SealService";
 
 const ACTIVITY_CONFIG = {
   post: { 
@@ -126,9 +127,15 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
           likes_count: (activity.likes_count || 0) + 1
         });
         
-        // Add XP for liking
+        // Add XP and Seal points for liking
         await addXP(user.email, XP_VALUES.like, 'like');
+        await addSealPoints(user.email, 'like_post');
         await checkAchievements(user.email);
+        
+        // Reward post author for receiving like
+        if (activity.user_id !== user.email) {
+          await addSealPoints(activity.user_id, 'receive_like');
+        }
       }
     },
     onSuccess: () => {
@@ -151,9 +158,15 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
         comments_count: (activity.comments_count || 0) + 1
       });
       
-      // Add XP for commenting
+      // Add XP and Seal points for commenting
       await addXP(user.email, XP_VALUES.comment, 'comment');
+      await addSealPoints(user.email, 'comment_post');
       await checkAchievements(user.email);
+      
+      // Reward post author for receiving comment
+      if (activity.user_id !== user.email) {
+        await addSealPoints(activity.user_id, 'receive_comment');
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['activity-comments', activity.id]);
