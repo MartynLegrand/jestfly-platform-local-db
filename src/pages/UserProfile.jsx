@@ -3,8 +3,10 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   User, Trophy, Zap, Coins, Star, Calendar, TrendingUp,
-  Edit2, Camera, Loader2, ExternalLink, Award, Target
+  Edit2, Camera, Loader2, ExternalLink, Award, Target, ArrowRight
 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle, JCardContent } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -13,6 +15,9 @@ import { SlideUp } from "@/components/ui/FadeIn";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import BadgeCard from "@/components/gamification/BadgeCard";
 import ChallengeCard from "@/components/gamification/ChallengeCard";
+import UserSeal, { UserSealBadge } from "@/components/ui/UserSeal";
+import { calculateProgress } from "@/components/gamification/SealService";
+import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import moment from 'moment';
 
@@ -185,10 +190,11 @@ export default function UserProfile() {
                   {profile?.display_name || user?.full_name || 'Usuário'}
                 </h2>
                 <p className="text-textSecondary">{user?.email}</p>
-                <div className="flex items-center gap-3 mt-2">
+                <div className="flex items-center gap-3 mt-2 flex-wrap">
                   <JBadge variant={profile?.persona_type === 'artist' ? 'default' : 'outline'}>
                     {profile?.persona_type === 'artist' ? '🎵 Artista' : '🎧 Fã'}
                   </JBadge>
+                  <UserSeal profile={profile} size="sm" showSealBadge={true} showOfficialBadge={true} />
                   <span className="text-sm text-textSecondary flex items-center gap-1">
                     <Calendar className="h-4 w-4" />
                     Membro desde {moment(user?.created_date).format('MMM YYYY')}
@@ -196,19 +202,28 @@ export default function UserProfile() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 p-4 bg-surface rounded-xl">
+              {/* Seal Progress Card */}
+              <Link 
+                to={createPageUrl('SealProgress')}
+                className="flex items-center gap-4 p-4 bg-surface rounded-xl hover:bg-surfaceAlt transition-colors group"
+              >
+                <div className="text-center">
+                  <UserSealBadge 
+                    sealType={profile?.seal_type || 'newcomer'} 
+                    sealLevel={profile?.seal_level || 1}
+                    size="lg"
+                  />
+                  <p className="text-xs text-textSecondary mt-1">{(profile?.seal_points || 0).toLocaleString()} pts</p>
+                </div>
+                <div className="w-px h-10 bg-borderSubtle" />
                 <div className="text-center">
                   <p className="text-2xl font-bold text-amber-400">
                     {(profile?.jestcoin_balance || 0).toLocaleString()}
                   </p>
                   <p className="text-xs text-textSecondary">JestCoin</p>
                 </div>
-                <div className="w-px h-10 bg-borderSubtle" />
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-purple-400">{userBadges.length}</p>
-                  <p className="text-xs text-textSecondary">Emblemas</p>
-                </div>
-              </div>
+                <ArrowRight className="h-4 w-4 text-textSecondary group-hover:text-primary transition-colors" />
+              </Link>
             </div>
 
             {/* Featured Badges */}
