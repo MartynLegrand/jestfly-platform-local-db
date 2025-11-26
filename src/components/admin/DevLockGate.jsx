@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Lock, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { Lock, Eye, EyeOff, ShieldCheck, X, ArrowLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import JButton from "@/components/ui/JButton";
 import JCard from "@/components/ui/JCard";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 
 const DEV_LOCK_PASSWORD = "12345@";
 const SESSION_KEY = "jestfly_dev_lock_unlocked";
@@ -75,7 +77,16 @@ export default function DevLockGate({ children, title = "Dev Lock" }) {
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.3 }}
       >
-        <JCard className="p-8 max-w-md w-full text-center">
+        <JCard className="p-8 max-w-md w-full text-center relative">
+          {/* Close / Back button */}
+          <Link 
+            to={createPageUrl("AdminDashboard")}
+            className="absolute top-4 right-4 p-2 rounded-lg hover:bg-surface text-textSecondary hover:text-textPrimary transition-colors"
+            title="Voltar ao Dashboard"
+          >
+            <X className="h-5 w-5" />
+          </Link>
+
           <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-6">
             <Lock className="h-8 w-8 text-primary" />
           </div>
@@ -110,6 +121,13 @@ export default function DevLockGate({ children, title = "Dev Lock" }) {
               <Lock className="h-4 w-4 mr-2" />
               Desbloquear
             </JButton>
+
+            <Link to={createPageUrl("AdminDashboard")}>
+              <JButton variant="ghost" className="w-full">
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Voltar ao Dashboard
+              </JButton>
+            </Link>
           </div>
 
           <p className="text-xs text-textSecondary mt-6">
