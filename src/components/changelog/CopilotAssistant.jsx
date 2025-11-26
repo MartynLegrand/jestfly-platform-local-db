@@ -6,6 +6,7 @@ import {
   Lightbulb, Sparkles, ChevronUp
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { invokeChangelogBrain } from "@/components/brain/PlatformBrainService";
 import JButton from "@/components/ui/JButton";
 import JCard from "@/components/ui/JCard";
 import { Switch } from "@/components/ui/switch";
@@ -88,15 +89,7 @@ export const AskCopilotModal = ({ open, onOpenChange, context = "" }) => {
     setHistory(prev => [...prev, { role: 'user', content: question }]);
 
     try {
-      const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `Você é o Copilot da plataforma Jestfly. Responda de forma clara e útil.
-
-Contexto: ${context}
-
-Pergunta do usuário: ${question}
-
-Responda de forma amigável, técnica quando necessário, e sempre incentive o usuário a explorar mais a plataforma.`,
-      });
+      const result = await invokeChangelogBrain(question);
       
       setHistory(prev => [...prev, { role: 'assistant', content: result }]);
       setResponse(result);

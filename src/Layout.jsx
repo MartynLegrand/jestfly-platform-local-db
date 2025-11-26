@@ -44,6 +44,7 @@ const pageTitles = {
   AdminTheme: "Tema & Marca",
   AdminChallenges: "Gamificação",
   AdminChangelog: "Changelog & Roadmap",
+  AdminBrain: "Jestfly Brain",
 };
 
 // Determine persona from page name

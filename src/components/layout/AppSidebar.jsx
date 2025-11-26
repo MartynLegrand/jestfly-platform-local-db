@@ -135,6 +135,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
         { id: "radio", label: "Jestfly Radio", icon: "Radio", path: "AdminRadio" },
       ]},
       { group: "System", items: [
+        { id: "brain", label: "Jestfly Brain", icon: "Sparkles", path: "AdminBrain" },
         { id: "integrations", label: "Integrations", icon: "Zap", path: "AdminIntegrations" },
         { id: "audit", label: "Audit Log", icon: "Shield", path: "AdminAudit" },
       ]},
