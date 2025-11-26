@@ -15,6 +15,7 @@ const pageTitles = {
   FanStore: "Store",
   FanAirdrop: "Airdrops",
   FanProfile: "Profile",
+  UserProfile: "My Profile",
   ArtistDashboard: "Dashboard",
   ArtistFanbase: "Fanbase",
   ArtistCommunity: "Community",
@@ -33,6 +34,7 @@ const pageTitles = {
   AdminModules: "Platform Modules",
   AdminNavigation: "Navigation Config",
   AdminTheme: "Theme & Branding",
+  AdminChallenges: "Gamification",
 };
 
 // Determine persona from page name
@@ -42,6 +44,7 @@ const getPersona = (pageName) => {
   if (pageName?.startsWith("Admin")) return "admin";
   if (pageName?.startsWith("Staff")) return "staff";
   if (pageName?.startsWith("Sys")) return "admin";
+  if (pageName === "UserProfile") return "fan"; // Could be fan or artist
   return "fan";
 };
 
