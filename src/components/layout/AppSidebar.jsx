@@ -32,6 +32,7 @@ const getArtistUnofficialNav = () => [
     { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
   ]},
   { group: "Gamificação", items: [
+    { id: "seal", label: "Meu Selo", icon: "Award", path: "SealProgress" },
     { id: "achievements", label: "Conquistas", icon: "Trophy", path: "Achievements" },
     { id: "leaderboard", label: "Ranking", icon: "Crown", path: "Leaderboard" },
   ]},
@@ -83,6 +84,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
         { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
       ]},
       { group: "Gamificação", items: [
+        { id: "seal", label: "Meu Selo", icon: "Award", path: "SealProgress" },
         { id: "achievements", label: "Conquistas", icon: "Trophy", path: "Achievements" },
         { id: "leaderboard", label: "Ranking", icon: "Crown", path: "Leaderboard" },
       ]},

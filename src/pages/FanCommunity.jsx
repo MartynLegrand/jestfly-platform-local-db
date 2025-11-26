@@ -18,6 +18,7 @@ import FeaturedBanner from "@/components/community/FeaturedBanner";
 import TrendingSidebar from "@/components/community/TrendingSidebar";
 import DailyMissions from "@/components/gamification/DailyMissions";
 import { addXP, checkAchievements, XP_VALUES } from "@/components/gamification/XPService";
+import { addSealPoints } from "@/components/gamification/SealService";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -109,8 +110,15 @@ const FanCommunity = () => {
         }
       }
 
-      // Add XP for posting
+      // Add XP and Seal points for posting
       await addXP(user.email, XP_VALUES.post, 'post');
+      await addSealPoints(user.email, 'create_post');
+      
+      // Extra points for media upload
+      if (data.media_url) {
+        await addSealPoints(user.email, 'upload_media');
+      }
+      
       await checkAchievements(user.email);
 
       return activity;
