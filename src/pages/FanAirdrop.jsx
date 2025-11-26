@@ -14,6 +14,11 @@ import JAvatar from "@/components/ui/JAvatar";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { SlideUp } from "@/components/ui/FadeIn";
+import { PageLoading, StatCardSkeleton } from "@/components/ui/LoadingState";
+import { PageError } from "@/components/ui/ErrorState";
+import EmptyState from "@/components/ui/EmptyState";
+import { logAuditEvent, AuditActions } from "@/components/audit/AuditLogger";
+import { toast } from "sonner";
 
 
 
@@ -27,7 +32,7 @@ const FanAirdrop = () => {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  const { data: campaigns = [], isLoading } = useQuery({
+  const { data: campaigns = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['airdrop-campaigns'],
     queryFn: () => base44.entities.AirdropCampaign.filter({ status: 'active' }, '-created_date', 20),
   });
@@ -73,11 +78,27 @@ const FanAirdrop = () => {
           jestcoin_balance: (profile.jestcoin_balance || 0) + campaign.reward_amount
         });
       }
+      // Audit log
+      await logAuditEvent(AuditActions.CLAIM_AIRDROP, {
+        entityType: 'AirdropCampaign',
+        entityId: campaign.id,
+        details: { 
+          campaignTitle: campaign.title,
+          rewardAmount: campaign.reward_amount,
+          rewardType: campaign.reward_type
+        },
+        persona: 'fan'
+      });
+      return campaign;
     },
-    onSuccess: () => {
+    onSuccess: (campaign) => {
       queryClient.invalidateQueries(['airdrop-campaigns']);
       queryClient.invalidateQueries(['user-transactions']);
       queryClient.invalidateQueries(['user-profile']);
+      toast.success(`Claimed ${campaign.reward_amount} JC from ${campaign.title}!`);
+    },
+    onError: (err) => {
+      toast.error("Failed to claim airdrop. Please try again.");
     }
   });
 
@@ -92,6 +113,32 @@ const FanAirdrop = () => {
     const diff = Math.ceil((end - now) / (1000 * 60 * 60 * 24));
     return diff > 0 ? diff : 0;
   };
+
+  if (isLoading) {
+    return (
+      <PageShell title="Airdrops" subtitle="Claim rewards from your favorite artists">
+        <SectionBlock>
+          <div className="grid grid-cols-3 gap-4">
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </div>
+        </SectionBlock>
+      </PageShell>
+    );
+  }
+
+  if (isError) {
+    return (
+      <PageShell title="Airdrops" subtitle="Claim rewards from your favorite artists">
+        <PageError 
+          title="Failed to load airdrops"
+          message="We couldn't load the airdrop campaigns. Please try again."
+          onRetry={refetch}
+        />
+      </PageShell>
+    );
+  }
 
   return (
     <PageShell
@@ -247,10 +294,13 @@ const FanAirdrop = () => {
       </div>
 
       {displayCampaigns.length === 0 && (
-        <div className="text-center py-16">
-          <Gift className="h-12 w-12 text-textSecondary mx-auto mb-4" />
-          <p className="text-textSecondary">No airdrops found</p>
-        </div>
+        <EmptyState
+          icon="gift"
+          title="No Airdrops Available"
+          message={filter === 'active' 
+            ? "There are no active airdrops right now. Check back soon!" 
+            : "No airdrops match your filter."}
+        />
       )}
     </PageShell>
   );

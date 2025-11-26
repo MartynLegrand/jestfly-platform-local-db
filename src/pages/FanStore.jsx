@@ -15,6 +15,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { toast } from "sonner";
+import { PageLoading, CardSkeleton } from "@/components/ui/LoadingState";
+import { PageError } from "@/components/ui/ErrorState";
+import EmptyState from "@/components/ui/EmptyState";
+import { logAuditEvent, AuditActions } from "@/components/audit/AuditLogger";
 
 
 
@@ -48,7 +52,7 @@ const FanStore = () => {
     loadUser();
   }, []);
 
-  const { data: items = [], isLoading } = useQuery({
+  const { data: items = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['store-items'],
     queryFn: () => base44.entities.StoreItem.filter({ status: 'active' }, '-created_date', 50),
   });
@@ -84,6 +88,18 @@ const FanStore = () => {
           status: item.stock - 1 <= 0 ? 'sold_out' : 'active'
         });
       }
+
+      // Audit log
+      await logAuditEvent(AuditActions.PURCHASE_ITEM, {
+        entityType: 'StoreItem',
+        entityId: item.id,
+        details: {
+          itemTitle: item.title,
+          price: item.price,
+          type: item.type
+        },
+        persona: 'fan'
+      });
 
       return item;
     },
@@ -292,11 +308,30 @@ const FanStore = () => {
         })}
       </div>
 
-      {displayItems.length === 0 && (
-        <div className="text-center py-16">
-          <Sparkles className="h-12 w-12 text-textSecondary mx-auto mb-4" />
-          <p className="text-textSecondary">No items found matching your criteria</p>
+      {isLoading && (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <CardSkeleton key={i} className="aspect-square" />
+          ))}
         </div>
+      )}
+
+      {isError && (
+        <PageError 
+          title="Failed to load store"
+          message="We couldn't load the store items. Please try again."
+          onRetry={refetch}
+        />
+      )}
+
+      {!isLoading && !isError && displayItems.length === 0 && (
+        <EmptyState
+          icon="store"
+          title="No Items Found"
+          message={searchQuery 
+            ? `No results for "${searchQuery}". Try a different search.`
+            : "No items available in this category yet."}
+        />
       )}
     </PageShell>
   );
