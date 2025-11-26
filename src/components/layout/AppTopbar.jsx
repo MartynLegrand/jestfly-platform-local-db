@@ -3,9 +3,10 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
-import { Bell, Menu, LogOut, User, Settings } from "lucide-react";
+import { Menu, LogOut, User, Settings } from "lucide-react";
 import JAvatar from "@/components/ui/JAvatar";
 import GlobalSearch from "@/components/layout/GlobalSearch";
+import NotificationDropdown from "@/components/notifications/NotificationDropdown";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +17,6 @@ import {
 
 const AppTopbar = ({ title, onMenuClick, showMenuButton }) => {
   const [user, setUser] = useState(null);
-  const [notifications] = useState(3);
 
   useEffect(() => {
     const loadUser = async () => {
@@ -55,14 +55,7 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton }) => {
         <GlobalSearch className="hidden md:block w-48 lg:w-72" />
 
         {/* Notifications */}
-        <button className="relative p-2 rounded-lg text-textSecondary hover:text-textPrimary hover:bg-surface transition-colors">
-          <Bell className="h-5 w-5" />
-          {notifications > 0 && (
-            <span className="absolute top-1 right-1 h-4 w-4 bg-primary rounded-full text-[10px] font-medium flex items-center justify-center text-white">
-              {notifications}
-            </span>
-          )}
-        </button>
+        <NotificationDropdown userId={user?.email} />
 
         {/* User Menu */}
         <DropdownMenu>
