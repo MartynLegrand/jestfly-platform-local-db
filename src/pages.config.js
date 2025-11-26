@@ -1,5 +1,4 @@
 import Landing from './pages/Landing';
-import Changelog from './pages/Changelog';
 import About from './pages/About';
 import PressKit from './pages/PressKit';
 import FanDashboard from './pages/FanDashboard';
@@ -49,7 +48,6 @@ import __Layout from './Layout.jsx';
 
 export const PAGES = {
     "Landing": Landing,
-    "Changelog": Changelog,
     "About": About,
     "PressKit": PressKit,
     "FanDashboard": FanDashboard,

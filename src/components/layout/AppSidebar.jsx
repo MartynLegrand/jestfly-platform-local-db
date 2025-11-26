@@ -115,6 +115,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
       { group: "Overview", items: [
         { id: "dashboard", label: "Dashboard", icon: "Home", path: "AdminDashboard" },
         { id: "analytics", label: "Analytics", icon: "BarChart3", path: "AdminAnalytics" },
+        { id: "changelog", label: "Changelog", icon: "FileText", path: "AdminChangelog" },
       ]},
       { group: "Platform Config", items: [
         { id: "modules", label: "Modules", icon: "LayoutGrid", path: "AdminModules" },
