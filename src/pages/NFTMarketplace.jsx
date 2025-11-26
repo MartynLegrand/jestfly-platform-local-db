@@ -3,8 +3,9 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Search, Filter, Grid3X3, List, Sparkles, Clock, Tag,
-  TrendingUp, Gavel, ShoppingCart, Heart, ExternalLink, Coins
+  TrendingUp, Gavel, ShoppingCart, Heart, ExternalLink, Coins, Share2
 } from "lucide-react";
+import ShareButton from "@/components/social/ShareButton";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -339,13 +340,13 @@ export default function NFTMarketplace() {
           <SlideUp key={listing.id} delay={idx * 0.03}>
             <JCard 
               className={cn(
-                "overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary/30 transition-all",
+                "overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary/30 transition-all group",
                 view === 'list' && "flex gap-4"
               )}
               onClick={() => setSelectedListing(listing)}
             >
               <div className={cn(
-                "aspect-square bg-surface overflow-hidden",
+                "aspect-square bg-surface overflow-hidden relative",
                 view === 'list' && "w-24 h-24 rounded-lg flex-shrink-0"
               )}>
                 {listing.token_image ? (
@@ -359,6 +360,18 @@ export default function NFTMarketplace() {
                     <Sparkles className="h-12 w-12 text-primary/30" />
                   </div>
                 )}
+                <div 
+                  className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <ShareButton
+                    title={listing.token_name}
+                    description={`NFT ${listing.token_rarity} por ${listing.price} JC`}
+                    url={`${window.location.origin}/NFTMarketplace?listing=${listing.id}`}
+                    image={listing.token_image}
+                    type="nft"
+                  />
+                </div>
               </div>
               
               <div className={cn("p-3", view === 'list' && "flex-1 py-2")}>
@@ -529,6 +542,19 @@ export default function NFTMarketplace() {
                     )}
                   </div>
                 )}
+
+                {/* Share Button */}
+                <div className="mt-4 pt-4 border-t border-borderSubtle">
+                  <ShareButton
+                    title={selectedListing.token_name}
+                    description={`NFT ${selectedListing.token_rarity} por ${selectedListing.price} JC na Jestfly`}
+                    url={`${window.location.origin}/NFTMarketplace?listing=${selectedListing.id}`}
+                    image={selectedListing.token_image}
+                    type="nft"
+                    variant="button"
+                    className="w-full justify-center"
+                  />
+                </div>
               </div>
             </>
           )}
