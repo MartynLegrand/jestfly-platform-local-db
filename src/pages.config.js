@@ -39,6 +39,7 @@ import PublicProfile from './pages/PublicProfile';
 import NFTStaking from './pages/NFTStaking';
 import Leaderboard from './pages/Leaderboard';
 import Achievements from './pages/Achievements';
+import AdminAchievements from './pages/AdminAchievements';
 import __Layout from './Layout.jsx';
 
 
@@ -84,6 +85,7 @@ export const PAGES = {
     "NFTStaking": NFTStaking,
     "Leaderboard": Leaderboard,
     "Achievements": Achievements,
+    "AdminAchievements": AdminAchievements,
 }
 
 export const pagesConfig = {
