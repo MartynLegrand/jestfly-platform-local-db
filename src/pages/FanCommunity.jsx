@@ -17,6 +17,7 @@ import ActivityCard from "@/components/community/ActivityCard";
 import FeaturedBanner from "@/components/community/FeaturedBanner";
 import TrendingSidebar from "@/components/community/TrendingSidebar";
 import DailyMissions from "@/components/gamification/DailyMissions";
+import { addXP, checkAchievements, XP_VALUES } from "@/components/gamification/XPService";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -108,11 +109,17 @@ const FanCommunity = () => {
         }
       }
 
+      // Add XP for posting
+      await addXP(user.email, XP_VALUES.post, 'post');
+      await checkAchievements(user.email);
+
       return activity;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['activity-feed']);
       queryClient.invalidateQueries(['mission-progress']);
+      queryClient.invalidateQueries(['user-level']);
+      queryClient.invalidateQueries(['user-achievements']);
       resetComposer();
       toast.success('Publicado');
     }
