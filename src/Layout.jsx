@@ -10,7 +10,7 @@ import { RadioProvider } from "@/components/radio/RadioContext";
 import GlobalRadioPlayer from "@/components/radio/GlobalRadioPlayer";
 
 // Public pages that use the marketing header
-const publicPages = ["Landing", "Changelog", "About", "PressKit"];
+const publicPages = ["Landing", "About", "PressKit"];
 
 // Page title mapping
 const pageTitles = {
@@ -43,6 +43,7 @@ const pageTitles = {
   AdminNavigation: "Navegação",
   AdminTheme: "Tema & Marca",
   AdminChallenges: "Gamificação",
+  AdminChangelog: "Changelog & Roadmap",
 };
 
 // Determine persona from page name
