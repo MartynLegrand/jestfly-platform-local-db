@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Upload, Image, Video, FileText, Search, 
-  Grid3X3, LayoutList, Trash2, Download, Eye
+  Grid3X3, LayoutList, Trash2, Download, Eye, Loader2
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
@@ -10,25 +12,80 @@ import JInput from "@/components/ui/JInput";
 import JBadge from "@/components/ui/JBadge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
-
-const mockMedia = [
-  { id: 1, name: "cosmic-dreams.jpg", type: "image", size: "2.4 MB", url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80", uploaded: "2024-12-15" },
-  { id: 2, name: "neon-nights.jpg", type: "image", size: "1.8 MB", url: "https://images.unsplash.com/photo-1634017839464-5c339bbe3c35?w=600&q=80", uploaded: "2024-12-14" },
-  { id: 3, name: "sound-wave.jpg", type: "image", size: "3.2 MB", url: "https://images.unsplash.com/photo-1633218388467-539651dcf81a?w=600&q=80", uploaded: "2024-12-13" },
-  { id: 4, name: "concert-promo.mp4", type: "video", size: "45 MB", url: "https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?w=600&q=80", uploaded: "2024-12-12" },
-  { id: 5, name: "brand-guide.pdf", type: "document", size: "2.1 MB", url: "#", uploaded: "2024-12-11" },
-  { id: 6, name: "digital-soul.jpg", type: "image", size: "2.8 MB", url: "https://images.unsplash.com/photo-1614680376573-df3480f0c6ff?w=600&q=80", uploaded: "2024-12-10" },
-];
+import { toast } from "sonner";
+import moment from 'moment';
 
 const AdminMedia = () => {
   const [view, setView] = useState("grid");
   const [filter, setFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedItems, setSelectedItems] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef(null);
+  const queryClient = useQueryClient();
 
-  const filteredMedia = mockMedia
+  // Fetch media files from Base44
+  const { data: mediaFiles = [], isLoading } = useQuery({
+    queryKey: ['admin-media'],
+    queryFn: () => base44.entities.MediaFile.list('-created_date', 200),
+  });
+
+  // Upload mutation
+  const uploadMutation = useMutation({
+    mutationFn: async (file) => {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      const fileType = file.type.startsWith('image/') ? 'image' :
+                       file.type.startsWith('video/') ? 'video' :
+                       file.type.startsWith('audio/') ? 'audio' : 'document';
+      
+      await base44.entities.MediaFile.create({
+        name: file.name,
+        type: fileType,
+        url: file_url,
+        size: `${(file.size / 1024 / 1024).toFixed(1)} MB`,
+        size_bytes: file.size,
+        mime_type: file.type
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['admin-media']);
+      toast.success("File uploaded successfully");
+    },
+    onError: (err) => {
+      toast.error("Upload failed: " + err.message);
+    }
+  });
+
+  // Delete mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (ids) => {
+      await Promise.all(ids.map(id => base44.entities.MediaFile.delete(id)));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['admin-media']);
+      setSelectedItems([]);
+      toast.success("Files deleted");
+    }
+  });
+
+  const handleFileSelect = async (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
+    
+    setUploading(true);
+    for (const file of files) {
+      await uploadMutation.mutateAsync(file);
+    }
+    setUploading(false);
+    e.target.value = '';
+  };
+
+  const filteredMedia = mediaFiles
     .filter(m => filter === "all" || m.type === filter)
-    .filter(m => searchQuery === "" || m.name.toLowerCase().includes(searchQuery.toLowerCase()));
+    .filter(m => searchQuery === "" || m.name?.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  const totalSize = mediaFiles.reduce((sum, m) => sum + (m.size_bytes || 0), 0);
+  const totalSizeDisplay = (totalSize / 1024 / 1024).toFixed(1) + " MB";
 
   const getIcon = (type) => {
     switch(type) {
@@ -44,34 +101,54 @@ const AdminMedia = () => {
     );
   };
 
+  if (isLoading) {
+    return (
+      <PageShell title="Media Library" subtitle="Manage uploaded assets">
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </PageShell>
+    );
+  }
+
   return (
     <PageShell
       title="Media Library"
       subtitle="Manage uploaded assets"
       actions={
-        <JButton glow>
-          <Upload className="mr-2 h-4 w-4" />
-          Upload
-        </JButton>
+        <>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
+            onChange={handleFileSelect}
+            className="hidden"
+          />
+          <JButton glow onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+            {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+            {uploading ? 'Uploading...' : 'Upload'}
+          </JButton>
+        </>
       }
     >
       {/* Stats */}
       <SectionBlock>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <JCard className="p-4 text-center">
-            <p className="text-2xl font-bold text-textPrimary">{mockMedia.length}</p>
+            <p className="text-2xl font-bold text-textPrimary">{mediaFiles.length}</p>
             <p className="text-sm text-textSecondary">Total Files</p>
           </JCard>
           <JCard className="p-4 text-center">
-            <p className="text-2xl font-bold text-blue-400">{mockMedia.filter(m => m.type === 'image').length}</p>
+            <p className="text-2xl font-bold text-blue-400">{mediaFiles.filter(m => m.type === 'image').length}</p>
             <p className="text-sm text-textSecondary">Images</p>
           </JCard>
           <JCard className="p-4 text-center">
-            <p className="text-2xl font-bold text-purple-400">{mockMedia.filter(m => m.type === 'video').length}</p>
+            <p className="text-2xl font-bold text-purple-400">{mediaFiles.filter(m => m.type === 'video').length}</p>
             <p className="text-sm text-textSecondary">Videos</p>
           </JCard>
           <JCard className="p-4 text-center">
-            <p className="text-2xl font-bold text-textPrimary">58.3 MB</p>
+            <p className="text-2xl font-bold text-textPrimary">{totalSizeDisplay}</p>
             <p className="text-sm text-textSecondary">Storage Used</p>
           </JCard>
         </div>
@@ -129,7 +206,12 @@ const AdminMedia = () => {
             <JButton variant="ghost" size="sm" onClick={() => setSelectedItems([])}>
               Clear
             </JButton>
-            <JButton variant="danger" size="sm">
+            <JButton 
+              variant="danger" 
+              size="sm" 
+              onClick={() => deleteMutation.mutate(selectedItems)}
+              disabled={deleteMutation.isPending}
+            >
               <Trash2 className="h-4 w-4 mr-1" />
               Delete
             </JButton>

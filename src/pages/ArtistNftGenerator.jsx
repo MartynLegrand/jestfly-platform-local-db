@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { base44 } from "@/api/base44Client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Copy, Save, Sparkles, RotateCcw } from "lucide-react";
+import { Copy, Save, Sparkles, RotateCcw, Wand2, Loader2, Upload } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle, JCardDescription } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -46,6 +48,58 @@ const colorOptions = [
 const ArtistNftGenerator = () => {
   const [config, setConfig] = useState(defaultConfig);
   const [tagInput, setTagInput] = useState("");
+  const [user, setUser] = useState(null);
+  const [generatingImage, setGeneratingImage] = useState(false);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
+
+  // Generate AI image
+  const handleGenerateImage = async () => {
+    setGeneratingImage(true);
+    try {
+      const prompt = `Digital art NFT: ${config.title}. Style: futuristic, cyberpunk, neon colors. ${config.variant} themed. High quality, detailed, vibrant.`;
+      const { url } = await base44.integrations.Core.GenerateImage({ prompt });
+      setConfig(prev => ({ ...prev, mediaUrl: url }));
+      toast.success("Image generated!");
+    } catch (err) {
+      toast.error("Failed to generate image");
+    }
+    setGeneratingImage(false);
+  };
+
+  // Save to JestToken entity
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      await base44.entities.JestToken.create({
+        name: config.title,
+        description: config.utilityText || config.subtitle,
+        image_url: config.mediaUrl,
+        artist_id: user?.email,
+        artist_name: config.artistName,
+        token_type: config.variant === 'utility_pass' ? 'access_pass' : 
+                   config.variant === 'ticket' ? 'access_pass' : 'collectible',
+        rarity: config.tags.includes('legendary') ? 'legendary' : 
+                config.tags.includes('epic') ? 'epic' : 
+                config.tags.includes('rare') ? 'rare' : 'common',
+        total_editions: config.supply,
+        is_for_sale: false,
+        metadata: {
+          accentColor: config.accentColor,
+          badgeLabel: config.badgeLabel,
+          isOnChain: config.isOnChain,
+          tags: config.tags
+        }
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['artist-tokens']);
+      toast.success("NFT saved to your collection!");
+    },
+    onError: () => toast.error("Failed to save NFT")
+  });
 
   const handleChange = (field, value) => {
     setConfig(prev => ({ ...prev, [field]: value }));
@@ -75,8 +129,7 @@ const ArtistNftGenerator = () => {
   };
 
   const handleSave = () => {
-    console.log("Saving token configuration:", config);
-    toast.success("Token configuration saved (stub) - Check console for data");
+    saveMutation.mutate();
   };
 
   const handleReset = () => {
@@ -187,12 +240,26 @@ const ArtistNftGenerator = () => {
 
                 <div>
                   <Label>Artwork URL</Label>
-                  <Input
-                    value={config.mediaUrl}
-                    onChange={(e) => handleChange('mediaUrl', e.target.value)}
-                    placeholder="https://..."
-                    className="mt-1"
-                  />
+                  <div className="flex gap-2 mt-1">
+                    <Input
+                      value={config.mediaUrl}
+                      onChange={(e) => handleChange('mediaUrl', e.target.value)}
+                      placeholder="https://..."
+                      className="flex-1"
+                    />
+                    <JButton 
+                      variant="outline" 
+                      onClick={handleGenerateImage}
+                      disabled={generatingImage}
+                    >
+                      {generatingImage ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Wand2 className="h-4 w-4" />
+                      )}
+                    </JButton>
+                  </div>
+                  <p className="text-xs text-textSecondary mt-1">Or click the wand to generate with AI</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -276,9 +343,13 @@ const ArtistNftGenerator = () => {
                 <Copy className="w-4 h-4 mr-2" />
                 Copy JSON
               </JButton>
-              <JButton onClick={handleSave} glow>
-                <Save className="w-4 h-4 mr-2" />
-                Save Configuration
+              <JButton onClick={handleSave} glow disabled={saveMutation.isPending}>
+                {saveMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4 mr-2" />
+                )}
+                Save to Collection
               </JButton>
               <JButton onClick={handleReset} variant="ghost">
                 <RotateCcw className="w-4 h-4 mr-2" />

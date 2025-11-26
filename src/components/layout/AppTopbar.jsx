@@ -3,10 +3,9 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
-import { Search, Bell, Menu, LogOut, User, Settings } from "lucide-react";
-import JInput from "@/components/ui/JInput";
+import { Bell, Menu, LogOut, User, Settings } from "lucide-react";
 import JAvatar from "@/components/ui/JAvatar";
-import JBadge from "@/components/ui/JBadge";
+import GlobalSearch from "@/components/layout/GlobalSearch";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,14 +51,8 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton }) => {
       </div>
 
       <div className="flex items-center gap-2 md:gap-4">
-        {/* Search */}
-        <div className="hidden md:block w-48 lg:w-64">
-          <JInput
-            placeholder="Search..."
-            icon={Search}
-            className="h-9"
-          />
-        </div>
+        {/* Global Search */}
+        <GlobalSearch className="hidden md:block w-48 lg:w-72" />
 
         {/* Notifications */}
         <button className="relative p-2 rounded-lg text-textSecondary hover:text-textPrimary hover:bg-surface transition-colors">

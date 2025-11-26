@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   Search, Filter, Star, Sparkles, ShoppingCart, 
-  Grid3X3, LayoutList, SlidersHorizontal
+  Grid3X3, LayoutList, SlidersHorizontal, Loader2, Check
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
@@ -14,6 +14,7 @@ import JBadge from "@/components/ui/JBadge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SlideUp } from "@/components/ui/FadeIn";
+import { toast } from "sonner";
 
 
 
@@ -30,11 +31,82 @@ const FanStore = () => {
   const [typeFilter, setTypeFilter] = useState("all");
   const [priceSort, setPriceSort] = useState("featured");
   const [searchQuery, setSearchQuery] = useState("");
+  const [user, setUser] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
+  const [purchasingId, setPurchasingId] = useState(null);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const userData = await base44.auth.me();
+        setUser(userData);
+        const profiles = await base44.entities.Profile.filter({ created_by: userData.email });
+        if (profiles[0]) setUserProfile(profiles[0]);
+      } catch (e) {}
+    };
+    loadUser();
+  }, []);
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ['store-items'],
     queryFn: () => base44.entities.StoreItem.filter({ status: 'active' }, '-created_date', 50),
   });
+
+  // Purchase mutation
+  const purchaseMutation = useMutation({
+    mutationFn: async (item) => {
+      if (!userProfile) throw new Error("Profile not found");
+      if ((userProfile.jestcoin_balance || 0) < item.price) {
+        throw new Error("Insufficient JestCoin balance");
+      }
+
+      // Deduct balance
+      await base44.entities.Profile.update(userProfile.id, {
+        jestcoin_balance: (userProfile.jestcoin_balance || 0) - item.price
+      });
+
+      // Create transaction
+      await base44.entities.Transaction.create({
+        user_id: user.email,
+        amount: item.price,
+        type: 'spend',
+        source: 'store',
+        description: `Purchased: ${item.title}`,
+        reference_id: item.id,
+        balance_after: (userProfile.jestcoin_balance || 0) - item.price
+      });
+
+      // Update stock if limited
+      if (item.stock > 0) {
+        await base44.entities.StoreItem.update(item.id, {
+          stock: item.stock - 1,
+          status: item.stock - 1 <= 0 ? 'sold_out' : 'active'
+        });
+      }
+
+      return item;
+    },
+    onSuccess: (item) => {
+      queryClient.invalidateQueries(['store-items']);
+      setUserProfile(prev => ({ ...prev, jestcoin_balance: (prev.jestcoin_balance || 0) - item.price }));
+      toast.success(`Successfully purchased ${item.title}!`);
+      setPurchasingId(null);
+    },
+    onError: (err) => {
+      toast.error(err.message);
+      setPurchasingId(null);
+    }
+  });
+
+  const handlePurchase = (item) => {
+    if (!user) {
+      toast.error("Please log in to purchase");
+      return;
+    }
+    setPurchasingId(item.id);
+    purchaseMutation.mutate(item);
+  };
 
   const displayItems = items
     .filter(item => typeFilter === "all" || item.type === typeFilter)
@@ -151,7 +223,12 @@ const FanStore = () => {
                       <p className="text-xs text-textSecondary">{item.stock} left</p>
                     )}
                   </div>
-                  <JButton onClick={() => alert(`Purchasing ${item.title} for ${item.price} JC`)}>Buy</JButton>
+                  <JButton 
+                    onClick={() => handlePurchase(item)}
+                    disabled={purchasingId === item.id}
+                  >
+                    {purchasingId === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buy'}
+                  </JButton>
                 </JCard>
               </SlideUp>
             );

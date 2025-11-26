@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   Download, Copy, Image, Music, FileText, Link, 
   Camera, Instagram, Twitter, Globe, Check, Plus,
-  Palette, Sparkles
+  Palette, Sparkles, Loader2, Upload
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
@@ -20,29 +21,97 @@ const ArtistPresskit = () => {
   const [user, setUser] = useState(null);
   const [copied, setCopied] = useState(null);
   const [presskit, setPresskit] = useState({
-    bio_short: "Electronic music producer pushing the boundaries of sound.",
-    bio_long: "Based in Los Angeles, I've been crafting electronic soundscapes since 2018. My music blends ambient textures with driving beats, creating immersive experiences for listeners worldwide.",
-    genres: ["Electronic", "Ambient", "House"],
-    achievements: ["100K+ Monthly Listeners", "Featured on Spotify Editorial", "Performed at Ultra Miami"],
-    tech_rider: "Pioneer CDJ-3000, DJM-900NXS2, In-ear monitors",
+    bio_short: "",
+    bio_long: "",
+    genres: [],
+    achievements: [],
+    tech_rider: "",
     contact_email: "",
     booking_email: "",
+    profile_photo_url: "",
+    cover_art_url: "",
+    logo_url: ""
   });
+  const [uploading, setUploading] = useState(null);
+  const queryClient = useQueryClient();
+  const photoRef = useRef(null);
+  const coverRef = useRef(null);
+  const logoRef = useRef(null);
 
   useEffect(() => {
     const loadUser = async () => {
       try {
         const userData = await base44.auth.me();
         setUser(userData);
-        setPresskit(prev => ({
-          ...prev,
-          contact_email: userData.email || "",
-          booking_email: userData.email || ""
-        }));
       } catch (e) {}
     };
     loadUser();
   }, []);
+
+  // Fetch existing presskit
+  const { data: existingPresskit, isLoading } = useQuery({
+    queryKey: ['artist-presskit', user?.email],
+    queryFn: async () => {
+      const kits = await base44.entities.PressKit.filter({ created_by: user?.email });
+      return kits[0] || null;
+    },
+    enabled: !!user?.email,
+    onSuccess: (data) => {
+      if (data) {
+        setPresskit({
+          bio_short: data.bio_short || "",
+          bio_long: data.bio_long || "",
+          genres: data.genres || [],
+          achievements: data.achievements || [],
+          tech_rider: data.tech_rider || "",
+          contact_email: data.contact_email || user?.email || "",
+          booking_email: data.booking_email || user?.email || "",
+          profile_photo_url: data.profile_photo_url || "",
+          cover_art_url: data.cover_art_url || "",
+          logo_url: data.logo_url || ""
+        });
+      } else {
+        setPresskit(prev => ({
+          ...prev,
+          contact_email: user?.email || "",
+          booking_email: user?.email || ""
+        }));
+      }
+    }
+  });
+
+  // Save mutation
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const data = {
+        artist_id: user?.email,
+        ...presskit
+      };
+      if (existingPresskit?.id) {
+        await base44.entities.PressKit.update(existingPresskit.id, data);
+      } else {
+        await base44.entities.PressKit.create(data);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['artist-presskit']);
+      toast.success("Press kit saved!");
+    },
+    onError: () => toast.error("Failed to save")
+  });
+
+  // Upload handler
+  const handleUpload = async (file, field) => {
+    setUploading(field);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      setPresskit(prev => ({ ...prev, [field]: file_url }));
+      toast.success("Image uploaded!");
+    } catch (err) {
+      toast.error("Upload failed");
+    }
+    setUploading(null);
+  };
 
   const handleCopy = (text, label) => {
     navigator.clipboard.writeText(text);
@@ -52,7 +121,7 @@ const ArtistPresskit = () => {
   };
 
   const handleSave = () => {
-    toast.success("Press kit updated successfully");
+    saveMutation.mutate();
   };
 
   const presskitUrl = `https://jestfly.com/artist/${user?.full_name?.toLowerCase().replace(/\s+/g, '-') || 'artist'}/presskit`;
@@ -67,7 +136,8 @@ const ArtistPresskit = () => {
             {copied === "Link" ? <Check className="h-4 w-4 mr-2" /> : <Link className="h-4 w-4 mr-2" />}
             Copy Link
           </JButton>
-          <JButton onClick={handleSave}>
+          <JButton onClick={handleSave} disabled={saveMutation.isPending}>
+            {saveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
             Save Changes
           </JButton>
         </div>
@@ -225,19 +295,27 @@ const ArtistPresskit = () => {
         </TabsContent>
 
         <TabsContent value="media">
+          <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && handleUpload(e.target.files[0], 'profile_photo_url')} />
+          <input ref={coverRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && handleUpload(e.target.files[0], 'cover_art_url')} />
+          <input ref={logoRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && handleUpload(e.target.files[0], 'logo_url')} />
+          
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             {/* Profile Photos */}
             <SlideUp>
               <JCard className="p-0 overflow-hidden">
-                <div className="aspect-square bg-surface flex items-center justify-center border-b border-borderSubtle">
-                  <Camera className="h-12 w-12 text-textSecondary" />
+                <div className="aspect-square bg-surface flex items-center justify-center border-b border-borderSubtle overflow-hidden">
+                  {presskit.profile_photo_url ? (
+                    <img src={presskit.profile_photo_url} alt="Profile" className="w-full h-full object-cover" />
+                  ) : (
+                    <Camera className="h-12 w-12 text-textSecondary" />
+                  )}
                 </div>
                 <div className="p-4">
                   <p className="font-medium text-textPrimary">Profile Photo</p>
                   <p className="text-sm text-textSecondary mb-3">High-res artist photo</p>
-                  <JButton variant="outline" size="sm" className="w-full">
-                    <Plus className="h-4 w-4 mr-1" />
-                    Upload
+                  <JButton variant="outline" size="sm" className="w-full" onClick={() => photoRef.current?.click()} disabled={uploading === 'profile_photo_url'}>
+                    {uploading === 'profile_photo_url' ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Upload className="h-4 w-4 mr-1" />}
+                    {presskit.profile_photo_url ? 'Replace' : 'Upload'}
                   </JButton>
                 </div>
               </JCard>
@@ -245,15 +323,19 @@ const ArtistPresskit = () => {
 
             <SlideUp delay={0.05}>
               <JCard className="p-0 overflow-hidden">
-                <div className="aspect-square bg-surface flex items-center justify-center border-b border-borderSubtle">
-                  <Image className="h-12 w-12 text-textSecondary" />
+                <div className="aspect-square bg-surface flex items-center justify-center border-b border-borderSubtle overflow-hidden">
+                  {presskit.cover_art_url ? (
+                    <img src={presskit.cover_art_url} alt="Cover" className="w-full h-full object-cover" />
+                  ) : (
+                    <Image className="h-12 w-12 text-textSecondary" />
+                  )}
                 </div>
                 <div className="p-4">
                   <p className="font-medium text-textPrimary">Cover Art</p>
                   <p className="text-sm text-textSecondary mb-3">Album/single artwork</p>
-                  <JButton variant="outline" size="sm" className="w-full">
-                    <Plus className="h-4 w-4 mr-1" />
-                    Upload
+                  <JButton variant="outline" size="sm" className="w-full" onClick={() => coverRef.current?.click()} disabled={uploading === 'cover_art_url'}>
+                    {uploading === 'cover_art_url' ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Upload className="h-4 w-4 mr-1" />}
+                    {presskit.cover_art_url ? 'Replace' : 'Upload'}
                   </JButton>
                 </div>
               </JCard>
@@ -261,15 +343,19 @@ const ArtistPresskit = () => {
 
             <SlideUp delay={0.1}>
               <JCard className="p-0 overflow-hidden">
-                <div className="aspect-square bg-surface flex items-center justify-center border-b border-borderSubtle">
-                  <Palette className="h-12 w-12 text-textSecondary" />
+                <div className="aspect-square bg-surface flex items-center justify-center border-b border-borderSubtle overflow-hidden">
+                  {presskit.logo_url ? (
+                    <img src={presskit.logo_url} alt="Logo" className="w-full h-full object-cover" />
+                  ) : (
+                    <Palette className="h-12 w-12 text-textSecondary" />
+                  )}
                 </div>
                 <div className="p-4">
                   <p className="font-medium text-textPrimary">Logo</p>
                   <p className="text-sm text-textSecondary mb-3">Artist logo/wordmark</p>
-                  <JButton variant="outline" size="sm" className="w-full">
-                    <Plus className="h-4 w-4 mr-1" />
-                    Upload
+                  <JButton variant="outline" size="sm" className="w-full" onClick={() => logoRef.current?.click()} disabled={uploading === 'logo_url'}>
+                    {uploading === 'logo_url' ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Upload className="h-4 w-4 mr-1" />}
+                    {presskit.logo_url ? 'Replace' : 'Upload'}
                   </JButton>
                 </div>
               </JCard>
