@@ -1,15 +1,110 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from "framer-motion";
-import { X, Trash2, Image, Info, Zap } from "lucide-react";
+import { X, Trash2, Image, Info, Zap, Upload, Loader2 } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 import JButton from "@/components/ui/JButton";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 import { NODE_CONFIG } from './FlowNode';
 import { SmartInput, SmartTextarea, SmartSelect, SmartSlider, ToggleButtons, ColorPicker, DateTimePicker } from './FieldWithHelp';
 import ConditionBuilder from './ConditionBuilder';
 import PromptTemplates from './PromptTemplates';
 import { validateNode } from './NodeValidation';
+
+// File Upload Component for nodes
+const NodeFileUpload = ({ label, value, onChange, accept = "image/*", help }) => {
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef(null);
+
+  const handleUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setUploading(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      onChange(file_url);
+      
+      // Also save to MediaFile for library
+      const fileType = file.type.startsWith('image/') ? 'image' :
+                       file.type.startsWith('video/') ? 'video' :
+                       file.type.startsWith('audio/') ? 'audio' : 'document';
+      
+      await base44.entities.MediaFile.create({
+        name: file.name,
+        type: fileType,
+        url: file_url,
+        size: `${(file.size / 1024 / 1024).toFixed(1)} MB`,
+        size_bytes: file.size,
+        mime_type: file.type,
+        folder: 'planner',
+        tags: ['planner', 'auto-upload']
+      });
+      
+      toast.success('Arquivo enviado!');
+    } catch (err) {
+      toast.error('Erro no upload: ' + err.message);
+    }
+    setUploading(false);
+    e.target.value = '';
+  };
+
+  return (
+    <div className="space-y-2">
+      <label className="text-sm font-medium text-gray-300 flex items-center gap-2">
+        <Upload className="w-4 h-4" />
+        {label}
+      </label>
+      
+      <div className="flex gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={accept}
+          onChange={handleUpload}
+          className="hidden"
+        />
+        <Input
+          value={value || ''}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="URL ou faça upload..."
+          className="flex-1 bg-gray-800 border-gray-700 text-white"
+        />
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+          className="px-3 py-2 bg-primary/20 hover:bg-primary/30 border border-primary/30 rounded-lg transition-colors disabled:opacity-50"
+        >
+          {uploading ? (
+            <Loader2 className="w-4 h-4 text-primary animate-spin" />
+          ) : (
+            <Upload className="w-4 h-4 text-primary" />
+          )}
+        </button>
+      </div>
+      
+      {value && (
+        <div className="relative">
+          {accept.includes('image') ? (
+            <img src={value} alt="" className="w-full h-24 object-cover rounded-lg" />
+          ) : accept.includes('audio') ? (
+            <audio src={value} controls className="w-full h-10" />
+          ) : accept.includes('video') ? (
+            <video src={value} controls className="w-full h-32 rounded-lg" />
+          ) : (
+            <div className="p-3 bg-gray-800 rounded-lg text-xs text-gray-400 truncate">
+              📄 {value.split('/').pop()}
+            </div>
+          )}
+        </div>
+      )}
+      
+      {help && <p className="text-xs text-gray-500">{help}</p>}
+    </div>
+  );
+};
 
 // Node type configurations with friendly fields - NO EMOJIS
 const NODE_FIELDS = {
@@ -51,6 +146,7 @@ const NODE_FIELDS = {
   file_input: {
     description: "Permite upload de arquivos (imagens, documentos, etc)",
     fields: [
+      { type: 'file', key: 'default_file', label: 'Arquivo padrão', accept: '*/*', help: 'Arquivo pré-carregado (opcional)' },
       { type: 'select', key: 'accept', label: 'Tipos de arquivo aceitos', options: [
         { value: 'image/*', label: 'Imagens (JPG, PNG, GIF)' },
         { value: 'audio/*', label: 'Áudio (MP3, WAV)' },
@@ -83,6 +179,7 @@ const NODE_FIELDS = {
   image_gen: {
     description: "Cria imagens usando inteligência artificial",
     fields: [
+      { type: 'file', key: 'reference_image', label: 'Imagem de referência', accept: 'image/*', help: 'Upload de uma imagem como inspiração (opcional)' },
       { type: 'templates', key: 'prompt', templateType: 'image_gen' },
       { type: 'textarea', key: 'prompt', label: 'Descreva a imagem', rows: 4, placeholder: 'Uma paisagem de montanhas ao pôr do sol...', help: 'Descreva em detalhes a imagem que você quer criar', tip: 'Inclua detalhes como estilo, cores, iluminação e composição' },
       { type: 'toggle', key: 'style', label: 'Estilo da imagem', options: [
@@ -153,6 +250,7 @@ const NODE_FIELDS = {
   store_item: {
     description: "Cria ou atualiza um produto na sua loja",
     fields: [
+      { type: 'file', key: 'product_image', label: 'Imagem do produto', accept: 'image/*', help: 'Foto principal do produto' },
       { type: 'textarea', key: 'description', label: 'Descrição do produto', rows: 3, help: 'Descreva o produto de forma atraente' },
       { type: 'number', key: 'price', label: 'Preço em JestCoin', placeholder: '100', help: 'Quanto custa em JestCoin' },
       { type: 'toggle', key: 'item_type', label: 'Tipo de produto', options: [
@@ -182,6 +280,7 @@ const NODE_FIELDS = {
   nft: {
     description: "Cria um NFT exclusivo",
     fields: [
+      { type: 'file', key: 'nft_image', label: 'Imagem do NFT', accept: 'image/*,video/*', help: 'Upload da arte do NFT' },
       { type: 'textarea', key: 'description', label: 'Descrição do NFT', rows: 3 },
       { type: 'toggle', key: 'rarity', label: 'Raridade', options: [
         { value: 'common', label: 'Comum' },
@@ -204,6 +303,7 @@ const NODE_FIELDS = {
   community_post: {
     description: "Publica na sua comunidade",
     fields: [
+      { type: 'file', key: 'media_url', label: 'Mídia do post', accept: 'image/*,video/*', help: 'Imagem ou vídeo para acompanhar o post' },
       { type: 'templates', key: 'content', templateType: 'community_post' },
       { type: 'textarea', key: 'content', label: 'Conteúdo do post', rows: 4 },
       { type: 'toggle', key: 'post_type', label: 'Tipo de post', options: [
@@ -749,6 +849,26 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
             help={field.help}
             value={data[field.key]}
             onChange={(v) => handleChange(field.key, v)}
+          />
+        );
+      case 'file':
+        // Check condition if exists
+        if (field.condition) {
+          const conditionValue = data[field.condition.key];
+          if (field.condition.values) {
+            if (!field.condition.values.includes(conditionValue)) return null;
+          } else if (conditionValue !== field.condition.value) {
+            return null;
+          }
+        }
+        return (
+          <NodeFileUpload
+            key={field.key}
+            label={field.label}
+            value={data[field.key]}
+            onChange={(v) => handleChange(field.key, v)}
+            accept={field.accept || 'image/*'}
+            help={field.help}
           />
         );
       default:
