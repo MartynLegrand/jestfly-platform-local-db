@@ -42,7 +42,6 @@ import AdminAchievements from './pages/AdminAchievements';
 import AdminRadio from './pages/AdminRadio';
 import SealProgress from './pages/SealProgress';
 import Wallet from './pages/Wallet';
-import AdminChangelog from './pages/AdminChangelog';
 import AdminBrain from './pages/AdminBrain';
 import __Layout from './Layout.jsx';
 
@@ -92,7 +91,6 @@ export const PAGES = {
     "AdminRadio": AdminRadio,
     "SealProgress": SealProgress,
     "Wallet": Wallet,
-    "AdminChangelog": AdminChangelog,
     "AdminBrain": AdminBrain,
 }
 
