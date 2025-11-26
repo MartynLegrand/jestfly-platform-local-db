@@ -19,7 +19,57 @@ const iconMap = {
   ShoppingBag, Lock, Crown, Coins
 };
 
-const getNavItems = (persona) => {
+// Navegação para artistas NÃO oficiais (mesma visão do fan, mas com opção de solicitar verificação)
+const getArtistUnofficialNav = () => [
+  { group: "Main", items: [
+    { id: "dashboard", label: "Dashboard", icon: "Home", path: "FanDashboard" },
+    { id: "community", label: "Comunidade", icon: "Users", path: "FanCommunity" },
+    { id: "store", label: "Loja", icon: "Store", path: "FanStore" },
+    { id: "airdrop", label: "Airdrops", icon: "Gift", path: "FanAirdrop" },
+  ]},
+  { group: "NFTs", items: [
+    { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
+    { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
+  ]},
+  { group: "Gamificação", items: [
+    { id: "achievements", label: "Conquistas", icon: "Trophy", path: "Achievements" },
+    { id: "leaderboard", label: "Ranking", icon: "Crown", path: "Leaderboard" },
+  ]},
+  { group: "Account", items: [
+    { id: "myprofile", label: "Meu Perfil", icon: "User", path: "UserProfile" },
+    { id: "profile", label: "Configurações", icon: "Settings", path: "FanProfile" },
+  ]},
+];
+
+// Navegação para artistas OFICIAIS (acesso completo)
+const getArtistOfficialNav = () => [
+  { group: "Overview", items: [
+    { id: "dashboard", label: "Dashboard", icon: "Home", path: "ArtistDashboard" },
+    { id: "fanbase", label: "Fanbase", icon: "Users", path: "ArtistFanbase" },
+  ]},
+  { group: "Content", items: [
+    { id: "community", label: "Comunidade", icon: "Users", path: "ArtistCommunity" },
+    { id: "store", label: "Loja", icon: "Store", path: "ArtistStore" },
+    { id: "airdrop", label: "Airdrops", icon: "Gift", path: "ArtistAirdrop" },
+  ]},
+  { group: "NFTs", items: [
+    { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
+    { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftLab" },
+    { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
+    { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
+  ]},
+  { group: "Tools", items: [
+    { id: "planner", label: "Planner", icon: "Layers", path: "ArtistPlanner" },
+    { id: "bookings", label: "Bookings", icon: "Calendar", path: "ArtistBookings" },
+  ]},
+  { group: "Settings", items: [
+    { id: "presskit", label: "Press Kit", icon: "FileText", path: "ArtistPresskit" },
+    { id: "myprofile", label: "Meu Perfil", icon: "User", path: "UserProfile" },
+    { id: "settings", label: "Configurações", icon: "Settings", path: "ArtistSettings" },
+  ]},
+];
+
+const getNavItems = (persona, isOfficialArtist = false) => {
   const items = {
     fan: [
       { group: "Main", items: [
@@ -41,32 +91,7 @@ const getNavItems = (persona) => {
         { id: "profile", label: "Configurações", icon: "Settings", path: "FanProfile" },
       ]},
     ],
-    artist: [
-      { group: "Overview", items: [
-        { id: "dashboard", label: "Dashboard", icon: "Home", path: "ArtistDashboard" },
-        { id: "fanbase", label: "Fanbase", icon: "Users", path: "ArtistFanbase" },
-      ]},
-      { group: "Content", items: [
-        { id: "community", label: "Comunidade", icon: "Users", path: "ArtistCommunity" },
-        { id: "store", label: "Loja", icon: "Store", path: "ArtistStore" },
-        { id: "airdrop", label: "Airdrops", icon: "Gift", path: "ArtistAirdrop" },
-      ]},
-      { group: "NFTs", items: [
-        { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
-        { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftLab" },
-        { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
-        { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
-      ]},
-      { group: "Tools", items: [
-        { id: "planner", label: "Planner", icon: "Layers", path: "ArtistPlanner" },
-        { id: "bookings", label: "Bookings", icon: "Calendar", path: "ArtistBookings" },
-      ]},
-      { group: "Settings", items: [
-        { id: "presskit", label: "Press Kit", icon: "FileText", path: "ArtistPresskit" },
-        { id: "myprofile", label: "Meu Perfil", icon: "User", path: "UserProfile" },
-        { id: "settings", label: "Configurações", icon: "Settings", path: "ArtistSettings" },
-      ]},
-    ],
+    artist: isOfficialArtist ? getArtistOfficialNav() : getArtistUnofficialNav(),
     staff: [
       { group: "Overview", items: [
         { id: "dashboard", label: "Dashboard", icon: "Home", path: "StaffDashboard" },
@@ -106,8 +131,8 @@ const getNavItems = (persona) => {
   return items[persona] || items.fan;
 };
 
-const AppSidebar = ({ persona = "fan", collapsed, onToggle }) => {
-  const navGroups = getNavItems(persona);
+const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onToggle }) => {
+  const navGroups = getNavItems(persona, isOfficialArtist);
 
   return (
     <motion.aside
