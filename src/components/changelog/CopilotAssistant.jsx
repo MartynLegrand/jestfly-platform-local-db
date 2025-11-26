@@ -51,8 +51,8 @@ export const CopilotTooltip = ({ children, content, enabled = true }) => {
 // Floating help button
 export const CopilotHelpButton = ({ onClick, position = "bottom-right" }) => {
   const positions = {
-    "bottom-right": "bottom-6 right-6",
-    "bottom-left": "bottom-6 left-6",
+    "bottom-right": "bottom-24 right-6",
+    "bottom-left": "bottom-24 left-6",
     "top-right": "top-6 right-6",
   };
 
@@ -211,7 +211,7 @@ export default function CopilotAssistant({ enabled, onToggle, config }) {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="fixed bottom-6 right-6 z-50"
+        className="fixed bottom-24 right-6 z-50"
       >
         <JCard className="w-72 p-4 shadow-xl">
           {/* Header */}
