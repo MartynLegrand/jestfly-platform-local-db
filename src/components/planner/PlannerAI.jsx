@@ -2,13 +2,27 @@ import React, { useState } from 'react';
 import { base44 } from "@/api/base44Client";
 import { 
   Sparkles, Wand2, ArrowRight, Lightbulb, FileText, 
-  Loader2, X, ChevronDown, ChevronUp, Plus, Copy, Zap, Settings2
+  Loader2, X, ChevronDown, ChevronUp, Plus, Copy, Zap, Settings2,
+  LayoutTemplate, ShieldAlert, BookOpen, Download
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { NODE_CONFIG } from './FlowNode';
+
+// Workflow templates by category
+const WORKFLOW_TEMPLATES = [
+  { id: 'onboarding', label: 'Customer Onboarding', icon: '👋', category: 'customer' },
+  { id: 'content_pipeline', label: 'Content Creation Pipeline', icon: '✍️', category: 'content' },
+  { id: 'nft_launch', label: 'NFT Launch Campaign', icon: '🚀', category: 'marketing' },
+  { id: 'fan_engagement', label: 'Fan Engagement Automation', icon: '💬', category: 'engagement' },
+  { id: 'airdrop_campaign', label: 'Airdrop Campaign', icon: '🎁', category: 'marketing' },
+  { id: 'booking_flow', label: 'Booking & Scheduling', icon: '📅', category: 'operations' },
+  { id: 'data_processing', label: 'Data Processing Pipeline', icon: '⚙️', category: 'automation' },
+  { id: 'notification_system', label: 'Multi-Channel Notifications', icon: '🔔', category: 'communication' },
+];
 
 // Available node types for AI generation with descriptions
 const NODE_TYPES = Object.keys(NODE_CONFIG);
@@ -58,6 +72,7 @@ export default function PlannerAI({
   const [result, setResult] = useState(null);
   const [expanded, setExpanded] = useState(true);
   const [optimizations, setOptimizations] = useState([]);
+  const [selectedTemplate, setSelectedTemplate] = useState('');
 
   // Generate a complete flow from description with smart action detection
   const handleGenerateFlow = async () => {
@@ -283,6 +298,310 @@ Return 3-5 most impactful optimizations.`,
       toast.success('Otimizações encontradas!');
     } catch (err) {
       toast.error('Erro ao analisar otimizações');
+    }
+    setIsLoading(false);
+  };
+
+  // Generate workflow from template
+  const handleGenerateTemplate = async () => {
+    if (!selectedTemplate) return;
+    setIsLoading(true);
+    setResult(null);
+
+    const template = WORKFLOW_TEMPLATES.find(t => t.id === selectedTemplate);
+
+    try {
+      const response = await base44.integrations.Core.InvokeLLM({
+        prompt: `Generate a complete, production-ready workflow for: "${template.label}"
+
+Create a detailed workflow with these requirements:
+1. Include all necessary steps from start to finish
+2. Add appropriate error handling nodes where needed
+3. Include user notifications at key points
+4. Add conditional logic for different scenarios
+5. Include data validation steps
+
+Available node types:
+- start: Beginning of flow
+- llm: AI text generation
+- analyzer: Analyze content
+- email: Send emails
+- user_notify: In-app notification
+- user_reward: Give rewards
+- community_post: Create post
+- nft: Create NFT
+- airdrop: Create campaign
+- store_item: Create product
+- booking: Create booking
+- webhook: External API call
+- condition: Branch logic
+- loop: Iterate items
+- delay: Wait/pause
+- transform: Transform data
+- log: Debug logging
+- stop: End flow
+
+Generate nodes with:
+- Detailed Portuguese titles describing the action
+- Complete descriptions
+- Realistic field values
+- Proper positioning (x starts at 200, increment by 320; y starts at 100, increment by 160)
+
+Include error handling pattern:
+- After critical nodes (API calls, email), add a condition to check success
+- On failure, add notification + retry or graceful stop
+
+Return JSON with nodes and edges arrays.`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            nodes: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  type: { type: "string" },
+                  x: { type: "number" },
+                  y: { type: "number" },
+                  data: { type: "object" }
+                }
+              }
+            },
+            edges: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  source: { type: "string" },
+                  target: { type: "string" }
+                }
+              }
+            }
+          }
+        }
+      });
+
+      setResult({ type: 'template', data: response, templateName: template.label });
+      toast.success('Template gerado!');
+    } catch (err) {
+      toast.error('Erro ao gerar template');
+    }
+    setIsLoading(false);
+  };
+
+  // Add error handling nodes to flow
+  const handleAddErrorHandling = async () => {
+    if (nodes.length < 2) {
+      toast.error('Adicione mais nós primeiro');
+      return;
+    }
+    setIsLoading(true);
+    setResult(null);
+
+    const flowDescription = nodes.map(n => `${n.id}: ${n.type} - ${n.data?.title || 'Untitled'}`).join('\n');
+    const edgesDescription = edges.map(e => `${e.source} → ${e.target}`).join(', ');
+
+    // Identify critical nodes that need error handling
+    const criticalTypes = ['webhook', 'api_call', 'email', 'llm', 'image_gen', 'nft', 'airdrop'];
+    const criticalNodes = nodes.filter(n => criticalTypes.includes(n.type));
+
+    try {
+      const response = await base44.integrations.Core.InvokeLLM({
+        prompt: `Analyze this workflow and add error handling nodes:
+
+CURRENT NODES:
+${flowDescription}
+
+CURRENT CONNECTIONS: ${edgesDescription}
+
+CRITICAL NODES NEEDING ERROR HANDLING:
+${criticalNodes.map(n => `- ${n.id}: ${n.type} (${n.data?.title})`).join('\n')}
+
+For each critical node, add:
+1. A condition node after it to check success/failure
+2. On failure path: notification node + optional retry logic + graceful stop
+3. On success path: continue to next node
+
+Error handling patterns:
+- After API/webhook calls: Check response status
+- After email: Check if sent successfully
+- After AI nodes: Check if output is valid
+- After NFT/Airdrop creation: Verify creation succeeded
+
+Generate new nodes to add with:
+- Clear Portuguese titles
+- Proper positioning (place near the critical node)
+- Realistic condition expressions
+
+Return:
+- new_nodes: Array of error handling nodes to add
+- new_edges: New connections including error paths
+- edges_to_modify: Existing edges that need to be rerouted`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            new_nodes: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  type: { type: "string" },
+                  x: { type: "number" },
+                  y: { type: "number" },
+                  data: { type: "object" },
+                  after_node: { type: "string" }
+                }
+              }
+            },
+            new_edges: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  source: { type: "string" },
+                  target: { type: "string" },
+                  label: { type: "string" }
+                }
+              }
+            },
+            edges_to_remove: {
+              type: "array",
+              items: { type: "string" }
+            }
+          }
+        }
+      });
+
+      setResult({ type: 'error_handling', data: response });
+      toast.success('Error handling gerado!');
+    } catch (err) {
+      toast.error('Erro ao gerar error handling');
+    }
+    setIsLoading(false);
+  };
+
+  // Apply error handling
+  const applyErrorHandling = () => {
+    if (result?.type !== 'error_handling') return;
+
+    const data = result.data;
+    let newNodes = [...nodes];
+    let newEdges = [...edges];
+
+    // Add new nodes with proper positioning
+    if (data.new_nodes?.length > 0) {
+      data.new_nodes.forEach(n => {
+        const afterNode = nodes.find(node => node.id === n.after_node);
+        newNodes.push({
+          id: n.id,
+          type: n.type,
+          x: n.x || (afterNode ? afterNode.x + 150 : 400),
+          y: n.y || (afterNode ? afterNode.y + 100 : 200),
+          data: n.data
+        });
+      });
+    }
+
+    // Remove old edges
+    if (data.edges_to_remove?.length > 0) {
+      newEdges = newEdges.filter(e => !data.edges_to_remove.includes(e.id));
+    }
+
+    // Add new edges
+    if (data.new_edges?.length > 0) {
+      data.new_edges.forEach(e => {
+        newEdges.push({
+          id: e.id || `edge-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          source: e.source,
+          target: e.target
+        });
+      });
+    }
+
+    onGenerateFlow(newNodes, newEdges);
+    toast.success('Error handling aplicado!');
+    setResult(null);
+  };
+
+  // Generate documentation/runbook
+  const handleGenerateDocumentation = async () => {
+    if (nodes.length === 0) {
+      toast.error('Adicione nós primeiro');
+      return;
+    }
+    setIsLoading(true);
+    setResult(null);
+
+    const flowData = {
+      nodes: nodes.map(n => ({ id: n.id, type: n.type, title: n.data?.title, data: n.data })),
+      edges: edges.map(e => ({ source: e.source, target: e.target }))
+    };
+
+    try {
+      const response = await base44.integrations.Core.InvokeLLM({
+        prompt: `Generate comprehensive documentation/runbook for this workflow:
+
+FLOW STRUCTURE:
+${JSON.stringify(flowData, null, 2)}
+
+Create detailed documentation including:
+
+1. OVERVIEW
+- Flow name (suggest based on content)
+- Purpose and main objective
+- When to use this flow
+- Expected outcomes
+
+2. PREREQUISITES
+- Required permissions
+- External services needed
+- Data requirements
+
+3. STEP-BY-STEP GUIDE
+For each node in execution order:
+- Step number and name
+- What happens at this step
+- Input requirements
+- Expected output
+- Potential issues and solutions
+
+4. ERROR HANDLING
+- Common failure points
+- How to diagnose issues
+- Recovery procedures
+
+5. MAINTENANCE
+- How often to review
+- What to check
+- Update considerations
+
+6. TROUBLESHOOTING
+- Common issues and solutions
+- Contact/escalation info
+
+Format in Markdown with clear headers and sections.
+Write in Portuguese.`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            title: { type: "string" },
+            markdown: { type: "string" },
+            summary: { type: "string" },
+            key_steps: { type: "array", items: { type: "string" } },
+            potential_issues: { type: "array", items: { type: "string" } },
+            maintenance_schedule: { type: "string" }
+          }
+        }
+      });
+
+      setResult({ type: 'documentation', data: response });
+      toast.success('Documentação gerada!');
+    } catch (err) {
+      toast.error('Erro ao gerar documentação');
     }
     setIsLoading(false);
   };
@@ -534,29 +853,52 @@ Return as valid JSON.`,
 
       {expanded && (
         <>
-          {/* Tabs */}
-          <div className="flex border-b border-gray-800">
-            {[
-              { id: 'generate', icon: Wand2, label: 'Gerar' },
-              { id: 'actions', icon: Zap, label: 'Ações' },
-              { id: 'optimize', icon: Settings2, label: 'Otimizar' },
-              { id: 'suggest', icon: Lightbulb, label: 'Sugerir' },
-              { id: 'insights', icon: FileText, label: 'Insights' },
-            ].map(tab => (
+          {/* Tabs - Two rows for better organization */}
+          <div className="border-b border-gray-800">
+            <div className="flex">
+              {[
+                { id: 'generate', icon: Wand2, label: 'Gerar' },
+                { id: 'templates', icon: LayoutTemplate, label: 'Templates' },
+                { id: 'actions', icon: Zap, label: 'Ações' },
+                { id: 'errors', icon: ShieldAlert, label: 'Erros' },
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => { setActiveTab(tab.id); setResult(null); }}
+                  className={cn(
+                    "flex-1 flex items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors",
+                    activeTab === tab.id 
+                      ? "text-primary border-b-2 border-primary bg-primary/5" 
+                      : "text-gray-500 hover:text-white"
+                  )}
+                >
+                  <tab.icon className="w-3 h-3" />
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex">
+              {[
+                { id: 'optimize', icon: Settings2, label: 'Otimizar' },
+                { id: 'suggest', icon: Lightbulb, label: 'Sugerir' },
+                { id: 'docs', icon: BookOpen, label: 'Docs' },
+                { id: 'insights', icon: FileText, label: 'Insights' },
+              ].map(tab => (
               <button
                 key={tab.id}
                 onClick={() => { setActiveTab(tab.id); setResult(null); }}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors",
+                  "flex-1 flex items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors",
                   activeTab === tab.id 
                     ? "text-primary border-b-2 border-primary bg-primary/5" 
                     : "text-gray-500 hover:text-white"
                 )}
               >
-                <tab.icon className="w-3.5 h-3.5" />
+                <tab.icon className="w-3 h-3" />
                 {tab.label}
               </button>
             ))}
+            </div>
           </div>
 
           {/* Content */}
@@ -567,8 +909,8 @@ Return as valid JSON.`,
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="Descreva o fluxo que deseja criar... Ex: 'Um fluxo para processar pedidos: receber pedido, validar, notificar cliente, enviar para estoque'"
-                  className="bg-gray-800 border-gray-700 text-white placeholder:text-gray-500 resize-none"
-                  rows={4}
+                  className="bg-gray-800 border-gray-700 text-white placeholder:text-gray-500 resize-none text-sm"
+                  rows={3}
                 />
                 <Button
                   onClick={handleGenerateFlow}
@@ -578,6 +920,75 @@ Return as valid JSON.`,
                   {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Wand2 className="w-4 h-4 mr-2" />}
                   Gerar Fluxo
                 </Button>
+              </div>
+            )}
+
+            {activeTab === 'templates' && (
+              <div className="space-y-3">
+                <p className="text-xs text-gray-400">
+                  Escolha um template e gere um fluxo completo com error handling incluso.
+                </p>
+                <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
+                  <SelectTrigger className="bg-gray-800 border-gray-700 text-white">
+                    <SelectValue placeholder="Selecione um template..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WORKFLOW_TEMPLATES.map(t => (
+                      <SelectItem key={t.id} value={t.id}>
+                        <span className="flex items-center gap-2">
+                          <span>{t.icon}</span>
+                          <span>{t.label}</span>
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  onClick={handleGenerateTemplate}
+                  disabled={isLoading || !selectedTemplate}
+                  className="w-full bg-primary hover:bg-primary/90"
+                >
+                  {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <LayoutTemplate className="w-4 h-4 mr-2" />}
+                  Gerar Template
+                </Button>
+              </div>
+            )}
+
+            {activeTab === 'errors' && (
+              <div className="space-y-3">
+                <p className="text-xs text-gray-400">
+                  Adicione nós de error handling automaticamente: retry, notificação em falha, validação.
+                </p>
+                <Button
+                  onClick={handleAddErrorHandling}
+                  disabled={isLoading || nodes.length < 2}
+                  className="w-full bg-primary hover:bg-primary/90"
+                >
+                  {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ShieldAlert className="w-4 h-4 mr-2" />}
+                  Adicionar Error Handling
+                </Button>
+                {nodes.length < 2 && (
+                  <p className="text-xs text-amber-400">Adicione pelo menos 2 nós</p>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'docs' && (
+              <div className="space-y-3">
+                <p className="text-xs text-gray-400">
+                  Gere documentação/runbook completo para seu fluxo com passos, troubleshooting e manutenção.
+                </p>
+                <Button
+                  onClick={handleGenerateDocumentation}
+                  disabled={isLoading || nodes.length === 0}
+                  className="w-full bg-primary hover:bg-primary/90"
+                >
+                  {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <BookOpen className="w-4 h-4 mr-2" />}
+                  Gerar Documentação
+                </Button>
+                {nodes.length === 0 && (
+                  <p className="text-xs text-amber-400">Adicione nós primeiro</p>
+                )}
               </div>
             )}
 
@@ -661,10 +1072,12 @@ Return as valid JSON.`,
             {/* Results */}
             {result && (
               <div className="mt-4 pt-4 border-t border-gray-800">
-                {result.type === 'flow' && (
+                {(result.type === 'flow' || result.type === 'template') && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-white">Fluxo Gerado</span>
+                      <span className="text-sm font-medium text-white">
+                        {result.type === 'template' ? result.templateName : 'Fluxo Gerado'}
+                      </span>
                       <span className="text-xs text-gray-500">
                         {result.data.nodes?.length || 0} nós, {result.data.edges?.length || 0} conexões
                       </span>
@@ -674,7 +1087,7 @@ Return as valid JSON.`,
                         <div key={i} className="flex items-center gap-2 py-1 text-xs">
                           <span className="text-primary">{n.type}</span>
                           <ArrowRight className="w-3 h-3 text-gray-600" />
-                          <span className="text-gray-400">{n.data?.title}</span>
+                          <span className="text-gray-400 truncate">{n.data?.title}</span>
                         </div>
                       ))}
                     </div>
@@ -682,6 +1095,102 @@ Return as valid JSON.`,
                       <Plus className="w-4 h-4 mr-2" />
                       Aplicar ao Canvas
                     </Button>
+                  </div>
+                )}
+
+                {result.type === 'error_handling' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-white">Error Handling</span>
+                      <span className="text-xs text-gray-500">
+                        +{result.data.new_nodes?.length || 0} nós
+                      </span>
+                    </div>
+                    <div className="max-h-32 overflow-y-auto bg-gray-800 rounded-lg p-2">
+                      {result.data.new_nodes?.map((n, i) => (
+                        <div key={i} className="flex items-center gap-2 py-1 text-xs">
+                          <span className={cn(
+                            "px-1.5 py-0.5 rounded text-[10px]",
+                            n.type === 'condition' && "bg-amber-500/20 text-amber-400",
+                            n.type === 'user_notify' && "bg-blue-500/20 text-blue-400",
+                            n.type === 'stop' && "bg-red-500/20 text-red-400"
+                          )}>
+                            {n.type}
+                          </span>
+                          <span className="text-gray-400 truncate">{n.data?.title}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <Button onClick={applyErrorHandling} className="w-full bg-emerald-600 hover:bg-emerald-700">
+                      <ShieldAlert className="w-4 h-4 mr-2" />
+                      Aplicar Error Handling
+                    </Button>
+                  </div>
+                )}
+
+                {result.type === 'documentation' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-white">{result.data.title}</span>
+                    </div>
+                    <p className="text-xs text-gray-400">{result.data.summary}</p>
+                    
+                    {result.data.key_steps?.length > 0 && (
+                      <div className="bg-gray-800 rounded-lg p-3">
+                        <span className="text-xs text-gray-500 uppercase">Passos Principais</span>
+                        <ul className="mt-2 space-y-1">
+                          {result.data.key_steps.slice(0, 5).map((step, i) => (
+                            <li key={i} className="text-xs text-gray-300 flex items-start gap-2">
+                              <span className="text-primary">{i + 1}.</span>
+                              <span>{step}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {result.data.potential_issues?.length > 0 && (
+                      <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
+                        <span className="text-xs text-red-400 font-medium">⚠ Problemas Potenciais</span>
+                        <ul className="mt-2 space-y-1">
+                          {result.data.potential_issues.map((issue, i) => (
+                            <li key={i} className="text-xs text-gray-300">• {issue}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <div className="flex gap-2">
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="flex-1 text-xs"
+                        onClick={() => {
+                          navigator.clipboard.writeText(result.data.markdown || JSON.stringify(result.data, null, 2));
+                          toast.success('Documentação copiada!');
+                        }}
+                      >
+                        <Copy className="w-3 h-3 mr-1" />
+                        Copiar
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="flex-1 text-xs"
+                        onClick={() => {
+                          const blob = new Blob([result.data.markdown || JSON.stringify(result.data, null, 2)], { type: 'text/markdown' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `${result.data.title || 'runbook'}.md`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                      >
+                        <Download className="w-3 h-3 mr-1" />
+                        Baixar
+                      </Button>
+                    </div>
                   </div>
                 )}
 
