@@ -38,6 +38,7 @@ import NFTMarketplace from './pages/NFTMarketplace';
 import PublicProfile from './pages/PublicProfile';
 import NFTStaking from './pages/NFTStaking';
 import Leaderboard from './pages/Leaderboard';
+import Achievements from './pages/Achievements';
 import __Layout from './Layout.jsx';
 
 
@@ -82,6 +83,7 @@ export const PAGES = {
     "PublicProfile": PublicProfile,
     "NFTStaking": NFTStaking,
     "Leaderboard": Leaderboard,
+    "Achievements": Achievements,
 }
 
 export const pagesConfig = {
