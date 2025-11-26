@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { base44 } from "@/api/base44Client";
 import { 
   Sparkles, Wand2, ArrowRight, Lightbulb, FileText, 
-  Loader2, X, ChevronDown, ChevronUp, Plus, Copy
+  Loader2, X, ChevronDown, ChevronUp, Plus, Copy, Zap, Settings2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,8 +10,40 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { NODE_CONFIG } from './FlowNode';
 
-// Available node types for AI generation
+// Available node types for AI generation with descriptions
 const NODE_TYPES = Object.keys(NODE_CONFIG);
+
+// Action patterns for smart node generation
+const ACTION_PATTERNS = {
+  'enviar email': { type: 'email', fields: ['to', 'subject', 'body'] },
+  'send email': { type: 'email', fields: ['to', 'subject', 'body'] },
+  'criar post': { type: 'community_post', fields: ['content', 'post_type'] },
+  'create post': { type: 'community_post', fields: ['content', 'post_type'] },
+  'gerar imagem': { type: 'image_gen', fields: ['prompt', 'style'] },
+  'generate image': { type: 'image_gen', fields: ['prompt', 'style'] },
+  'notificar': { type: 'user_notify', fields: ['user_target', 'message'] },
+  'notify': { type: 'user_notify', fields: ['user_target', 'message'] },
+  'recompensar': { type: 'user_reward', fields: ['user_target', 'reward_amount'] },
+  'reward': { type: 'user_reward', fields: ['user_target', 'reward_amount'] },
+  'criar nft': { type: 'nft', fields: ['title', 'description', 'rarity'] },
+  'create nft': { type: 'nft', fields: ['title', 'description', 'rarity'] },
+  'airdrop': { type: 'airdrop', fields: ['title', 'reward_amount', 'max_claims'] },
+  'agendar': { type: 'booking', fields: ['title', 'date', 'booking_type'] },
+  'schedule': { type: 'booking', fields: ['title', 'date', 'booking_type'] },
+  'analisar': { type: 'analyzer', fields: ['prompt'] },
+  'analyze': { type: 'analyzer', fields: ['prompt'] },
+  'resumir': { type: 'summarizer', fields: ['prompt'] },
+  'summarize': { type: 'summarizer', fields: ['prompt'] },
+  'traduzir': { type: 'translator', fields: ['prompt', 'target_language'] },
+  'translate': { type: 'translator', fields: ['prompt', 'target_language'] },
+  'webhook': { type: 'webhook', fields: ['url', 'method'] },
+  'api': { type: 'api_call', fields: ['url', 'method'] },
+  'condição': { type: 'condition', fields: ['condition'] },
+  'condition': { type: 'condition', fields: ['condition'] },
+  'esperar': { type: 'delay', fields: ['delay_seconds', 'delay_unit'] },
+  'wait': { type: 'delay', fields: ['delay_seconds', 'delay_unit'] },
+  'delay': { type: 'delay', fields: ['delay_seconds', 'delay_unit'] },
+};
 
 export default function PlannerAI({ 
   nodes, 
@@ -25,8 +57,9 @@ export default function PlannerAI({
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [expanded, setExpanded] = useState(true);
+  const [optimizations, setOptimizations] = useState([]);
 
-  // Generate a complete flow from description
+  // Generate a complete flow from description with smart action detection
   const handleGenerateFlow = async () => {
     if (!prompt.trim()) return;
     setIsLoading(true);
@@ -34,19 +67,47 @@ export default function PlannerAI({
     
     try {
       const response = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a workflow builder AI. Create a visual flow based on this description: "${prompt}"
+        prompt: `You are an expert workflow builder AI. Create a detailed, production-ready visual flow based on this description: "${prompt}"
         
-Available node types: ${NODE_TYPES.join(', ')}
+Available node types with their purposes:
+- llm: AI text generation (fields: prompt, temperature)
+- analyzer: Analyze content/data (fields: prompt)
+- summarizer: Summarize text (fields: prompt)
+- translator: Translate text (fields: prompt, target_language)
+- image_gen: Generate AI images (fields: prompt, style)
+- email: Send emails (fields: to, subject, body)
+- user_notify: Send in-app notification (fields: user_target, message, channel)
+- user_reward: Give JestCoin reward (fields: user_target, reward_amount, reward_type)
+- community_post: Create community post (fields: content, post_type)
+- nft: Create NFT token (fields: title, description, rarity, token_type, price)
+- airdrop: Create airdrop campaign (fields: title, reward_type, reward_amount, max_claims)
+- store_item: Create store product (fields: title, description, price, item_type)
+- booking: Create booking (fields: title, booking_type, date, duration_minutes)
+- webhook: Call external webhook (fields: url, method, headers)
+- condition: Branch based on condition (fields: condition)
+- loop: Iterate over items (fields: items_var, item_var)
+- delay: Wait before continuing (fields: delay_seconds, delay_unit)
+- transform: Transform data (fields: transform)
+- code: Custom JavaScript (fields: code)
+- note: Documentation note (fields: content)
+- text_input: User text input (fields: placeholder, default_value)
+- file_input: User file upload (fields: accept, max_size)
+
+IMPORTANT: Generate detailed, descriptive titles and fill in realistic data for each node.
+For example:
+- Instead of "Send Email", use "Enviar Email de Boas-Vindas ao Novo Usuário"
+- Instead of "Generate Image", use "Gerar Arte de Capa para Nova Release"
+- Fill prompt fields with actual content, not placeholders
 
 Generate a JSON with:
-1. nodes: array of {id, type, x, y, data: {title, ...relevant fields}}
+1. nodes: array of {id, type, x, y, data: {title (detailed descriptive title), description (what this node does), ...all relevant fields with realistic values}}
 2. edges: array of {id, source, target}
 
 Position nodes in a logical flow (left to right, top to bottom).
-Start nodes at x:200, increment by 300 for each column.
-y positions: start at 100, increment by 150 for rows.
+Start nodes at x:200, increment by 320 for each column.
+y positions: start at 100, increment by 160 for rows.
 
-Return ONLY valid JSON, no explanation.`,
+Return ONLY valid JSON.`,
         response_json_schema: {
           type: "object",
           properties: {
@@ -85,6 +146,187 @@ Return ONLY valid JSON, no explanation.`,
       console.error(err);
     }
     setIsLoading(false);
+  };
+
+  // Generate action nodes from natural language
+  const handleGenerateAction = async () => {
+    if (!prompt.trim()) return;
+    setIsLoading(true);
+    setResult(null);
+
+    // First, check for quick action patterns
+    const lowerPrompt = prompt.toLowerCase();
+    let quickAction = null;
+    for (const [pattern, config] of Object.entries(ACTION_PATTERNS)) {
+      if (lowerPrompt.includes(pattern)) {
+        quickAction = config;
+        break;
+      }
+    }
+
+    try {
+      const response = await base44.integrations.Core.InvokeLLM({
+        prompt: `Create action nodes based on this request: "${prompt}"
+
+Available action node types:
+- email: Send email (to, subject, body)
+- user_notify: In-app notification (user_target, message)
+- user_reward: Give rewards (user_target, reward_amount)
+- community_post: Create post (content, post_type)
+- nft: Create NFT (title, description, rarity)
+- airdrop: Create campaign (title, reward_amount)
+- store_item: Create product (title, price)
+- webhook: Call API (url, method)
+- image_gen: Generate image (prompt)
+- booking: Schedule (title, date)
+
+For EACH action mentioned, create a node with:
+1. Detailed, specific title in Portuguese
+2. Complete description of what it does
+3. All relevant fields filled with realistic example values
+
+Return JSON with array of action objects.`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            actions: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  type: { type: "string" },
+                  title: { type: "string" },
+                  description: { type: "string" },
+                  data: { type: "object" }
+                }
+              }
+            }
+          }
+        }
+      });
+
+      setResult({ type: 'actions', data: response.actions || [] });
+      toast.success('Ações geradas!');
+    } catch (err) {
+      toast.error('Erro ao gerar ações');
+    }
+    setIsLoading(false);
+  };
+
+  // Suggest optimizations for existing flow
+  const handleSuggestOptimizations = async () => {
+    if (nodes.length < 2) {
+      toast.error('Adicione mais nós para otimizar');
+      return;
+    }
+    setIsLoading(true);
+    setOptimizations([]);
+
+    const flowDescription = nodes.map(n => `${n.id}: ${n.type} - ${n.data?.title || 'Untitled'}`).join('\n');
+    const edgesDescription = edges.map(e => `${e.source} → ${e.target}`).join(', ');
+
+    try {
+      const response = await base44.integrations.Core.InvokeLLM({
+        prompt: `Analyze this workflow and suggest specific optimizations:
+
+NODES:
+${flowDescription}
+
+CONNECTIONS: ${edgesDescription}
+
+Available optimization types:
+1. GROUP: Combine similar sequential actions (e.g., multiple emails → batch email)
+2. CONDITION: Add conditional logic to handle different scenarios
+3. PARALLEL: Actions that can run simultaneously
+4. ERROR_HANDLING: Add error recovery nodes
+5. CACHING: Add data caching between expensive operations
+6. DELAY: Add delays between API calls to avoid rate limits
+7. LOOP: Convert repeated patterns into loops
+8. NOTIFICATION: Add user notifications at key points
+
+For each optimization, provide:
+- type: The optimization type
+- title: Clear name in Portuguese
+- description: What improvement it brings
+- affected_nodes: IDs of nodes affected
+- new_nodes: Any new nodes to add (with full data)
+- edges_to_add: New connections needed
+- edges_to_remove: Connections to remove
+- impact: Expected improvement (time, reliability, cost)
+
+Return 3-5 most impactful optimizations.`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            optimizations: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  type: { type: "string" },
+                  title: { type: "string" },
+                  description: { type: "string" },
+                  affected_nodes: { type: "array", items: { type: "string" } },
+                  new_nodes: { type: "array" },
+                  edges_to_add: { type: "array" },
+                  edges_to_remove: { type: "array" },
+                  impact: { type: "string" }
+                }
+              }
+            }
+          }
+        }
+      });
+
+      setOptimizations(response.optimizations || []);
+      setResult({ type: 'optimizations', data: response.optimizations || [] });
+      toast.success('Otimizações encontradas!');
+    } catch (err) {
+      toast.error('Erro ao analisar otimizações');
+    }
+    setIsLoading(false);
+  };
+
+  // Apply an optimization
+  const applyOptimization = (opt) => {
+    const newNodes = [...nodes];
+    const newEdges = [...edges];
+
+    // Add new nodes
+    if (opt.new_nodes?.length > 0) {
+      const lastNode = nodes[nodes.length - 1];
+      opt.new_nodes.forEach((n, i) => {
+        newNodes.push({
+          id: n.id || `opt-node-${Date.now()}-${i}`,
+          type: n.type,
+          x: lastNode ? lastNode.x + 300 : 200,
+          y: (lastNode?.y || 100) + (i * 150),
+          data: n.data || { title: n.title }
+        });
+      });
+    }
+
+    // Add new edges
+    if (opt.edges_to_add?.length > 0) {
+      opt.edges_to_add.forEach((e, i) => {
+        newEdges.push({
+          id: e.id || `opt-edge-${Date.now()}-${i}`,
+          source: e.source,
+          target: e.target
+        });
+      });
+    }
+
+    // Remove edges
+    if (opt.edges_to_remove?.length > 0) {
+      const toRemove = new Set(opt.edges_to_remove.map(e => `${e.source}-${e.target}`));
+      const filteredEdges = newEdges.filter(e => !toRemove.has(`${e.source}-${e.target}`));
+      onGenerateFlow(newNodes, filteredEdges);
+    } else {
+      onGenerateFlow(newNodes, newEdges);
+    }
+
+    toast.success('Otimização aplicada!');
   };
 
   // Suggest next steps based on current flow
@@ -295,8 +537,10 @@ Return as valid JSON.`,
           {/* Tabs */}
           <div className="flex border-b border-gray-800">
             {[
-              { id: 'generate', icon: Wand2, label: 'Gerar Fluxo' },
-              { id: 'suggest', icon: Lightbulb, label: 'Sugestões' },
+              { id: 'generate', icon: Wand2, label: 'Gerar' },
+              { id: 'actions', icon: Zap, label: 'Ações' },
+              { id: 'optimize', icon: Settings2, label: 'Otimizar' },
+              { id: 'suggest', icon: Lightbulb, label: 'Sugerir' },
               { id: 'insights', icon: FileText, label: 'Insights' },
             ].map(tab => (
               <button
@@ -334,6 +578,48 @@ Return as valid JSON.`,
                   {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Wand2 className="w-4 h-4 mr-2" />}
                   Gerar Fluxo
                 </Button>
+              </div>
+            )}
+
+            {activeTab === 'actions' && (
+              <div className="space-y-3">
+                <p className="text-xs text-gray-400">
+                  Descreva ações em linguagem natural. Ex: "enviar email de confirmação e criar post no community"
+                </p>
+                <Textarea
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  placeholder="Descreva as ações... Ex: 'enviar email para usuário, gerar imagem de capa, criar NFT'"
+                  className="bg-gray-800 border-gray-700 text-white placeholder:text-gray-500 resize-none text-sm"
+                  rows={3}
+                />
+                <Button
+                  onClick={handleGenerateAction}
+                  disabled={isLoading || !prompt.trim()}
+                  className="w-full bg-primary hover:bg-primary/90"
+                >
+                  {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Zap className="w-4 h-4 mr-2" />}
+                  Gerar Nós de Ação
+                </Button>
+              </div>
+            )}
+
+            {activeTab === 'optimize' && (
+              <div className="space-y-3">
+                <p className="text-xs text-gray-400">
+                  Analise seu fluxo e descubra otimizações: agrupamento, lógica condicional, paralelismo.
+                </p>
+                <Button
+                  onClick={handleSuggestOptimizations}
+                  disabled={isLoading || nodes.length < 2}
+                  className="w-full bg-primary hover:bg-primary/90"
+                >
+                  {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Settings2 className="w-4 h-4 mr-2" />}
+                  Analisar Otimizações
+                </Button>
+                {nodes.length < 2 && (
+                  <p className="text-xs text-amber-400">Adicione pelo menos 2 nós</p>
+                )}
               </div>
             )}
 
@@ -396,6 +682,84 @@ Return as valid JSON.`,
                       <Plus className="w-4 h-4 mr-2" />
                       Aplicar ao Canvas
                     </Button>
+                  </div>
+                )}
+
+                {result.type === 'actions' && (
+                  <div className="space-y-2">
+                    <span className="text-sm font-medium text-white">Ações Geradas</span>
+                    {result.data.map((action, i) => (
+                      <div key={i} className="bg-gray-800 rounded-lg p-3 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm text-white font-medium">{action.title}</p>
+                            <p className="text-xs text-gray-500 mt-1">{action.description}</p>
+                          </div>
+                          <span className="text-xs px-2 py-0.5 rounded bg-primary/20 text-primary whitespace-nowrap">
+                            {action.type}
+                          </span>
+                        </div>
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="w-full text-xs"
+                          onClick={() => {
+                            const lastNode = nodes[nodes.length - 1];
+                            const newNode = {
+                              id: `node-${Date.now()}`,
+                              type: action.type,
+                              x: lastNode ? lastNode.x + 300 : 200,
+                              y: lastNode ? lastNode.y : 100,
+                              data: { title: action.title, description: action.description, ...action.data }
+                            };
+                            const newEdge = lastNode 
+                              ? { id: `edge-${Date.now()}`, source: lastNode.id, target: newNode.id }
+                              : null;
+                            onAddSuggestedNodes([newNode], newEdge ? [newEdge] : []);
+                            toast.success('Nó adicionado!');
+                          }}
+                        >
+                          <Plus className="w-3 h-3 mr-1" />
+                          Adicionar ao Canvas
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {result.type === 'optimizations' && (
+                  <div className="space-y-2">
+                    <span className="text-sm font-medium text-white">Otimizações Sugeridas</span>
+                    {result.data.map((opt, i) => (
+                      <div key={i} className="bg-gray-800 rounded-lg p-3 space-y-2">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className={cn(
+                            "text-[10px] px-1.5 py-0.5 rounded uppercase font-bold",
+                            opt.type === 'GROUP' && "bg-blue-500/20 text-blue-400",
+                            opt.type === 'CONDITION' && "bg-amber-500/20 text-amber-400",
+                            opt.type === 'PARALLEL' && "bg-purple-500/20 text-purple-400",
+                            opt.type === 'ERROR_HANDLING' && "bg-red-500/20 text-red-400",
+                            opt.type === 'LOOP' && "bg-emerald-500/20 text-emerald-400"
+                          )}>
+                            {opt.type}
+                          </span>
+                          <span className="text-sm text-white font-medium">{opt.title}</span>
+                        </div>
+                        <p className="text-xs text-gray-400">{opt.description}</p>
+                        {opt.impact && (
+                          <p className="text-[10px] text-emerald-400">⚡ {opt.impact}</p>
+                        )}
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="w-full text-xs"
+                          onClick={() => applyOptimization(opt)}
+                        >
+                          <Zap className="w-3 h-3 mr-1" />
+                          Aplicar Otimização
+                        </Button>
+                      </div>
+                    ))}
                   </div>
                 )}
 
