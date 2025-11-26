@@ -3,7 +3,8 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Upload, Image, Video, FileText, Search, 
-  Grid3X3, LayoutList, Trash2, Download, Eye, Loader2
+  Grid3X3, LayoutList, Trash2, Download, Eye, Loader2,
+  FolderPlus, Tag, Copy, ExternalLink, Music, X
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
@@ -12,6 +13,8 @@ import JInput from "@/components/ui/JInput";
 import JBadge from "@/components/ui/JBadge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import moment from 'moment';
 
@@ -21,6 +24,11 @@ const AdminMedia = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedItems, setSelectedItems] = useState([]);
   const [uploading, setUploading] = useState(false);
+  const [folderFilter, setFolderFilter] = useState("all");
+  const [tagInput, setTagInput] = useState("");
+  const [showTagDialog, setShowTagDialog] = useState(false);
+  const [showPreview, setShowPreview] = useState(null);
+  const [newFolder, setNewFolder] = useState("");
   const fileInputRef = useRef(null);
   const queryClient = useQueryClient();
 
@@ -80,9 +88,36 @@ const AdminMedia = () => {
     e.target.value = '';
   };
 
+  // Tag management mutation
+  const updateTagsMutation = useMutation({
+    mutationFn: async ({ ids, tags, folder }) => {
+      await Promise.all(ids.map(id => {
+        const file = mediaFiles.find(f => f.id === id);
+        const updates = {};
+        if (tags !== undefined) updates.tags = tags;
+        if (folder !== undefined) updates.folder = folder;
+        return base44.entities.MediaFile.update(id, updates);
+      }));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['admin-media']);
+      toast.success("Files updated");
+      setShowTagDialog(false);
+      setSelectedItems([]);
+    }
+  });
+
+  // Get unique folders and tags
+  const allFolders = [...new Set(mediaFiles.map(m => m.folder || 'root').filter(Boolean))];
+  const allTags = [...new Set(mediaFiles.flatMap(m => m.tags || []))];
+
   const filteredMedia = mediaFiles
     .filter(m => filter === "all" || m.type === filter)
-    .filter(m => searchQuery === "" || m.name?.toLowerCase().includes(searchQuery.toLowerCase()));
+    .filter(m => folderFilter === "all" || (m.folder || 'root') === folderFilter)
+    .filter(m => searchQuery === "" || 
+      m.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      m.tags?.some(t => t.toLowerCase().includes(searchQuery.toLowerCase()))
+    );
 
   const totalSize = mediaFiles.reduce((sum, m) => sum + (m.size_bytes || 0), 0);
   const totalSizeDisplay = (totalSize / 1024 / 1024).toFixed(1) + " MB";
@@ -91,8 +126,35 @@ const AdminMedia = () => {
     switch(type) {
       case "image": return Image;
       case "video": return Video;
+      case "audio": return Music;
       default: return FileText;
     }
+  };
+
+  const copyUrl = (url) => {
+    navigator.clipboard.writeText(url);
+    toast.success("URL copied to clipboard");
+  };
+
+  const addTagToSelected = () => {
+    if (!tagInput.trim() || selectedItems.length === 0) return;
+    const selectedFiles = mediaFiles.filter(m => selectedItems.includes(m.id));
+    const updates = selectedItems.map(id => {
+      const file = selectedFiles.find(f => f.id === id);
+      const currentTags = file?.tags || [];
+      return { id, tags: [...new Set([...currentTags, tagInput.trim()])] };
+    });
+    Promise.all(updates.map(u => base44.entities.MediaFile.update(u.id, { tags: u.tags })))
+      .then(() => {
+        queryClient.invalidateQueries(['admin-media']);
+        toast.success("Tags added");
+        setTagInput("");
+      });
+  };
+
+  const moveToFolder = (folder) => {
+    if (selectedItems.length === 0) return;
+    updateTagsMutation.mutate({ ids: selectedItems, folder });
   };
 
   const toggleSelect = (id) => {
@@ -134,7 +196,7 @@ const AdminMedia = () => {
     >
       {/* Stats */}
       <SectionBlock>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           <JCard className="p-4 text-center">
             <p className="text-2xl font-bold text-textPrimary">{mediaFiles.length}</p>
             <p className="text-sm text-textSecondary">Total Files</p>
@@ -148,9 +210,53 @@ const AdminMedia = () => {
             <p className="text-sm text-textSecondary">Videos</p>
           </JCard>
           <JCard className="p-4 text-center">
+            <p className="text-2xl font-bold text-amber-400">{allFolders.length}</p>
+            <p className="text-sm text-textSecondary">Folders</p>
+          </JCard>
+          <JCard className="p-4 text-center">
             <p className="text-2xl font-bold text-textPrimary">{totalSizeDisplay}</p>
             <p className="text-sm text-textSecondary">Storage Used</p>
           </JCard>
+        </div>
+      </SectionBlock>
+
+      {/* Folder Navigation */}
+      <SectionBlock>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-sm text-textSecondary mr-2">Folders:</span>
+          <button
+            onClick={() => setFolderFilter("all")}
+            className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
+              folderFilter === "all" 
+                ? "bg-primary text-white" 
+                : "bg-surface text-textSecondary hover:text-textPrimary border border-borderSubtle"
+            }`}
+          >
+            All
+          </button>
+          {allFolders.map(folder => (
+            <button
+              key={folder}
+              onClick={() => setFolderFilter(folder)}
+              className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
+                folderFilter === folder 
+                  ? "bg-primary text-white" 
+                  : "bg-surface text-textSecondary hover:text-textPrimary border border-borderSubtle"
+              }`}
+            >
+              📁 {folder}
+            </button>
+          ))}
+          <button
+            onClick={() => {
+              const name = prompt("New folder name:");
+              if (name) setNewFolder(name);
+            }}
+            className="px-3 py-1.5 text-sm rounded-lg bg-surface text-textSecondary hover:text-textPrimary border border-borderSubtle border-dashed"
+          >
+            <FolderPlus className="h-4 w-4 inline mr-1" />
+            New
+          </button>
         </div>
       </SectionBlock>
 
@@ -201,11 +307,35 @@ const AdminMedia = () => {
         </div>
 
         {selectedItems.length > 0 && (
-          <div className="flex items-center gap-2 mt-4 p-3 bg-primary/10 rounded-lg border border-primary/20">
-            <span className="text-sm text-primary">{selectedItems.length} selected</span>
+          <div className="flex items-center gap-2 mt-4 p-3 bg-primary/10 rounded-lg border border-primary/20 flex-wrap">
+            <span className="text-sm text-primary font-medium">{selectedItems.length} selected</span>
             <JButton variant="ghost" size="sm" onClick={() => setSelectedItems([])}>
               Clear
             </JButton>
+            <div className="flex items-center gap-1">
+              <Input
+                placeholder="Add tag..."
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                className="h-8 w-32 text-xs bg-surface border-borderSubtle"
+                onKeyDown={(e) => e.key === 'Enter' && addTagToSelected()}
+              />
+              <JButton variant="outline" size="sm" onClick={addTagToSelected}>
+                <Tag className="h-3 w-3" />
+              </JButton>
+            </div>
+            <select 
+              onChange={(e) => e.target.value && moveToFolder(e.target.value)}
+              className="h-8 px-2 text-xs rounded-lg bg-surface border border-borderSubtle text-textPrimary"
+              defaultValue=""
+            >
+              <option value="" disabled>Move to folder...</option>
+              <option value="root">Root</option>
+              {allFolders.filter(f => f !== 'root').map(f => (
+                <option key={f} value={f}>{f}</option>
+              ))}
+              <option value={newFolder || 'new'}>+ New folder</option>
+            </select>
             <JButton 
               variant="danger" 
               size="sm" 
@@ -254,17 +384,51 @@ const AdminMedia = () => {
                     )}
 
                     <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                      <JButton variant="secondary" size="sm" className="h-8 w-8 p-0" onClick={(e) => e.stopPropagation()}>
+                      <JButton 
+                        variant="secondary" 
+                        size="sm" 
+                        className="h-8 w-8 p-0" 
+                        onClick={(e) => { e.stopPropagation(); setShowPreview(file); }}
+                      >
                         <Eye className="h-4 w-4" />
                       </JButton>
-                      <JButton variant="secondary" size="sm" className="h-8 w-8 p-0" onClick={(e) => e.stopPropagation()}>
-                        <Download className="h-4 w-4" />
+                      <JButton 
+                        variant="secondary" 
+                        size="sm" 
+                        className="h-8 w-8 p-0" 
+                        onClick={(e) => { e.stopPropagation(); copyUrl(file.url); }}
+                      >
+                        <Copy className="h-4 w-4" />
                       </JButton>
+                      <a href={file.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                        <JButton variant="secondary" size="sm" className="h-8 w-8 p-0">
+                          <ExternalLink className="h-4 w-4" />
+                        </JButton>
+                      </a>
                     </div>
                   </div>
                   <div className="p-3">
                     <p className="text-sm font-medium text-textPrimary truncate">{file.name}</p>
-                    <p className="text-xs text-textSecondary">{file.size}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <p className="text-xs text-textSecondary">{file.size}</p>
+                      {file.folder && file.folder !== 'root' && (
+                        <span className="text-[10px] px-1.5 py-0.5 bg-surface rounded text-textSecondary">
+                          📁 {file.folder}
+                        </span>
+                      )}
+                    </div>
+                    {file.tags?.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {file.tags.slice(0, 3).map(tag => (
+                          <span key={tag} className="text-[10px] px-1.5 py-0.5 bg-primary/10 text-primary rounded">
+                            {tag}
+                          </span>
+                        ))}
+                        {file.tags.length > 3 && (
+                          <span className="text-[10px] text-textSecondary">+{file.tags.length - 3}</span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </SlideUp>
@@ -312,6 +476,65 @@ const AdminMedia = () => {
           </div>
         </JCard>
       )}
+      {/* Preview Dialog */}
+      <Dialog open={!!showPreview} onOpenChange={() => setShowPreview(null)}>
+        <DialogContent className="max-w-3xl bg-background border-borderSubtle">
+          <DialogHeader>
+            <DialogTitle className="text-textPrimary">{showPreview?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {showPreview?.type === 'image' && (
+              <img src={showPreview.url} alt={showPreview.name} className="w-full rounded-lg" />
+            )}
+            {showPreview?.type === 'video' && (
+              <video src={showPreview.url} controls className="w-full rounded-lg" />
+            )}
+            {showPreview?.type === 'audio' && (
+              <audio src={showPreview.url} controls className="w-full" />
+            )}
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <p className="text-textSecondary">Size</p>
+                <p className="text-textPrimary">{showPreview?.size}</p>
+              </div>
+              <div>
+                <p className="text-textSecondary">Type</p>
+                <p className="text-textPrimary">{showPreview?.mime_type}</p>
+              </div>
+              <div>
+                <p className="text-textSecondary">Folder</p>
+                <p className="text-textPrimary">{showPreview?.folder || 'root'}</p>
+              </div>
+              <div>
+                <p className="text-textSecondary">Uploaded</p>
+                <p className="text-textPrimary">{moment(showPreview?.created_date).format('MMM D, YYYY')}</p>
+              </div>
+            </div>
+            {showPreview?.tags?.length > 0 && (
+              <div>
+                <p className="text-textSecondary text-sm mb-2">Tags</p>
+                <div className="flex flex-wrap gap-2">
+                  {showPreview.tags.map(tag => (
+                    <JBadge key={tag} variant="outline">{tag}</JBadge>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <JButton variant="outline" onClick={() => copyUrl(showPreview?.url)}>
+                <Copy className="h-4 w-4 mr-2" />
+                Copy URL
+              </JButton>
+              <a href={showPreview?.url} target="_blank" rel="noopener noreferrer">
+                <JButton variant="outline">
+                  <ExternalLink className="h-4 w-4 mr-2" />
+                  Open
+                </JButton>
+              </a>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </PageShell>
   );
 };
