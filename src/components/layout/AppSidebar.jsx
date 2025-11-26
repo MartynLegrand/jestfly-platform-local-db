@@ -32,7 +32,8 @@ const getNavItems = (persona) => {
         { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
         { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
       ]},
-      { group: "Rankings", items: [
+      { group: "Gamificação", items: [
+        { id: "achievements", label: "Conquistas", icon: "Trophy", path: "Achievements" },
         { id: "leaderboard", label: "Ranking", icon: "Crown", path: "Leaderboard" },
       ]},
       { group: "Account", items: [
@@ -91,6 +92,7 @@ const getNavItems = (persona) => {
       ]},
       { group: "Gamification", items: [
         { id: "challenges", label: "Challenges", icon: "Target", path: "AdminChallenges" },
+        { id: "achievements", label: "Achievements", icon: "Trophy", path: "AdminAchievements" },
       ]},
       { group: "System", items: [
         { id: "integrations", label: "Integrations", icon: "Zap", path: "AdminIntegrations" },
