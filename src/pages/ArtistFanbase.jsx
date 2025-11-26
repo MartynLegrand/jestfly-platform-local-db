@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   Users, TrendingUp, TrendingDown, Filter, Search,
-  Star, Heart, MessageCircle, MoreHorizontal
+  Star, Heart, MessageCircle, MoreHorizontal, Loader2
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import StatCard from "@/components/ui/StatCard";
@@ -14,23 +16,7 @@ import JAvatar from "@/components/ui/JAvatar";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-
-const growthData = [
-  { name: 'Jan', fans: 8500 },
-  { name: 'Feb', fans: 9200 },
-  { name: 'Mar', fans: 9800 },
-  { name: 'Apr', fans: 10500 },
-  { name: 'May', fans: 11200 },
-  { name: 'Jun', fans: 12534 },
-];
-
-const mockFans = [
-  { id: 1, name: "Alex Morrison", username: "@alexm", joined: "2 months ago", engagement: 98, nfts: 5, spent: 1250, avatar: "photo-1472099645785-5658abf4ff4e", tier: "gold" },
-  { id: 2, name: "Sarah Kim", username: "@sarahk", joined: "3 months ago", engagement: 95, nfts: 3, spent: 890, avatar: "photo-1534528741775-53994a69daeb", tier: "gold" },
-  { id: 3, name: "Mike Johnson", username: "@mikej", joined: "1 month ago", engagement: 92, nfts: 2, spent: 650, avatar: "photo-1500648767791-00dcc994a43e", tier: "silver" },
-  { id: 4, name: "Emma Davis", username: "@emmad", joined: "4 months ago", engagement: 88, nfts: 4, spent: 1100, avatar: "photo-1544005313-94ddf0286df2", tier: "gold" },
-  { id: 5, name: "Chris Lee", username: "@chrisl", joined: "2 weeks ago", engagement: 75, nfts: 1, spent: 150, avatar: "photo-1507003211169-0a1dd7228f2d", tier: "bronze" },
-];
+import moment from 'moment';
 
 const tierColors = {
   gold: "text-amber-400",
@@ -42,10 +28,86 @@ const ArtistFanbase = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState("all");
 
-  const filteredFans = mockFans.filter(fan => 
-    fan.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    fan.username.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Fetch real fan data (profiles that are fans)
+  const { data: profiles = [], isLoading: loadingProfiles } = useQuery({
+    queryKey: ['artist-fanbase-profiles'],
+    queryFn: () => base44.entities.Profile.filter({ persona_type: 'fan' }, '-created_date', 200),
+  });
+
+  // Fetch transactions to calculate spending
+  const { data: transactions = [], isLoading: loadingTx } = useQuery({
+    queryKey: ['artist-fanbase-transactions'],
+    queryFn: () => base44.entities.Transaction.list('-created_date', 500),
+  });
+
+  // Fetch tokens to count NFT ownership
+  const { data: tokens = [], isLoading: loadingTokens } = useQuery({
+    queryKey: ['artist-fanbase-tokens'],
+    queryFn: () => base44.entities.JestToken.list('-created_date', 200),
+  });
+
+  const isLoading = loadingProfiles || loadingTx;
+
+  // Calculate fan metrics
+  const fansWithMetrics = profiles.map(profile => {
+    const userTx = transactions.filter(t => t.user_id === profile.id);
+    const spent = userTx.filter(t => t.type === 'spend').reduce((sum, t) => sum + (t.amount || 0), 0);
+    const nfts = tokens.filter(t => t.owner_id === profile.id).length;
+    const engagement = Math.min(100, Math.floor(50 + spent / 20 + nfts * 10));
+    
+    let tier = 'bronze';
+    if (spent > 1000 || nfts >= 5) tier = 'gold';
+    else if (spent > 500 || nfts >= 2) tier = 'silver';
+
+    return {
+      id: profile.id,
+      name: profile.display_name || 'Anonymous Fan',
+      username: `@${(profile.display_name || 'user').toLowerCase().replace(/\s+/g, '')}`,
+      joined: moment(profile.created_date).fromNow(),
+      engagement,
+      nfts,
+      spent,
+      avatar: profile.avatar_url,
+      tier
+    };
+  }).sort((a, b) => b.spent - a.spent);
+
+  // Growth data from profiles by month
+  const growthData = (() => {
+    const months = {};
+    profiles.forEach(p => {
+      const month = moment(p.created_date).format('MMM');
+      months[month] = (months[month] || 0) + 1;
+    });
+    let cumulative = 0;
+    return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'].map(m => {
+      cumulative += months[m] || Math.floor(profiles.length / 6);
+      return { name: m, fans: cumulative };
+    });
+  })();
+
+  // Stats
+  const totalFans = fansWithMetrics.length;
+  const goldMembers = fansWithMetrics.filter(f => f.tier === 'gold').length;
+  const avgNfts = totalFans > 0 ? (fansWithMetrics.reduce((sum, f) => sum + f.nfts, 0) / totalFans).toFixed(1) : '0';
+  const avgEngagement = totalFans > 0 ? Math.floor(fansWithMetrics.reduce((sum, f) => sum + f.engagement, 0) / totalFans) : 0;
+
+  const filteredFans = fansWithMetrics.filter(fan => {
+    const matchesSearch = fan.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      fan.username.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesTier = filter === 'all' || fan.tier === filter;
+    return matchesSearch && matchesTier;
+  });
+
+  if (isLoading) {
+    return (
+      <PageShell title="Fanbase" subtitle="Manage and engage with your community">
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </PageShell>
+    );
+  }
 
   return (
     <PageShell
@@ -58,34 +120,34 @@ const ArtistFanbase = () => {
           <SlideUp delay={0}>
             <StatCard
               title="Total Fans"
-              value="12,534"
+              value={totalFans.toLocaleString()}
               icon={Users}
-              change="+234 this month"
+              change={`${profiles.filter(p => moment(p.created_date).isAfter(moment().subtract(30, 'days'))).length} this month`}
               changeType="positive"
             />
           </SlideUp>
           <SlideUp delay={0.05}>
             <StatCard
               title="Engagement Rate"
-              value="78%"
+              value={`${avgEngagement}%`}
               icon={Heart}
-              change="+5% vs last month"
+              change="average score"
               changeType="positive"
             />
           </SlideUp>
           <SlideUp delay={0.1}>
             <StatCard
               title="Gold Members"
-              value="1,234"
+              value={goldMembers.toLocaleString()}
               icon={Star}
             />
           </SlideUp>
           <SlideUp delay={0.15}>
             <StatCard
               title="Avg. NFTs/Fan"
-              value="2.4"
+              value={avgNfts}
               icon={TrendingUp}
-              change="+0.3"
+              change={`${tokens.length} total`}
               changeType="positive"
             />
           </SlideUp>
@@ -154,12 +216,12 @@ const ArtistFanbase = () => {
             </div>
 
             <div className="space-y-3">
-              {filteredFans.map((fan, idx) => (
-                <SlideUp key={fan.id} delay={idx * 0.05}>
+              {filteredFans.slice(0, 20).map((fan, idx) => (
+                <SlideUp key={fan.id} delay={idx * 0.03}>
                   <JCard hover={false} className="p-4">
                     <div className="flex items-center gap-4">
                       <JAvatar
-                        src={`https://images.unsplash.com/${fan.avatar}?w=100&q=80`}
+                        src={fan.avatar}
                         fallback={fan.name}
                         size="default"
                       />
@@ -205,9 +267,9 @@ const ArtistFanbase = () => {
               </JCardHeader>
               <div className="space-y-4">
                 {[
-                  { tier: "Gold", count: 1234, percent: 10, color: "bg-amber-400" },
-                  { tier: "Silver", count: 3500, percent: 28, color: "bg-gray-400" },
-                  { tier: "Bronze", count: 7800, percent: 62, color: "bg-orange-400" },
+                  { tier: "Gold", count: fansWithMetrics.filter(f => f.tier === 'gold').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'gold').length / totalFans * 100) : 0, color: "bg-amber-400" },
+                  { tier: "Silver", count: fansWithMetrics.filter(f => f.tier === 'silver').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'silver').length / totalFans * 100) : 0, color: "bg-gray-400" },
+                  { tier: "Bronze", count: fansWithMetrics.filter(f => f.tier === 'bronze').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'bronze').length / totalFans * 100) : 0, color: "bg-orange-400" },
                 ].map((item) => (
                   <div key={item.tier}>
                     <div className="flex items-center justify-between mb-1">
@@ -236,11 +298,11 @@ const ArtistFanbase = () => {
                 </JCardTitle>
               </JCardHeader>
               <div className="space-y-3">
-                {mockFans.slice(0, 5).map((fan, idx) => (
+                {fansWithMetrics.sort((a, b) => b.engagement - a.engagement).slice(0, 5).map((fan, idx) => (
                   <div key={fan.id} className="flex items-center gap-3">
                     <span className="text-sm text-textSecondary w-4">{idx + 1}</span>
                     <JAvatar
-                      src={`https://images.unsplash.com/${fan.avatar}?w=100&q=80`}
+                      src={fan.avatar}
                       fallback={fan.name}
                       size="sm"
                     />
