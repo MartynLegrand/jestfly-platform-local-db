@@ -32,6 +32,8 @@ import StaffDashboard from './pages/StaffDashboard';
 import ArtistPresskit from './pages/ArtistPresskit';
 import ArtistNftLab from './pages/ArtistNftLab';
 import AdminAudit from './pages/AdminAudit';
+import UserProfile from './pages/UserProfile';
+import AdminChallenges from './pages/AdminChallenges';
 import __Layout from './Layout.jsx';
 
 
@@ -70,6 +72,8 @@ export const PAGES = {
     "ArtistPresskit": ArtistPresskit,
     "ArtistNftLab": ArtistNftLab,
     "AdminAudit": AdminAudit,
+    "UserProfile": UserProfile,
+    "AdminChallenges": AdminChallenges,
 }
 
 export const pagesConfig = {
