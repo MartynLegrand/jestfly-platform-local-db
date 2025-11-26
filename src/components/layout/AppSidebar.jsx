@@ -94,6 +94,9 @@ const getNavItems = (persona) => {
         { id: "challenges", label: "Challenges", icon: "Target", path: "AdminChallenges" },
         { id: "achievements", label: "Achievements", icon: "Trophy", path: "AdminAchievements" },
       ]},
+      { group: "Media", items: [
+        { id: "radio", label: "Jestfly Radio", icon: "Radio", path: "AdminRadio" },
+      ]},
       { group: "System", items: [
         { id: "integrations", label: "Integrations", icon: "Zap", path: "AdminIntegrations" },
         { id: "audit", label: "Audit Log", icon: "Shield", path: "AdminAudit" },
