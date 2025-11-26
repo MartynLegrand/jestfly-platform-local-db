@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
-  Heart, MessageCircle, Share2, MoreHorizontal, ExternalLink,
+  Heart, MessageCircle, MoreHorizontal, ExternalLink,
   Music, Disc3, ShoppingBag, Gift, Trophy, UserPlus, Play,
   Bookmark, Flag, Volume2
 } from "lucide-react";
+import ShareButton from "@/components/social/ShareButton";
 import JCard from "@/components/ui/JCard";
 import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
@@ -365,15 +366,14 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
           <span className="text-sm font-medium">{activity.comments_count || 0}</span>
         </button>
         
-        <button 
-          onClick={() => {
-            navigator.clipboard.writeText(window.location.href);
-            toast.success('Link copiado');
-          }}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-textSecondary hover:text-primary hover:bg-primary/5 transition-all"
-        >
-          <Share2 className="h-4 w-4" />
-        </button>
+        <ShareButton
+          title={activity.title || `Post de ${activity.user_name}`}
+          description={activity.content?.substring(0, 100)}
+          url={`${window.location.origin}${window.location.pathname}?activity=${activity.id}`}
+          image={activity.media_url}
+          type={activity.activity_type}
+          variant="inline"
+        />
       </div>
 
       {/* Comments */}
