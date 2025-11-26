@@ -113,6 +113,12 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton }) => {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
+              <Link to={createPageUrl("Wallet")} className="flex items-center gap-2 text-textSecondary hover:text-textPrimary">
+                <Wallet className="h-4 w-4" />
+                Carteira
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
               <Link to={createPageUrl("ArtistSettings")} className="flex items-center gap-2 text-textSecondary hover:text-textPrimary">
                 <Settings className="h-4 w-4" />
                 Settings
