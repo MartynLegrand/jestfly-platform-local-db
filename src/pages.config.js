@@ -34,6 +34,7 @@ import ArtistNftLab from './pages/ArtistNftLab';
 import AdminAudit from './pages/AdminAudit';
 import UserProfile from './pages/UserProfile';
 import AdminChallenges from './pages/AdminChallenges';
+import NFTMarketplace from './pages/NFTMarketplace';
 import __Layout from './Layout.jsx';
 
 
@@ -74,6 +75,7 @@ export const PAGES = {
     "AdminAudit": AdminAudit,
     "UserProfile": UserProfile,
     "AdminChallenges": AdminChallenges,
+    "NFTMarketplace": NFTMarketplace,
 }
 
 export const pagesConfig = {
