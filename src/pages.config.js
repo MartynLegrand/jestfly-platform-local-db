@@ -40,6 +40,7 @@ import NFTStaking from './pages/NFTStaking';
 import Leaderboard from './pages/Leaderboard';
 import Achievements from './pages/Achievements';
 import AdminAchievements from './pages/AdminAchievements';
+import AdminRadio from './pages/AdminRadio';
 import __Layout from './Layout.jsx';
 
 
@@ -86,6 +87,7 @@ export const PAGES = {
     "Leaderboard": Leaderboard,
     "Achievements": Achievements,
     "AdminAchievements": AdminAchievements,
+    "AdminRadio": AdminRadio,
 }
 
 export const pagesConfig = {

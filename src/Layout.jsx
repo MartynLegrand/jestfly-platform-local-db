@@ -4,6 +4,8 @@ import AppSidebar from "@/components/layout/AppSidebar";
 import AppTopbar from "@/components/layout/AppTopbar";
 import SiteHeader from "@/components/layout/SiteHeader";
 import InstallPrompt from "@/components/pwa/InstallPrompt";
+import { RadioProvider } from "@/components/radio/RadioContext";
+import GlobalRadioPlayer from "@/components/radio/GlobalRadioPlayer";
 
 // Public pages that use the marketing header
 const publicPages = ["Landing", "Changelog", "About", "PressKit"];
@@ -68,6 +70,54 @@ export default function Layout({ children, currentPageName }) {
   // Public pages layout
   if (isPublicPage) {
     return (
+      <RadioProvider>
+        <div className="min-h-screen bg-background text-textPrimary">
+          <style>{`
+            :root {
+              --background: #050509;
+              --backgroundAlt: #070712;
+              --surface: #101018;
+              --surfaceAlt: #111119;
+              --borderSubtle: rgba(255,255,255,0.04);
+              --primary: #4F46E5;
+              --primarySoft: rgba(79,70,229,0.14);
+              --textPrimary: #F5F5F7;
+              --textSecondary: #A0A0AA;
+              --accentSuccess: #22c55e;
+              --accentWarning: #eab308;
+              --accentDanger: #ef4444;
+            }
+            body {
+              background-color: var(--background);
+              color: var(--textPrimary);
+              font-family: 'Inter', system-ui, sans-serif;
+            }
+            .bg-background { background-color: var(--background); }
+            .bg-backgroundAlt { background-color: var(--backgroundAlt); }
+            .bg-surface { background-color: var(--surface); }
+            .bg-surfaceAlt { background-color: var(--surfaceAlt); }
+            .bg-primary { background-color: var(--primary); }
+            .bg-primarySoft { background-color: var(--primarySoft); }
+            .border-borderSubtle { border-color: var(--borderSubtle); }
+            .text-textPrimary { color: var(--textPrimary); }
+            .text-textSecondary { color: var(--textSecondary); }
+            .text-primary { color: var(--primary); }
+            .hover\\:bg-surface:hover { background-color: var(--surface); }
+            .hover\\:border-primary\\/20:hover { border-color: rgba(79,70,229,0.2); }
+            .focus\\:border-primary:focus { border-color: var(--primary); }
+            .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
+          `}</style>
+          <SiteHeader />
+          <main>{children}</main>
+          <GlobalRadioPlayer />
+        </div>
+      </RadioProvider>
+    );
+  }
+
+  // App shell layout
+  return (
+    <RadioProvider>
       <div className="min-h-screen bg-background text-textPrimary">
         <style>{`
           :root {
@@ -104,99 +154,59 @@ export default function Layout({ children, currentPageName }) {
           .focus\\:border-primary:focus { border-color: var(--primary); }
           .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
         `}</style>
-        <SiteHeader />
-        <main>{children}</main>
-      </div>
-    );
-  }
 
-  // App shell layout
-  return (
-    <div className="min-h-screen bg-background text-textPrimary">
-      <style>{`
-        :root {
-          --background: #050509;
-          --backgroundAlt: #070712;
-          --surface: #101018;
-          --surfaceAlt: #111119;
-          --borderSubtle: rgba(255,255,255,0.04);
-          --primary: #4F46E5;
-          --primarySoft: rgba(79,70,229,0.14);
-          --textPrimary: #F5F5F7;
-          --textSecondary: #A0A0AA;
-          --accentSuccess: #22c55e;
-          --accentWarning: #eab308;
-          --accentDanger: #ef4444;
-        }
-        body {
-          background-color: var(--background);
-          color: var(--textPrimary);
-          font-family: 'Inter', system-ui, sans-serif;
-        }
-        .bg-background { background-color: var(--background); }
-        .bg-backgroundAlt { background-color: var(--backgroundAlt); }
-        .bg-surface { background-color: var(--surface); }
-        .bg-surfaceAlt { background-color: var(--surfaceAlt); }
-        .bg-primary { background-color: var(--primary); }
-        .bg-primarySoft { background-color: var(--primarySoft); }
-        .border-borderSubtle { border-color: var(--borderSubtle); }
-        .text-textPrimary { color: var(--textPrimary); }
-        .text-textSecondary { color: var(--textSecondary); }
-        .text-primary { color: var(--primary); }
-        .hover\\:bg-surface:hover { background-color: var(--surface); }
-        .hover\\:border-primary\\/20:hover { border-color: rgba(79,70,229,0.2); }
-        .focus\\:border-primary:focus { border-color: var(--primary); }
-        .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
-      `}</style>
+        {/* Sidebar - Hidden on mobile */}
+        <div className="hidden lg:block">
+          <AppSidebar 
+            persona={persona}
+            collapsed={sidebarCollapsed}
+            onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+          />
+        </div>
 
-      {/* Sidebar - Hidden on mobile */}
-      <div className="hidden lg:block">
-        <AppSidebar 
-          persona={persona}
-          collapsed={sidebarCollapsed}
-          onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
-        />
-      </div>
-
-      {/* Mobile Sidebar Overlay */}
-      {mobileMenuOpen && (
-        <div 
-          className="fixed inset-0 bg-black/60 z-30 lg:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
-
-      {/* Mobile Sidebar */}
-      <div className={cn(
-        "fixed inset-y-0 left-0 z-40 lg:hidden transform transition-transform duration-300",
-        mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-      )}>
-        <AppSidebar 
-          persona={persona}
-          collapsed={false}
-          onToggle={() => setMobileMenuOpen(false)}
-        />
-      </div>
-
-      {/* Main Content */}
-      <div 
-        className={cn(
-          "transition-all duration-300 min-h-screen",
-          sidebarCollapsed ? "lg:ml-[72px]" : "lg:ml-64"
+        {/* Mobile Sidebar Overlay */}
+        {mobileMenuOpen && (
+          <div 
+            className="fixed inset-0 bg-black/60 z-30 lg:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+          />
         )}
-      >
-        <AppTopbar 
-          title={pageTitle}
-          onMenuClick={() => setMobileMenuOpen(true)}
-          showMenuButton={true}
-        />
-        <main className="min-h-[calc(100vh-4rem)]">
-          {children}
-        </main>
-      </div>
 
-      {/* PWA Install Prompt */}
-      <InstallPrompt />
-    </div>
+        {/* Mobile Sidebar */}
+        <div className={cn(
+          "fixed inset-y-0 left-0 z-40 lg:hidden transform transition-transform duration-300",
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+        )}>
+          <AppSidebar 
+            persona={persona}
+            collapsed={false}
+            onToggle={() => setMobileMenuOpen(false)}
+          />
+        </div>
+
+        {/* Main Content */}
+        <div 
+          className={cn(
+            "transition-all duration-300 min-h-screen pb-20",
+            sidebarCollapsed ? "lg:ml-[72px]" : "lg:ml-64"
+          )}
+        >
+          <AppTopbar 
+            title={pageTitle}
+            onMenuClick={() => setMobileMenuOpen(true)}
+            showMenuButton={true}
+          />
+          <main className="min-h-[calc(100vh-4rem)]">
+            {children}
+          </main>
+        </div>
+
+        {/* Global Radio Player */}
+        <GlobalRadioPlayer />
+
+        {/* PWA Install Prompt */}
+        <InstallPrompt />
+      </div>
+    </RadioProvider>
   );
 }
