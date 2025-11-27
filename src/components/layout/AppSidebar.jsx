@@ -8,7 +8,7 @@ import {
   Settings, BarChart3, Layers, FileText, Image, ChevronLeft,
   ChevronRight, Sparkles, Compass, Shield, Terminal, Radio,
   Palette, Navigation, LayoutGrid, Award, Zap, Wand2, Trophy, Target,
-  Activity, User, ShoppingBag, Lock, Crown, Coins, Wallet
+  Activity, User, ShoppingBag, Lock, Crown, Coins, Wallet, Bot
 } from "lucide-react";
 
 const iconMap = {
@@ -16,7 +16,7 @@ const iconMap = {
   Settings, BarChart3, Layers, FileText, Image, Sparkles,
   Compass, Shield, Terminal, Radio, Palette, Navigation,
   LayoutGrid, Award, Zap, Wand2, Trophy, Target, Activity, User,
-  ShoppingBag, Lock, Crown, Coins, Wallet
+  ShoppingBag, Lock, Crown, Coins, Wallet, Bot
 };
 
 // Navegação para artistas NÃO oficiais (mesma visão do fan, mas com opção de solicitar verificação)
@@ -145,6 +145,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
       { group: "Media", items: [
         { id: "radio", label: "Jestfly Radio", icon: "Radio", path: "AdminRadio" },
         { id: "live", label: "Live Streaming", icon: "Activity", path: "AdminLive" },
+        { id: "bots", label: "Community Bots", icon: "Bot", path: "AdminBots" },
       ]},
       { group: "System", items: [
         { id: "permissions", label: "Permissões", icon: "Lock", path: "AdminPermissions" },
