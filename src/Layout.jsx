@@ -69,7 +69,6 @@ export default function Layout({ children, currentPageName }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isPublicPage = publicPages.includes(currentPageName);
-  const persona = getPersona(currentPageName);
   const pageTitle = pageTitles[currentPageName] || "";
 
   // Buscar dados do usuário e perfil
