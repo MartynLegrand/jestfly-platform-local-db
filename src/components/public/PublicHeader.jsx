@@ -36,7 +36,7 @@ const PublicHeader = ({ currentPage }) => {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-1">
             {navItems.map((item) => {
               const isActive = currentPage === item.id;
               return (
@@ -44,7 +44,7 @@ const PublicHeader = ({ currentPage }) => {
                   key={item.id}
                   to={createPageUrl(item.path)}
                   className={cn(
-                    "px-3 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap",
+                    "px-4 py-2 rounded-lg text-sm font-medium transition-all",
                     isActive 
                       ? "bg-primary/10 text-primary" 
                       : "text-textSecondary hover:text-textPrimary hover:bg-surface"
@@ -58,21 +58,17 @@ const PublicHeader = ({ currentPage }) => {
 
           {/* CTA Buttons */}
           <div className="flex items-center gap-3">
-            <Link to={createPageUrl("Landing")} className="hidden sm:block">
-              <JButton variant="ghost" size="sm">
-                Login
-              </JButton>
-            </Link>
-            <Link to={createPageUrl("Landing")}>
-              <JButton size="sm">
-                Join Jestfly
-                <ArrowRight className="ml-1 h-4 w-4" />
-              </JButton>
-            </Link>
+            <JButton variant="ghost" size="sm" className="hidden sm:flex" onClick={() => window.location.href = createPageUrl("Home")}>
+              Login
+            </JButton>
+            <JButton size="sm" onClick={() => window.location.href = createPageUrl("Home")}>
+              Join Jestfly
+              <ArrowRight className="ml-1 h-4 w-4" />
+            </JButton>
 
             {/* Mobile Menu Toggle */}
             <button
-              className="md:hidden p-2 text-textSecondary hover:text-textPrimary"
+              className="lg:hidden p-2 text-textSecondary hover:text-textPrimary"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -88,7 +84,7 @@ const PublicHeader = ({ currentPage }) => {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="md:hidden border-t border-borderSubtle bg-background"
+            className="lg:hidden border-t border-borderSubtle bg-background"
           >
             <nav className="p-4 space-y-1">
               {navItems.map((item) => {
