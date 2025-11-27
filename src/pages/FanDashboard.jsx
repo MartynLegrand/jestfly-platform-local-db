@@ -13,6 +13,7 @@ import StatCard from "@/components/ui/StatCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
+import JAvatar3D from "@/components/ui/JAvatar3D";
 import { SlideUp } from "@/components/ui/FadeIn";
 import CoinBalanceCard from "@/components/economy/CoinBalanceCard";
 import TransactionList from "@/components/economy/TransactionList";
@@ -79,15 +80,29 @@ const FanDashboard = () => {
   return (
     <div className="min-h-screen bg-[#050509] p-4 md:p-6">
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header */}
-        <GlassBanner
-          icon={Sparkles}
-          title={`Bem-vindo de volta${user?.full_name ? `, ${user.full_name.split(' ')[0]}` : ''}!`}
-          subtitle="Confira as novidades no seu mundo Jestfly"
-          gradient="from-emerald-500/20 via-blue-500/10 to-transparent"
-          iconColor="text-emerald-400"
-          iconBg="bg-emerald-500/20"
-        />
+        {/* Header with 3D Avatar */}
+        <div className="flex items-center gap-6 mb-6">
+          <SlideUp>
+            <JAvatar3D
+              src={userProfile?.avatar_url}
+              fallback={user?.full_name}
+              size="2xl"
+              status="online"
+              showGlow={true}
+              glowColor="primary"
+            />
+          </SlideUp>
+          <div className="flex-1">
+            <GlassBanner
+              icon={Sparkles}
+              title={`Bem-vindo de volta${user?.full_name ? `, ${user.full_name.split(' ')[0]}` : ''}!`}
+              subtitle="Confira as novidades no seu mundo Jestfly"
+              gradient="from-emerald-500/20 via-blue-500/10 to-transparent"
+              iconColor="text-emerald-400"
+              iconBg="bg-emerald-500/20"
+            />
+          </div>
+        </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -274,11 +289,16 @@ const FanDashboard = () => {
                   { name: "DJ Blaze", followers: "8.2K", img: "photo-1507003211169-0a1dd7228f2d" },
                   { name: "Echo", followers: "6.8K", img: "photo-1438761681033-6461ffad8d80" },
                 ].map((artist, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-2 rounded-lg hover:bg-white/5 transition-colors">
+                  <div key={idx} className="flex items-center justify-between p-2 rounded-lg hover:bg-white/[0.03] transition-colors group">
                     <div className="flex items-center gap-3">
-                      <JAvatar src={`https://images.unsplash.com/${artist.img}?w=100&q=80`} fallback={artist.name} size="sm" />
+                      <JAvatar3D 
+                        src={`https://images.unsplash.com/${artist.img}?w=100&q=80`} 
+                        fallback={artist.name} 
+                        size="sm"
+                        showGlow={false}
+                      />
                       <div>
-                        <p className="text-sm font-medium text-white">{artist.name}</p>
+                        <p className="text-sm font-medium text-white group-hover:text-primary transition-colors">{artist.name}</p>
                         <p className="text-xs text-gray-500">{artist.followers} seguidores</p>
                       </div>
                     </div>
