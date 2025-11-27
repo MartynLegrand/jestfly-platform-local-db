@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   Heart, MessageCircle, MoreHorizontal, ExternalLink,
   Music, Disc3, ShoppingBag, Gift, Trophy, UserPlus, Play,
-  Bookmark, Flag, Volume2, Sparkles, AtSign, Reply
+  Bookmark, Flag, Volume2, Sparkles, AtSign, Reply, Youtube, Repeat2
 } from "lucide-react";
 import ShareButton from "@/components/social/ShareButton";
 import JCard from "@/components/ui/JCard";
@@ -25,6 +25,7 @@ import { createPageUrl } from "@/utils";
 import moment from 'moment';
 import { addXP, checkAchievements, XP_VALUES } from "@/components/gamification/XPService";
 import { addSealPoints } from "@/components/gamification/SealService";
+import ExternalLinkPreview from "@/components/community/ExternalLinkPreview";
 
 const ACTIVITY_CONFIG = {
   post: { 
@@ -70,23 +71,45 @@ const ACTIVITY_CONFIG = {
   },
   instagram: { 
     icon: null,
-    platformIcon: '/icons/instagram.svg',
-    label: 'via Instagram',
+    label: 'compartilhou do Instagram',
     color: 'text-pink-500',
     accent: 'border-l-pink-500'
   },
   tiktok: { 
     icon: null,
-    platformIcon: '/icons/tiktok.svg',
-    label: 'via TikTok',
+    label: 'compartilhou do TikTok',
     color: 'text-textPrimary',
     accent: 'border-l-white'
   },
   spotify: { 
     icon: Volume2,
-    label: 'via Spotify',
+    label: 'compartilhou do Spotify',
     color: 'text-green-500',
     accent: 'border-l-green-500'
+  },
+  youtube: {
+    icon: Youtube,
+    label: 'compartilhou do YouTube',
+    color: 'text-red-500',
+    accent: 'border-l-red-500'
+  },
+  twitter: {
+    icon: null,
+    label: 'compartilhou do X',
+    color: 'text-blue-400',
+    accent: 'border-l-blue-400'
+  },
+  news: {
+    icon: null,
+    label: 'compartilhou notícia',
+    color: 'text-blue-400',
+    accent: 'border-l-blue-400'
+  },
+  repost: {
+    icon: Repeat2,
+    label: 'repostou',
+    color: 'text-emerald-400',
+    accent: 'border-l-emerald-400'
   },
 };
 
@@ -349,19 +372,16 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
         </div>
       )}
 
-      {/* External Link */}
+      {/* External Link Preview */}
       {activity.external_url && (
-        <a 
-          href={activity.external_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mx-4 mb-3 flex items-center gap-2 p-2 rounded-lg bg-background/50 border border-borderSubtle hover:border-primary/30 transition-colors"
-        >
-          <ExternalLink className="h-4 w-4 text-textSecondary" />
-          <span className="text-sm text-textSecondary truncate flex-1">
-            {activity.external_url}
-          </span>
-        </a>
+        <div className="mx-4 mb-3">
+          <ExternalLinkPreview
+            url={activity.external_url}
+            platform={activity.external_platform}
+            thumbnail={activity.external_thumbnail}
+            title={activity.external_title}
+          />
+        </div>
       )}
 
       {/* Actions */}
