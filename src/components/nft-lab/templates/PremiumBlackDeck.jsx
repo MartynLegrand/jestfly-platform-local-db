@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from "@/lib/utils";
-import { Sparkles, Award, Shield } from 'lucide-react';
+import { Sparkles, Award, Shield, ShoppingBag } from 'lucide-react';
 
 /**
  * Premium Black Deck Card
@@ -14,6 +14,7 @@ const PremiumBlackDeck = ({
   interactive = true,
   showBack = false,
   onFlip,
+  certificate = {},
 }) => {
   const cardRef = useRef(null);
   const [isFlipped, setIsFlipped] = useState(false);
@@ -29,6 +30,19 @@ const PremiumBlackDeck = ({
     suitColor = "from-purple-500 via-blue-500 to-cyan-400",
     texture = "carbon", // carbon, velvet, metal, leather
   } = { ...data, ...config };
+
+  // Certificate data
+  const cert = {
+    ownerName: certificate?.ownerName || "Owner Name",
+    nftId: certificate?.nftId || edition,
+    collection: certificate?.collection || subtitle,
+    issueDate: certificate?.issueDate || new Date().toISOString().split('T')[0],
+    rarity: certificate?.rarity || "rare",
+    purpose: certificate?.purpose || "nft",
+    productName: certificate?.productName,
+    productPrice: certificate?.productPrice,
+    productImages: certificate?.productImages || [],
+  };
 
   const sizes = {
     sm: "w-48 h-72",
@@ -221,7 +235,7 @@ const PremiumBlackDeck = ({
           />
         </div>
 
-        {/* BACK */}
+        {/* BACK - Certificate */}
         <div 
           className={cn(
             "absolute inset-0 rounded-2xl overflow-hidden",
@@ -233,33 +247,67 @@ const PremiumBlackDeck = ({
             transform: 'rotateY(180deg)',
           }}
         >
-          {/* Back Pattern */}
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="relative w-3/4 h-4/5 border border-white/10 rounded-xl flex items-center justify-center">
-              <div 
-                className="absolute inset-0 opacity-10"
-                style={{
-                  backgroundImage: `repeating-linear-gradient(45deg, 
-                    transparent, transparent 10px, 
-                    rgba(147,51,234,0.1) 10px, rgba(147,51,234,0.1) 20px)`,
-                }}
-              />
-              <Sparkles className={cn(
-                "w-20 h-20 bg-gradient-to-br bg-clip-text",
-                suitColor
-              )} style={{ color: 'rgba(147,51,234,0.5)' }} />
-            </div>
-          </div>
+          {/* Holographic Background */}
+          <div className="absolute inset-0 opacity-20" style={{
+            background: `conic-gradient(from 180deg, #ff0080, #ff8c00, #40e0d0, #8a2be2, #ff0080)`,
+            mixBlendMode: 'overlay',
+          }} />
 
-          {/* Certificate Info */}
-          <div className="absolute bottom-6 left-6 right-6 text-center">
-            <div className="flex items-center justify-center gap-2 text-white/40 text-xs">
-              <Shield className="w-3 h-3" />
-              <span>CERTIFIED AUTHENTIC</span>
+          <div className="relative h-full p-6 flex flex-col">
+            {/* Header */}
+            <div className="text-center mb-4">
+              <Award className="w-10 h-10 mx-auto mb-2 text-amber-400" />
+              <h3 className="text-white font-bold text-sm tracking-wider">CERTIFICATE OF AUTHENTICITY</h3>
             </div>
-            <p className="text-white/20 text-[10px] mt-1">
-              Jestfly Premium Collection © 2024
-            </p>
+
+            {/* Certificate Content */}
+            <div className="flex-1 space-y-3">
+              <div className="bg-white/5 rounded-lg p-3">
+                <p className="text-white/40 text-[10px] uppercase">Owner</p>
+                <p className="text-white text-sm font-medium">{cert.ownerName}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="bg-white/5 rounded-lg p-2">
+                  <p className="text-white/40 text-[10px] uppercase">NFT ID</p>
+                  <p className="text-white text-xs font-mono">{cert.nftId}</p>
+                </div>
+                <div className="bg-white/5 rounded-lg p-2">
+                  <p className="text-white/40 text-[10px] uppercase">Rarity</p>
+                  <p className={cn("text-xs font-medium capitalize",
+                    cert.rarity === 'legendary' ? 'text-amber-400' :
+                    cert.rarity === 'epic' ? 'text-purple-400' :
+                    cert.rarity === 'rare' ? 'text-blue-400' : 'text-white'
+                  )}>{cert.rarity}</p>
+                </div>
+              </div>
+              <div className="bg-white/5 rounded-lg p-2">
+                <p className="text-white/40 text-[10px] uppercase">Collection</p>
+                <p className="text-white text-xs">{cert.collection}</p>
+              </div>
+              <div className="bg-white/5 rounded-lg p-2">
+                <p className="text-white/40 text-[10px] uppercase">Issue Date</p>
+                <p className="text-white text-xs">{cert.issueDate}</p>
+              </div>
+
+              {/* Product Info (if purpose is product) */}
+              {cert.purpose === 'product' && cert.productName && (
+                <div className="mt-2 pt-2 border-t border-white/10">
+                  <p className="text-amber-400 text-xs font-medium mb-2">+ Produto Físico</p>
+                  <p className="text-white text-sm">{cert.productName}</p>
+                  {cert.productPrice && (
+                    <p className="text-emerald-400 font-bold mt-1">{cert.productPrice} JC</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="mt-4 pt-3 border-t border-white/10 text-center">
+              <div className="flex items-center justify-center gap-2 text-white/40 text-xs">
+                <Shield className="w-3 h-3" />
+                <span>VERIFIED ON JESTFLY</span>
+              </div>
+            </div>
           </div>
         </div>
       </motion.div>
