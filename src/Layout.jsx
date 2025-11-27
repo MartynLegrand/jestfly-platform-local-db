@@ -125,32 +125,44 @@ export default function Layout({ children, currentPageName }) {
         <div className="min-h-screen bg-background text-textPrimary">
           <style>{`
             :root {
-              --background: #050509;
-              --backgroundAlt: #070712;
-              --surface: #101018;
-              --surfaceAlt: #111119;
+              --background: #030306;
+              --backgroundAlt: #050509;
+              --surface: #0a0a10;
+              --surfaceAlt: #0f0f16;
               --borderSubtle: rgba(255,255,255,0.04);
               --primary: #4F46E5;
               --primarySoft: rgba(79,70,229,0.14);
               --textPrimary: #F5F5F7;
-              --textSecondary: #A0A0AA;
+              --textSecondary: #8A8A95;
               --accentSuccess: #22c55e;
               --accentWarning: #eab308;
               --accentDanger: #ef4444;
             }
             body {
               background-color: var(--background);
+              background-image: 
+                radial-gradient(ellipse 80% 50% at 50% -20%, rgba(79,70,229,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse 60% 40% at 100% 100%, rgba(124,58,237,0.05) 0%, transparent 50%);
               color: var(--textPrimary);
               font-family: 'Inter', system-ui, sans-serif;
             }
             html, body, * {
-              scrollbar-width: none;
-              -ms-overflow-style: none;
+              scrollbar-width: thin;
+              scrollbar-color: rgba(255,255,255,0.1) transparent;
             }
             ::-webkit-scrollbar {
-              width: 0;
-              height: 0;
-              display: none;
+              width: 6px;
+              height: 6px;
+            }
+            ::-webkit-scrollbar-track {
+              background: transparent;
+            }
+            ::-webkit-scrollbar-thumb {
+              background: rgba(255,255,255,0.1);
+              border-radius: 3px;
+            }
+            ::-webkit-scrollbar-thumb:hover {
+              background: rgba(255,255,255,0.15);
             }
             .bg-background { background-color: var(--background); }
             .bg-backgroundAlt { background-color: var(--backgroundAlt); }
@@ -166,8 +178,8 @@ export default function Layout({ children, currentPageName }) {
             .hover\\:border-primary\\/20:hover { border-color: rgba(79,70,229,0.2); }
             .focus\\:border-primary:focus { border-color: var(--primary); }
             .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
-          `}</style>
-          <SiteHeader />
+            `}</style>
+            <SiteHeader />
           <main>{children}</main>
           <GlobalRadioPlayer />
         </div>
@@ -185,32 +197,44 @@ export default function Layout({ children, currentPageName }) {
       <div className="min-h-screen bg-background text-textPrimary">
         <style>{`
           :root {
-            --background: #050509;
-            --backgroundAlt: #070712;
-            --surface: #101018;
-            --surfaceAlt: #111119;
+            --background: #030306;
+            --backgroundAlt: #050509;
+            --surface: #0a0a10;
+            --surfaceAlt: #0f0f16;
             --borderSubtle: rgba(255,255,255,0.04);
             --primary: #4F46E5;
             --primarySoft: rgba(79,70,229,0.14);
             --textPrimary: #F5F5F7;
-            --textSecondary: #A0A0AA;
+            --textSecondary: #8A8A95;
             --accentSuccess: #22c55e;
             --accentWarning: #eab308;
             --accentDanger: #ef4444;
           }
           body {
             background-color: var(--background);
+            background-image: 
+              radial-gradient(ellipse 80% 50% at 50% -20%, rgba(79,70,229,0.08) 0%, transparent 50%),
+              radial-gradient(ellipse 60% 40% at 100% 100%, rgba(124,58,237,0.05) 0%, transparent 50%);
             color: var(--textPrimary);
             font-family: 'Inter', system-ui, sans-serif;
           }
           html, body, * {
-            scrollbar-width: none;
-            -ms-overflow-style: none;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.1) transparent;
           }
           ::-webkit-scrollbar {
-            width: 0;
-            height: 0;
-            display: none;
+            width: 6px;
+            height: 6px;
+          }
+          ::-webkit-scrollbar-track {
+            background: transparent;
+          }
+          ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+          }
+          ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,255,255,0.15);
           }
           .bg-background { background-color: var(--background); }
           .bg-backgroundAlt { background-color: var(--backgroundAlt); }

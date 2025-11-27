@@ -6,6 +6,7 @@ import {
   Music, Disc3, ShoppingBag, Gift, Trophy, UserPlus, Play,
   Bookmark, Flag, Volume2, Sparkles, AtSign, Reply, Youtube, Repeat2
 } from "lucide-react";
+import { motion } from "framer-motion";
 import ShareButton from "@/components/social/ShareButton";
 import JCard from "@/components/ui/JCard";
 import JBadge from "@/components/ui/JBadge";
