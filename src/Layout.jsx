@@ -72,18 +72,21 @@ export default function Layout({ children, currentPageName }) {
   const persona = getPersona(currentPageName);
   const pageTitle = pageTitles[currentPageName] || "";
 
-  // Buscar perfil do usuário para verificar se é artista oficial
-  const { data: userProfile } = useQuery({
-    queryKey: ['layout-user-profile'],
+  // Buscar dados do usuário e perfil
+  const { data: userData } = useQuery({
+    queryKey: ['layout-user-data'],
     queryFn: async () => {
       const user = await base44.auth.me();
       if (!user) return null;
       const profiles = await base44.entities.Profile.filter({ created_by: user.email });
-      return profiles[0] || null;
+      return { user, profile: profiles[0] || null };
     },
     enabled: !isPublicPage,
     staleTime: 60000, // Cache por 1 minuto
   });
+
+  const userRole = userData?.user?.role;
+  const userProfile = userData?.profile;
 
   // Verificar se é artista oficial
   const isOfficialArtist = userProfile?.persona_type === 'artist' && userProfile?.is_official_artist === true;
