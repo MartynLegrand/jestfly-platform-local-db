@@ -6,8 +6,9 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   Coins, Sparkles, Users, Gift, TrendingUp, ArrowRight,
-  Music, Calendar, Star, Clock
+  Music, Calendar, Star, Clock, Trophy, Zap
 } from "lucide-react";
+import { XPService } from "@/components/services/XPService";
 import StatCard from "@/components/ui/StatCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
@@ -22,11 +23,23 @@ import GlassCard from "@/components/ui/GlassCard";
 const FanDashboard = () => {
   const [user, setUser] = useState(null);
 
+  const [xpProgress, setXpProgress] = useState(null);
+
   useEffect(() => {
     const loadUser = async () => {
       try {
         const userData = await base44.auth.me();
         setUser(userData);
+        
+        // Claim daily login XP
+        const dailyResult = await XPService.claimDailyLogin(userData.email);
+        if (dailyResult.success && dailyResult.streak > 1) {
+          // Show streak notification
+        }
+        
+        // Load XP progress
+        const progress = await XPService.getUserProgress(userData.email);
+        setXpProgress(progress);
       } catch (e) {}
     };
     loadUser();
@@ -115,6 +128,39 @@ const FanDashboard = () => {
             </div>
           </GlassCard>
         </div>
+
+        {/* XP Progress Bar */}
+        {xpProgress && (
+          <SlideUp delay={0.05}>
+            <GlassCard padding="default">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-amber-400" />
+                  <span className="font-medium text-white">Nível {xpProgress.currentLevel}</span>
+                  <JBadge variant="outline" size="sm" className="capitalize">{xpProgress.sealType}</JBadge>
+                </div>
+                <span className="text-sm text-gray-400">
+                  {xpProgress.isMaxLevel ? 'MAX' : `${xpProgress.xpForNextLevel} XP para próximo nível`}
+                </span>
+              </div>
+              <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-gradient-to-r from-amber-500 to-yellow-400 rounded-full transition-all duration-500"
+                  style={{ width: `${xpProgress.progressPercent}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between mt-1">
+                <span className="text-xs text-gray-500">{xpProgress.currentXP} XP</span>
+                <Link to={createPageUrl("SealProgress")}>
+                  <JButton variant="ghost" size="sm">
+                    <Zap className="h-3 w-3 mr-1" />
+                    Ver Detalhes
+                  </JButton>
+                </Link>
+              </div>
+            </GlassCard>
+          </SlideUp>
+        )}
 
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Active Airdrops */}
