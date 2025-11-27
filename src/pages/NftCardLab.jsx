@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { 
   Sparkles, Save, Download, Shuffle, Upload, Layers, 
-  Plus, Trash2, CheckCircle2, GripVertical, FolderOpen, Eye
+  Plus, Trash2, CheckCircle2, GripVertical, FolderOpen, Eye, Move3D
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 
 // Components
 import SocialVideoGenerator from "@/components/nft-lab/SocialVideoGenerator";
+import Interactive3DPreview from "@/components/nft-lab/Interactive3DPreview";
 
 // Cards
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
@@ -40,6 +41,7 @@ const NftCardLab = () => {
   const [activeStyle, setActiveStyle] = useState('basic');
   const [saveStatus, setSaveStatus] = useState('idle');
   const [uploading, setUploading] = useState(false);
+  const [previewMode, setPreviewMode] = useState('standard'); // standard, 3d
   
   const [cardData, setCardData] = useState({
     // Basic info
@@ -266,15 +268,59 @@ const NftCardLab = () => {
           {/* Card Preview */}
           <div className="flex justify-center items-start lg:sticky lg:top-8">
             <div className="flex flex-col items-center gap-6 w-full">
-              <CardComponent {...getCardProps()} />
-
-              <p className="text-sm text-gray-500 text-center max-w-xs">
-                Mova o mouse sobre o card para ver os efeitos 3D
-              </p>
-
-              <div className="flex gap-3 w-full max-w-[400px]">
-                <SocialVideoGenerator cardData={cardData} activeStyle={activeStyle} />
+              {/* Preview Mode Toggle */}
+              <div className="flex gap-2 w-full max-w-[400px]">
+                <button
+                  onClick={() => setPreviewMode('standard')}
+                  className={cn(
+                    "flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2",
+                    previewMode === 'standard'
+                      ? "bg-purple-600 text-white"
+                      : "bg-gray-800 text-gray-400 hover:bg-gray-700"
+                  )}
+                >
+                  <Eye className="w-4 h-4" />
+                  Padrão
+                </button>
+                <button
+                  onClick={() => setPreviewMode('3d')}
+                  className={cn(
+                    "flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2",
+                    previewMode === '3d'
+                      ? "bg-purple-600 text-white"
+                      : "bg-gray-800 text-gray-400 hover:bg-gray-700"
+                  )}
+                >
+                  <Move3D className="w-4 h-4" />
+                  3D Interativo
+                </button>
               </div>
+
+              {/* Standard Preview */}
+              {previewMode === 'standard' && (
+                <>
+                  <CardComponent {...getCardProps()} />
+                  <p className="text-sm text-gray-500 text-center max-w-xs">
+                    Mova o mouse sobre o card para ver os efeitos 3D
+                  </p>
+                </>
+              )}
+
+              {/* 3D Interactive Preview */}
+              {previewMode === '3d' && (
+                <Interactive3DPreview 
+                  cardData={getCardProps()} 
+                  activeStyle={activeStyle}
+                  showControls={true}
+                  className="w-full"
+                />
+              )}
+
+              {previewMode === 'standard' && (
+                <div className="flex gap-3 w-full max-w-[400px]">
+                  <SocialVideoGenerator cardData={cardData} activeStyle={activeStyle} />
+                </div>
+              )}
 
               <div className="flex gap-3 w-full max-w-[400px]">
                 <Button
@@ -301,13 +347,13 @@ const NftCardLab = () => {
                 </Button>
                 <Link to={createPageUrl("NftGallery")}>
                   <Button variant="outline" className="gap-2">
-                    <FolderOpen className="h-4 w-4" />
+                    <FolderOpen className="h-4 h-4" />
                     Galeria
                   </Button>
                 </Link>
               </div>
-            </div>
-          </div>
+              </div>
+              </div>
 
           {/* Customization Panel */}
           <div className="space-y-6">
