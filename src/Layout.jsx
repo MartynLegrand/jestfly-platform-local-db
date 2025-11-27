@@ -50,14 +50,21 @@ const pageTitles = {
   AdminBrain: "JestBrain AI",
 };
 
-// Determine persona from page name
-const getPersona = (pageName) => {
+// Determine persona from page name or user profile
+const getPersonaFromPage = (pageName) => {
   if (pageName?.startsWith("Fan")) return "fan";
   if (pageName?.startsWith("Artist")) return "artist";
   if (pageName?.startsWith("Admin")) return "admin";
   if (pageName?.startsWith("Staff")) return "staff";
   if (pageName?.startsWith("Sys")) return "admin";
-  if (pageName === "UserProfile") return "fan"; // Could be fan or artist
+  return null; // Let profile decide
+};
+
+// Map profile persona_type to sidebar persona
+const mapPersonaType = (personaType) => {
+  if (personaType === "sysadmin" || personaType === "operator") return "admin";
+  if (personaType === "staff") return "staff";
+  if (personaType === "artist") return "artist";
   return "fan";
 };
 
@@ -66,7 +73,6 @@ export default function Layout({ children, currentPageName }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isPublicPage = publicPages.includes(currentPageName);
-  const persona = getPersona(currentPageName);
   const pageTitle = pageTitles[currentPageName] || "";
 
   // Buscar perfil do usuário para verificar se é artista oficial
@@ -84,6 +90,11 @@ export default function Layout({ children, currentPageName }) {
 
   // Verificar se é artista oficial
   const isOfficialArtist = userProfile?.persona_type === 'artist' && userProfile?.is_official_artist === true;
+
+  // Determine persona: page-specific overrides profile-based
+  const pagePersona = getPersonaFromPage(currentPageName);
+  const profilePersona = userProfile ? mapPersonaType(userProfile.persona_type) : "fan";
+  const persona = pagePersona || profilePersona;
 
   // Close mobile menu on route change
   useEffect(() => {
