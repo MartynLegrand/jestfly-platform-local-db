@@ -180,7 +180,7 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 px-3">
+      <nav className="flex-1 overflow-y-auto py-4 px-3" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
         {navGroups.map((group, idx) => (
           <div key={group.group} className={cn(idx > 0 && "mt-6")}>
             <AnimatePresence>
