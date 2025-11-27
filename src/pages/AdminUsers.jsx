@@ -11,6 +11,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { AuditService } from "@/components/services/AuditService";
+import { NotificationService } from "@/components/services/NotificationService";
 import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
@@ -41,11 +43,31 @@ const AdminUsers = () => {
   });
 
   const verifyArtistMutation = useMutation({
-    mutationFn: async ({ profileId, action }) => {
+    mutationFn: async ({ profileId, action, userEmail }) => {
       const updateData = action === 'approve' 
         ? { is_official_artist: true, artist_verification_status: 'approved', artist_verification_date: new Date().toISOString(), artist_verified_by: currentUser?.email }
         : { is_official_artist: false, artist_verification_status: 'rejected', artist_verification_date: new Date().toISOString(), artist_verified_by: currentUser?.email };
-      return base44.entities.Profile.update(profileId, updateData);
+      
+      await base44.entities.Profile.update(profileId, updateData);
+      
+      // Log to audit
+      await AuditService.logModeration(
+        action === 'approve' ? 'approve_artist' : 'reject_artist',
+        userEmail,
+        `Artist verification ${action}ed`
+      );
+      
+      // Notify the user
+      if (userEmail) {
+        await NotificationService.notify(userEmail, {
+          type: 'system',
+          title: action === 'approve' ? '🎉 Aprovação de Artista!' : 'Atualização de Status',
+          message: action === 'approve' 
+            ? 'Parabéns! Você agora é um artista oficial na Jestfly!' 
+            : 'Sua solicitação de artista foi revisada.',
+          priority: 'high'
+        });
+      }
     },
     onSuccess: (_, { action }) => {
       queryClient.invalidateQueries(['admin-profiles']);
@@ -198,7 +220,7 @@ const AdminUsers = () => {
                     )}
                     {user.isOfficialArtist && user.profileId && (
                       <>
-                        <DropdownMenuItem className="text-amber-400" onClick={() => verifyArtistMutation.mutate({ profileId: user.profileId, action: 'reject' })}>
+                        <DropdownMenuItem className="text-amber-400" onClick={() => verifyArtistMutation.mutate({ profileId: user.profileId, action: 'reject', userEmail: user.email })}>
                           <XCircle className="h-4 w-4 mr-2" />Revogar Status
                         </DropdownMenuItem>
                         <DropdownMenuSeparator className="bg-gray-800" />
@@ -241,8 +263,8 @@ const AdminUsers = () => {
                 </div>
                 <div className="flex justify-end gap-3">
                   <JButton variant="ghost" onClick={() => setShowVerificationModal(false)}>Cancelar</JButton>
-                  <JButton variant="danger" onClick={() => verifyArtistMutation.mutate({ profileId: selectedUser.profileId, action: 'reject' })}><XCircle className="h-4 w-4 mr-2" />Rejeitar</JButton>
-                  <JButton glow onClick={() => verifyArtistMutation.mutate({ profileId: selectedUser.profileId, action: 'approve' })}><CheckCircle className="h-4 w-4 mr-2" />Aprovar</JButton>
+                  <JButton variant="danger" onClick={() => verifyArtistMutation.mutate({ profileId: selectedUser.profileId, action: 'reject', userEmail: selectedUser.email })}><XCircle className="h-4 w-4 mr-2" />Rejeitar</JButton>
+                  <JButton glow onClick={() => verifyArtistMutation.mutate({ profileId: selectedUser.profileId, action: 'approve', userEmail: selectedUser.email })}><CheckCircle className="h-4 w-4 mr-2" />Aprovar</JButton>
                 </div>
               </div>
             )}
