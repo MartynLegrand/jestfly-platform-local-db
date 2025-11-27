@@ -6,6 +6,7 @@ import {
   Calendar, Mail, Phone, User, Building2, MessageSquare,
   Send, CheckCircle, Sparkles, Music, Mic, Users, Briefcase
 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JInput from "@/components/ui/JInput";
@@ -89,6 +90,14 @@ Our team will review your request and contact you within 24-48 hours.
 Best regards,
 Jestfly Team
         `
+      });
+
+      // Audit log
+      await AuditService.log('public_booking_request', {
+        entity_type: 'BookingRequest',
+        entity_id: booking.id,
+        booking_type: data.booking_type,
+        requester_email: data.requester_email,
       });
 
       return booking;

@@ -5,6 +5,8 @@ import {
   User, Trophy, Coins, Calendar, ExternalLink, UserPlus, UserMinus,
   Sparkles, Grid3X3, MessageSquare, Link as LinkIcon, Share2
 } from "lucide-react";
+import { XPService } from "@/components/services/XPService";
+import { NotificationService } from "@/components/services/NotificationService";
 import ShareButton from "@/components/social/ShareButton";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
@@ -120,14 +122,10 @@ export default function PublicProfile() {
           });
         }
         
-        // Notify user
-        await base44.entities.Notification.create({
-          user_id: profileUserId,
-          type: 'community',
-          title: 'Novo seguidor!',
-          message: `${currentUser.full_name} começou a seguir você`,
-          icon: 'user-plus'
-        });
+        // Notify user and award XP
+        await NotificationService.notifyNewFollower(profileUserId, currentUser.full_name);
+        await XPService.awardXP(currentUser.email, 'follow_artist');
+        await XPService.awardXP(profileUserId, 'be_followed');
       }
     },
     onSuccess: () => {
