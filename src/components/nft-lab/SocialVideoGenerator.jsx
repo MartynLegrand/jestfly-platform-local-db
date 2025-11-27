@@ -1,13 +1,16 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { toast } from "sonner";
+import html2canvas from 'html2canvas';
 import {
   Video, Download, Play, Pause, Square, 
-  Loader2, Check, Settings2, Smartphone, Monitor, Instagram
+  Loader2, Check, Smartphone, Monitor, Instagram,
+  KeyRound, Sparkles, RotateCcw, Eye, Copy
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -38,43 +41,189 @@ const CARD_COMPONENTS = {
   pass: PassTicket,
 };
 
+const EASING_FUNCTIONS = {
+  linear: t => t,
+  easeInOut: t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2,
+  easeIn: t => t * t,
+  easeOut: t => 1 - (1 - t) * (1 - t),
+  bounce: t => {
+    const n1 = 7.5625;
+    const d1 = 2.75;
+    if (t < 1 / d1) return n1 * t * t;
+    if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75;
+    if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375;
+    return n1 * (t -= 2.625 / d1) * t + 0.984375;
+  },
+  elastic: t => t === 0 ? 0 : t === 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1,
+};
+
+// Interpolate between two values
+const lerp = (start, end, t) => start + (end - start) * t;
+
 const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [generatedVideoUrl, setGeneratedVideoUrl] = useState(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [previewFrame, setPreviewFrame] = useState(0);
+  const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
   
   const canvasRef = useRef(null);
-  const previewRef = useRef(null);
+  const cardContainerRef = useRef(null);
   const animationRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
+  const previewIntervalRef = useRef(null);
 
+  // Video config
   const [config, setConfig] = useState({
     preset: 'instagram-post',
     duration: 4,
     fps: 30,
-    quality: 0.92,
     loop: true,
-    showFlip: true,
-    rotationIntensity: 15,
-    glowPulse: true,
-    backgroundType: 'gradient', // gradient, solid, transparent
+    easing: 'easeInOut',
+    backgroundType: 'gradient',
     backgroundColor: '#0a0a0f',
-    gradientColors: ['#0a0a0f', '#1a1a2e', '#0a0a0f'],
+    gradientStart: '#0a0a0f',
+    gradientEnd: '#1a1a2e',
+  });
+
+  // Keyframe animation controls - mirrors the card customization panel
+  const [keyframes, setKeyframes] = useState({
+    // Transform keyframes
+    rotateX: { start: 0, end: 0 },
+    rotateY: { start: -20, end: 20 },
+    rotateZ: { start: 0, end: 0 },
+    scale: { start: 1, end: 1 },
+    translateX: { start: 0, end: 0 },
+    translateY: { start: 0, end: 0 },
+    
+    // Card effect keyframes (mirrors customization)
+    glassIntensity: { start: cardData.glassIntensity || 60, end: cardData.glassIntensity || 60 },
+    borderGlow: { start: cardData.borderGlow || 80, end: 100 },
+    glassDepth: { start: cardData.glassDepth || 50, end: cardData.glassDepth || 50 },
+    parallaxIntensity: { start: 0, end: cardData.parallaxIntensity || 30 },
+    
+    // Holographic keyframes
+    holoIntensity: { start: cardData.holoIntensity || 80, end: 100 },
+    rainbowSpeed: { start: cardData.rainbowSpeed || 4, end: cardData.rainbowSpeed || 4 },
+    sparkleAmount: { start: 30, end: cardData.sparkleAmount || 60 },
+    primaryHue: { start: cardData.primaryHue || 280, end: (cardData.primaryHue || 280) + 60 },
+    
+    // Premium keyframes
+    luxuryLevel: { start: cardData.luxuryLevel || 80, end: 100 },
+    innerGlow: { start: 40, end: cardData.innerGlow || 60 },
+    
+    // Lighting simulation
+    lightX: { start: 20, end: 80 },
+    lightY: { start: 30, end: 70 },
+    
+    // Flip animation
+    flipProgress: { start: 0, end: 0 }, // 0 = front, 1 = back
   });
 
   const currentPreset = PRESETS.find(p => p.id === config.preset) || PRESETS[0];
+  const CardComponent = CARD_COMPONENTS[activeStyle] || BasicCard;
 
   const updateConfig = (key, value) => {
     setConfig(prev => ({ ...prev, [key]: value }));
   };
 
-  // Generate animation frames
+  const updateKeyframe = (key, type, value) => {
+    setKeyframes(prev => ({
+      ...prev,
+      [key]: { ...prev[key], [type]: value }
+    }));
+  };
+
+  const copyStartToEnd = (key) => {
+    setKeyframes(prev => ({
+      ...prev,
+      [key]: { ...prev[key], end: prev[key].start }
+    }));
+  };
+
+  const copyEndToStart = (key) => {
+    setKeyframes(prev => ({
+      ...prev,
+      [key]: { ...prev[key], start: prev[key].end }
+    }));
+  };
+
+  const swapKeyframes = (key) => {
+    setKeyframes(prev => ({
+      ...prev,
+      [key]: { start: prev[key].end, end: prev[key].start }
+    }));
+  };
+
+  // Get interpolated card props at a given time (0-1)
+  const getAnimatedCardProps = useCallback((t) => {
+    const ease = EASING_FUNCTIONS[config.easing] || EASING_FUNCTIONS.easeInOut;
+    const et = ease(t);
+
+    return {
+      ...cardData,
+      // Interpolated values
+      glassIntensity: lerp(keyframes.glassIntensity.start, keyframes.glassIntensity.end, et),
+      borderGlow: lerp(keyframes.borderGlow.start, keyframes.borderGlow.end, et),
+      glassDepth: lerp(keyframes.glassDepth.start, keyframes.glassDepth.end, et),
+      parallaxIntensity: lerp(keyframes.parallaxIntensity.start, keyframes.parallaxIntensity.end, et),
+      holoIntensity: lerp(keyframes.holoIntensity.start, keyframes.holoIntensity.end, et),
+      sparkleAmount: lerp(keyframes.sparkleAmount.start, keyframes.sparkleAmount.end, et),
+      primaryHue: lerp(keyframes.primaryHue.start, keyframes.primaryHue.end, et),
+      luxuryLevel: lerp(keyframes.luxuryLevel.start, keyframes.luxuryLevel.end, et),
+      innerGlow: lerp(keyframes.innerGlow.start, keyframes.innerGlow.end, et),
+      // Simulated mouse position for lighting
+      _simulatedMouseX: lerp(keyframes.lightX.start, keyframes.lightX.end, et),
+      _simulatedMouseY: lerp(keyframes.lightY.start, keyframes.lightY.end, et),
+    };
+  }, [cardData, keyframes, config.easing]);
+
+  // Get transform at a given time
+  const getAnimatedTransform = useCallback((t) => {
+    const ease = EASING_FUNCTIONS[config.easing] || EASING_FUNCTIONS.easeInOut;
+    // Use sine wave for smooth oscillation on rotation
+    const oscillate = Math.sin(t * Math.PI * 2);
+    const et = ease(t);
+
+    return {
+      rotateX: lerp(keyframes.rotateX.start, keyframes.rotateX.end, oscillate * 0.5 + 0.5),
+      rotateY: lerp(keyframes.rotateY.start, keyframes.rotateY.end, oscillate * 0.5 + 0.5),
+      rotateZ: lerp(keyframes.rotateZ.start, keyframes.rotateZ.end, et),
+      scale: lerp(keyframes.scale.start, keyframes.scale.end, et),
+      translateX: lerp(keyframes.translateX.start, keyframes.translateX.end, et),
+      translateY: lerp(keyframes.translateY.start, keyframes.translateY.end, et),
+      flipProgress: lerp(keyframes.flipProgress.start, keyframes.flipProgress.end, et),
+    };
+  }, [keyframes, config.easing]);
+
+  // Preview animation
+  useEffect(() => {
+    if (isPreviewPlaying && !isGenerating) {
+      previewIntervalRef.current = setInterval(() => {
+        setPreviewFrame(prev => (prev + 1) % (config.duration * 30));
+      }, 1000 / 30);
+    } else {
+      if (previewIntervalRef.current) {
+        clearInterval(previewIntervalRef.current);
+      }
+    }
+    return () => {
+      if (previewIntervalRef.current) {
+        clearInterval(previewIntervalRef.current);
+      }
+    };
+  }, [isPreviewPlaying, isGenerating, config.duration]);
+
+  const currentTime = previewFrame / (config.duration * 30);
+  const previewTransform = getAnimatedTransform(currentTime);
+  const previewCardProps = getAnimatedCardProps(currentTime);
+
+  // Generate video by capturing real card frames
   const generateVideo = async () => {
-    if (!canvasRef.current) return;
+    if (!cardContainerRef.current || !canvasRef.current) return;
 
     setIsGenerating(true);
     setProgress(0);
@@ -90,11 +239,11 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
     const totalFrames = config.duration * config.fps;
     const frameDelay = 1000 / config.fps;
 
-    // Create MediaRecorder for canvas
+    // Create MediaRecorder
     const stream = canvas.captureStream(config.fps);
     const mediaRecorder = new MediaRecorder(stream, {
       mimeType: 'video/webm;codecs=vp9',
-      videoBitsPerSecond: 8000000,
+      videoBitsPerSecond: 12000000, // High quality
     });
 
     mediaRecorderRef.current = mediaRecorder;
@@ -117,10 +266,9 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
     mediaRecorder.start();
     setIsRecording(true);
 
-    // Animate frames
     let currentFrame = 0;
 
-    const renderFrame = () => {
+    const renderFrame = async () => {
       if (currentFrame >= totalFrames) {
         mediaRecorder.stop();
         setIsRecording(false);
@@ -128,110 +276,97 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
       }
 
       const t = currentFrame / totalFrames;
-      const phase = t * Math.PI * 2 * (config.showFlip ? 1 : 2);
+      setPreviewFrame(Math.floor(t * config.duration * 30));
 
-      // Clear canvas
+      // Clear and draw background
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Draw background
+      
       if (config.backgroundType === 'gradient') {
         const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-        gradient.addColorStop(0, config.gradientColors[0]);
-        gradient.addColorStop(0.5, config.gradientColors[1]);
-        gradient.addColorStop(1, config.gradientColors[2]);
+        gradient.addColorStop(0, config.gradientStart);
+        gradient.addColorStop(1, config.gradientEnd);
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-      } else if (config.backgroundType === 'solid') {
+      } else {
         ctx.fillStyle = config.backgroundColor;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
 
-      // Add ambient glow effect
-      if (config.glowPulse) {
-        const glowIntensity = 0.3 + Math.sin(phase * 2) * 0.2;
-        const primaryColor = cardData.primaryColor || '#8B5CF6';
-        
-        const glowGradient = ctx.createRadialGradient(
-          canvas.width / 2, canvas.height / 2, 0,
-          canvas.width / 2, canvas.height / 2, canvas.width * 0.6
-        );
-        glowGradient.addColorStop(0, `${primaryColor}${Math.floor(glowIntensity * 60).toString(16).padStart(2, '0')}`);
-        glowGradient.addColorStop(1, 'transparent');
-        ctx.fillStyle = glowGradient;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-
-      // Calculate card position and rotation
-      const cardWidth = 340;
-      const cardHeight = activeStyle === 'pass' && cardData.orientation === 'horizontal' ? 240 : 480;
+      // Add ambient glow
+      const transform = getAnimatedTransform(t);
+      const glowIntensity = 0.3 + Math.sin(t * Math.PI * 4) * 0.15;
+      const primaryColor = cardData.primaryColor || '#8B5CF6';
       
-      const scale = Math.min(
-        (canvas.width * 0.7) / cardWidth,
-        (canvas.height * 0.7) / cardHeight
+      const glowGradient = ctx.createRadialGradient(
+        canvas.width / 2, canvas.height / 2, 0,
+        canvas.width / 2, canvas.height / 2, canvas.width * 0.5
       );
+      glowGradient.addColorStop(0, `${primaryColor}${Math.floor(glowIntensity * 80).toString(16).padStart(2, '0')}`);
+      glowGradient.addColorStop(1, 'transparent');
+      ctx.fillStyle = glowGradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      const centerX = canvas.width / 2;
-      const centerY = canvas.height / 2;
-
-      // Rotation animation
-      const rotateY = Math.sin(phase) * config.rotationIntensity;
-      const rotateX = Math.cos(phase * 0.5) * (config.rotationIntensity * 0.3);
-
-      // Flip animation
-      let flipAngle = 0;
-      if (config.showFlip && t > 0.4 && t < 0.6) {
-        const flipT = (t - 0.4) / 0.2;
-        flipAngle = flipT * 180;
-      } else if (config.showFlip && t >= 0.6) {
-        flipAngle = 180;
-      }
-
-      // Save context for transformations
-      ctx.save();
-      ctx.translate(centerX, centerY);
-
-      // Apply 3D-like transformation
-      const scaleX = Math.cos((rotateY + flipAngle) * Math.PI / 180);
-      const skewY = Math.sin(rotateX * Math.PI / 180) * 0.2;
-
-      ctx.transform(
-        scaleX * scale, 
-        skewY * scale, 
-        0, 
-        scale, 
-        0, 
-        0
-      );
-
-      // Draw card shadow
-      ctx.shadowColor = 'rgba(0,0,0,0.5)';
-      ctx.shadowBlur = 40 * scale;
-      ctx.shadowOffsetX = rotateY * 2;
-      ctx.shadowOffsetY = 20;
-
-      // Create card image from DOM
-      if (previewRef.current) {
-        // Capture the preview element
-        const cardElement = previewRef.current.querySelector('[data-card]');
+      // Capture the card element
+      try {
+        const cardElement = cardContainerRef.current.querySelector('.card-capture');
         if (cardElement) {
-          // Use drawImage with the card's computed style
-          ctx.fillStyle = '#1a1a2e';
-          ctx.beginPath();
-          ctx.roundRect(-cardWidth/2, -cardHeight/2, cardWidth, cardHeight, 20);
-          ctx.fill();
+          const cardCanvas = await html2canvas(cardElement, {
+            backgroundColor: null,
+            scale: 2,
+            logging: false,
+            useCORS: true,
+          });
 
-          // Draw card content representation
-          drawCardRepresentation(ctx, cardWidth, cardHeight, cardData, activeStyle, t, phase);
+          // Calculate positioning and apply transforms
+          const cardWidth = cardCanvas.width;
+          const cardHeight = cardCanvas.height;
+          
+          const maxWidth = canvas.width * 0.75;
+          const maxHeight = canvas.height * 0.75;
+          const scale = Math.min(maxWidth / cardWidth, maxHeight / cardHeight) * transform.scale;
+
+          const centerX = canvas.width / 2;
+          const centerY = canvas.height / 2;
+
+          ctx.save();
+          ctx.translate(centerX + transform.translateX, centerY + transform.translateY);
+          
+          // Apply 3D-like perspective transform
+          const perspective = 1000;
+          const rotateYRad = (transform.rotateY + transform.flipProgress * 180) * Math.PI / 180;
+          const rotateXRad = transform.rotateX * Math.PI / 180;
+          
+          const scaleX = Math.cos(rotateYRad);
+          const skewY = Math.sin(rotateXRad) * 0.3;
+          
+          ctx.transform(scaleX * scale, skewY * scale, 0, scale, 0, 0);
+          ctx.rotate(transform.rotateZ * Math.PI / 180);
+
+          // Shadow
+          ctx.shadowColor = 'rgba(0,0,0,0.5)';
+          ctx.shadowBlur = 50;
+          ctx.shadowOffsetX = transform.rotateY * 2;
+          ctx.shadowOffsetY = 30;
+
+          // Draw card
+          ctx.drawImage(cardCanvas, -cardWidth / 2, -cardHeight / 2, cardWidth, cardHeight);
+
+          ctx.restore();
         }
-      } else {
-        // Fallback: draw simplified card
-        drawCardRepresentation(ctx, cardWidth, cardHeight, cardData, activeStyle, t, phase);
+      } catch (err) {
+        console.error('Frame capture error:', err);
       }
 
-      ctx.restore();
-
-      // Add frame overlay effects
-      addOverlayEffects(ctx, canvas.width, canvas.height, t, phase);
+      // Add overlay effects
+      // Vignette
+      const vignette = ctx.createRadialGradient(
+        canvas.width / 2, canvas.height / 2, canvas.height * 0.3,
+        canvas.width / 2, canvas.height / 2, canvas.height * 0.9
+      );
+      vignette.addColorStop(0, 'transparent');
+      vignette.addColorStop(1, 'rgba(0,0,0,0.3)');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       currentFrame++;
       setProgress((currentFrame / totalFrames) * 100);
@@ -242,186 +377,15 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
     renderFrame();
   };
 
-  const drawCardRepresentation = (ctx, width, height, data, style, t, phase) => {
-    const hw = width / 2;
-    const hh = height / 2;
-
-    // Card base
-    const gradient = ctx.createLinearGradient(-hw, -hh, hw, hh);
-    gradient.addColorStop(0, '#1a1a2e');
-    gradient.addColorStop(0.5, '#252540');
-    gradient.addColorStop(1, '#1a1a2e');
-
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.roundRect(-hw, -hh, width, height, 20);
-    ctx.fill();
-
-    // Holographic effect
-    const holoGradient = ctx.createLinearGradient(
-      -hw + Math.sin(phase * 2) * 100,
-      -hh,
-      hw + Math.cos(phase * 2) * 100,
-      hh
-    );
-    holoGradient.addColorStop(0, `${data.primaryColor || '#8B5CF6'}40`);
-    holoGradient.addColorStop(0.25, `#ff008040`);
-    holoGradient.addColorStop(0.5, `#40e0d040`);
-    holoGradient.addColorStop(0.75, `#ffd70040`);
-    holoGradient.addColorStop(1, `${data.secondaryColor || '#3B82F6'}40`);
-
-    ctx.fillStyle = holoGradient;
-    ctx.beginPath();
-    ctx.roundRect(-hw, -hh, width, height, 20);
-    ctx.fill();
-
-    // Light reflection
-    const reflectionX = Math.sin(phase) * 50;
-    const reflectionY = Math.cos(phase) * 30;
-    const reflection = ctx.createRadialGradient(
-      reflectionX, reflectionY - hh * 0.3, 0,
-      reflectionX, reflectionY - hh * 0.3, width * 0.8
-    );
-    reflection.addColorStop(0, 'rgba(255,255,255,0.3)');
-    reflection.addColorStop(0.5, 'rgba(255,255,255,0.1)');
-    reflection.addColorStop(1, 'transparent');
-
-    ctx.fillStyle = reflection;
-    ctx.beginPath();
-    ctx.roundRect(-hw, -hh, width, height, 20);
-    ctx.fill();
-
-    // Card border
-    ctx.strokeStyle = `${data.primaryColor || '#8B5CF6'}80`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(-hw, -hh, width, height, 20);
-    ctx.stroke();
-
-    // Image area
-    const imgPadding = 20;
-    const imgHeight = height * 0.5;
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.beginPath();
-    ctx.roundRect(-hw + imgPadding, -hh + 60, width - imgPadding * 2, imgHeight, 12);
-    ctx.fill();
-
-    // If we have an image, try to draw it
-    if (data.imageUrl) {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.src = data.imageUrl;
-      if (img.complete) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(-hw + imgPadding, -hh + 60, width - imgPadding * 2, imgHeight, 12);
-        ctx.clip();
-        ctx.drawImage(img, -hw + imgPadding, -hh + 60, width - imgPadding * 2, imgHeight);
-        ctx.restore();
-      }
-    }
-
-    // Rarity badge
-    const rarityColors = {
-      Common: '#6B7280',
-      Uncommon: '#10B981',
-      Rare: '#3B82F6',
-      Epic: '#8B5CF6',
-      Legendary: '#F59E0B',
-    };
-    const rarityColor = rarityColors[data.rarity] || rarityColors.Common;
-
-    ctx.fillStyle = `${rarityColor}40`;
-    ctx.beginPath();
-    ctx.roundRect(-hw + 20, -hh + 20, 80, 28, 14);
-    ctx.fill();
-
-    ctx.fillStyle = rarityColor;
-    ctx.font = 'bold 11px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(data.rarity || 'Rare', -hw + 60, -hh + 39);
-
-    // Name
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 18px Inter, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(data.name || 'NFT Card', -hw + 20, hh - 80);
-
-    // Collection
-    ctx.fillStyle = '#9CA3AF';
-    ctx.font = '12px Inter, sans-serif';
-    ctx.fillText(data.collection || 'Collection', -hw + 20, hh - 60);
-
-    // Price
-    ctx.fillStyle = data.primaryColor || '#8B5CF6';
-    ctx.font = 'bold 20px Inter, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText(data.price || '0 ETH', hw - 20, hh - 25);
-
-    // Sticker
-    if (data.holoSticker) {
-      const stickerX = hw - 50;
-      const stickerY = -hh + 90;
-      const stickerGradient = ctx.createConicGradient(phase * 2, stickerX, stickerY);
-      stickerGradient.addColorStop(0, '#ff0080');
-      stickerGradient.addColorStop(0.25, '#ff8c00');
-      stickerGradient.addColorStop(0.5, '#40e0d0');
-      stickerGradient.addColorStop(0.75, '#8a2be2');
-      stickerGradient.addColorStop(1, '#ff0080');
-
-      ctx.fillStyle = stickerGradient;
-      ctx.beginPath();
-      ctx.arc(stickerX, stickerY, 20, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      ctx.beginPath();
-      ctx.arc(stickerX, stickerY, 16, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#fff';
-      ctx.font = 'bold 8px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('NFT', stickerX, stickerY + 3);
-    }
-  };
-
-  const addOverlayEffects = (ctx, width, height, t, phase) => {
-    // Vignette
-    const vignette = ctx.createRadialGradient(
-      width / 2, height / 2, height * 0.3,
-      width / 2, height / 2, height * 0.8
-    );
-    vignette.addColorStop(0, 'transparent');
-    vignette.addColorStop(1, 'rgba(0,0,0,0.4)');
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, width, height);
-
-    // Subtle noise/grain
-    if (Math.random() > 0.95) {
-      ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.02})`;
-      for (let i = 0; i < 50; i++) {
-        const x = Math.random() * width;
-        const y = Math.random() * height;
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-  };
-
   const stopGeneration = () => {
-    if (animationRef.current) {
-      clearTimeout(animationRef.current);
-    }
-    if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop();
-    }
+    if (animationRef.current) clearTimeout(animationRef.current);
+    if (mediaRecorderRef.current && isRecording) mediaRecorderRef.current.stop();
     setIsRecording(false);
     setIsGenerating(false);
   };
 
   const downloadVideo = () => {
     if (!generatedVideoUrl) return;
-    
     const a = document.createElement('a');
     a.href = generatedVideoUrl;
     a.download = `${cardData.name || 'nft-card'}-${config.preset}-${Date.now()}.webm`;
@@ -434,16 +398,56 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
   // Cleanup
   useEffect(() => {
     return () => {
-      if (animationRef.current) {
-        clearTimeout(animationRef.current);
-      }
-      if (generatedVideoUrl) {
-        URL.revokeObjectURL(generatedVideoUrl);
-      }
+      if (animationRef.current) clearTimeout(animationRef.current);
+      if (generatedVideoUrl) URL.revokeObjectURL(generatedVideoUrl);
     };
   }, []);
 
-  const CardComponent = CARD_COMPONENTS[activeStyle] || BasicCard;
+  // Keyframe control component
+  const KeyframeControl = ({ label, keyName, min = 0, max = 100, step = 1, unit = '' }) => (
+    <div className="space-y-2 p-3 bg-[#0a0a0f] rounded-lg border border-gray-800">
+      <div className="flex items-center justify-between">
+        <Label className="text-xs font-medium text-gray-300">{label}</Label>
+        <Button variant="ghost" size="sm" className="h-6 px-2" onClick={() => swapKeyframes(keyName)}>
+          <RotateCcw className="w-3 h-3" />
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[10px] text-green-400 flex items-center gap-1">
+              <KeyRound className="w-3 h-3" /> INÍCIO
+            </span>
+            <span className="text-[10px] text-gray-500">{keyframes[keyName].start}{unit}</span>
+          </div>
+          <Slider
+            value={[keyframes[keyName].start]}
+            onValueChange={([v]) => updateKeyframe(keyName, 'start', v)}
+            min={min}
+            max={max}
+            step={step}
+            className="[&_[role=slider]]:bg-green-500"
+          />
+        </div>
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[10px] text-red-400 flex items-center gap-1">
+              <KeyRound className="w-3 h-3" /> FIM
+            </span>
+            <span className="text-[10px] text-gray-500">{keyframes[keyName].end}{unit}</span>
+          </div>
+          <Slider
+            value={[keyframes[keyName].end]}
+            onValueChange={([v]) => updateKeyframe(keyName, 'end', v)}
+            min={min}
+            max={max}
+            step={step}
+            className="[&_[role=slider]]:bg-red-500"
+          />
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -454,7 +458,7 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto bg-[#111118] border-gray-800">
+      <DialogContent className="max-w-6xl max-h-[95vh] overflow-y-auto bg-[#111118] border-gray-800">
         <DialogHeader>
           <DialogTitle className="text-white flex items-center gap-2">
             <Video className="w-5 h-5 text-purple-500" />
@@ -462,42 +466,36 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
           </DialogTitle>
         </DialogHeader>
 
-        <div className="grid lg:grid-cols-2 gap-6 mt-4">
-          {/* Preview & Canvas */}
+        <div className="grid lg:grid-cols-[400px_1fr] gap-6 mt-4">
+          {/* Preview */}
           <div className="space-y-4">
-            {/* Hidden card for reference */}
-            <div ref={previewRef} className="hidden">
-              <div data-card>
-                <CardComponent {...cardData} />
-              </div>
-            </div>
-
-            {/* Canvas for recording */}
-            <div className="relative bg-black rounded-xl overflow-hidden flex items-center justify-center" style={{ 
-              aspectRatio: `${currentPreset.width}/${currentPreset.height}`,
-              maxHeight: '400px'
-            }}>
-              <canvas 
-                ref={canvasRef}
-                className="max-w-full max-h-full"
-                style={{ 
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain'
+            {/* Card container for capture */}
+            <div 
+              ref={cardContainerRef}
+              className="relative bg-gradient-to-b from-[#0a0a0f] to-[#1a1a2e] rounded-xl p-6 flex items-center justify-center overflow-hidden"
+              style={{ minHeight: '420px' }}
+            >
+              <div
+                className="card-capture transition-transform duration-100"
+                style={{
+                  transform: `
+                    perspective(1000px)
+                    rotateX(${previewTransform.rotateX}deg)
+                    rotateY(${previewTransform.rotateY}deg)
+                    rotateZ(${previewTransform.rotateZ}deg)
+                    scale(${previewTransform.scale * 0.7})
+                    translateX(${previewTransform.translateX}px)
+                    translateY(${previewTransform.translateY}px)
+                  `,
+                  transformStyle: 'preserve-3d',
                 }}
-              />
+              >
+                <CardComponent {...previewCardProps} />
+              </div>
 
-              {!isGenerating && !generatedVideoUrl && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#0a0a0f] to-[#1a1a2e]">
-                  <div className="transform scale-50 pointer-events-none">
-                    <CardComponent {...cardData} />
-                  </div>
-                  <p className="text-gray-400 text-sm mt-4">Clique em "Gerar Vídeo" para criar animação</p>
-                </div>
-              )}
-
+              {/* Progress overlay */}
               {isGenerating && (
-                <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center">
+                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center rounded-xl">
                   <Loader2 className="w-10 h-10 text-purple-500 animate-spin mb-4" />
                   <p className="text-white font-medium mb-2">Gerando vídeo...</p>
                   <div className="w-48">
@@ -508,62 +506,142 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
               )}
             </div>
 
-            {/* Generated video preview */}
-            {generatedVideoUrl && (
-              <div className="relative bg-black rounded-xl overflow-hidden">
-                <video 
-                  src={generatedVideoUrl} 
-                  className="w-full"
-                  controls
-                  loop={config.loop}
-                  autoPlay
-                  muted
-                />
-              </div>
-            )}
+            {/* Hidden canvas */}
+            <canvas ref={canvasRef} className="hidden" />
 
-            {/* Action buttons */}
-            <div className="flex gap-3">
+            {/* Timeline */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-gray-400">Timeline</span>
+                <span className="text-xs text-purple-400">{(currentTime * config.duration).toFixed(1)}s / {config.duration}s</span>
+              </div>
+              <Slider
+                value={[previewFrame]}
+                onValueChange={([v]) => { setIsPreviewPlaying(false); setPreviewFrame(v); }}
+                max={config.duration * 30 - 1}
+                step={1}
+              />
+            </div>
+
+            {/* Controls */}
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsPreviewPlaying(!isPreviewPlaying)}
+                disabled={isGenerating}
+                className="flex-1"
+              >
+                {isPreviewPlaying ? <Pause className="w-4 h-4 mr-2" /> : <Play className="w-4 h-4 mr-2" />}
+                {isPreviewPlaying ? 'Pausar' : 'Preview'}
+              </Button>
+
               {!isGenerating ? (
-                <Button 
-                  onClick={generateVideo}
-                  className="flex-1 bg-purple-600 hover:bg-purple-700"
-                  disabled={isGenerating}
-                >
-                  <Play className="w-4 h-4 mr-2" />
+                <Button onClick={generateVideo} className="flex-1 bg-purple-600 hover:bg-purple-700">
+                  <Video className="w-4 h-4 mr-2" />
                   Gerar Vídeo
                 </Button>
               ) : (
-                <Button 
-                  onClick={stopGeneration}
-                  variant="destructive"
-                  className="flex-1"
-                >
+                <Button onClick={stopGeneration} variant="destructive" className="flex-1">
                   <Square className="w-4 h-4 mr-2" />
                   Parar
                 </Button>
               )}
-
-              {generatedVideoUrl && (
-                <Button onClick={downloadVideo} variant="outline" className="gap-2">
-                  <Download className="w-4 h-4" />
-                  Baixar
-                </Button>
-              )}
             </div>
+
+            {generatedVideoUrl && (
+              <div className="space-y-3">
+                <video src={generatedVideoUrl} className="w-full rounded-lg" controls loop autoPlay muted />
+                <Button onClick={downloadVideo} variant="outline" className="w-full gap-2">
+                  <Download className="w-4 h-4" />
+                  Baixar Vídeo
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Settings */}
           <div className="space-y-4">
-            <Tabs defaultValue="format" className="w-full">
-              <TabsList className="w-full grid grid-cols-3 bg-[#0a0a0f]">
-                <TabsTrigger value="format">Formato</TabsTrigger>
-                <TabsTrigger value="animation">Animação</TabsTrigger>
-                <TabsTrigger value="style">Estilo</TabsTrigger>
+            <Tabs defaultValue="transform" className="w-full">
+              <TabsList className="w-full grid grid-cols-4 bg-[#0a0a0f]">
+                <TabsTrigger value="transform">Transformação</TabsTrigger>
+                <TabsTrigger value="effects">Efeitos</TabsTrigger>
+                <TabsTrigger value="lighting">Iluminação</TabsTrigger>
+                <TabsTrigger value="output">Saída</TabsTrigger>
               </TabsList>
 
-              {/* Format Tab */}
-              <TabsContent value="format" className="mt-4 space-y-4">
+              {/* Transform Tab */}
+              <TabsContent value="transform" className="mt-4 space-y-3 max-h-[500px] overflow-y-auto pr-2">
+                <div className="p-3 bg-purple-500/10 border border-purple-500/30 rounded-lg">
+                  <p className="text-xs text-purple-400 flex items-center gap-2">
+                    <KeyRound className="w-4 h-4" />
+                    Configure os valores de <span className="text-green-400">INÍCIO</span> e <span className="text-red-400">FIM</span> para animar
+                  </p>
+                </div>
+
+                <KeyframeControl label="Rotação Y (Horizontal)" keyName="rotateY" min={-45} max={45} unit="°" />
+                <KeyframeControl label="Rotação X (Vertical)" keyName="rotateX" min={-30} max={30} unit="°" />
+                <KeyframeControl label="Rotação Z (Inclinação)" keyName="rotateZ" min={-15} max={15} unit="°" />
+                <KeyframeControl label="Escala" keyName="scale" min={0.5} max={1.5} step={0.05} unit="x" />
+                <KeyframeControl label="Posição X" keyName="translateX" min={-100} max={100} unit="px" />
+                <KeyframeControl label="Posição Y" keyName="translateY" min={-100} max={100} unit="px" />
+                
+                <div className="pt-2 border-t border-gray-800">
+                  <KeyframeControl label="Flip (Virar Card)" keyName="flipProgress" min={0} max={1} step={0.1} />
+                </div>
+              </TabsContent>
+
+              {/* Effects Tab */}
+              <TabsContent value="effects" className="mt-4 space-y-3 max-h-[500px] overflow-y-auto pr-2">
+                <div className="p-3 bg-cyan-500/10 border border-cyan-500/30 rounded-lg">
+                  <p className="text-xs text-cyan-400 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4" />
+                    Controles espelhados do painel de customização
+                  </p>
+                </div>
+
+                <KeyframeControl label="Intensidade Vidro" keyName="glassIntensity" />
+                <KeyframeControl label="Profundidade Vidro" keyName="glassDepth" />
+                <KeyframeControl label="Brilho da Borda" keyName="borderGlow" />
+                <KeyframeControl label="Parallax" keyName="parallaxIntensity" />
+                
+                {(activeStyle === 'holographic' || activeStyle === 'basic') && (
+                  <>
+                    <div className="pt-2 border-t border-gray-800">
+                      <p className="text-xs text-gray-400 mb-3">Efeitos Holográficos</p>
+                    </div>
+                    <KeyframeControl label="Intensidade Holo" keyName="holoIntensity" />
+                    <KeyframeControl label="Brilhos/Sparkles" keyName="sparkleAmount" />
+                    <KeyframeControl label="Matiz (Hue)" keyName="primaryHue" max={360} unit="°" />
+                  </>
+                )}
+
+                {activeStyle === 'premium' && (
+                  <>
+                    <div className="pt-2 border-t border-gray-800">
+                      <p className="text-xs text-gray-400 mb-3">Efeitos Premium</p>
+                    </div>
+                    <KeyframeControl label="Nível de Luxo" keyName="luxuryLevel" />
+                    <KeyframeControl label="Brilho Interno" keyName="innerGlow" />
+                  </>
+                )}
+              </TabsContent>
+
+              {/* Lighting Tab */}
+              <TabsContent value="lighting" className="mt-4 space-y-3">
+                <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
+                  <p className="text-xs text-yellow-400 flex items-center gap-2">
+                    <Eye className="w-4 h-4" />
+                    Simula movimento do mouse/luz sobre o card
+                  </p>
+                </div>
+
+                <KeyframeControl label="Posição Luz X" keyName="lightX" unit="%" />
+                <KeyframeControl label="Posição Luz Y" keyName="lightY" unit="%" />
+              </TabsContent>
+
+              {/* Output Tab */}
+              <TabsContent value="output" className="mt-4 space-y-4">
                 <div>
                   <Label className="text-sm text-gray-400 mb-3 block">Preset de Rede Social</Label>
                   <div className="grid grid-cols-2 gap-2">
@@ -591,77 +669,42 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
                   </div>
                 </div>
 
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <Label className="text-sm">Duração</Label>
-                    <span className="text-sm text-purple-400">{config.duration}s</span>
-                  </div>
-                  <Slider 
-                    value={[config.duration]} 
-                    onValueChange={([v]) => updateConfig('duration', v)} 
-                    min={2} 
-                    max={10} 
-                    step={1}
-                  />
-                </div>
-
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <Label className="text-sm">FPS</Label>
-                    <span className="text-sm text-purple-400">{config.fps}</span>
-                  </div>
-                  <Slider 
-                    value={[config.fps]} 
-                    onValueChange={([v]) => updateConfig('fps', v)} 
-                    min={15} 
-                    max={60} 
-                    step={5}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between p-3 bg-[#0a0a0f] rounded-lg border border-gray-700">
-                  <Label className="text-sm">Loop Infinito</Label>
-                  <Switch checked={config.loop} onCheckedChange={(v) => updateConfig('loop', v)} />
-                </div>
-              </TabsContent>
-
-              {/* Animation Tab */}
-              <TabsContent value="animation" className="mt-4 space-y-4">
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <Label className="text-sm">Intensidade da Rotação</Label>
-                    <span className="text-sm text-purple-400">{config.rotationIntensity}°</span>
-                  </div>
-                  <Slider 
-                    value={[config.rotationIntensity]} 
-                    onValueChange={([v]) => updateConfig('rotationIntensity', v)} 
-                    min={5} 
-                    max={45} 
-                    step={5}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between p-3 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-sm">Mostrar Flip (Virar Card)</Label>
-                    <p className="text-xs text-gray-500">Mostra o certificado no verso</p>
+                    <div className="flex justify-between mb-2">
+                      <Label className="text-sm">Duração</Label>
+                      <span className="text-sm text-purple-400">{config.duration}s</span>
+                    </div>
+                    <Slider value={[config.duration]} onValueChange={([v]) => updateConfig('duration', v)} min={2} max={10} step={1} />
                   </div>
-                  <Switch checked={config.showFlip} onCheckedChange={(v) => updateConfig('showFlip', v)} />
-                </div>
-
-                <div className="flex items-center justify-between p-3 bg-[#0a0a0f] rounded-lg border border-gray-700">
                   <div>
-                    <Label className="text-sm">Pulso de Brilho</Label>
-                    <p className="text-xs text-gray-500">Efeito de glow pulsante</p>
+                    <div className="flex justify-between mb-2">
+                      <Label className="text-sm">FPS</Label>
+                      <span className="text-sm text-purple-400">{config.fps}</span>
+                    </div>
+                    <Slider value={[config.fps]} onValueChange={([v]) => updateConfig('fps', v)} min={15} max={60} step={5} />
                   </div>
-                  <Switch checked={config.glowPulse} onCheckedChange={(v) => updateConfig('glowPulse', v)} />
                 </div>
-              </TabsContent>
 
-              {/* Style Tab */}
-              <TabsContent value="style" className="mt-4 space-y-4">
                 <div>
-                  <Label className="text-sm text-gray-400 mb-2 block">Tipo de Fundo</Label>
+                  <Label className="text-sm mb-2 block">Easing (Curva de Animação)</Label>
+                  <Select value={config.easing} onValueChange={(v) => updateConfig('easing', v)}>
+                    <SelectTrigger className="bg-[#0a0a0f] border-gray-700">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="linear">Linear</SelectItem>
+                      <SelectItem value="easeInOut">Ease In/Out</SelectItem>
+                      <SelectItem value="easeIn">Ease In</SelectItem>
+                      <SelectItem value="easeOut">Ease Out</SelectItem>
+                      <SelectItem value="bounce">Bounce</SelectItem>
+                      <SelectItem value="elastic">Elastic</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label className="text-sm mb-2 block">Fundo</Label>
                   <Select value={config.backgroundType} onValueChange={(v) => updateConfig('backgroundType', v)}>
                     <SelectTrigger className="bg-[#0a0a0f] border-gray-700">
                       <SelectValue />
@@ -669,33 +712,39 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
                     <SelectContent>
                       <SelectItem value="gradient">Gradiente</SelectItem>
                       <SelectItem value="solid">Cor Sólida</SelectItem>
-                      <SelectItem value="transparent">Transparente</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
-                {config.backgroundType === 'solid' && (
-                  <div>
-                    <Label className="text-sm text-gray-400 mb-2 block">Cor de Fundo</Label>
-                    <input
-                      type="color"
-                      value={config.backgroundColor}
-                      onChange={(e) => updateConfig('backgroundColor', e.target.value)}
-                      className="w-full h-10 rounded-lg border border-gray-700 bg-transparent cursor-pointer"
-                    />
+                {config.backgroundType === 'gradient' && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label className="text-xs mb-1 block">Cor Início</Label>
+                      <input type="color" value={config.gradientStart} onChange={(e) => updateConfig('gradientStart', e.target.value)} className="w-full h-8 rounded border border-gray-700 bg-transparent" />
+                    </div>
+                    <div>
+                      <Label className="text-xs mb-1 block">Cor Fim</Label>
+                      <input type="color" value={config.gradientEnd} onChange={(e) => updateConfig('gradientEnd', e.target.value)} className="w-full h-8 rounded border border-gray-700 bg-transparent" />
+                    </div>
                   </div>
                 )}
+
+                <div className="flex items-center justify-between p-3 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                  <Label className="text-sm">Loop Infinito</Label>
+                  <Switch checked={config.loop} onCheckedChange={(v) => updateConfig('loop', v)} />
+                </div>
 
                 <div className="p-4 bg-purple-500/10 border border-purple-500/30 rounded-lg">
                   <h4 className="font-medium text-purple-400 mb-2 flex items-center gap-2">
                     <Check className="w-4 h-4" />
-                    Formato de Saída
+                    Resumo
                   </h4>
                   <ul className="text-sm text-gray-400 space-y-1">
                     <li>• Formato: WebM (VP9)</li>
                     <li>• Resolução: {currentPreset.width}x{currentPreset.height}</li>
-                    <li>• Duração: {config.duration} segundos</li>
+                    <li>• Duração: {config.duration}s</li>
                     <li>• FPS: {config.fps}</li>
+                    <li>• Easing: {config.easing}</li>
                   </ul>
                 </div>
               </TabsContent>
