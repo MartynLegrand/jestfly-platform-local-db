@@ -12,7 +12,7 @@ import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JInput from "@/components/ui/JInput";
 import JBadge from "@/components/ui/JBadge";
-
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { CardSkeleton } from "@/components/ui/LoadingState";
@@ -72,7 +72,7 @@ const PublicStore = () => {
               <Sparkles className="h-3 w-3 mr-1" />
               JestStore
             </JBadge>
-            <h1 className="text-4xl md:text-5xl font-bold text-textPrimary mb-4">
+            <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-textPrimary mb-4">
               Exclusive Collectibles
             </h1>
             <p className="text-textSecondary max-w-2xl mx-auto">
@@ -92,26 +92,22 @@ const PublicStore = () => {
             />
           </div>
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex flex-wrap gap-2">
-              {[
-                { value: 'all', label: 'All' },
-                { value: 'nft', label: 'NFTs' },
-                { value: 'digital', label: 'Digital' },
-                { value: 'merch', label: 'Merch' },
-              ].map(tab => (
-                <button
-                  key={tab.value}
-                  onClick={() => setTypeFilter(tab.value)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                    typeFilter === tab.value 
-                      ? 'bg-primary text-white' 
-                      : 'bg-surface text-textSecondary hover:text-textPrimary border border-borderSubtle'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            <Tabs value={typeFilter} onValueChange={setTypeFilter}>
+              <TabsList className="bg-surface border border-borderSubtle">
+                <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+                  All
+                </TabsTrigger>
+                <TabsTrigger value="nft" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+                  NFTs
+                </TabsTrigger>
+                <TabsTrigger value="digital" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+                  Digital
+                </TabsTrigger>
+                <TabsTrigger value="merch" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+                  Merch
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
             
             <Select value={priceSort} onValueChange={setPriceSort}>
               <SelectTrigger className="w-[140px] bg-surface border-borderSubtle text-textPrimary">
@@ -143,7 +139,7 @@ const PublicStore = () => {
 
         {/* Items Grid */}
         <div className={view === "grid" 
-          ? "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
+          ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
           : "space-y-4"
         }>
           {displayItems.map((item, idx) => {
@@ -194,7 +190,7 @@ const PublicStore = () => {
         </div>
 
         {isLoading && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {Array.from({ length: 8 }).map((_, i) => (
               <CardSkeleton key={i} className="aspect-square" />
             ))}

@@ -39,7 +39,7 @@ const Landing = () => {
           </SlideUp>
           
           <SlideUp delay={0.2}>
-            <h1 className="text-5xl md:text-7xl font-bold text-textPrimary tracking-tight mb-6">
+            <h1 className="text-3xl sm:text-5xl md:text-7xl font-bold text-textPrimary tracking-tight mb-6">
               Create. Connect.
               <span className="block bg-gradient-to-r from-primary via-purple-400 to-pink-400 bg-clip-text text-transparent">
                 Get Rewarded.
@@ -68,18 +68,18 @@ const Landing = () => {
           </SlideUp>
           
           <SlideUp delay={0.5}>
-            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-8 mt-12 text-textSecondary">
+            <div className="flex items-center justify-center gap-8 mt-12 text-textSecondary">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4" />
-                <span className="text-xs sm:text-sm">10K+ JestFlyers</span>
+                <span className="text-sm">10K+ JestFlyers</span>
               </div>
               <div className="flex items-center gap-2">
                 <Music className="h-4 w-4" />
-                <span className="text-xs sm:text-sm">500+ JestCreators</span>
+                <span className="text-sm">500+ JestCreators</span>
               </div>
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4" />
-                <span className="text-xs sm:text-sm">50K+ JestTokens</span>
+                <span className="text-sm">50K+ JestTokens</span>
               </div>
             </div>
           </SlideUp>
@@ -394,7 +394,7 @@ const Landing = () => {
               <p className="text-textSecondary">Discover everything we have to offer</p>
             </SlideUp>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {[
               { icon: Store, label: 'Store', path: 'PublicStore', desc: 'NFTs & Merch' },
               { icon: Users, label: 'Community', path: 'PublicCommunity', desc: 'Join the conversation' },
@@ -407,13 +407,13 @@ const Landing = () => {
                   <Link to={createPageUrl(item.path)}>
                     <motion.div
                       whileHover={{ y: -4 }}
-                      className="bg-surface border border-borderSubtle rounded-xl p-6 text-center hover:border-primary/30 transition-all"
+                      className="bg-surface border border-borderSubtle rounded-xl p-4 sm:p-6 text-center hover:border-primary/30 transition-all"
                     >
-                      <div className="w-12 h-12 bg-primary/20 rounded-xl flex items-center justify-center mx-auto mb-3">
-                        <Icon className="h-6 w-6 text-primary" />
+                      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/20 rounded-xl flex items-center justify-center mx-auto mb-2 sm:mb-3">
+                        <Icon className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
                       </div>
-                      <h3 className="font-semibold text-textPrimary">{item.label}</h3>
-                      <p className="text-xs text-textSecondary mt-1">{item.desc}</p>
+                      <h3 className="font-semibold text-textPrimary text-sm sm:text-base">{item.label}</h3>
+                      <p className="text-xs text-textSecondary mt-1 hidden sm:block">{item.desc}</p>
                     </motion.div>
                   </Link>
                 </SlideUp>

@@ -57,7 +57,7 @@ const PublicAirdrop = () => {
           </SlideUp>
           
           <SlideUp delay={0.1}>
-            <h1 className="text-5xl md:text-6xl font-bold text-textPrimary tracking-tight mb-6">
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold text-textPrimary tracking-tight mb-6">
               Claim Free
               <span className="block bg-gradient-to-r from-primary via-purple-400 to-pink-400 bg-clip-text text-transparent">
                 JestTokens & Rewards
@@ -97,7 +97,7 @@ const PublicAirdrop = () => {
             </SlideUp>
           </div>
           
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
             {benefits.map((benefit, idx) => {
               const Icon = benefit.icon;
               return (
@@ -135,7 +135,7 @@ const PublicAirdrop = () => {
           </div>
 
           {isLoading ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {Array.from({ length: 3 }).map((_, i) => (
                 <div key={i} className="bg-surface/50 rounded-xl p-6 animate-pulse h-64" />
               ))}
@@ -149,7 +149,7 @@ const PublicAirdrop = () => {
               </p>
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {campaigns.map((campaign, idx) => {
                 const RewardIcon = getRewardIcon(campaign.reward_type);
                 const progress = campaign.max_claims 

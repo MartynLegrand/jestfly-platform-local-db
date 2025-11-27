@@ -111,18 +111,10 @@ export default function Layout({ children, currentPageName }) {
               --accentDanger: #ef4444;
             }
             body {
-                              background-color: var(--background);
-                              color: var(--textPrimary);
-                              font-family: 'Inter', system-ui, sans-serif;
-                              overflow-x: hidden;
-                            }
-                            ::-webkit-scrollbar {
-                              display: none;
-                            }
-                            * {
-                              -ms-overflow-style: none;
-                              scrollbar-width: none;
-                            }
+              background-color: var(--background);
+              color: var(--textPrimary);
+              font-family: 'Inter', system-ui, sans-serif;
+            }
             .bg-background { background-color: var(--background); }
             .bg-backgroundAlt { background-color: var(--backgroundAlt); }
             .bg-surface { background-color: var(--surface); }

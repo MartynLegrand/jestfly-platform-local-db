@@ -153,7 +153,7 @@ Jestfly Team
                     <Calendar className="h-3 w-3 mr-1" />
                     Bookings
                   </JBadge>
-                  <h1 className="text-4xl md:text-5xl font-bold text-textPrimary mb-4">
+                  <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-textPrimary mb-4">
                     Book Jestfly
                   </h1>
                   <p className="text-textSecondary max-w-2xl mx-auto">
@@ -169,7 +169,7 @@ Jestfly Team
                   <label className="block text-sm font-medium text-textPrimary mb-3">
                     What type of booking?
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
                     {bookingTypes.map((type) => {
                       const Icon = type.icon;
                       const isSelected = form.booking_type === type.id;

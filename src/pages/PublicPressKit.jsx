@@ -76,7 +76,7 @@ const PublicPressKit = () => {
                 <FileText className="h-3 w-3 mr-1" />
                 Press Kit
               </JBadge>
-              <h1 className="text-5xl md:text-6xl font-bold text-textPrimary mb-4">
+              <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold text-textPrimary mb-4">
                 {artistData.name}
               </h1>
               <p className="text-xl text-primary mb-6">
@@ -94,13 +94,13 @@ const PublicPressKit = () => {
                 ))}
               </div>
 
-              <div className="flex flex-wrap gap-4">
-                <JButton glow>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <JButton glow className="w-full sm:w-auto">
                   <Download className="h-4 w-4 mr-2" />
                   Download Press Kit
                 </JButton>
-                <Link to={createPageUrl("PublicBookings")}>
-                  <JButton variant="outline">
+                <Link to={createPageUrl("PublicBookings")} className="w-full sm:w-auto">
+                  <JButton variant="outline" className="w-full">
                     <Calendar className="h-4 w-4 mr-2" />
                     Book Now
                   </JButton>
@@ -125,7 +125,7 @@ const PublicPressKit = () => {
       {/* Stats */}
       <section className="py-12 bg-backgroundAlt">
         <div className="max-w-5xl mx-auto px-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="grid grid-cols-3 gap-6">
             {[
               { label: 'Followers', value: artistData.stats.followers, icon: Users },
               { label: 'Monthly Listeners', value: artistData.stats.monthlyListeners, icon: Music },
@@ -223,7 +223,7 @@ const PublicPressKit = () => {
             </div>
           </SlideUp>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {artistData.photos.map((photo, idx) => (
               <SlideUp key={idx} delay={idx * 0.1}>
                 <motion.div 
@@ -284,7 +284,7 @@ const PublicPressKit = () => {
 
             <SlideUp delay={0.1}>
               <h2 className="text-2xl font-bold text-textPrimary mb-6">Social Media</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 {[
                   { icon: Instagram, label: 'Instagram', href: artistData.socials.instagram },
                   { icon: Twitter, label: 'Twitter', href: artistData.socials.twitter },

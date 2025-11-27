@@ -56,7 +56,7 @@ const PublicCommunity = () => {
               <Users className="h-3 w-3 mr-1" />
               Community
             </JBadge>
-            <h1 className="text-4xl md:text-5xl font-bold text-textPrimary mb-4">
+            <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-textPrimary mb-4">
               JestFlyer Community
             </h1>
             <p className="text-textSecondary max-w-2xl mx-auto">
@@ -66,7 +66,7 @@ const PublicCommunity = () => {
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-2 flex-wrap mb-6">
+        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
           {[
             { id: 'all', label: 'All Posts' },
             { id: 'artists', label: 'Artists' },
