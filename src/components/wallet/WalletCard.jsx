@@ -12,6 +12,7 @@ export default function WalletCard({
   wallet, 
   showActions = true,
   compact = false,
+  title = "Minha Carteira",
   onBuy,
   onSend,
   className,
@@ -65,7 +66,7 @@ export default function WalletCard({
                 <Wallet className="h-6 w-6 text-amber-500" />
               </div>
               <div>
-                <h3 className="font-semibold text-white">Minha Carteira</h3>
+                <h3 className="font-semibold text-white">{title}</h3>
                 <p className="text-xs text-slate-500">JestFly Network</p>
               </div>
             </div>
