@@ -16,10 +16,20 @@ const HolographicCard = ({
   rainbowSpeed = 4,
   sparkleAmount = 60,
   glareIntensity = 70,
-  patternType = "waves", // waves, grid, diagonal, circles
-  borderWidth = 3,
+  patternType = "waves",
   chromeEffect = true,
   primaryHue = 280,
+  // New controls
+  glassDepth = 50,
+  parallaxIntensity = 35,
+  borderWidth = 3,
+  stickerType = "rainbow",
+  metallicBase = false,
+  // Certificate
+  certificate = {},
+  hasPhysicalProduct = false,
+  productImages = [],
+  onFlip,
 }) => {
   const cardRef = useRef(null);
   const [rotateX, setRotateX] = useState(0);
@@ -27,6 +37,8 @@ const HolographicCard = ({
   const [mouseX, setMouseX] = useState(50);
   const [mouseY, setMouseY] = useState(50);
   const [isHovered, setIsHovered] = useState(false);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [productSlide, setProductSlide] = useState(0);
 
   const rarityConfig = {
     Common: { color: '#9CA3AF', border: '#4B5563' },
@@ -36,31 +48,17 @@ const HolographicCard = ({
     Legendary: { color: '#FBBF24', border: '#D97706' },
   };
 
-  const currentRarity = rarityConfig[rarity] || rarityConfig.Common;
-
   const patterns = {
-    waves: `repeating-linear-gradient(
-      ${mouseX * 1.8}deg,
-      transparent 0px,
-      rgba(255,255,255,0.03) 2px,
-      transparent 4px
-    )`,
-    grid: `
-      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px)
-    `,
-    diagonal: `repeating-linear-gradient(
-      45deg,
-      transparent 0px,
-      rgba(255,255,255,0.02) 1px,
-      transparent 2px,
-      transparent 8px
-    )`,
+    waves: `repeating-linear-gradient(${mouseX * 1.8}deg, transparent 0px, rgba(255,255,255,0.03) 2px, transparent 4px)`,
+    grid: `linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px)`,
+    diagonal: `repeating-linear-gradient(45deg, transparent 0px, rgba(255,255,255,0.02) 1px, transparent 2px, transparent 8px)`,
     circles: `radial-gradient(circle at ${mouseX}% ${mouseY}%, rgba(255,255,255,0.05) 0%, transparent 50%)`,
   };
 
+  const currentRarity = rarityConfig[rarity] || rarityConfig.Common;
+
   const handleMouseMove = (e) => {
-    if (!cardRef.current) return;
+    if (!cardRef.current || isFlipped) return;
     const rect = cardRef.current.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
@@ -79,12 +77,41 @@ const HolographicCard = ({
     setIsHovered(false);
   };
 
+  const handleFlip = () => {
+    setIsFlipped(!isFlipped);
+    onFlip?.(!isFlipped);
+  };
+
+  // Inverse parallax for glass depth effect
+  const imageParallaxX = (mouseX - 50) * (parallaxIntensity / 100) * -1;
+  const imageParallaxY = (mouseY - 50) * (parallaxIntensity / 100) * -1;
+
+  // Dynamic holo gradient
+  const holoGradient = `linear-gradient(${mouseX * 3.6}deg,
+    hsla(${primaryHue + mouseX * 2}, 100%, 50%, ${holoIntensity / 200}),
+    hsla(${primaryHue + 60 + mouseX * 2}, 100%, 50%, ${holoIntensity / 250}),
+    hsla(${primaryHue + 120 + mouseX * 2}, 100%, 50%, ${holoIntensity / 200}),
+    hsla(${primaryHue + 180 + mouseX * 2}, 100%, 50%, ${holoIntensity / 250}),
+    hsla(${primaryHue + 240 + mouseX * 2}, 100%, 50%, ${holoIntensity / 200})
+  )`;
+
+  const rainbowBorder = `conic-gradient(from ${mouseX * 3.6}deg at 50% 50%,
+    hsl(${primaryHue}, 100%, 50%),
+    hsl(${primaryHue + 60}, 100%, 50%),
+    hsl(${primaryHue + 120}, 100%, 50%),
+    hsl(${primaryHue + 180}, 100%, 50%),
+    hsl(${primaryHue + 240}, 100%, 50%),
+    hsl(${primaryHue + 300}, 100%, 50%),
+    hsl(${primaryHue}, 100%, 50%)
+  )`;
+
   return (
     <div
       ref={cardRef}
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={handleMouseLeave}
+      onClick={handleFlip}
       className="relative w-[340px] h-[480px] cursor-pointer group"
       style={{ perspective: '1500px' }}
     >
@@ -92,69 +119,53 @@ const HolographicCard = ({
       <div
         className="absolute -inset-6 rounded-3xl blur-3xl transition-opacity duration-500"
         style={{
-          background: `conic-gradient(from ${mouseX * 3.6}deg at 50% 50%,
-            hsl(${primaryHue}, 100%, 60%),
-            hsl(${primaryHue + 60}, 100%, 60%),
-            hsl(${primaryHue + 120}, 100%, 60%),
-            hsl(${primaryHue + 180}, 100%, 60%),
-            hsl(${primaryHue + 240}, 100%, 60%),
-            hsl(${primaryHue + 300}, 100%, 60%),
-            hsl(${primaryHue}, 100%, 60%)
-          )`,
+          background: rainbowBorder,
           opacity: isHovered ? holoIntensity / 200 : 0.1,
         }}
       />
 
-      {/* Card container */}
+      {/* Flip container */}
       <div
-        className="relative w-full h-full transition-transform duration-150 ease-out"
+        className="relative w-full h-full transition-transform duration-700 ease-out"
         style={{
-          transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
+          transform: `rotateX(${rotateX}deg) rotateY(${rotateY + (isFlipped ? 180 : 0)}deg)`,
           transformStyle: 'preserve-3d',
         }}
       >
-        {/* Main card */}
+        {/* FRONT */}
         <div
-          className="absolute inset-0 rounded-2xl overflow-hidden"
+          className="absolute inset-0 rounded-2xl overflow-hidden backface-hidden"
           style={{
-            background: 'linear-gradient(135deg, #0a0a15 0%, #151525 50%, #0a0a15 100%)',
+            background: metallicBase 
+              ? 'linear-gradient(135deg, #1a1a2e 0%, #16161d 50%, #1a1a2e 100%)'
+              : 'linear-gradient(135deg, #0a0a15 0%, #151525 50%, #0a0a15 100%)',
             border: `${borderWidth}px solid transparent`,
             backgroundClip: 'padding-box',
+            backfaceVisibility: 'hidden',
           }}
         >
           {/* Holographic rainbow overlay */}
           <div
             className="absolute inset-0 pointer-events-none transition-opacity duration-300"
             style={{
-              background: `
-                linear-gradient(
-                  ${mouseX * 3.6}deg,
-                  hsla(${primaryHue + mouseX * 2}, 100%, 50%, ${holoIntensity / 200}),
-                  hsla(${primaryHue + 60 + mouseX * 2}, 100%, 50%, ${holoIntensity / 250}),
-                  hsla(${primaryHue + 120 + mouseX * 2}, 100%, 50%, ${holoIntensity / 200}),
-                  hsla(${primaryHue + 180 + mouseX * 2}, 100%, 50%, ${holoIntensity / 250}),
-                  hsla(${primaryHue + 240 + mouseX * 2}, 100%, 50%, ${holoIntensity / 200})
-                )
-              `,
+              background: holoGradient,
               mixBlendMode: 'overlay',
               opacity: isHovered ? 1 : 0.3,
             }}
           />
 
-          {/* Chrome/metallic effect */}
+          {/* Chrome effect */}
           {chromeEffect && (
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
-                background: `linear-gradient(
-                  ${mouseY * 1.8 + 90}deg,
-                  transparent 0%,
-                  rgba(255,255,255,0.1) 45%,
-                  rgba(255,255,255,0.3) 50%,
-                  rgba(255,255,255,0.1) 55%,
-                  transparent 100%
-                )`,
-                opacity: isHovered ? 0.8 : 0,
+                background: `linear-gradient(${mouseY * 1.8 + 90}deg, 
+                  transparent 0%, 
+                  rgba(255,255,255,0.15) 45%, 
+                  rgba(255,255,255,0.4) 50%, 
+                  rgba(255,255,255,0.15) 55%, 
+                  transparent 100%)`,
+                opacity: isHovered ? 0.9 : 0,
                 transition: 'opacity 0.3s',
               }}
             />
@@ -177,7 +188,8 @@ const HolographicCard = ({
                 radial-gradient(circle at ${mouseX + 10}% ${mouseY - 10}%, white 0%, transparent 1%),
                 radial-gradient(circle at ${mouseX - 20}% ${mouseY + 15}%, white 0%, transparent 0.8%),
                 radial-gradient(circle at ${mouseX + 30}% ${mouseY + 25}%, white 0%, transparent 1.2%),
-                radial-gradient(circle at ${mouseX - 15}% ${mouseY - 20}%, white 0%, transparent 0.6%)
+                radial-gradient(circle at ${mouseX - 15}% ${mouseY - 20}%, white 0%, transparent 0.6%),
+                radial-gradient(circle at ${50 + Math.sin(mouseX / 10) * 20}% ${50 + Math.cos(mouseY / 10) * 20}%, white 0%, transparent 0.8%)
               `,
               opacity: isHovered ? sparkleAmount / 100 : 0,
               transition: 'opacity 0.2s',
@@ -188,11 +200,7 @@ const HolographicCard = ({
           <div
             className="absolute inset-0 pointer-events-none transition-opacity duration-200"
             style={{
-              background: `radial-gradient(
-                ellipse 60% 40% at ${mouseX}% ${mouseY}%,
-                rgba(255,255,255,${glareIntensity / 300}) 0%,
-                transparent 70%
-              )`,
+              background: `radial-gradient(ellipse 60% 40% at ${mouseX}% ${mouseY}%, rgba(255,255,255,${glareIntensity / 300}) 0%, transparent 70%)`,
               opacity: isHovered ? 1 : 0,
             }}
           />
@@ -214,56 +222,79 @@ const HolographicCard = ({
               </div>
               <div 
                 className="text-xs font-mono px-2 py-1 rounded"
-                style={{
-                  background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  color: '#888',
-                }}
+                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
               >
                 {edition}
               </div>
             </div>
 
-            {/* Image */}
+            {/* Image with glass effect and inverse parallax */}
             <div 
               className="relative flex-1 rounded-xl overflow-hidden mb-4"
               style={{
                 boxShadow: `
-                  inset 0 0 30px rgba(0,0,0,0.5),
+                  inset 0 0 ${glassDepth}px rgba(0,0,0,0.6),
                   0 0 0 1px rgba(255,255,255,0.1)
                 `,
               }}
             >
-              {videoUrl ? (
-                <video src={videoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
-              ) : imageUrl ? (
-                <img src={imageUrl} alt={name} className="w-full h-full object-cover" />
-              ) : (
-                <div 
-                  className="w-full h-full flex items-center justify-center"
-                  style={{
-                    background: `conic-gradient(from ${mouseX * 3.6}deg, 
-                      hsl(${primaryHue}, 70%, 30%),
-                      hsl(${primaryHue + 120}, 70%, 30%),
-                      hsl(${primaryHue + 240}, 70%, 30%),
-                      hsl(${primaryHue}, 70%, 30%)
-                    )`,
-                  }}
-                >
-                  <div className="w-20 h-20 rounded-full bg-white/10 backdrop-blur animate-pulse" />
-                </div>
-              )}
+              {/* Image layer with inverse parallax */}
+              <div
+                className="absolute inset-0 transition-transform duration-100 ease-out"
+                style={{
+                  transform: `translate(${imageParallaxX}px, ${imageParallaxY}px) scale(1.15)`,
+                }}
+              >
+                {videoUrl ? (
+                  <video src={videoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
+                ) : imageUrl ? (
+                  <img src={imageUrl} alt={name} className="w-full h-full object-cover" />
+                ) : (
+                  <div 
+                    className="w-full h-full flex items-center justify-center"
+                    style={{
+                      background: `conic-gradient(from ${mouseX * 3.6}deg, 
+                        hsl(${primaryHue}, 70%, 30%),
+                        hsl(${primaryHue + 120}, 70%, 30%),
+                        hsl(${primaryHue + 240}, 70%, 30%),
+                        hsl(${primaryHue}, 70%, 30%))`,
+                    }}
+                  >
+                    <div className="w-20 h-20 rounded-full bg-white/10 backdrop-blur animate-pulse" />
+                  </div>
+                )}
+              </div>
+
+              {/* Glass overlay with depth */}
+              <div 
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: `
+                    linear-gradient(180deg, rgba(255,255,255,0.1) 0%, transparent 25%),
+                    linear-gradient(0deg, rgba(0,0,0,0.3) 0%, transparent 25%),
+                    radial-gradient(ellipse 100% 60% at ${mouseX}% ${mouseY}%, rgba(255,255,255,0.12) 0%, transparent 50%)
+                  `,
+                }}
+              />
+
+              {/* Glass edge highlight */}
+              <div 
+                className="absolute inset-0 pointer-events-none rounded-xl"
+                style={{
+                  boxShadow: `
+                    inset 0 2px 0 rgba(255,255,255,0.15),
+                    inset 0 -2px 0 rgba(0,0,0,0.2),
+                    inset 2px 0 0 rgba(255,255,255,0.08),
+                    inset -2px 0 0 rgba(0,0,0,0.1)
+                  `,
+                }}
+              />
 
               {/* Image holographic overlay */}
               <div 
                 className="absolute inset-0"
                 style={{
-                  background: `linear-gradient(
-                    ${mouseX * 2}deg,
-                    transparent 30%,
-                    rgba(255,255,255,0.1) 50%,
-                    transparent 70%
-                  )`,
+                  background: `linear-gradient(${mouseX * 2}deg, transparent 30%, rgba(255,255,255,0.1) 50%, transparent 70%)`,
                   mixBlendMode: 'overlay',
                 }}
               />
@@ -273,8 +304,7 @@ const HolographicCard = ({
                 <div 
                   className="absolute top-3 right-3 w-11 h-11 rounded-full"
                   style={{
-                    background: `conic-gradient(from ${mouseX * 5}deg, 
-                      #ff0080, #ff8c00, #40e0d0, #8a2be2, #00ff88, #ff0080)`,
+                    background: `conic-gradient(from ${mouseX * 5}deg, #ff0080, #ff8c00, #40e0d0, #8a2be2, #00ff88, #ff0080)`,
                     boxShadow: '0 0 20px rgba(255,255,255,0.4)',
                   }}
                 >
@@ -308,10 +338,7 @@ const HolographicCard = ({
                     <div
                       key={i}
                       className="flex-1 px-3 py-2 rounded-lg text-center"
-                      style={{
-                        background: 'rgba(255,255,255,0.03)',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                      }}
+                      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
                     >
                       <p className="text-[10px] text-gray-500 uppercase">{attr.trait}</p>
                       <p className="text-sm font-bold text-white">{attr.value}</p>
@@ -324,53 +351,138 @@ const HolographicCard = ({
               <div 
                 className="flex items-center justify-between p-3 rounded-xl"
                 style={{
-                  background: `linear-gradient(135deg, 
-                    rgba(${currentRarity.color}, 0.1), 
-                    rgba(255,255,255,0.02))`,
+                  background: `linear-gradient(135deg, rgba(${currentRarity.color}, 0.1), rgba(255,255,255,0.02))`,
                   border: '1px solid rgba(255,255,255,0.1)',
                 }}
               >
                 <span className="text-sm text-gray-400">Preço Atual</span>
-                <span 
-                  className="text-xl font-bold"
-                  style={{ color: currentRarity.color }}
-                >
-                  {price}
-                </span>
+                <span className="text-xl font-bold" style={{ color: currentRarity.color }}>{price}</span>
               </div>
             </div>
           </div>
+
+          {/* Animated rainbow border */}
+          <div
+            className="absolute inset-0 rounded-2xl pointer-events-none"
+            style={{
+              padding: `${borderWidth}px`,
+              background: rainbowBorder,
+              WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+              WebkitMaskComposite: 'xor',
+              maskComposite: 'exclude',
+              animation: `rainbowBorder ${rainbowSpeed}s linear infinite`,
+              opacity: isHovered ? 1 : 0.6,
+              transition: 'opacity 0.3s',
+            }}
+          />
         </div>
 
-        {/* Animated rainbow border */}
+        {/* BACK - Certificate */}
         <div
-          className="absolute inset-0 rounded-2xl pointer-events-none"
+          className="absolute inset-0 rounded-2xl overflow-hidden backface-hidden"
           style={{
-            padding: `${borderWidth}px`,
-            background: `conic-gradient(from ${mouseX * 3.6}deg at 50% 50%,
-              hsl(${primaryHue}, 100%, 50%),
-              hsl(${primaryHue + 60}, 100%, 50%),
-              hsl(${primaryHue + 120}, 100%, 50%),
-              hsl(${primaryHue + 180}, 100%, 50%),
-              hsl(${primaryHue + 240}, 100%, 50%),
-              hsl(${primaryHue + 300}, 100%, 50%),
-              hsl(${primaryHue}, 100%, 50%)
-            )`,
-            WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-            WebkitMaskComposite: 'xor',
-            maskComposite: 'exclude',
-            animation: `rainbowBorder ${rainbowSpeed}s linear infinite`,
-            opacity: isHovered ? 1 : 0.6,
-            transition: 'opacity 0.3s',
+            background: 'linear-gradient(135deg, #0a0a15 0%, #151525 100%)',
+            transform: 'rotateY(180deg)',
+            backfaceVisibility: 'hidden',
           }}
-        />
+        >
+          {/* Holo border on back */}
+          <div 
+            className="absolute inset-0 rounded-2xl"
+            style={{
+              padding: `${borderWidth}px`,
+              background: rainbowBorder,
+              WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+              WebkitMaskComposite: 'xor',
+              maskComposite: 'exclude',
+              animation: `rainbowBorder ${rainbowSpeed}s linear infinite`,
+            }}
+          />
+
+          <div className="relative h-full flex flex-col p-5">
+            <div className="text-center mb-4">
+              <div 
+                className="inline-block px-4 py-2 rounded-lg mb-2"
+                style={{
+                  background: holoGradient,
+                  boxShadow: '0 0 20px rgba(255,255,255,0.2)',
+                }}
+              >
+                <span className="text-xs font-bold tracking-widest text-white">
+                  CERTIFICADO DE AUTENTICIDADE
+                </span>
+              </div>
+              <h3 
+                className="text-xl font-bold"
+                style={{
+                  background: `linear-gradient(90deg, white, ${currentRarity.color})`,
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                }}
+              >
+                {name}
+              </h3>
+              <p className="text-sm text-gray-400">{collection}</p>
+            </div>
+
+            <div className="flex-1 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { label: 'Token ID', value: certificate.tokenId || '#00001' },
+                  { label: 'Edição', value: edition },
+                  { label: 'Rede', value: certificate.blockchain || 'Ethereum' },
+                  { label: 'Criado', value: certificate.createdAt || '2025' },
+                ].map((item, i) => (
+                  <div key={i} className="p-3 rounded-lg bg-white/5 border border-white/10">
+                    <p className="text-[10px] text-gray-500 uppercase">{item.label}</p>
+                    <p className="text-sm font-mono text-white">{item.value}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Product slider */}
+              {hasPhysicalProduct && productImages.length > 0 && (
+                <div className="mt-4">
+                  <p className="text-xs text-gray-400 mb-2">Produto Incluído:</p>
+                  <div className="relative h-28 rounded-lg overflow-hidden bg-white/5">
+                    <img src={productImages[productSlide]} alt="Produto" className="w-full h-full object-cover" />
+                    {productImages.length > 1 && (
+                      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
+                        {productImages.map((_, i) => (
+                          <button
+                            key={i}
+                            onClick={(e) => { e.stopPropagation(); setProductSlide(i); }}
+                            className={cn("w-2 h-2 rounded-full", i === productSlide ? "bg-white" : "bg-white/30")}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* QR */}
+              <div className="flex justify-center pt-4">
+                <div className="w-20 h-20 rounded-lg p-2" style={{ background: 'white', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
+                  <div className="w-full h-full" style={{
+                    background: `repeating-linear-gradient(0deg, #000 0px, #000 2px, #fff 2px, #fff 4px),
+                                 repeating-linear-gradient(90deg, #000 0px, #000 2px, #fff 2px, #fff 4px)`,
+                    backgroundBlendMode: 'difference',
+                  }} />
+                </div>
+              </div>
+            </div>
+
+            <div className="text-center pt-2">
+              <p className="text-[10px] text-gray-500">Clique para voltar</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       <style>{`
-        @keyframes rainbowBorder {
-          0% { filter: hue-rotate(0deg); }
-          100% { filter: hue-rotate(360deg); }
-        }
+        .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+        @keyframes rainbowBorder { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
       `}</style>
     </div>
   );
