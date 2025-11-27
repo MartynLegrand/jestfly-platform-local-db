@@ -4,13 +4,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Send, Image as ImageIcon, X, Filter, Loader2,
-  Video, Link as LinkIcon, Mic
+  Video, Link as LinkIcon, Mic, Youtube, Music, Globe
 } from "lucide-react";
 import JButton from "@/components/ui/JButton";
 import JAvatar from "@/components/ui/JAvatar";
 import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
 import ActivityCard from "@/components/community/ActivityCard";
@@ -22,6 +23,24 @@ import { toast } from "sonner";
 import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Detectar plataforma de URL
+const detectPlatform = (url) => {
+  if (!url) return null;
+  if (url.includes('youtube.com') || url.includes('youtu.be')) return 'youtube';
+  if (url.includes('spotify.com')) return 'spotify';
+  if (url.includes('instagram.com')) return 'instagram';
+  if (url.includes('tiktok.com')) return 'tiktok';
+  if (url.includes('twitter.com') || url.includes('x.com')) return 'twitter';
+  if (url.includes('soundcloud.com')) return 'soundcloud';
+  return 'news';
+};
+
+// Extrair ID do YouTube
+const getYoutubeId = (url) => {
+  const match = url?.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/);
+  return match ? match[1] : null;
+};
+
 const FanCommunity = () => {
   const [newPost, setNewPost] = useState("");
   const [filter, setFilter] = useState("all");
@@ -30,6 +49,7 @@ const FanCommunity = () => {
   const [mediaType, setMediaType] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [externalLink, setExternalLink] = useState('');
+  const [linkPreview, setLinkPreview] = useState(null);
   const fileInputRef = useRef(null);
   const queryClient = useQueryClient();
 
@@ -135,7 +155,28 @@ const FanCommunity = () => {
     setMediaFiles([]);
     setMediaType(null);
     setExternalLink('');
+    setLinkPreview(null);
     setShowComposer(false);
+  };
+
+  // Processar link externo
+  const handleLinkChange = (url) => {
+    setExternalLink(url);
+    if (!url.trim()) {
+      setLinkPreview(null);
+      return;
+    }
+    
+    const platform = detectPlatform(url);
+    if (platform) {
+      const youtubeId = platform === 'youtube' ? getYoutubeId(url) : null;
+      setLinkPreview({
+        platform,
+        url,
+        thumbnail: youtubeId ? `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg` : null,
+        youtubeId
+      });
+    }
   };
 
   // Handle media upload
@@ -162,13 +203,19 @@ const FanCommunity = () => {
   };
 
   const handleSubmitPost = () => {
-    if (!newPost.trim() && mediaFiles.length === 0) return;
+    if (!newPost.trim() && mediaFiles.length === 0 && !externalLink) return;
+    
+    const platform = detectPlatform(externalLink);
+    const youtubeId = platform === 'youtube' ? getYoutubeId(externalLink) : null;
     
     createPost.mutate({
       content: newPost,
       media_url: mediaFiles[0] || null,
       media_type: mediaType,
-      external_url: externalLink || null
+      external_url: externalLink || null,
+      external_platform: platform,
+      external_thumbnail: youtubeId ? `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg` : null,
+      activity_type: platform && !newPost.trim() ? platform : 'post'
     });
   };
 
@@ -177,6 +224,7 @@ const FanCommunity = () => {
     if (filter === 'following') return followingIds.includes(a.user_id);
     if (filter === 'artists') return a.user_persona === 'artist';
     if (filter === 'nfts') return ['nft_mint', 'nft_purchase'].includes(a.activity_type);
+    if (filter === 'videos') return ['youtube', 'tiktok'].includes(a.activity_type) || a.external_platform === 'youtube' || a.media_type === 'video';
     if (filter === 'demos') return a.activity_type === 'demo_submission';
     return true;
   });
@@ -255,20 +303,63 @@ const FanCommunity = () => {
                     </div>
                   )}
 
-                  {/* External Link */}
-                  {externalLink && (
-                    <div className="mt-3 flex items-center gap-2 p-2 bg-background rounded-lg">
-                      <LinkIcon className="h-4 w-4 text-textSecondary" />
-                      <input
-                        type="text"
-                        value={externalLink}
-                        onChange={(e) => setExternalLink(e.target.value)}
-                        className="flex-1 bg-transparent text-sm text-textPrimary outline-none"
-                        placeholder="Cole a URL..."
-                      />
-                      <button onClick={() => setExternalLink('')} className="p-1 hover:bg-surface rounded">
-                        <X className="h-3 w-3 text-textSecondary" />
-                      </button>
+                  {/* External Link Input */}
+                  {externalLink !== null && externalLink !== undefined && (
+                    <div className="mt-3 space-y-2">
+                      <div className="flex items-center gap-2 p-2 bg-background rounded-lg">
+                        <LinkIcon className="h-4 w-4 text-textSecondary" />
+                        <input
+                          type="text"
+                          value={externalLink}
+                          onChange={(e) => handleLinkChange(e.target.value)}
+                          className="flex-1 bg-transparent text-sm text-textPrimary outline-none"
+                          placeholder="Cole URL do YouTube, Spotify, Instagram..."
+                        />
+                        <button onClick={() => { setExternalLink(''); setLinkPreview(null); }} className="p-1 hover:bg-surface rounded">
+                          <X className="h-3 w-3 text-textSecondary" />
+                        </button>
+                      </div>
+                      
+                      {/* Link Preview */}
+                      {linkPreview && (
+                        <div className="rounded-lg overflow-hidden border border-borderSubtle">
+                          {linkPreview.youtubeId ? (
+                            <div className="relative">
+                              <img 
+                                src={linkPreview.thumbnail} 
+                                alt="" 
+                                className="w-full h-40 object-cover"
+                              />
+                              <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                                <div className="w-12 h-12 rounded-full bg-red-500/90 flex items-center justify-center">
+                                  <Youtube className="h-6 w-6 text-white" />
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="p-3 bg-surface/50 flex items-center gap-3">
+                              <div className={cn(
+                                "w-10 h-10 rounded-lg flex items-center justify-center",
+                                linkPreview.platform === 'spotify' && "bg-green-500/20",
+                                linkPreview.platform === 'instagram' && "bg-pink-500/20",
+                                linkPreview.platform === 'tiktok' && "bg-white/10",
+                                linkPreview.platform === 'twitter' && "bg-blue-400/20",
+                                !['spotify', 'instagram', 'tiktok', 'twitter'].includes(linkPreview.platform) && "bg-primary/20"
+                              )}>
+                                {linkPreview.platform === 'spotify' && <Music className="h-5 w-5 text-green-500" />}
+                                {linkPreview.platform === 'instagram' && <Globe className="h-5 w-5 text-pink-500" />}
+                                {linkPreview.platform === 'tiktok' && <Globe className="h-5 w-5 text-white" />}
+                                {linkPreview.platform === 'twitter' && <Globe className="h-5 w-5 text-blue-400" />}
+                                {!['spotify', 'instagram', 'tiktok', 'twitter'].includes(linkPreview.platform) && <LinkIcon className="h-5 w-5 text-primary" />}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm text-textPrimary truncate">{linkPreview.url}</p>
+                                <p className="text-xs text-textSecondary capitalize">{linkPreview.platform}</p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -286,15 +377,37 @@ const FanCommunity = () => {
                       onClick={() => fileInputRef.current?.click()}
                       disabled={uploading}
                       className="p-2 rounded-lg text-textSecondary hover:text-primary hover:bg-primary/10 transition-colors"
+                      title="Adicionar mídia"
                     >
                       {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
                     </button>
                     <button 
-                      onClick={() => setExternalLink(externalLink ? '' : ' ')}
+                      onClick={() => setExternalLink(externalLink ? '' : '')}
+                      className={cn(
+                        "p-2 rounded-lg transition-colors",
+                        externalLink ? "text-red-500 bg-red-500/10" : "text-textSecondary hover:text-primary hover:bg-primary/10"
+                      )}
+                      title="Adicionar link (YouTube, Spotify, etc)"
+                    >
+                      <Youtube className="h-5 w-5" />
+                    </button>
+                    <button 
+                      onClick={() => setExternalLink(externalLink ? '' : '')}
+                      className={cn(
+                        "p-2 rounded-lg transition-colors",
+                        externalLink ? "text-green-500 bg-green-500/10" : "text-textSecondary hover:text-green-500 hover:bg-green-500/10"
+                      )}
+                      title="Adicionar link Spotify"
+                    >
+                      <Music className="h-5 w-5" />
+                    </button>
+                    <button 
+                      onClick={() => setExternalLink(externalLink ? '' : '')}
                       className={cn(
                         "p-2 rounded-lg transition-colors",
                         externalLink ? "text-primary bg-primary/10" : "text-textSecondary hover:text-primary hover:bg-primary/10"
                       )}
+                      title="Adicionar link externo"
                     >
                       <LinkIcon className="h-5 w-5" />
                     </button>
@@ -325,6 +438,7 @@ const FanCommunity = () => {
               { id: 'following', label: 'Seguindo' },
               { id: 'artists', label: 'Artistas' },
               { id: 'nfts', label: 'NFTs' },
+              { id: 'videos', label: 'Vídeos' },
               { id: 'demos', label: 'Demos' },
             ].map(tab => (
               <button
