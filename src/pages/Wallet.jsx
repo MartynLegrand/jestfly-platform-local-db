@@ -25,8 +25,9 @@ import WalletCard from "@/components/wallet/WalletCard";
 import NFTCardRenderer from "@/components/nft/NFTCardRenderer";
 import { 
   getOrCreateWallet, formatJC, jcToBRL, jcToUSD, 
-  addJestCoins, spendJestCoins, JESTCOIN_TO_BRL 
+  JESTCOIN_TO_BRL 
 } from "@/components/wallet/WalletService";
+import { TransactionService } from "@/components/services/TransactionService";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import moment from 'moment';
@@ -70,34 +71,40 @@ export default function WalletPage() {
     enabled: !!wallet?.nfts_owned?.length,
   });
 
-  // Comprar JestCoins (simulado)
+  // Comprar JestCoins (simulado) using TransactionService
   const buyMutation = useMutation({
     mutationFn: async (amount) => {
-      await addJestCoins(wallet.id, amount, 'purchase', `Compra de ${formatJC(amount)}`);
+      await TransactionService.credit(user.email, amount, 'reward', `Compra de ${formatJC(amount)}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['user-wallet']);
       queryClient.invalidateQueries(['user-transactions']);
+      queryClient.invalidateQueries(['user-profile']);
       toast.success('JestCoins adicionados!');
       setShowBuyModal(false);
     }
   });
 
-  // Enviar JestCoins
+  // Enviar JestCoins using TransactionService
   const sendMutation = useMutation({
     mutationFn: async ({ amount, toAddress }) => {
-      // Buscar carteira destino
+      // Find destination user by wallet address
       const destWallets = await base44.entities.Wallet.filter({ address: toAddress });
       if (!destWallets.length) {
         throw new Error('Carteira não encontrada');
       }
       
-      await spendJestCoins(wallet.id, amount, 'transfer', `Envio para ${toAddress.slice(0, 10)}...`);
-      await addJestCoins(destWallets[0].id, amount, 'transfer', `Recebido de ${wallet.address.slice(0, 10)}...`);
+      await TransactionService.transfer(
+        user.email, 
+        destWallets[0].user_id, 
+        amount, 
+        `Transferência para ${toAddress.slice(0, 10)}...`
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['user-wallet']);
       queryClient.invalidateQueries(['user-transactions']);
+      queryClient.invalidateQueries(['user-profile']);
       toast.success('Transferência realizada!');
       setShowSendModal(false);
       setSendAmount(0);
