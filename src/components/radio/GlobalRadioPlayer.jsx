@@ -70,14 +70,14 @@ export default function GlobalRadioPlayer() {
             >
               <div className={cn(
                 "relative flex items-center gap-3",
-                // Glassmorphism premium
-                "bg-gradient-to-r from-surface/90 via-surface/95 to-surface/90",
+                // Glassmorphism premium with color
+                "bg-gradient-to-r from-[#0c0c18]/95 via-[#080810]/95 to-[#0c0c18]/95",
                 "backdrop-blur-2xl",
-                "border border-white/[0.08] rounded-2xl p-3 pr-5",
-                // Shadow e glow
-                "shadow-[0_8px_32px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.05)]",
-                "hover:border-primary/30 transition-all duration-300",
-                "hover:shadow-[0_8px_40px_rgba(79,70,229,0.25),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                "border border-primary/20 rounded-2xl p-3 pr-5",
+                // Shadow e glow colorido
+                "shadow-[0_8px_32px_rgba(0,0,0,0.5),0_0_40px_-10px_rgba(79,70,229,0.4),inset_0_1px_0_rgba(255,255,255,0.08)]",
+                "hover:border-primary/40 transition-all duration-300",
+                "hover:shadow-[0_8px_40px_rgba(79,70,229,0.4),0_0_60px_-10px_rgba(79,70,229,0.5),inset_0_1px_0_rgba(255,255,255,0.1)]"
               )}>
                 {/* Album Art */}
                 <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-primary/10 flex-shrink-0">
@@ -150,22 +150,24 @@ export default function GlobalRadioPlayer() {
               </div>
             </motion.div>
           ) : (
-            // Expanded Player - Glassmorphism Premium
+            // Expanded Player - Glassmorphism Premium with glow
             <motion.div
               key="expanded"
               initial={{ y: 100, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 100, opacity: 0 }}
               className={cn(
-                "bg-gradient-to-r from-surface/95 via-background/98 to-surface/95",
+                "relative bg-gradient-to-r from-[#0a0a14]/98 via-[#080810]/98 to-[#0a0a14]/98",
                 "backdrop-blur-2xl",
-                "border-t border-white/[0.06]",
-                "shadow-[0_-8px_32px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.03)]"
+                "border-t border-primary/15",
+                "shadow-[0_-8px_40px_rgba(0,0,0,0.6),0_-4px_30px_-10px_rgba(79,70,229,0.3),inset_0_1px_0_rgba(255,255,255,0.05)]"
               )}
             >
+              {/* Ambient top glow */}
+              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
               {/* Progress bar at top */}
               <div 
-                className="h-1 bg-background cursor-pointer group"
+                className="h-1.5 bg-black/50 cursor-pointer group"
                 onClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
                   const percent = (e.clientX - rect.left) / rect.width;
@@ -173,10 +175,10 @@ export default function GlobalRadioPlayer() {
                 }}
               >
                 <motion.div 
-                  className="h-full bg-gradient-to-r from-primary to-purple-500 relative"
+                  className="h-full bg-gradient-to-r from-primary via-purple-500 to-primary relative shadow-[0_0_15px_rgba(79,70,229,0.6)]"
                   style={{ width: `${progress}%` }}
                 >
-                  <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white shadow-lg opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.5)] opacity-0 group-hover:opacity-100 transition-opacity" />
                 </motion.div>
               </div>
 
@@ -323,7 +325,7 @@ export default function GlobalRadioPlayer() {
                           <span className="text-xs text-textSecondary">{tracks.length} faixas</span>
                         </div>
                         {hasContent ? (
-                          <div className="grid gap-2 max-h-48 overflow-y-auto pr-2">
+                          <div className="grid gap-2 max-h-48 overflow-y-auto scrollbar-none" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
                             {tracks.map((track, idx) => (
                               <button
                                 key={track.id}
