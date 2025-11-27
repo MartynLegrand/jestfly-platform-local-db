@@ -65,6 +65,11 @@ const NftCardLab = () => {
     gradientAngle: 135,
     shadowIntensity: 70,
     borderRadius: 20,
+    glassDepth: 50,
+    parallaxIntensity: 30,
+    stickerType: 'holo',
+    stickerAnimation: 'spin',
+    metallic: false,
     // Holographic controls
     holoIntensity: 80,
     rainbowSpeed: 4,
@@ -73,6 +78,7 @@ const NftCardLab = () => {
     patternType: 'waves',
     chromeEffect: true,
     primaryHue: 280,
+    metallicBase: false,
     // Premium controls
     frameColor: '#FFD700',
     frameStyle: 'ornate',
@@ -81,22 +87,34 @@ const NftCardLab = () => {
     embossDepth: 70,
     textureType: 'leather',
     luxuryLevel: 80,
+    animationSpeed: 3,
     // Traditional controls
     suit: 'spades',
     number: 'A',
-    cardStock: 'linen',
+    cardStock: 'metallic',
     cornerStyle: 'classic',
     suitSize: 60,
     borderWidth: 12,
     patternDensity: 50,
     edgeWear: 0,
+    holoLetters: true,
+    holoIcons: true,
     // Pass controls
     passType: 'vip',
     neonIntensity: 70,
     scanlineEffect: true,
     perforationStyle: 'circles',
+    orientation: 'vertical',
     eventDate: '25 DEZ 2025',
     venue: 'Arena Premium',
+    // Certificate
+    certificate: {
+      tokenId: '#00001',
+      blockchain: 'Ethereum',
+      createdAt: '2025',
+    },
+    hasPhysicalProduct: false,
+    productImages: [],
   });
 
   const { data: user } = useQuery({
@@ -201,19 +219,24 @@ const NftCardLab = () => {
       holoSticker: cardData.holoSticker,
       primaryColor: cardData.primaryColor,
       secondaryColor: cardData.secondaryColor,
+      glassDepth: cardData.glassDepth,
+      parallaxIntensity: cardData.parallaxIntensity,
+      certificate: cardData.certificate,
+      hasPhysicalProduct: cardData.hasPhysicalProduct,
+      productImages: cardData.productImages,
     };
 
     switch (activeStyle) {
       case 'basic':
-        return { ...base, glassIntensity: cardData.glassIntensity, borderGlow: cardData.borderGlow, reflectionSpeed: cardData.reflectionSpeed, gradientAngle: cardData.gradientAngle, shadowIntensity: cardData.shadowIntensity, borderRadius: cardData.borderRadius };
+        return { ...base, glassIntensity: cardData.glassIntensity, borderGlow: cardData.borderGlow, reflectionSpeed: cardData.reflectionSpeed, gradientAngle: cardData.gradientAngle, shadowIntensity: cardData.shadowIntensity, borderRadius: cardData.borderRadius, stickerType: cardData.stickerType, stickerAnimation: cardData.stickerAnimation, metallic: cardData.metallic };
       case 'holographic':
-        return { ...base, holoIntensity: cardData.holoIntensity, rainbowSpeed: cardData.rainbowSpeed, sparkleAmount: cardData.sparkleAmount, glareIntensity: cardData.glareIntensity, patternType: cardData.patternType, chromeEffect: cardData.chromeEffect, primaryHue: cardData.primaryHue };
+        return { ...base, holoIntensity: cardData.holoIntensity, rainbowSpeed: cardData.rainbowSpeed, sparkleAmount: cardData.sparkleAmount, glareIntensity: cardData.glareIntensity, patternType: cardData.patternType, chromeEffect: cardData.chromeEffect, primaryHue: cardData.primaryHue, metallicBase: cardData.metallicBase };
       case 'premium':
-        return { ...base, frameStyle: cardData.frameStyle, innerGlow: cardData.innerGlow, metalType: cardData.metalType, embossDepth: cardData.embossDepth, textureType: cardData.textureType, luxuryLevel: cardData.luxuryLevel };
+        return { ...base, frameStyle: cardData.frameStyle, innerGlow: cardData.innerGlow, metalType: cardData.metalType, embossDepth: cardData.embossDepth, textureType: cardData.textureType, luxuryLevel: cardData.luxuryLevel, animationSpeed: cardData.animationSpeed };
       case 'traditional':
-        return { ...base, suit: cardData.suit, number: cardData.number, cardStock: cardData.cardStock, cornerStyle: cardData.cornerStyle, suitSize: cardData.suitSize, borderWidth: cardData.borderWidth, patternDensity: cardData.patternDensity, edgeWear: cardData.edgeWear };
+        return { ...base, suit: cardData.suit, number: cardData.number, cardStock: cardData.cardStock, cornerStyle: cardData.cornerStyle, suitSize: cardData.suitSize, borderWidth: cardData.borderWidth, patternDensity: cardData.patternDensity, edgeWear: cardData.edgeWear, holoLetters: cardData.holoLetters, holoIcons: cardData.holoIcons };
       case 'pass':
-        return { ...base, passType: cardData.passType, neonIntensity: cardData.neonIntensity, scanlineEffect: cardData.scanlineEffect, perforationStyle: cardData.perforationStyle, eventDate: cardData.eventDate, venue: cardData.venue };
+        return { ...base, passType: cardData.passType, neonIntensity: cardData.neonIntensity, scanlineEffect: cardData.scanlineEffect, perforationStyle: cardData.perforationStyle, orientation: cardData.orientation, eventDate: cardData.eventDate, venue: cardData.venue };
       default:
         return base;
     }
@@ -713,6 +736,20 @@ const NftCardLab = () => {
                           </div>
                           <div>
                             <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Profundidade Vidro</Label>
+                              <span className="text-xs text-purple-400">{cardData.glassDepth}%</span>
+                            </div>
+                            <Slider value={[cardData.glassDepth]} onValueChange={([v]) => updateField('glassDepth', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Parallax Inverso</Label>
+                              <span className="text-xs text-purple-400">{cardData.parallaxIntensity}%</span>
+                            </div>
+                            <Slider value={[cardData.parallaxIntensity]} onValueChange={([v]) => updateField('parallaxIntensity', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
                               <Label className="text-xs">Brilho da Borda</Label>
                               <span className="text-xs text-purple-400">{cardData.borderGlow}%</span>
                             </div>
@@ -727,25 +764,43 @@ const NftCardLab = () => {
                           </div>
                           <div>
                             <div className="flex justify-between mb-2">
-                              <Label className="text-xs">Ângulo Gradiente</Label>
-                              <span className="text-xs text-purple-400">{cardData.gradientAngle}°</span>
-                            </div>
-                            <Slider value={[cardData.gradientAngle]} onValueChange={([v]) => updateField('gradientAngle', v)} max={360} step={15} />
-                          </div>
-                          <div>
-                            <div className="flex justify-between mb-2">
-                              <Label className="text-xs">Sombra</Label>
-                              <span className="text-xs text-purple-400">{cardData.shadowIntensity}%</span>
-                            </div>
-                            <Slider value={[cardData.shadowIntensity]} onValueChange={([v]) => updateField('shadowIntensity', v)} max={100} step={5} />
-                          </div>
-                          <div>
-                            <div className="flex justify-between mb-2">
                               <Label className="text-xs">Raio da Borda</Label>
                               <span className="text-xs text-purple-400">{cardData.borderRadius}px</span>
                             </div>
                             <Slider value={[cardData.borderRadius]} onValueChange={([v]) => updateField('borderRadius', v)} min={8} max={40} step={2} />
                           </div>
+                          <div>
+                            <Label className="text-xs">Tipo de Selo</Label>
+                            <Select value={cardData.stickerType} onValueChange={(v) => updateField('stickerType', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="holo">Holográfico</SelectItem>
+                                <SelectItem value="gold">Dourado</SelectItem>
+                                <SelectItem value="silver">Prateado</SelectItem>
+                                <SelectItem value="rainbow">Arco-íris</SelectItem>
+                                <SelectItem value="none">Nenhum</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Animação Selo</Label>
+                            <Select value={cardData.stickerAnimation} onValueChange={(v) => updateField('stickerAnimation', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="spin">Girar</SelectItem>
+                                <SelectItem value="pulse">Pulsar</SelectItem>
+                                <SelectItem value="shimmer">Brilhar</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between pt-2">
+                          <Label className="text-xs">Base Metálica</Label>
+                          <Switch checked={cardData.metallic} onCheckedChange={(v) => updateField('metallic', v)} />
                         </div>
                       </div>
                     )}
@@ -894,20 +949,20 @@ const NftCardLab = () => {
                       <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
                         <h4 className="font-medium text-white text-sm flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-red-500" />
-                          Controles do Baralho
+                          Controles do Baralho Metálico
                         </h4>
                         <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <Label className="text-xs">Material</Label>
+                            <Label className="text-xs">Base Metálica</Label>
                             <Select value={cardData.cardStock} onValueChange={(v) => updateField('cardStock', v)}>
                               <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
+                                <SelectItem value="metallic">Preto Metálico</SelectItem>
                                 <SelectItem value="linen">Linho</SelectItem>
                                 <SelectItem value="plastic">Plástico</SelectItem>
                                 <SelectItem value="vintage">Vintage</SelectItem>
-                                <SelectItem value="foil">Metalizado</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
@@ -926,6 +981,20 @@ const NftCardLab = () => {
                           </div>
                           <div>
                             <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Profundidade Vidro</Label>
+                              <span className="text-xs text-red-400">{cardData.glassDepth}%</span>
+                            </div>
+                            <Slider value={[cardData.glassDepth]} onValueChange={([v]) => updateField('glassDepth', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Parallax Inverso</Label>
+                              <span className="text-xs text-red-400">{cardData.parallaxIntensity}%</span>
+                            </div>
+                            <Slider value={[cardData.parallaxIntensity]} onValueChange={([v]) => updateField('parallaxIntensity', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
                               <Label className="text-xs">Tamanho Naipe</Label>
                               <span className="text-xs text-red-400">{cardData.suitSize}px</span>
                             </div>
@@ -938,19 +1007,15 @@ const NftCardLab = () => {
                             </div>
                             <Slider value={[cardData.borderWidth]} onValueChange={([v]) => updateField('borderWidth', v)} min={4} max={24} step={2} />
                           </div>
-                          <div>
-                            <div className="flex justify-between mb-2">
-                              <Label className="text-xs">Textura</Label>
-                              <span className="text-xs text-red-400">{cardData.patternDensity}%</span>
-                            </div>
-                            <Slider value={[cardData.patternDensity]} onValueChange={([v]) => updateField('patternDensity', v)} max={100} step={10} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 pt-2">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Letras Holo</Label>
+                            <Switch checked={cardData.holoLetters} onCheckedChange={(v) => updateField('holoLetters', v)} />
                           </div>
-                          <div>
-                            <div className="flex justify-between mb-2">
-                              <Label className="text-xs">Desgaste</Label>
-                              <span className="text-xs text-red-400">{cardData.edgeWear}%</span>
-                            </div>
-                            <Slider value={[cardData.edgeWear]} onValueChange={([v]) => updateField('edgeWear', v)} max={100} step={10} />
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Ícones Holo</Label>
+                            <Switch checked={cardData.holoIcons} onCheckedChange={(v) => updateField('holoIcons', v)} />
                           </div>
                         </div>
                       </div>
@@ -979,6 +1044,18 @@ const NftCardLab = () => {
                             </Select>
                           </div>
                           <div>
+                            <Label className="text-xs">Orientação</Label>
+                            <Select value={cardData.orientation} onValueChange={(v) => updateField('orientation', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="vertical">Vertical</SelectItem>
+                                <SelectItem value="horizontal">Horizontal</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
                             <Label className="text-xs">Perfuração</Label>
                             <Select value={cardData.perforationStyle} onValueChange={(v) => updateField('perforationStyle', v)}>
                               <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
@@ -991,7 +1068,21 @@ const NftCardLab = () => {
                               </SelectContent>
                             </Select>
                           </div>
-                          <div className="col-span-2">
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Parallax Inverso</Label>
+                              <span className="text-xs text-purple-400">{cardData.parallaxIntensity}%</span>
+                            </div>
+                            <Slider value={[cardData.parallaxIntensity]} onValueChange={([v]) => updateField('parallaxIntensity', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Profundidade Vidro</Label>
+                              <span className="text-xs text-purple-400">{cardData.glassDepth}%</span>
+                            </div>
+                            <Slider value={[cardData.glassDepth]} onValueChange={([v]) => updateField('glassDepth', v)} max={100} step={5} />
+                          </div>
+                          <div>
                             <div className="flex justify-between mb-2">
                               <Label className="text-xs">Intensidade Neon</Label>
                               <span className="text-xs text-purple-400">{cardData.neonIntensity}%</span>
