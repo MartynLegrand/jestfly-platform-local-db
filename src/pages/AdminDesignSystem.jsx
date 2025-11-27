@@ -30,7 +30,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { defaultTokens } from "@/components/design/DesignTokensProvider";
+import { defaultTokens, useDesignTokens } from "@/components/design/DesignTokensProvider";
 
 // Color picker component
 const ColorPicker = ({ label, value, onChange, description }) => {
