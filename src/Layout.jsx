@@ -240,7 +240,7 @@ export default function Layout({ children, currentPageName }) {
         )}>
           <AppSidebar 
             persona={persona}
-            isOfficialArtist={isOfficialArtist}
+            isOfficialArtist={isSysAdmin ? true : isOfficialArtist}
             collapsed={false}
             onToggle={() => setMobileMenuOpen(false)}
           />
