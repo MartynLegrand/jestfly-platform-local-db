@@ -9,6 +9,7 @@ import InstallPrompt from "@/components/pwa/InstallPrompt";
 import { RadioProvider } from "@/components/radio/RadioContext";
 import GlobalRadioPlayer from "@/components/radio/GlobalRadioPlayer";
 import { DesignTokensProvider } from "@/components/design/DesignTokensProvider";
+import { LocaleProvider } from "@/components/i18n/LocaleContext";
 
 // Public pages that use the marketing header (no app shell)
 const publicPages = [
@@ -118,6 +119,7 @@ export default function Layout({ children, currentPageName }) {
   // Public pages layout
   if (isPublicPage) {
     return (
+      <LocaleProvider>
       <DesignTokensProvider>
       <RadioProvider>
         <div className="min-h-screen bg-background text-textPrimary">
@@ -171,11 +173,13 @@ export default function Layout({ children, currentPageName }) {
         </div>
       </RadioProvider>
       </DesignTokensProvider>
+      </LocaleProvider>
     );
   }
 
   // App shell layout
   return (
+    <LocaleProvider>
     <DesignTokensProvider>
     <RadioProvider>
       <div className="min-h-screen bg-background text-textPrimary">
@@ -283,5 +287,6 @@ export default function Layout({ children, currentPageName }) {
       </div>
     </RadioProvider>
     </DesignTokensProvider>
+    </LocaleProvider>
   );
 }
