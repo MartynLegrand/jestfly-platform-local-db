@@ -457,7 +457,7 @@ const AdminMedia = () => {
               <GlassCard padding="lg" className="text-center">
                 <Sparkles className="w-12 h-12 text-amber-500/50 mx-auto mb-4" />
                 <h3 className="text-lg font-semibold text-white mb-2">Nenhum NFT na biblioteca</h3>
-                <p className="text-gray-500 mb-4">Importe NFTs do generator para usá-los em banners e outros lugares</p>
+                <p className="text-gray-500 mb-4">Importe designs do NFT Card Lab para usá-los em banners e outros lugares</p>
                 <JButton onClick={() => setShowLinkNftDialog(true)} glow>
                   <Sparkles className="h-4 w-4 mr-2" />
                   Importar Primeiro NFT
