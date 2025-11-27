@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Sparkles, Award } from "lucide-react";
+import { Sparkles, Award, ImageOff } from "lucide-react";
 import JBadge from "@/components/ui/JBadge";
 import { cn } from "@/lib/utils";
+import { mediaLibraryQueryKeys } from "./MediaLibraryService";
 
 // Renderiza um NFT como componente de mídia reutilizável
 // Pode ser usado em banners, cards, loja, etc.
@@ -52,42 +53,51 @@ export default function NFTMediaRenderer({
   const [rotation, setRotation] = useState({ x: 0, y: 0 });
 
   // Buscar NFT se apenas ID foi fornecido
-  const { data: fetchedNft } = useQuery({
-    queryKey: ['nft-media', nftId],
+  const { data: fetchedNft, isLoading: loadingNft } = useQuery({
+    queryKey: mediaLibraryQueryKeys.nft(nftId),
     queryFn: async () => {
+      if (!nftId) return null;
       const tokens = await base44.entities.JestToken.filter({ id: nftId });
-      return tokens[0];
+      return tokens[0] || null;
     },
     enabled: !nft && !!nftId,
+    staleTime: 60000,
   });
 
   // Buscar MediaFile se foi fornecido
-  const { data: mediaFile } = useQuery({
-    queryKey: ['media-file', mediaFileId],
+  const { data: mediaFile, isLoading: loadingMedia } = useQuery({
+    queryKey: mediaLibraryQueryKeys.file(mediaFileId),
     queryFn: async () => {
+      if (!mediaFileId) return null;
       const files = await base44.entities.MediaFile.filter({ id: mediaFileId });
-      return files[0];
+      return files[0] || null;
     },
     enabled: !!mediaFileId,
+    staleTime: 60000,
   });
 
   // Determinar qual NFT usar
-  const displayNft = nft || fetchedNft || (mediaFile?.linked_nft_id ? null : null);
+  const displayNft = nft || fetchedNft || null;
   
   // Se temos um mediaFile com NFT linkado, buscar
-  const { data: linkedNft } = useQuery({
-    queryKey: ['linked-nft', mediaFile?.linked_nft_id],
+  const { data: linkedNft, isLoading: loadingLinked } = useQuery({
+    queryKey: mediaLibraryQueryKeys.nft(mediaFile?.linked_nft_id),
     queryFn: async () => {
+      if (!mediaFile?.linked_nft_id) return null;
       const tokens = await base44.entities.JestToken.filter({ id: mediaFile.linked_nft_id });
-      return tokens[0];
+      return tokens[0] || null;
     },
     enabled: !!mediaFile?.linked_nft_id && !displayNft,
+    staleTime: 60000,
   });
+
+  const isLoading = loadingNft || loadingMedia || loadingLinked;
 
   const finalNft = displayNft || linkedNft;
   const nftConfig = mediaFile?.nft_config || {};
 
-  if (!finalNft && !mediaFile) {
+  // Estado de loading
+  if (isLoading) {
     return (
       <div className={cn(
         SIZE_CLASSES[size],
@@ -95,6 +105,20 @@ export default function NFTMediaRenderer({
         className
       )}>
         <Sparkles className="h-8 w-8 text-textSecondary animate-pulse" />
+      </div>
+    );
+  }
+
+  // Estado vazio
+  if (!finalNft && !mediaFile) {
+    return (
+      <div className={cn(
+        SIZE_CLASSES[size],
+        "bg-surface/50 rounded-xl border border-borderSubtle flex flex-col items-center justify-center gap-2",
+        className
+      )}>
+        <ImageOff className="h-8 w-8 text-textSecondary/50" />
+        <span className="text-xs text-textSecondary/50">Sem mídia</span>
       </div>
     );
   }
