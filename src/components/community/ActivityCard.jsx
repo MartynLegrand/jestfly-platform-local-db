@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   Heart, MessageCircle, MoreHorizontal, ExternalLink,
   Music, Disc3, ShoppingBag, Gift, Trophy, UserPlus, Play,
-  Bookmark, Flag, Volume2
+  Bookmark, Flag, Volume2, Sparkles, AtSign, Reply
 } from "lucide-react";
 import ShareButton from "@/components/social/ShareButton";
 import JCard from "@/components/ui/JCard";
@@ -210,7 +210,7 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
             src={activity.user_avatar}
             fallback={activity.user_name}
             size="default"
-            className="ring-2 ring-background"
+            className="ring-2 ring-background hover:ring-primary transition-all cursor-pointer"
           />
         </Link>
         <div className="flex-1 min-w-0">
@@ -221,9 +221,18 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
             >
               {activity.user_name}
             </Link>
+            {activity.user_handle && (
+              <span className="text-sm text-textSecondary">@{activity.user_handle}</span>
+            )}
             {activity.user_persona === "artist" && (
-              <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider bg-primary/10 text-primary rounded">
-                Artist
+              <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider bg-primary/10 text-primary rounded flex items-center gap-1">
+                <Sparkles className="h-3 w-3" />
+                Artista
+              </span>
+            )}
+            {activity.user_persona === "staff" && (
+              <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider bg-amber-500/10 text-amber-400 rounded">
+                Staff
               </span>
             )}
             {config.label && (
@@ -393,34 +402,59 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
       {showComments && (
         <div className="px-4 pb-4 border-t border-borderSubtle/50">
           {user && (
-            <div className="flex items-center gap-2 pt-3 pb-2">
-              <Input
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Escreva um comentário..."
-                className="flex-1 bg-background/50 border-borderSubtle text-textPrimary text-sm"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && newComment.trim()) {
-                    commentMutation.mutate(newComment.trim());
-                  }
-                }}
-              />
+            <div className="flex items-start gap-2 pt-3 pb-2">
+              <JAvatar src={null} fallback={user?.full_name} size="sm" className="mt-1" />
+              <div className="flex-1">
+                <Input
+                  value={newComment}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  placeholder="Escreva um comentário..."
+                  className="bg-background/50 border-borderSubtle text-textPrimary text-sm"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && newComment.trim()) {
+                      commentMutation.mutate(newComment.trim());
+                    }
+                  }}
+                />
+              </div>
             </div>
           )}
 
-          <div className="space-y-2 mt-2">
+          <div className="space-y-3 mt-2">
             {comments.map(comment => (
-              <div key={comment.id} className="flex items-start gap-2">
-                <JAvatar src={comment.author_avatar} fallback={comment.author_name} size="sm" />
-                <div className="flex-1 bg-background/50 rounded-lg p-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-textPrimary">{comment.author_name}</span>
-                    <span className="text-xs text-textSecondary">{formatTime(comment.created_date)}</span>
+              <div key={comment.id} className="flex items-start gap-2 group">
+                <Link to={`${createPageUrl('PublicProfile')}?id=${comment.author_id}`}>
+                  <JAvatar 
+                    src={comment.author_avatar} 
+                    fallback={comment.author_name} 
+                    size="sm" 
+                    className="hover:ring-2 hover:ring-primary transition-all cursor-pointer"
+                  />
+                </Link>
+                <div className="flex-1 bg-background/50 rounded-lg p-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Link 
+                        to={`${createPageUrl('PublicProfile')}?id=${comment.author_id}`}
+                        className="text-sm font-medium text-textPrimary hover:text-primary transition-colors"
+                      >
+                        {comment.author_name}
+                      </Link>
+                      <span className="text-xs text-textSecondary">{formatTime(comment.created_date)}</span>
+                    </div>
+                    <button className="opacity-0 group-hover:opacity-100 p-1 text-textSecondary hover:text-primary transition-all">
+                      <Reply className="h-3 w-3" />
+                    </button>
                   </div>
-                  <p className="text-sm text-textPrimary mt-0.5">{comment.content}</p>
+                  <p className="text-sm text-textPrimary mt-1">{comment.content}</p>
                 </div>
               </div>
             ))}
+            {comments.length === 0 && (
+              <p className="text-center text-textSecondary text-sm py-4">
+                Seja o primeiro a comentar
+              </p>
+            )}
           </div>
         </div>
       )}
