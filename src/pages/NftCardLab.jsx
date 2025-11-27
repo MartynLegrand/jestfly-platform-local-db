@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { 
-  Sparkles, Save, Download, Copy, RotateCcw, Eye, 
-  Palette, Layers, Settings2, Wand2, Upload, Lock,
-  ShieldAlert, Loader2, ChevronRight, Grid, Image as ImageIcon
+  Sparkles, Save, Download, Copy, RotateCcw, Eye, Upload, Lock,
+  ShieldAlert, Loader2, Trash2, FolderOpen, LayoutGrid, Palette,
+  Layers, Settings2, Award, ShoppingBag, Maximize2, ZoomIn, ZoomOut,
+  Undo, Redo, Image as ImageIcon, MousePointer, Move
 } from "lucide-react";
-import PageShell, { SectionBlock } from "@/components/ui/PageShell";
-import JCard, { JCardHeader, JCardTitle, JCardDescription, JCardContent } from "@/components/ui/JCard";
+import PageShell from "@/components/ui/PageShell";
+import JCard, { JCardHeader, JCardTitle, JCardContent } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import { SlideUp } from "@/components/ui/FadeIn";
@@ -17,39 +18,69 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
+// Editor Components
+import ColorPicker from "@/components/nft-lab/editor/ColorPicker";
+import EffectsPanel from "@/components/nft-lab/editor/EffectsPanel";
+import BorderPanel from "@/components/nft-lab/editor/BorderPanel";
+import LayersPanel from "@/components/nft-lab/editor/LayersPanel";
+import CertificateEditor from "@/components/nft-lab/editor/CertificateEditor";
+
 // Templates
-import TemplateGallery, { TEMPLATES } from "@/components/nft-lab/TemplateGallery";
 import PremiumBlackDeck from "@/components/nft-lab/templates/PremiumBlackDeck";
 import SportsCard from "@/components/nft-lab/templates/SportsCard";
 import LocationPinCard from "@/components/nft-lab/templates/LocationPinCard";
 import CharacterCard from "@/components/nft-lab/templates/CharacterCard";
 import VegasTicketCard from "@/components/nft-lab/templates/VegasTicketCard";
 
-const TEMPLATE_COMPONENTS = {
-  "premium-black-deck": PremiumBlackDeck,
-  "sports-card": SportsCard,
-  "location-pin": LocationPinCard,
-  "character-card": CharacterCard,
-  "vegas-ticket": VegasTicketCard,
-};
+const TEMPLATES = [
+  { id: "blank", name: "Canvas em Branco", icon: "🎨", component: null },
+  { id: "premium-black-deck", name: "Premium Black Deck", icon: "♠️", component: PremiumBlackDeck },
+  { id: "sports-card", name: "Sports Card", icon: "⚽", component: SportsCard },
+  { id: "location-pin", name: "Location Pin", icon: "📍", component: LocationPinCard },
+  { id: "character-card", name: "Character Card", icon: "👤", component: CharacterCard },
+  { id: "vegas-ticket", name: "Vegas Ticket", icon: "🎰", component: VegasTicketCard },
+];
 
 const NftCardLab = () => {
-  const [step, setStep] = useState("select"); // select, customize, preview
-  const [selectedTemplateId, setSelectedTemplateId] = useState(null);
+  // State
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [cardData, setCardData] = useState({});
   const [cardConfig, setCardConfig] = useState({
+    holographyEnabled: true,
     holographyIntensity: 0.8,
-    glareEnabled: true,
+    glowEnabled: true,
+    glowIntensity: 0.5,
+    parallaxEnabled: true,
     flipEnabled: true,
+    glareEnabled: true,
   });
+  const [borderConfig, setBorderConfig] = useState({
+    cardShape: "rounded",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderStyle: "solid",
+  });
+  const [certificate, setCertificate] = useState({
+    purpose: "nft",
+    ownerName: "",
+    nftId: "#0001",
+    edition: "1 of 100",
+    collection: "Premium Collection",
+  });
+  const [layers, setLayers] = useState([]);
+  const [selectedLayerId, setSelectedLayerId] = useState(null);
+  const [zoom, setZoom] = useState(100);
   const [isFlipped, setIsFlipped] = useState(false);
-  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState("template");
+  const [savedDesigns, setSavedDesigns] = useState([]);
+  const [uploading, setUploading] = useState(false);
 
-  // Fetch user
+  const queryClient = useQueryClient();
+  const canvasRef = useRef(null);
+
+  // Auth
   const { data: user } = useQuery({
     queryKey: ['current-user'],
     queryFn: () => base44.auth.me(),
@@ -62,50 +93,72 @@ const NftCardLab = () => {
   });
   const profile = profiles[0];
 
-  // Check permissions
   const isAdmin = user?.role === 'admin';
   const isOfficialArtist = profile?.persona_type === 'artist' && profile?.is_official_artist === true;
   const canCreate = isAdmin || isOfficialArtist;
 
-  const selectedTemplate = TEMPLATES.find(t => t.id === selectedTemplateId);
-  const TemplateComponent = selectedTemplateId ? TEMPLATE_COMPONENTS[selectedTemplateId] : null;
-
-  const handleSelectTemplate = (template) => {
-    setSelectedTemplateId(template.id);
-    setCardData(template.preview || {});
-  };
-
+  // Handlers
   const handleDataChange = (key, value) => {
     setCardData(prev => ({ ...prev, [key]: value }));
   };
 
-  const handleConfigChange = (key, value) => {
-    setCardConfig(prev => ({ ...prev, [key]: value }));
-  };
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-  const handleNext = () => {
-    if (step === "select" && selectedTemplateId) {
-      setStep("customize");
-    } else if (step === "customize") {
-      setStep("preview");
+    setUploading(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      handleDataChange('imageUrl', file_url);
+      toast.success("Imagem enviada!");
+    } catch (err) {
+      toast.error("Erro ao enviar imagem");
     }
-  };
-
-  const handleBack = () => {
-    if (step === "customize") {
-      setStep("select");
-    } else if (step === "preview") {
-      setStep("customize");
-    }
+    setUploading(false);
   };
 
   const handleSave = async () => {
-    toast.success("Design salvo com sucesso!");
+    const design = {
+      template: selectedTemplate,
+      data: cardData,
+      config: cardConfig,
+      border: borderConfig,
+      certificate,
+      layers,
+      savedAt: new Date().toISOString(),
+    };
+    setSavedDesigns(prev => [...prev, design]);
+    toast.success("Design salvo!");
   };
 
   const handleDownload = () => {
-    toast.info("Funcionalidade de download em desenvolvimento");
+    const designJson = JSON.stringify({
+      template: selectedTemplate,
+      data: cardData,
+      config: cardConfig,
+      border: borderConfig,
+      certificate,
+      layers,
+    }, null, 2);
+
+    const blob = new Blob([designJson], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nft-card-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Design exportado!");
   };
+
+  const handleDelete = () => {
+    setSelectedTemplate(null);
+    setCardData({});
+    setLayers([]);
+    toast.info("Design resetado");
+  };
+
+  const TemplateComponent = selectedTemplate ? TEMPLATES.find(t => t.id === selectedTemplate)?.component : null;
 
   // Access restriction
   if (!canCreate) {
@@ -113,9 +166,7 @@ const NftCardLab = () => {
       <PageShell title="NFT Card Lab" subtitle="Editor Premium de Cards NFT">
         <JCard className="p-12 text-center">
           <ShieldAlert className="h-16 w-16 mx-auto mb-4 text-amber-500" />
-          <h2 className="text-2xl font-bold text-textPrimary mb-2">
-            Acesso Restrito
-          </h2>
+          <h2 className="text-2xl font-bold text-textPrimary mb-2">Acesso Restrito</h2>
           <p className="text-textSecondary mb-6 max-w-md mx-auto">
             O NFT Card Lab é exclusivo para administradores e artistas oficiais verificados.
           </p>
@@ -129,490 +180,457 @@ const NftCardLab = () => {
   }
 
   return (
-    <PageShell
-      title="NFT Card Lab"
-      subtitle="Crie cards NFT premium com efeitos 3D e parallax"
-      maxWidth="full"
-    >
-      {/* Progress Steps */}
-      <div className="flex items-center justify-center gap-4 mb-8">
-        {["select", "customize", "preview"].map((s, idx) => (
-          <React.Fragment key={s}>
-            <button
-              onClick={() => {
-                if (s === "select") setStep(s);
-                else if (s === "customize" && selectedTemplateId) setStep(s);
-                else if (s === "preview" && selectedTemplateId) setStep(s);
-              }}
-              className={cn(
-                "flex items-center gap-2 px-4 py-2 rounded-full transition-all",
-                step === s 
-                  ? "bg-primary text-white" 
-                  : "bg-surface text-textSecondary hover:bg-surfaceAlt"
-              )}
-            >
-              <span className={cn(
-                "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold",
-                step === s ? "bg-white text-primary" : "bg-surfaceAlt"
-              )}>
-                {idx + 1}
+    <div className="min-h-screen bg-background">
+      {/* Top Toolbar */}
+      <div className="sticky top-0 z-20 bg-surface/95 backdrop-blur-sm border-b border-borderSubtle px-4 py-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <h1 className="font-bold text-textPrimary flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-primary" />
+              NFT Card Lab
+            </h1>
+            <div className="hidden md:flex items-center gap-1 text-xs text-textSecondary">
+              <span>Template:</span>
+              <span className="text-textPrimary font-medium">
+                {selectedTemplate ? TEMPLATES.find(t => t.id === selectedTemplate)?.name : "Nenhum"}
               </span>
-              <span className="capitalize">{s === "select" ? "Template" : s}</span>
-            </button>
-            {idx < 2 && <ChevronRight className="w-4 h-4 text-textSecondary" />}
-          </React.Fragment>
-        ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Zoom Controls */}
+            <div className="hidden md:flex items-center gap-1 bg-surfaceAlt rounded-lg px-2 py-1">
+              <button onClick={() => setZoom(Math.max(50, zoom - 10))} className="p-1 hover:bg-surface rounded">
+                <ZoomOut className="w-4 h-4 text-textSecondary" />
+              </button>
+              <span className="text-xs text-textSecondary w-10 text-center">{zoom}%</span>
+              <button onClick={() => setZoom(Math.min(150, zoom + 10))} className="p-1 hover:bg-surface rounded">
+                <ZoomIn className="w-4 h-4 text-textSecondary" />
+              </button>
+            </div>
+
+            <div className="h-6 w-px bg-borderSubtle mx-2" />
+
+            <JButton variant="ghost" size="sm" onClick={handleDelete}>
+              <Trash2 className="w-4 h-4" />
+            </JButton>
+            <JButton variant="outline" size="sm" onClick={handleDownload}>
+              <Download className="w-4 h-4 mr-1" />
+              Exportar
+            </JButton>
+            <JButton size="sm" onClick={handleSave} glow>
+              <Save className="w-4 h-4 mr-1" />
+              Salvar
+            </JButton>
+          </div>
+        </div>
       </div>
 
-      {/* Step 1: Select Template */}
-      {step === "select" && (
-        <SlideUp>
-          <TemplateGallery
-            selected={selectedTemplateId}
-            onSelect={handleSelectTemplate}
-          />
-          
-          <div className="flex justify-end mt-6">
-            <JButton 
-              onClick={handleNext} 
-              disabled={!selectedTemplateId}
-              glow={!!selectedTemplateId}
-            >
-              Continuar
-              <ChevronRight className="w-4 h-4 ml-2" />
-            </JButton>
-          </div>
-        </SlideUp>
-      )}
-
-      {/* Step 2: Customize */}
-      {step === "customize" && (
-        <SlideUp>
-          <div className="grid lg:grid-cols-2 gap-6">
-            {/* Editor Panel */}
-            <div className="space-y-4">
-              <Tabs defaultValue="content">
-                <TabsList className="bg-surface border border-borderSubtle w-full justify-start">
-                  <TabsTrigger value="content">
-                    <Layers className="w-4 h-4 mr-2" />
-                    Conteúdo
-                  </TabsTrigger>
-                  <TabsTrigger value="style">
-                    <Palette className="w-4 h-4 mr-2" />
-                    Estilo
-                  </TabsTrigger>
-                  <TabsTrigger value="effects">
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    Efeitos
-                  </TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="content" className="mt-4">
-                  <JCard>
-                    <JCardContent className="space-y-4 pt-4">
-                      {/* Dynamic fields based on template */}
-                      {selectedTemplateId === "premium-black-deck" && (
-                        <>
-                          <div>
-                            <Label>Título</Label>
-                            <Input
-                              value={cardData.title || ""}
-                              onChange={(e) => handleDataChange("title", e.target.value)}
-                              placeholder="JESTFLY"
-                              className="mt-1"
-                            />
-                          </div>
-                          <div>
-                            <Label>Subtítulo</Label>
-                            <Input
-                              value={cardData.subtitle || ""}
-                              onChange={(e) => handleDataChange("subtitle", e.target.value)}
-                              placeholder="PREMIUM COLLECTION"
-                              className="mt-1"
-                            />
-                          </div>
-                          <div>
-                            <Label>Símbolo Central</Label>
-                            <Select
-                              value={cardData.centerSymbol || "♠"}
-                              onValueChange={(v) => handleDataChange("centerSymbol", v)}
-                            >
-                              <SelectTrigger className="mt-1">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="♠">♠ Espadas</SelectItem>
-                                <SelectItem value="♥">♥ Copas</SelectItem>
-                                <SelectItem value="♦">♦ Ouros</SelectItem>
-                                <SelectItem value="♣">♣ Paus</SelectItem>
-                                <SelectItem value="★">★ Estrela</SelectItem>
-                                <SelectItem value="✦">✦ Diamante</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </>
-                      )}
-
-                      {selectedTemplateId === "sports-card" && (
-                        <>
-                          <div>
-                            <Label>Nome do Atleta</Label>
-                            <Input
-                              value={cardData.athleteName || ""}
-                              onChange={(e) => handleDataChange("athleteName", e.target.value)}
-                              placeholder="PLAYER NAME"
-                              className="mt-1"
-                            />
-                          </div>
-                          <div>
-                            <Label>Time</Label>
-                            <Input
-                              value={cardData.teamName || ""}
-                              onChange={(e) => handleDataChange("teamName", e.target.value)}
-                              placeholder="TEAM"
-                              className="mt-1"
-                            />
-                          </div>
-                          <div>
-                            <Label>Esporte</Label>
-                            <Select
-                              value={cardData.sportIcon || "⚽"}
-                              onValueChange={(v) => handleDataChange("sportIcon", v)}
-                            >
-                              <SelectTrigger className="mt-1">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="⚽">⚽ Futebol</SelectItem>
-                                <SelectItem value="🏀">🏀 Basquete</SelectItem>
-                                <SelectItem value="🎾">🎾 Tênis</SelectItem>
-                                <SelectItem value="🏈">🏈 Futebol Americano</SelectItem>
-                                <SelectItem value="⚾">⚾ Baseball</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </>
-                      )}
-
-                      {selectedTemplateId === "location-pin" && (
-                        <>
-                          <div>
-                            <Label>Nome do Local</Label>
-                            <Input
-                              value={cardData.locationName || ""}
-                              onChange={(e) => handleDataChange("locationName", e.target.value)}
-                              placeholder="TOKYO"
-                              className="mt-1"
-                            />
-                          </div>
-                          <div>
-                            <Label>País</Label>
-                            <Input
-                              value={cardData.country || ""}
-                              onChange={(e) => handleDataChange("country", e.target.value)}
-                              placeholder="JAPAN"
-                              className="mt-1"
-                            />
-                          </div>
-                          <div>
-                            <Label>Tagline</Label>
-                            <Input
-                              value={cardData.tagline || ""}
-                              onChange={(e) => handleDataChange("tagline", e.target.value)}
-                              placeholder="Where Dreams Come Alive"
-                              className="mt-1"
-                            />
-                          </div>
-                        </>
-                      )}
-
-                      {selectedTemplateId === "vegas-ticket" && (
-                        <>
-                          <div>
-                            <Label>Nome do Evento</Label>
-                            <Input
-                              value={cardData.eventName || ""}
-                              onChange={(e) => handleDataChange("eventName", e.target.value)}
-                              placeholder="JESTFLY LIVE"
-                              className="mt-1"
-                            />
-                          </div>
-                          <div>
-                            <Label>Local</Label>
-                            <Input
-                              value={cardData.venue || ""}
-                              onChange={(e) => handleDataChange("venue", e.target.value)}
-                              placeholder="MGM GRAND ARENA"
-                              className="mt-1"
-                            />
-                          </div>
-                          <div>
-                            <Label>Tier</Label>
-                            <Select
-                              value={cardData.tier || "VIP"}
-                              onValueChange={(v) => handleDataChange("tier", v)}
-                            >
-                              <SelectTrigger className="mt-1">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="GENERAL">General</SelectItem>
-                                <SelectItem value="VIP">VIP</SelectItem>
-                                <SelectItem value="BACKSTAGE">Backstage</SelectItem>
-                                <SelectItem value="PLATINUM">Platinum</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </>
-                      )}
-
-                      {selectedTemplateId === "character-card" && (
-                        <>
-                          <div>
-                            <Label>Nome do Personagem</Label>
-                            <Input
-                              value={cardData.characterName || ""}
-                              onChange={(e) => handleDataChange("characterName", e.target.value)}
-                              placeholder="HERO"
-                              className="mt-1"
-                            />
-                          </div>
-                          <div>
-                            <Label>Título</Label>
-                            <Input
-                              value={cardData.title || ""}
-                              onChange={(e) => handleDataChange("title", e.target.value)}
-                              placeholder="The Legendary"
-                              className="mt-1"
-                            />
-                          </div>
-                          <div>
-                            <Label>Imagem (URL)</Label>
-                            <Input
-                              value={cardData.characterImage || ""}
-                              onChange={(e) => handleDataChange("characterImage", e.target.value)}
-                              placeholder="https://..."
-                              className="mt-1"
-                            />
-                          </div>
-                        </>
-                      )}
-                    </JCardContent>
-                  </JCard>
-                </TabsContent>
-
-                <TabsContent value="style" className="mt-4">
-                  <JCard>
-                    <JCardContent className="space-y-4 pt-4">
-                      <div>
-                        <Label>Cor de Destaque</Label>
-                        <Select
-                          value={cardData.holographyColor || "purple"}
-                          onValueChange={(v) => handleDataChange("holographyColor", v)}
-                        >
-                          <SelectTrigger className="mt-1">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="purple">💜 Roxo</SelectItem>
-                            <SelectItem value="blue">💙 Azul</SelectItem>
-                            <SelectItem value="green">💚 Verde</SelectItem>
-                            <SelectItem value="gold">💛 Dourado</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div>
-                        <Label>Textura de Fundo</Label>
-                        <Select
-                          value={cardData.texture || "carbon"}
-                          onValueChange={(v) => handleDataChange("texture", v)}
-                        >
-                          <SelectTrigger className="mt-1">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="carbon">Carbon</SelectItem>
-                            <SelectItem value="velvet">Velvet</SelectItem>
-                            <SelectItem value="metal">Metal</SelectItem>
-                            <SelectItem value="leather">Leather</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div>
-                        <Label>Raridade</Label>
-                        <Select
-                          value={cardData.rarity || "rare"}
-                          onValueChange={(v) => handleDataChange("rarity", v)}
-                        >
-                          <SelectTrigger className="mt-1">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="common">Comum</SelectItem>
-                            <SelectItem value="uncommon">Incomum</SelectItem>
-                            <SelectItem value="rare">Raro</SelectItem>
-                            <SelectItem value="epic">Épico</SelectItem>
-                            <SelectItem value="legendary">Lendário</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </JCardContent>
-                  </JCard>
-                </TabsContent>
-
-                <TabsContent value="effects" className="mt-4">
-                  <JCard>
-                    <JCardContent className="space-y-4 pt-4">
-                      <div>
-                        <div className="flex justify-between mb-2">
-                          <Label>Intensidade da Holografia</Label>
-                          <span className="text-textSecondary text-sm">
-                            {Math.round((cardData.holographyIntensity || 0.8) * 100)}%
-                          </span>
-                        </div>
-                        <Slider
-                          value={[(cardData.holographyIntensity || 0.8) * 100]}
-                          onValueChange={([v]) => handleDataChange("holographyIntensity", v / 100)}
-                          max={100}
-                          step={5}
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <Label>Efeito Glare</Label>
-                          <p className="text-textSecondary text-xs">Brilho ao mover o mouse</p>
-                        </div>
-                        <Switch
-                          checked={cardConfig.glareEnabled}
-                          onCheckedChange={(v) => handleConfigChange("glareEnabled", v)}
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <Label>Flip ao Clicar</Label>
-                          <p className="text-textSecondary text-xs">Virar carta ao clicar</p>
-                        </div>
-                        <Switch
-                          checked={cardConfig.flipEnabled}
-                          onCheckedChange={(v) => handleConfigChange("flipEnabled", v)}
-                        />
-                      </div>
-                    </JCardContent>
-                  </JCard>
-                </TabsContent>
-              </Tabs>
+      <div className="flex h-[calc(100vh-57px)]">
+        {/* Left Sidebar - Templates & Layers */}
+        <div className="w-64 border-r border-borderSubtle bg-surface/50 overflow-y-auto p-4 space-y-4">
+          {/* Templates */}
+          <div>
+            <h3 className="text-xs font-semibold text-textSecondary uppercase tracking-wider mb-3">
+              Templates
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              {TEMPLATES.map((template) => (
+                <button
+                  key={template.id}
+                  onClick={() => {
+                    setSelectedTemplate(template.id);
+                    setCardData({});
+                  }}
+                  className={cn(
+                    "flex flex-col items-center gap-1 p-3 rounded-lg border transition-all",
+                    selectedTemplate === template.id
+                      ? "border-primary bg-primary/10"
+                      : "border-borderSubtle bg-surface hover:border-primary/50"
+                  )}
+                >
+                  <span className="text-2xl">{template.icon}</span>
+                  <span className="text-[10px] text-textSecondary text-center leading-tight">
+                    {template.name}
+                  </span>
+                </button>
+              ))}
             </div>
+          </div>
 
-            {/* Live Preview */}
-            <div className="lg:sticky lg:top-6 h-fit">
-              <JCard className="p-6">
-                <div className="text-center mb-4">
-                  <h4 className="font-semibold text-textPrimary">Preview ao Vivo</h4>
-                  <p className="text-textSecondary text-xs">
-                    Interaja com o card para ver os efeitos
+          {/* Layers */}
+          <LayersPanel
+            layers={layers}
+            selectedLayerId={selectedLayerId}
+            onReorder={setLayers}
+            onSelect={(layer) => setSelectedLayerId(layer.id)}
+            onAdd={(layer) => setLayers(prev => [...prev, layer])}
+            onDelete={(layer) => setLayers(prev => prev.filter(l => l.id !== layer.id))}
+            onDuplicate={(layer) => setLayers(prev => [...prev, { ...layer, id: `${layer.type}-${Date.now()}` }])}
+            onToggleVisibility={(layer) => setLayers(prev => prev.map(l => 
+              l.id === layer.id ? { ...l, visible: !l.visible } : l
+            ))}
+            onToggleLock={(layer) => setLayers(prev => prev.map(l => 
+              l.id === layer.id ? { ...l, locked: !l.locked } : l
+            ))}
+          />
+        </div>
+
+        {/* Main Canvas */}
+        <div className="flex-1 bg-backgroundAlt overflow-auto p-8">
+          <div 
+            ref={canvasRef}
+            className="min-h-full flex items-center justify-center"
+            style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'center center' }}
+          >
+            {selectedTemplate && TemplateComponent ? (
+              <TemplateComponent
+                data={cardData}
+                config={{ ...cardConfig, ...borderConfig }}
+                size="xl"
+                interactive={true}
+                onFlip={setIsFlipped}
+              />
+            ) : selectedTemplate === "blank" ? (
+              <div className="w-80 h-[480px] rounded-2xl border-2 border-dashed border-borderSubtle bg-surface/50 flex items-center justify-center">
+                <div className="text-center">
+                  <Palette className="w-12 h-12 text-textSecondary/30 mx-auto mb-3" />
+                  <p className="text-textSecondary text-sm">Canvas em Branco</p>
+                  <p className="text-textSecondary/50 text-xs mt-1">
+                    Adicione elementos no painel lateral
                   </p>
                 </div>
+              </div>
+            ) : (
+              <div className="text-center">
+                <LayoutGrid className="w-16 h-16 text-textSecondary/20 mx-auto mb-4" />
+                <p className="text-textSecondary">Selecione um template para começar</p>
+              </div>
+            )}
+          </div>
+        </div>
 
-                <div className="flex items-center justify-center min-h-[500px] bg-backgroundAlt rounded-xl p-6">
-                  {TemplateComponent && (
-                    <TemplateComponent
-                      data={cardData}
-                      config={cardConfig}
-                      size="lg"
-                      interactive={true}
-                      onFlip={setIsFlipped}
+        {/* Right Sidebar - Properties */}
+        <div className="w-80 border-l border-borderSubtle bg-surface/50 overflow-y-auto">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
+            <TabsList className="w-full justify-start rounded-none border-b border-borderSubtle bg-transparent px-2 pt-2">
+              <TabsTrigger value="template" className="text-xs data-[state=active]:bg-primary/10">
+                <Settings2 className="w-3 h-3 mr-1" />
+                Conteúdo
+              </TabsTrigger>
+              <TabsTrigger value="style" className="text-xs data-[state=active]:bg-primary/10">
+                <Palette className="w-3 h-3 mr-1" />
+                Estilo
+              </TabsTrigger>
+              <TabsTrigger value="effects" className="text-xs data-[state=active]:bg-primary/10">
+                <Sparkles className="w-3 h-3 mr-1" />
+                Efeitos
+              </TabsTrigger>
+              <TabsTrigger value="certificate" className="text-xs data-[state=active]:bg-primary/10">
+                <Award className="w-3 h-3 mr-1" />
+                Cert.
+              </TabsTrigger>
+            </TabsList>
+
+            <div className="flex-1 overflow-y-auto p-4">
+              <TabsContent value="template" className="mt-0 space-y-4">
+                {/* Template-specific fields */}
+                {selectedTemplate === "premium-black-deck" && (
+                  <>
+                    <div>
+                      <Label className="text-xs">Título</Label>
+                      <Input
+                        value={cardData.title || ""}
+                        onChange={(e) => handleDataChange("title", e.target.value)}
+                        placeholder="JESTFLY"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Subtítulo</Label>
+                      <Input
+                        value={cardData.subtitle || ""}
+                        onChange={(e) => handleDataChange("subtitle", e.target.value)}
+                        placeholder="PREMIUM COLLECTION"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Símbolo Central</Label>
+                      <div className="grid grid-cols-6 gap-2 mt-1">
+                        {["♠", "♥", "♦", "♣", "★", "✦", "♛", "⚡"].map((sym) => (
+                          <button
+                            key={sym}
+                            onClick={() => handleDataChange("centerSymbol", sym)}
+                            className={cn(
+                              "w-10 h-10 rounded-lg border text-xl transition-all",
+                              cardData.centerSymbol === sym
+                                ? "border-primary bg-primary/10"
+                                : "border-borderSubtle bg-surface hover:border-primary/50"
+                            )}
+                          >
+                            {sym}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <ColorPicker
+                      label="Cor do Naipe"
+                      value={cardData.suitColor}
+                      onChange={(v) => handleDataChange("suitColor", v)}
+                      showGradients
                     />
-                  )}
-                </div>
-
-                <p className="text-center text-textSecondary text-xs mt-4">
-                  {isFlipped ? "Clique para voltar à frente" : "Mova o mouse e clique para interagir"}
-                </p>
-              </JCard>
-            </div>
-          </div>
-
-          <div className="flex justify-between mt-6">
-            <JButton variant="outline" onClick={handleBack}>
-              Voltar
-            </JButton>
-            <JButton onClick={handleNext} glow>
-              Preview Final
-              <ChevronRight className="w-4 h-4 ml-2" />
-            </JButton>
-          </div>
-        </SlideUp>
-      )}
-
-      {/* Step 3: Preview & Save */}
-      {step === "preview" && (
-        <SlideUp>
-          <div className="max-w-4xl mx-auto">
-            <JCard className="p-8">
-              <div className="text-center mb-8">
-                <h2 className="text-2xl font-bold text-textPrimary mb-2">
-                  Seu Card está Pronto! 🎉
-                </h2>
-                <p className="text-textSecondary">
-                  Revise o design final e salve ou exporte
-                </p>
-              </div>
-
-              <div className="flex justify-center mb-8">
-                {TemplateComponent && (
-                  <TemplateComponent
-                    data={cardData}
-                    config={cardConfig}
-                    size="xl"
-                    interactive={true}
-                  />
+                  </>
                 )}
-              </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <JButton variant="outline" onClick={handleSave} className="w-full">
-                  <Save className="w-4 h-4 mr-2" />
-                  Salvar
-                </JButton>
-                <JButton variant="outline" onClick={handleDownload} className="w-full">
-                  <Download className="w-4 h-4 mr-2" />
-                  Download
-                </JButton>
-                <JButton variant="outline" onClick={() => {
-                  navigator.clipboard.writeText(JSON.stringify({ ...cardData, ...cardConfig }, null, 2));
-                  toast.success("Copiado!");
-                }} className="w-full">
-                  <Copy className="w-4 h-4 mr-2" />
-                  Copiar JSON
-                </JButton>
-                <JButton variant="outline" onClick={() => {
-                  setStep("select");
-                  setSelectedTemplateId(null);
-                  setCardData({});
-                }} className="w-full">
-                  <RotateCcw className="w-4 h-4 mr-2" />
-                  Novo Card
-                </JButton>
-              </div>
-            </JCard>
+                {selectedTemplate === "sports-card" && (
+                  <>
+                    <div>
+                      <Label className="text-xs">Nome do Atleta</Label>
+                      <Input
+                        value={cardData.athleteName || ""}
+                        onChange={(e) => handleDataChange("athleteName", e.target.value)}
+                        placeholder="PLAYER NAME"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Time</Label>
+                      <Input
+                        value={cardData.teamName || ""}
+                        onChange={(e) => handleDataChange("teamName", e.target.value)}
+                        placeholder="TEAM"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Esporte</Label>
+                      <div className="grid grid-cols-5 gap-2 mt-1">
+                        {["⚽", "🏀", "🎾", "🏈", "⚾", "🏒", "🏐", "🎱", "🥊", "⛳"].map((icon) => (
+                          <button
+                            key={icon}
+                            onClick={() => handleDataChange("sportIcon", icon)}
+                            className={cn(
+                              "w-10 h-10 rounded-lg border text-xl transition-all",
+                              cardData.sportIcon === icon
+                                ? "border-primary bg-primary/10"
+                                : "border-borderSubtle bg-surface hover:border-primary/50"
+                            )}
+                          >
+                            {icon}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-xs">Foto do Atleta</Label>
+                      <div className="mt-1">
+                        <label className="flex items-center gap-2 p-3 border border-dashed border-borderSubtle rounded-lg cursor-pointer hover:border-primary/50 transition-colors">
+                          <Upload className="w-4 h-4 text-textSecondary" />
+                          <span className="text-xs text-textSecondary">
+                            {uploading ? "Enviando..." : "Upload de imagem"}
+                          </span>
+                          <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                        </label>
+                      </div>
+                    </div>
+                  </>
+                )}
 
-            <div className="flex justify-between mt-6">
-              <JButton variant="outline" onClick={handleBack}>
-                Voltar para Edição
-              </JButton>
-              <JButton glow onClick={() => toast.success("Card publicado!")}>
-                <Sparkles className="w-4 h-4 mr-2" />
-                Publicar como NFT
-              </JButton>
+                {selectedTemplate === "character-card" && (
+                  <>
+                    <div>
+                      <Label className="text-xs">Nome do Personagem</Label>
+                      <Input
+                        value={cardData.characterName || ""}
+                        onChange={(e) => handleDataChange("characterName", e.target.value)}
+                        placeholder="HERO"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Título</Label>
+                      <Input
+                        value={cardData.title || ""}
+                        onChange={(e) => handleDataChange("title", e.target.value)}
+                        placeholder="The Legendary"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Imagem do Personagem (PNG)</Label>
+                      <div className="mt-1">
+                        <label className="flex items-center gap-2 p-3 border border-dashed border-borderSubtle rounded-lg cursor-pointer hover:border-primary/50 transition-colors">
+                          <ImageIcon className="w-4 h-4 text-textSecondary" />
+                          <span className="text-xs text-textSecondary">
+                            {uploading ? "Enviando..." : "Upload PNG com transparência"}
+                          </span>
+                          <input 
+                            type="file" 
+                            accept="image/png" 
+                            className="hidden" 
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              setUploading(true);
+                              try {
+                                const { file_url } = await base44.integrations.Core.UploadFile({ file });
+                                handleDataChange('characterImage', file_url);
+                                toast.success("Imagem enviada!");
+                              } catch { toast.error("Erro ao enviar"); }
+                              setUploading(false);
+                            }} 
+                          />
+                        </label>
+                        {cardData.characterImage && (
+                          <div className="mt-2 p-2 bg-surfaceAlt rounded-lg">
+                            <img src={cardData.characterImage} alt="" className="h-20 object-contain mx-auto" />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {selectedTemplate === "vegas-ticket" && (
+                  <>
+                    <div>
+                      <Label className="text-xs">Nome do Evento</Label>
+                      <Input
+                        value={cardData.eventName || ""}
+                        onChange={(e) => handleDataChange("eventName", e.target.value)}
+                        placeholder="JESTFLY LIVE"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Local</Label>
+                      <Input
+                        value={cardData.venue || ""}
+                        onChange={(e) => handleDataChange("venue", e.target.value)}
+                        placeholder="MGM GRAND ARENA"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label className="text-xs">Data</Label>
+                        <Input
+                          value={cardData.date || ""}
+                          onChange={(e) => handleDataChange("date", e.target.value)}
+                          placeholder="DEC 31, 2024"
+                          className="mt-1 h-8 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Hora</Label>
+                        <Input
+                          value={cardData.time || ""}
+                          onChange={(e) => handleDataChange("time", e.target.value)}
+                          placeholder="10:00 PM"
+                          className="mt-1 h-8 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-xs">Tier</Label>
+                      <Select
+                        value={cardData.tier || "VIP"}
+                        onValueChange={(v) => handleDataChange("tier", v)}
+                      >
+                        <SelectTrigger className="mt-1 h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="GENERAL">General</SelectItem>
+                          <SelectItem value="VIP">VIP</SelectItem>
+                          <SelectItem value="BACKSTAGE">Backstage</SelectItem>
+                          <SelectItem value="PLATINUM">Platinum</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label className="text-xs">Foto do Evento</Label>
+                      <div className="mt-1">
+                        <label className="flex items-center gap-2 p-3 border border-dashed border-borderSubtle rounded-lg cursor-pointer hover:border-primary/50 transition-colors">
+                          <Upload className="w-4 h-4 text-textSecondary" />
+                          <span className="text-xs text-textSecondary">Upload de imagem</span>
+                          <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                        </label>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {selectedTemplate === "location-pin" && (
+                  <>
+                    <div>
+                      <Label className="text-xs">Nome do Local</Label>
+                      <Input
+                        value={cardData.locationName || ""}
+                        onChange={(e) => handleDataChange("locationName", e.target.value)}
+                        placeholder="TOKYO"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">País</Label>
+                      <Input
+                        value={cardData.country || ""}
+                        onChange={(e) => handleDataChange("country", e.target.value)}
+                        placeholder="JAPAN"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Coordenadas</Label>
+                      <Input
+                        value={cardData.coordinates || ""}
+                        onChange={(e) => handleDataChange("coordinates", e.target.value)}
+                        placeholder="35.6762° N, 139.6503° E"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Tagline</Label>
+                      <Input
+                        value={cardData.tagline || ""}
+                        onChange={(e) => handleDataChange("tagline", e.target.value)}
+                        placeholder="Where Dreams Come Alive"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <ColorPicker
+                      label="Cor do Holograma"
+                      value={cardData.holographyColor}
+                      onChange={(v) => handleDataChange("holographyColor", v)}
+                    />
+                  </>
+                )}
+
+                {!selectedTemplate && (
+                  <div className="text-center py-12 text-textSecondary text-sm">
+                    Selecione um template para ver as opções de edição
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="style" className="mt-0">
+                <BorderPanel config={borderConfig} onChange={setBorderConfig} />
+              </TabsContent>
+
+              <TabsContent value="effects" className="mt-0">
+                <EffectsPanel config={cardConfig} onChange={setCardConfig} />
+              </TabsContent>
+
+              <TabsContent value="certificate" className="mt-0">
+                <CertificateEditor certificate={certificate} onChange={setCertificate} />
+              </TabsContent>
             </div>
-          </div>
-        </SlideUp>
-      )}
-    </PageShell>
+          </Tabs>
+        </div>
+      </div>
+    </div>
   );
 };
 
