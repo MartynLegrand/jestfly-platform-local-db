@@ -62,7 +62,7 @@ const getPersona = (pageName) => {
 };
 
 export default function Layout({ children, currentPageName }) {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isPublicPage = publicPages.includes(currentPageName);
