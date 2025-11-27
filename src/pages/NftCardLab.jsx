@@ -18,6 +18,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
+// Components
+import SocialVideoGenerator from "@/components/nft-lab/SocialVideoGenerator";
+
 // Cards
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
 import HolographicCard from "@/components/nft-lab/cards/HolographicCard";
@@ -199,6 +202,10 @@ const NftCardLab = () => {
               <p className="text-sm text-gray-500 text-center max-w-xs">
                 Mova o mouse sobre o card para ver os efeitos 3D
               </p>
+
+              <div className="flex gap-3 w-full max-w-[400px]">
+                <SocialVideoGenerator cardData={cardData} />
+              </div>
 
               <div className="flex gap-3 w-full max-w-[400px]">
                 <Button
