@@ -129,6 +129,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
         { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
         { id: "media", label: "Media", icon: "Image", path: "AdminMedia" },
         { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" },
+        { id: "nftgenerator", label: "NFT Generator", icon: "Wand2", path: "ArtistNftGenerator" },
       ]},
       { group: "Gamification", items: [
         { id: "challenges", label: "Challenges", icon: "Target", path: "AdminChallenges" },
