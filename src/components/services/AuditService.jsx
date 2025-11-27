@@ -111,6 +111,11 @@ class AuditServiceClass {
     });
   }
 
+  // Alias for backward compatibility
+  async logEntityDelete(entityType, entityId, persona) {
+    return this.logDelete(entityType, entityId, persona);
+  }
+
   async logPurchase(itemType, itemId, amount, currency = 'jestcoin') {
     return this.log('purchase', {
       entity_type: itemType,
