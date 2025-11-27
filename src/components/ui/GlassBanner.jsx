@@ -20,10 +20,10 @@ const GlassBanner = ({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl border border-white/[0.08]",
+        "relative overflow-hidden rounded-2xl border border-white/[0.08] w-full",
         "bg-gradient-to-br from-white/[0.05] to-white/[0.02]",
         "backdrop-blur-xl",
-        compact ? "p-4" : "p-6",
+        compact ? "p-3 sm:p-4" : "p-4 sm:p-6",
         className
       )}
     >
@@ -40,30 +40,30 @@ const GlassBanner = ({
       />
 
       {/* Content */}
-      <div className="relative z-10 flex items-start gap-4">
+      <div className="relative z-10 flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
         {Icon && (
           <div className={cn(
             "shrink-0 rounded-xl flex items-center justify-center",
             iconBg,
-            compact ? "w-10 h-10" : "w-12 h-12"
+            compact ? "w-9 h-9 sm:w-10 sm:h-10" : "w-10 h-10 sm:w-12 sm:h-12"
           )}>
-            <Icon className={cn(iconColor, compact ? "w-5 h-5" : "w-6 h-6")} />
+            <Icon className={cn(iconColor, compact ? "w-4 h-4 sm:w-5 sm:h-5" : "w-5 h-5 sm:w-6 sm:h-6")} />
           </div>
         )}
         
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 w-full">
           {title && (
             <h3 className={cn(
               "font-semibold text-white",
-              compact ? "text-sm" : "text-base"
+              compact ? "text-xs sm:text-sm" : "text-sm sm:text-base"
             )}>
               {title}
             </h3>
           )}
           {subtitle && (
             <p className={cn(
-              "text-gray-400 mt-0.5",
-              compact ? "text-xs" : "text-sm"
+              "text-gray-400 mt-0.5 line-clamp-2",
+              compact ? "text-[10px] sm:text-xs" : "text-xs sm:text-sm"
             )}>
               {subtitle}
             </p>
@@ -72,7 +72,7 @@ const GlassBanner = ({
         </div>
 
         {action && (
-          <div className="shrink-0">
+          <div className="shrink-0 w-full sm:w-auto mt-2 sm:mt-0">
             {action}
           </div>
         )}

@@ -23,9 +23,9 @@ const GlassCard = ({
 
   const paddings = {
     none: '',
-    sm: 'p-3',
-    default: 'p-5',
-    lg: 'p-6',
+    sm: 'p-2 sm:p-3',
+    default: 'p-3 sm:p-5',
+    lg: 'p-4 sm:p-6',
   };
 
   return (
