@@ -132,45 +132,18 @@ const getNavItems = (persona, isOfficialArtist = false) => {
         { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" },
       ]},
       { group: "Economy", items: [
-        { id: "store", label: "Store", icon: "Store", path: "ArtistStore" },
-        { id: "airdrop", label: "Airdrops", icon: "Gift", path: "ArtistAirdrop" },
+        { id: "store", label: "Store Config", icon: "Store", path: "ArtistStore" },
+        { id: "airdrop", label: "Airdrops Config", icon: "Gift", path: "ArtistAirdrop" },
         { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
         { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftGenerator" },
-        { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
-        { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
         { id: "bookings", label: "Bookings", icon: "Calendar", path: "ArtistBookings" },
-        { id: "wallet", label: "Wallet", icon: "Wallet", path: "Wallet" },
       ]},
       { group: "Gamification", items: [
         { id: "challenges", label: "Challenges", icon: "Target", path: "AdminChallenges" },
-        { id: "achievements-admin", label: "Achievements Config", icon: "Trophy", path: "AdminAchievements" },
-        { id: "achievements", label: "Achievements", icon: "Award", path: "Achievements" },
-        { id: "seal", label: "Seal Progress", icon: "Award", path: "SealProgress" },
-        { id: "leaderboard", label: "Leaderboard", icon: "Crown", path: "Leaderboard" },
+        { id: "achievements-admin", label: "Achievements", icon: "Trophy", path: "AdminAchievements" },
       ]},
-      { group: "Community", items: [
-        { id: "community", label: "Community", icon: "Users", path: "FanCommunity" },
-        { id: "artist-community", label: "Artist Community", icon: "Users", path: "ArtistCommunity" },
-        { id: "fanbase", label: "Fanbase", icon: "Users", path: "ArtistFanbase" },
-      ]},
-      { group: "Media & Radio", items: [
+      { group: "Media", items: [
         { id: "radio", label: "Jestfly Radio", icon: "Radio", path: "AdminRadio" },
-        { id: "resources", label: "Resources", icon: "BookOpen", path: "FanResources" },
-        { id: "demo", label: "Demo Submissions", icon: "Music", path: "FanDemoSubmission" },
-      ]},
-      { group: "Artist Tools", items: [
-        { id: "artist-dashboard", label: "Artist Dashboard", icon: "Home", path: "ArtistDashboard" },
-        { id: "presskit", label: "Press Kit", icon: "FileText", path: "ArtistPresskit" },
-        { id: "artist-settings", label: "Artist Settings", icon: "Settings", path: "ArtistSettings" },
-      ]},
-      { group: "Fan View", items: [
-        { id: "fan-dashboard", label: "Fan Dashboard", icon: "Home", path: "FanDashboard" },
-        { id: "fan-store", label: "Fan Store", icon: "Store", path: "FanStore" },
-        { id: "fan-airdrop", label: "Fan Airdrops", icon: "Gift", path: "FanAirdrop" },
-        { id: "fan-profile", label: "Fan Profile", icon: "User", path: "FanProfile" },
-      ]},
-      { group: "Profiles", items: [
-        { id: "myprofile", label: "My Profile", icon: "User", path: "UserProfile" },
       ]},
       { group: "System", items: [
         { id: "integrations", label: "Integrations", icon: "Zap", path: "AdminIntegrations" },
