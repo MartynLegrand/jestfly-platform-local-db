@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 import { toast } from "sonner";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { 
   Sparkles, Save, Download, Shuffle, Upload, Layers, 
-  Plus, Trash2, CheckCircle2
+  Plus, Trash2, CheckCircle2, GripVertical, FolderOpen, Eye
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -143,6 +146,14 @@ const NftCardLab = () => {
     }));
   };
 
+  const handleAttributeDragEnd = (result) => {
+    if (!result.destination) return;
+    const items = Array.from(cardData.attributes);
+    const [reorderedItem] = items.splice(result.source.index, 1);
+    items.splice(result.destination.index, 0, reorderedItem);
+    setCardData(prev => ({ ...prev, attributes: items }));
+  };
+
   const CardComponent = {
     basic: BasicCard,
     holographic: HolographicCard,
@@ -212,6 +223,12 @@ const NftCardLab = () => {
                   <Download className="h-4 w-4" />
                   Exportar
                 </Button>
+                <Link to={createPageUrl("NftGallery")}>
+                  <Button variant="outline" className="gap-2">
+                    <FolderOpen className="h-4 w-4" />
+                    Galeria
+                  </Button>
+                </Link>
               </div>
             </div>
           </div>
@@ -538,43 +555,88 @@ const NftCardLab = () => {
                   {/* Attributes Tab */}
                   <TabsContent value="attributes" className="mt-0 space-y-4">
                     <div className="flex items-center justify-between">
-                      <Label>Atributos do NFT</Label>
+                      <div>
+                        <Label>Atributos do NFT</Label>
+                        <p className="text-xs text-gray-500 mt-1">Arraste para reordenar</p>
+                      </div>
                       <Button variant="outline" size="sm" onClick={addAttribute}>
                         <Plus className="w-4 h-4 mr-1" />
                         Adicionar
                       </Button>
                     </div>
 
-                    <div className="space-y-3">
-                      {cardData.attributes.map((attr, index) => (
-                        <div key={index} className="flex gap-2 items-center">
-                          <Input
-                            placeholder="Trait"
-                            value={attr.trait}
-                            onChange={(e) => updateAttribute(index, 'trait', e.target.value)}
-                            className="flex-1 bg-[#0a0a0f] border-gray-700"
-                          />
-                          <Input
-                            placeholder="Value"
-                            value={attr.value}
-                            onChange={(e) => updateAttribute(index, 'value', e.target.value)}
-                            className="flex-1 bg-[#0a0a0f] border-gray-700"
-                          />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => removeAttribute(index)}
-                            className="text-red-400 hover:text-red-300"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
+                    <DragDropContext onDragEnd={handleAttributeDragEnd}>
+                      <Droppable droppableId="attributes">
+                        {(provided) => (
+                          <div {...provided.droppableProps} ref={provided.innerRef} className="space-y-2">
+                            {cardData.attributes.map((attr, index) => (
+                              <Draggable key={`attr-${index}`} draggableId={`attr-${index}`} index={index}>
+                                {(provided, snapshot) => (
+                                  <div
+                                    ref={provided.innerRef}
+                                    {...provided.draggableProps}
+                                    className={cn(
+                                      "flex gap-2 items-center p-3 rounded-lg border transition-all",
+                                      snapshot.isDragging 
+                                        ? "bg-purple-500/20 border-purple-500" 
+                                        : "bg-[#0a0a0f] border-gray-700"
+                                    )}
+                                  >
+                                    <div {...provided.dragHandleProps} className="cursor-grab text-gray-500 hover:text-gray-300">
+                                      <GripVertical className="w-4 h-4" />
+                                    </div>
+                                    <Input
+                                      placeholder="Trait (ex: Power)"
+                                      value={attr.trait}
+                                      onChange={(e) => updateAttribute(index, 'trait', e.target.value)}
+                                      className="flex-1 bg-transparent border-gray-700 h-9"
+                                    />
+                                    <Input
+                                      placeholder="Value (ex: 95)"
+                                      value={attr.value}
+                                      onChange={(e) => updateAttribute(index, 'value', e.target.value)}
+                                      className="flex-1 bg-transparent border-gray-700 h-9"
+                                    />
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => removeAttribute(index)}
+                                      className="h-9 w-9 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                  </div>
+                                )}
+                              </Draggable>
+                            ))}
+                            {provided.placeholder}
+                          </div>
+                        )}
+                      </Droppable>
+                    </DragDropContext>
 
                     {cardData.attributes.length === 0 && (
-                      <div className="text-center py-8 text-gray-500">
-                        Nenhum atributo adicionado
+                      <div className="text-center py-12 bg-[#0a0a0f] rounded-lg border border-dashed border-gray-700">
+                        <Layers className="w-10 h-10 text-gray-700 mx-auto mb-3" />
+                        <p className="text-gray-500 mb-4">Nenhum atributo adicionado</p>
+                        <Button variant="outline" size="sm" onClick={addAttribute}>
+                          <Plus className="w-4 h-4 mr-1" />
+                          Adicionar Primeiro Atributo
+                        </Button>
+                      </div>
+                    )}
+
+                    {cardData.attributes.length > 0 && (
+                      <div className="p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                        <h4 className="text-sm font-medium text-white mb-3">Preview dos Atributos</h4>
+                        <div className="grid grid-cols-2 gap-2">
+                          {cardData.attributes.map((attr, i) => (
+                            <div key={i} className="bg-gray-800/50 rounded px-3 py-2">
+                              <p className="text-xs text-gray-400">{attr.trait || 'Trait'}</p>
+                              <p className="text-sm font-bold text-white">{attr.value || '-'}</p>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </TabsContent>
