@@ -7,6 +7,7 @@ import {
   FileText, Radio, Send, Save, RefreshCw, Zap
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { AuditService } from "@/components/services/AuditService";
 import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
@@ -50,11 +51,14 @@ const AdminModules = () => {
 
   const saveMutation = useMutation({
     mutationFn: async (newModules) => {
+      let result;
       if (configData) {
-        return base44.entities.PlatformConfig.update(configData.id, { modules: newModules });
+        result = await base44.entities.PlatformConfig.update(configData.id, { modules: newModules });
       } else {
-        return base44.entities.PlatformConfig.create({ config_key: 'main', modules: newModules });
+        result = await base44.entities.PlatformConfig.create({ config_key: 'main', modules: newModules });
       }
+      await AuditService.logConfigChange('PlatformConfig.modules', modules, newModules);
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['platformConfig'] });
