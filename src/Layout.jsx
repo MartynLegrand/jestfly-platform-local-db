@@ -71,6 +71,7 @@ const mapPersonaType = (personaType) => {
 export default function Layout({ children, currentPageName }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [adminViewMode, setAdminViewMode] = useState("admin"); // admin, artist, fan
 
   const isPublicPage = publicPages.includes(currentPageName);
   const pageTitle = pageTitles[currentPageName] || "";
