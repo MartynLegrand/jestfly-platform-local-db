@@ -12,6 +12,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { NFTService } from "@/components/services/NFTService";
+import { AuditService } from "@/components/services/AuditService";
+import { toast } from "sonner";
 import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
@@ -35,23 +38,23 @@ const ArtistNFT = () => {
 
   const createToken = useMutation({
     mutationFn: async (data) => {
-      const token = await base44.entities.JestToken.create(data);
       const user = await base44.auth.me().catch(() => null);
-      if (user) {
-        const profiles = await base44.entities.Profile.filter({ created_by: user.email }).catch(() => []);
-        const profile = profiles[0];
-        await base44.entities.ActivityFeed.create({
-          activity_type: 'nft_mint', user_id: user.email,
-          user_name: profile?.display_name || user.full_name, user_avatar: profile?.avatar_url,
-          user_persona: 'artist', title: data.name,
-          content: `Criou um novo NFT: "${data.name}"`, media_url: data.image_url,
-          media_type: 'image', reference_id: token.id, reference_type: 'JestToken',
-          metadata: { name: data.name, image: data.image_url, rarity: data.rarity, price: data.price, editions: data.total_editions }
-        });
-      }
+      if (!user) throw new Error('User not authenticated');
+      
+      // Use NFTService for minting
+      const token = await NFTService.mint(user.email, data);
+      await AuditService.logEntityCreate('JestToken', token.id, data);
+      
       return token;
     },
-    onSuccess: () => { queryClient.invalidateQueries(['artist-nfts']); resetForm(); }
+    onSuccess: () => { 
+      queryClient.invalidateQueries(['artist-nfts']); 
+      resetForm(); 
+      toast.success('NFT mintado com sucesso!');
+    },
+    onError: (err) => {
+      toast.error(err.message || 'Erro ao mintar NFT');
+    }
   });
 
   const resetForm = () => {

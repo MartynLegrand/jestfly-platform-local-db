@@ -5,6 +5,9 @@ import {
   Calendar, Clock, User, Check, X, Mail, 
   Video, MessageCircle, Filter, Coins
 } from "lucide-react";
+import { NotificationService } from "@/components/services/NotificationService";
+import { AuditService } from "@/components/services/AuditService";
+import { toast } from "sonner";
 import StatCard from "@/components/ui/StatCard";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -42,8 +45,23 @@ const ArtistBookings = () => {
   });
 
   const updateBooking = useMutation({
-    mutationFn: ({ id, status }) => base44.entities.Booking.update(id, { status }),
-    onSuccess: () => queryClient.invalidateQueries(['artist-bookings']),
+    mutationFn: async ({ id, status, booking }) => {
+      await base44.entities.Booking.update(id, { status });
+      await AuditService.logEntityUpdate('Booking', id, { status });
+      
+      // Notify requester about status change
+      if (booking?.requester_id) {
+        if (status === 'accepted') {
+          await NotificationService.notifyBookingAccepted(booking.requester_id, booking.title);
+        } else if (status === 'rejected') {
+          await NotificationService.notifyBookingRejected(booking.requester_id, booking.title);
+        }
+      }
+    },
+    onSuccess: (_, { status }) => {
+      queryClient.invalidateQueries(['artist-bookings']);
+      toast.success(status === 'accepted' ? 'Booking aceito!' : 'Booking recusado');
+    },
   });
 
   const displayBookings = bookings.filter(b => filter === "all" || b.status === filter);
@@ -55,8 +73,8 @@ const ArtistBookings = () => {
     totalEarnings: bookings.filter(b => b.status === 'completed').reduce((sum, b) => sum + (b.price || 0), 0)
   };
 
-  const handleAccept = (id) => updateBooking.mutate({ id, status: 'accepted' });
-  const handleReject = (id) => updateBooking.mutate({ id, status: 'rejected' });
+  const handleAccept = (booking) => updateBooking.mutate({ id: booking.id, status: 'accepted', booking });
+  const handleReject = (booking) => updateBooking.mutate({ id: booking.id, status: 'rejected', booking });
 
   return (
     <div className="min-h-screen bg-[#050509] p-4 md:p-6">
@@ -180,7 +198,7 @@ const ArtistBookings = () => {
                           <JButton 
                             variant="success" 
                             size="sm"
-                            onClick={() => handleAccept(booking.id)}
+                            onClick={() => handleAccept(booking)}
                           >
                             <Check className="h-4 w-4 mr-1" />
                             Accept
@@ -188,7 +206,7 @@ const ArtistBookings = () => {
                           <JButton 
                             variant="danger" 
                             size="sm"
-                            onClick={() => handleReject(booking.id)}
+                            onClick={() => handleReject(booking)}
                           >
                             <X className="h-4 w-4 mr-1" />
                             Decline

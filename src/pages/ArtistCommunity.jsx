@@ -6,6 +6,8 @@ import {
   Heart, MessageCircle, Share2, MoreHorizontal, Image as ImageIcon,
   Send, Filter, TrendingUp, Eye, Pin, Megaphone
 } from "lucide-react";
+import { XPService } from "@/components/services/XPService";
+import { toast } from "sonner";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -29,11 +31,17 @@ const ArtistCommunity = () => {
   });
 
   const createPost = useMutation({
-    mutationFn: (data) => base44.entities.CommunityPost.create(data),
+    mutationFn: async (data) => {
+      const post = await base44.entities.CommunityPost.create(data);
+      // Award XP for posting as artist
+      await XPService.awardXP(data.author_id, 'create_post');
+      return post;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['artist-community-posts']);
       setNewPost("");
       setShowComposer(false);
+      toast.success('Post publicado!');
     }
   });
 
