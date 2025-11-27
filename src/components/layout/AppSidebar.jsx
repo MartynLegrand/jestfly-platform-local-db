@@ -188,7 +188,7 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
         // Glassmorphism background with more color
         "bg-gradient-to-b from-[#0c0c18] via-[#080810] to-[#050508]",
         "backdrop-blur-2xl",
-        "border-r border-primary/10",
+        "border-r border-white/[0.03]",
         // Glow effect on hover
         isHovered && "shadow-[0_0_60px_-10px_rgba(79,70,229,0.3)]",
         "transition-shadow duration-500"

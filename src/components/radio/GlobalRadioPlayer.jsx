@@ -73,11 +73,11 @@ export default function GlobalRadioPlayer() {
                 // Glassmorphism premium with color
                 "bg-gradient-to-r from-[#0c0c18]/95 via-[#080810]/95 to-[#0c0c18]/95",
                 "backdrop-blur-2xl",
-                "border border-primary/20 rounded-2xl p-3 pr-5",
+                "rounded-2xl p-3 pr-5",
                 // Shadow e glow colorido
-                "shadow-[0_8px_32px_rgba(0,0,0,0.5),0_0_40px_-10px_rgba(79,70,229,0.4),inset_0_1px_0_rgba(255,255,255,0.08)]",
-                "hover:border-primary/40 transition-all duration-300",
-                "hover:shadow-[0_8px_40px_rgba(79,70,229,0.4),0_0_60px_-10px_rgba(79,70,229,0.5),inset_0_1px_0_rgba(255,255,255,0.1)]"
+                "shadow-[0_8px_32px_rgba(0,0,0,0.5),0_0_40px_-10px_rgba(79,70,229,0.4)]",
+                "transition-all duration-300",
+                "hover:shadow-[0_8px_40px_rgba(79,70,229,0.4),0_0_60px_-10px_rgba(79,70,229,0.5)]"
               )}>
                 {/* Album Art */}
                 <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-primary/10 flex-shrink-0">
@@ -159,12 +159,11 @@ export default function GlobalRadioPlayer() {
               className={cn(
                 "relative bg-gradient-to-r from-[#0a0a14]/98 via-[#080810]/98 to-[#0a0a14]/98",
                 "backdrop-blur-2xl",
-                "border-t border-primary/15",
-                "shadow-[0_-8px_40px_rgba(0,0,0,0.6),0_-4px_30px_-10px_rgba(79,70,229,0.3),inset_0_1px_0_rgba(255,255,255,0.05)]"
+shadow-[0_-8px_40px_rgba(0,0,0,0.6),0_-4px_30px_-10px_rgba(79,70,229,0.3)]
               )}
             >
-              {/* Ambient top glow */}
-              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
+              {/* Ambient top glow - subtle */}
+              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
               {/* Progress bar at top */}
               <div 
                 className="h-1.5 bg-black/50 cursor-pointer group"
