@@ -285,35 +285,30 @@ export default function Layout({ children, currentPageName }) {
           />
         </div>
 
-        {/* Main Content - Adapts to sidebar width, content stays centered */}
-        <motion.div 
-          initial={false}
-          animate={{ marginLeft: sidebarHovered ? 240 : 72 }}
-          transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="hidden lg:block min-h-screen pb-24"
-        >
-        </motion.div>
-        <div 
-          className={cn(
-            "min-h-screen pb-24",
-            "lg:hidden", // Mobile: no margin
-          )}
-          style={{ marginLeft: 0 }}
-        >
-        </div>
-        {/* Desktop Content */}
-        <motion.div 
-          initial={false}
-          animate={{ marginLeft: sidebarHovered ? 240 : 72 }}
-          transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className={cn(
-            "hidden lg:block min-h-screen pb-24"
-          )}
-        >
+        {/* Mobile Content */}
+        <div className="lg:hidden min-h-screen pb-24">
           <AppTopbar 
             title={pageTitle}
             onMenuClick={() => setMobileMenuOpen(true)}
             showMenuButton={true}
+            isAdmin={isSysAdmin}
+            viewMode={adminViewMode}
+            onViewModeChange={setAdminViewMode}
+          />
+          <main className="min-h-[calc(100vh-4rem)] w-full">
+            {children}
+          </main>
+        </div>
+
+        {/* Desktop Content - Sidebar pushes content */}
+        <div 
+          className="hidden lg:block min-h-screen pb-24 transition-all duration-300"
+          style={{ marginLeft: sidebarHovered ? 240 : 72 }}
+        >
+          <AppTopbar 
+            title={pageTitle}
+            onMenuClick={() => setMobileMenuOpen(true)}
+            showMenuButton={false}
             isAdmin={isSysAdmin}
             viewMode={adminViewMode}
             onViewModeChange={setAdminViewMode}
