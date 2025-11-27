@@ -371,7 +371,7 @@ const Landing = () => {
               Your journey starts here.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <JButton size="lg" glow>
+              <JButton size="lg" glow onClick={() => window.location.href = createPageUrl("Home")}>
                 Get Started Free
                 <ArrowRight className="ml-2 h-5 w-5" />
               </JButton>
