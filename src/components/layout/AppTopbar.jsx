@@ -95,7 +95,7 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton }) => {
                   {user?.full_name || "Guest"}
                 </p>
                 <p className="text-xs text-textSecondary">
-                  {user?.role === "admin" ? "JestOperator" : "JestFlyer"}
+                  {user?.role === "admin" ? "Admin" : "JestFlyer"}
                 </p>
               </div>
             </button>
