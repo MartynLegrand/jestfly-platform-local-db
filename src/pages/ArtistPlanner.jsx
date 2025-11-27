@@ -5,6 +5,8 @@ import {
   Plus, Layers, ArrowLeft, MoreHorizontal, 
   Clock, Tag, Trash2, Activity, Workflow, Sparkles
 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
+import { XPService } from "@/components/services/XPService";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -37,7 +39,17 @@ const ArtistPlanner = () => {
   });
 
   const createFlow = useMutation({
-    mutationFn: (data) => base44.entities.PlannerFlow.create(data),
+    mutationFn: async (data) => {
+      const result = await base44.entities.PlannerFlow.create(data);
+      await AuditService.logEntityCreate('PlannerFlow', result.id, data);
+      
+      // Award XP for creating flow
+      if (user?.email) {
+        await XPService.awardXP(user.email, 'explore_feature');
+      }
+      
+      return result;
+    },
     onSuccess: (newFlow) => {
       queryClient.invalidateQueries(['planner-flows']);
       setShowNewFlow(false);
@@ -47,7 +59,10 @@ const ArtistPlanner = () => {
   });
 
   const deleteFlow = useMutation({
-    mutationFn: (id) => base44.entities.PlannerFlow.delete(id),
+    mutationFn: async (id) => {
+      await base44.entities.PlannerFlow.delete(id);
+      await AuditService.logEntityDelete('PlannerFlow', id);
+    },
     onSuccess: () => queryClient.invalidateQueries(['planner-flows'])
   });
 
