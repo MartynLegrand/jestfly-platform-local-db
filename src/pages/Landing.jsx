@@ -14,8 +14,11 @@ import BackgroundRippleEffect from "@/components/ui/BackgroundRippleEffect";
 import { SlideUp, FloatLoop } from "@/components/ui/FadeIn";
 import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
+import { useLocale } from "@/components/i18n/LocaleContext";
 
 const Landing = () => {
+  const { t } = useLocale();
+  
   return (
     <div className="min-h-screen bg-background">
       <PublicHeader currentPage="home" />
@@ -34,35 +37,34 @@ const Landing = () => {
           <SlideUp delay={0.1}>
             <JBadge variant="outline" className="mb-6">
               <Sparkles className="h-3 w-3 mr-1" />
-              The Future of Artist-Fan Connection
+              {t('landing.badge')}
             </JBadge>
           </SlideUp>
           
           <SlideUp delay={0.2}>
             <h1 className="text-3xl sm:text-5xl md:text-7xl font-bold text-textPrimary tracking-tight mb-6">
-              Create. Connect.
+              {t('landing.headline')}
               <span className="block bg-gradient-to-r from-primary via-purple-400 to-pink-400 bg-clip-text text-transparent">
-                Get Rewarded.
+                {t('landing.headlineHighlight')}
               </span>
             </h1>
           </SlideUp>
           
           <SlideUp delay={0.3}>
             <p className="text-lg md:text-xl text-textSecondary max-w-2xl mx-auto mb-10">
-              Jestfly empowers artists to build deeper connections with fans through 
-              exclusive content, JestCoins, and NFT collectibles.
+              {t('landing.subtitle')}
             </p>
           </SlideUp>
           
           <SlideUp delay={0.4}>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <JButton size="lg" glow onClick={() => window.location.href = createPageUrl("FanDashboard")}>
-                Start Exploring
+                {t('landing.cta')}
                 <ArrowRight className="ml-2 h-5 w-5" />
               </JButton>
               <JButton size="lg" variant="outline">
                 <Play className="mr-2 h-5 w-5" />
-                Watch Demo
+                {t('landing.watchDemo')}
               </JButton>
             </div>
           </SlideUp>
