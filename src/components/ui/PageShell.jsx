@@ -24,7 +24,7 @@ const PageShell = ({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className={cn("px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8 overflow-x-hidden", maxWidths[maxWidth], className)}
+      className={cn("px-4 md:px-6 py-6 md:py-8", maxWidths[maxWidth], className)}
       {...props}
     >
       {(title || actions) && (
@@ -59,7 +59,7 @@ export const SectionBlock = ({
   className,
   ...props 
 }) => (
-  <div className={cn("mb-4 sm:mb-6 lg:mb-8", className)} {...props}>
+  <div className={cn("mb-8", className)} {...props}>
     {(title || actions) && (
       <div className="flex items-center justify-between mb-4">
         <div>

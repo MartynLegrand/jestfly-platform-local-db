@@ -43,7 +43,7 @@ const StatCard = ({
       </div>
       
       {change !== undefined && (
-        <div className={cn("flex items-center gap-1 mt-2 md:mt-3 text-xs md:text-sm", changeColors[changeType])}>
+        <div className={cn("flex items-center gap-1 mt-3 text-sm", changeColors[changeType])}>
           {changeType === "positive" && <TrendingUp className="h-4 w-4" />}
           {changeType === "negative" && <TrendingDown className="h-4 w-4" />}
           <span>{change}</span>

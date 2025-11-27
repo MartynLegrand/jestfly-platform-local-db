@@ -106,9 +106,9 @@ const FanDashboard = () => {
         </div>
       </SectionBlock>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+      <div className="grid lg:grid-cols-3 gap-6">
         {/* Active Airdrops */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2">
           <SectionBlock
             title="Active Airdrops"
             description="Claim rewards from your favorite artists"
@@ -206,7 +206,7 @@ const FanDashboard = () => {
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-4 lg:space-y-6">
+        <div className="space-y-6">
           {/* JestCoin Balance Card */}
           <SlideUp delay={0.05}>
             <CoinBalanceCard 

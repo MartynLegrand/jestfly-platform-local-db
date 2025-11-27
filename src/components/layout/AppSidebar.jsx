@@ -129,7 +129,6 @@ const getNavItems = (persona, isOfficialArtist = false) => {
         { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
         { id: "media", label: "Media", icon: "Image", path: "AdminMedia" },
         { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" },
-        { id: "nftgenerator", label: "NFT Generator", icon: "Wand2", path: "ArtistNftGenerator" },
       ]},
       { group: "Gamification", items: [
         { id: "challenges", label: "Challenges", icon: "Target", path: "AdminChallenges" },
@@ -156,9 +155,8 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
       animate={{ width: collapsed ? 72 : 256 }}
       className={cn(
         "fixed left-0 top-0 h-screen bg-background border-r border-borderSubtle",
-        "flex flex-col z-40 overflow-hidden"
+        "flex flex-col z-40"
       )}
-      style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
     >
       {/* Logo */}
       <div className="h-16 flex items-center px-4 border-b border-borderSubtle">
@@ -182,7 +180,7 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 px-3" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+      <nav className="flex-1 overflow-y-auto py-4 px-3">
         {navGroups.map((group, idx) => (
           <div key={group.group} className={cn(idx > 0 && "mt-6")}>
             <AnimatePresence>

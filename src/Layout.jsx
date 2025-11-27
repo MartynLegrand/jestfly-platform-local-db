@@ -50,25 +50,14 @@ const pageTitles = {
   AdminBrain: "JestBrain AI",
 };
 
-// Determine persona from page name and user role
-const getPersona = (pageName, userRole, userProfile) => {
-  // Admin users always see admin menu
-  if (userRole === "admin") return "admin";
-  
-  // Use profile persona_type if available
-  if (userProfile?.persona_type) {
-    if (userProfile.persona_type === "sysadmin" || userProfile.persona_type === "operator") return "admin";
-    if (userProfile.persona_type === "staff") return "staff";
-    if (userProfile.persona_type === "artist") return "artist";
-    return "fan";
-  }
-  
+// Determine persona from page name
+const getPersona = (pageName) => {
   if (pageName?.startsWith("Fan")) return "fan";
   if (pageName?.startsWith("Artist")) return "artist";
   if (pageName?.startsWith("Admin")) return "admin";
   if (pageName?.startsWith("Staff")) return "staff";
   if (pageName?.startsWith("Sys")) return "admin";
-  if (pageName === "UserProfile") return "fan";
+  if (pageName === "UserProfile") return "fan"; // Could be fan or artist
   return "fan";
 };
 
@@ -77,29 +66,24 @@ export default function Layout({ children, currentPageName }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isPublicPage = publicPages.includes(currentPageName);
+  const persona = getPersona(currentPageName);
   const pageTitle = pageTitles[currentPageName] || "";
 
-  // Buscar dados do usuário e perfil
-  const { data: userData } = useQuery({
-    queryKey: ['layout-user-data'],
+  // Buscar perfil do usuário para verificar se é artista oficial
+  const { data: userProfile } = useQuery({
+    queryKey: ['layout-user-profile'],
     queryFn: async () => {
       const user = await base44.auth.me();
       if (!user) return null;
       const profiles = await base44.entities.Profile.filter({ created_by: user.email });
-      return { user, profile: profiles[0] || null };
+      return profiles[0] || null;
     },
     enabled: !isPublicPage,
     staleTime: 60000, // Cache por 1 minuto
   });
 
-  const userRole = userData?.user?.role;
-  const userProfile = userData?.profile;
-
   // Verificar se é artista oficial
   const isOfficialArtist = userProfile?.persona_type === 'artist' && userProfile?.is_official_artist === true;
-
-  // Determinar persona baseado na role do usuário e perfil
-  const persona = getPersona(currentPageName, userRole, userProfile);
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -131,17 +115,14 @@ export default function Layout({ children, currentPageName }) {
               color: var(--textPrimary);
               font-family: 'Inter', system-ui, sans-serif;
             }
-            html, body, *, *::before, *::after {
-              scrollbar-width: none !important;
-              -ms-overflow-style: none !important;
+            html, body, * {
+              scrollbar-width: none;
+              -ms-overflow-style: none;
             }
-            *::-webkit-scrollbar,
-            *::-webkit-scrollbar-track,
-            *::-webkit-scrollbar-thumb {
-              width: 0 !important;
-              height: 0 !important;
-              display: none !important;
-              background: transparent !important;
+            ::-webkit-scrollbar {
+              width: 0;
+              height: 0;
+              display: none;
             }
             .bg-background { background-color: var(--background); }
             .bg-backgroundAlt { background-color: var(--backgroundAlt); }

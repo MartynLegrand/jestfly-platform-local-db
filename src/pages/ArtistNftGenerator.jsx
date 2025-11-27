@@ -543,11 +543,7 @@ export default function ArtistNftGenerator() {
           {/* Carteira */}
           <SlideUp>
             {wallet ? (
-              <WalletCard 
-                wallet={wallet} 
-                showActions={false} 
-                title={isAdmin ? "Carteira Admin" : "Minha Carteira"}
-              />
+              <WalletCard wallet={wallet} showActions={false} />
             ) : loadingWallet ? (
               <JCard className="p-6 text-center">
                 <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
