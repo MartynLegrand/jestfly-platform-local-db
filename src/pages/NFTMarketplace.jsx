@@ -6,6 +6,8 @@ import {
   TrendingUp, Gavel, ShoppingCart, Heart, ExternalLink, Coins, Share2
 } from "lucide-react";
 import ShareButton from "@/components/social/ShareButton";
+import { NFTService } from "@/components/services/NFTService";
+import { XPService } from "@/components/services/XPService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -67,74 +69,19 @@ export default function NFTMarketplace() {
   const auctions = listings.filter(l => l.listing_type === 'auction');
   const fixedListings = listings.filter(l => l.listing_type === 'fixed');
 
-  // Buy mutation
+  // Buy mutation using NFTService
   const buyMutation = useMutation({
     mutationFn: async (listing) => {
-      if ((profile?.jestcoin_balance || 0) < listing.price) {
-        throw new Error('Saldo insuficiente');
-      }
-
-      // Update listing
-      await base44.entities.NFTListing.update(listing.id, { status: 'sold' });
-
-      // Transfer NFT ownership
-      await base44.entities.JestToken.update(listing.token_id, {
-        owner_id: user.email,
-        owner_name: user.full_name,
-        is_for_sale: false
-      });
-
-      // Deduct buyer balance
-      await base44.entities.Profile.update(profile.id, {
-        jestcoin_balance: (profile.jestcoin_balance || 0) - listing.price,
-        nfts_owned: (profile.nfts_owned || 0) + 1
-      });
-
-      // Credit seller
-      const sellerProfiles = await base44.entities.Profile.filter({ created_by: listing.seller_id });
-      if (sellerProfiles[0]) {
-        await base44.entities.Profile.update(sellerProfiles[0].id, {
-          jestcoin_balance: (sellerProfiles[0].jestcoin_balance || 0) + listing.price,
-          nfts_owned: Math.max(0, (sellerProfiles[0].nfts_owned || 1) - 1)
-        });
-      }
-
-      // Create transactions
-      await base44.entities.Transaction.create({
-        user_id: user.email,
-        amount: listing.price,
-        type: 'spend',
-        source: 'nft_purchase',
-        description: `Compra: ${listing.token_name}`
-      });
-
-      await base44.entities.Transaction.create({
-        user_id: listing.seller_id,
-        amount: listing.price,
-        type: 'earn',
-        source: 'nft_sale',
-        description: `Venda: ${listing.token_name}`
-      });
-
-      // Notify seller
-      await base44.entities.Notification.create({
-        user_id: listing.seller_id,
-        type: 'nft',
-        title: 'NFT Vendido!',
-        message: `${user.full_name} comprou ${listing.token_name} por ${listing.price} JC`,
-        icon: 'coins'
-      });
-
-      // Post to activity feed
-      const profiles = await base44.entities.Profile.filter({ created_by: user.email }).catch(() => []);
-      const buyerProfile = profiles[0];
+      // Use NFTService for atomic purchase
+      const result = await NFTService.purchase(listing.id, user.email);
       
+      // Post to activity feed
       await base44.entities.ActivityFeed.create({
         activity_type: 'nft_purchase',
         user_id: user.email,
-        user_name: buyerProfile?.display_name || user.full_name,
-        user_avatar: buyerProfile?.avatar_url,
-        user_persona: buyerProfile?.persona_type || 'fan',
+        user_name: profile?.display_name || user.full_name,
+        user_avatar: profile?.avatar_url,
+        user_persona: profile?.persona_type || 'fan',
         title: listing.token_name,
         content: `Adquiriu o NFT "${listing.token_name}"`,
         media_url: listing.token_image,
@@ -148,6 +95,8 @@ export default function NFTMarketplace() {
           price: listing.price
         }
       });
+
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['nft-listings']);

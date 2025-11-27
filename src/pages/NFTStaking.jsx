@@ -5,6 +5,7 @@ import {
   Coins, Lock, Unlock, Sparkles, TrendingUp, Clock, Gift,
   AlertTriangle, CheckCircle
 } from "lucide-react";
+import { NFTService } from "@/components/services/NFTService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle, JCardContent } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -82,29 +83,11 @@ export default function NFTStaking() {
   const totalDailyRewards = stakedNFTs.reduce((sum, s) => sum + (s.daily_reward || 0), 0);
   const totalPending = stakedNFTs.reduce((sum, s) => sum + calculatePendingReward(s), 0);
 
-  // Stake mutation
+  // Stake mutation using NFTService
   const stakeMutation = useMutation({
     mutationFn: async () => {
-      const period = LOCK_PERIODS.find(p => p.days === lockPeriod);
-      const dailyReward = calculateDailyReward(selectedNFT.rarity, period.multiplier);
-      
-      await base44.entities.NFTStake.create({
-        token_id: selectedNFT.id,
-        token_name: selectedNFT.name,
-        token_image: selectedNFT.image_url,
-        token_rarity: selectedNFT.rarity,
-        owner_id: user.email,
-        staked_at: new Date().toISOString(),
-        unlock_at: moment().add(lockPeriod, 'days').toISOString(),
-        daily_reward: dailyReward,
-        last_claim: new Date().toISOString(),
-        status: 'staked'
-      });
-
-      // Mark NFT as staked (not for sale)
-      await base44.entities.JestToken.update(selectedNFT.id, {
-        is_for_sale: false
-      });
+      const result = await NFTService.stake(selectedNFT.id, user.email, lockPeriod);
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['staked-nfts']);
@@ -115,35 +98,11 @@ export default function NFTStaking() {
     }
   });
 
-  // Claim rewards mutation
+  // Claim rewards mutation using NFTService
   const claimMutation = useMutation({
     mutationFn: async (stake) => {
-      const pending = calculatePendingReward(stake);
-      if (pending <= 0) throw new Error('Nada para resgatar');
-
-      // Update stake
-      await base44.entities.NFTStake.update(stake.id, {
-        last_claim: new Date().toISOString(),
-        total_earned: (stake.total_earned || 0) + pending
-      });
-
-      // Update profile balance
-      if (profile) {
-        await base44.entities.Profile.update(profile.id, {
-          jestcoin_balance: (profile.jestcoin_balance || 0) + pending
-        });
-      }
-
-      // Create transaction
-      await base44.entities.Transaction.create({
-        user_id: user.email,
-        amount: pending,
-        type: 'earn',
-        source: 'staking',
-        description: `Recompensa de staking: ${stake.token_name}`
-      });
-
-      return pending;
+      const result = await NFTService.claimStakingRewards(stake.id, user.email);
+      return result.claimed;
     },
     onSuccess: (amount) => {
       queryClient.invalidateQueries(['staked-nfts']);
@@ -194,37 +153,16 @@ export default function NFTStaking() {
     }
   });
 
-  // Unstake mutation
+  // Unstake mutation using NFTService
   const unstakeMutation = useMutation({
     mutationFn: async (stake) => {
-      const now = moment();
-      const unlockAt = moment(stake.unlock_at);
-      
-      if (now.isBefore(unlockAt)) {
-        throw new Error(`Desbloqueio em ${unlockAt.fromNow()}`);
-      }
-
-      // Claim any pending rewards first
-      const pending = calculatePendingReward(stake);
-      if (pending > 0 && profile) {
-        await base44.entities.Profile.update(profile.id, {
-          jestcoin_balance: (profile.jestcoin_balance || 0) + pending
-        });
-      }
-
-      // Update stake status
-      await base44.entities.NFTStake.update(stake.id, {
-        status: 'unstaked',
-        total_earned: (stake.total_earned || 0) + pending
-      });
-
-      return pending;
+      await NFTService.unstake(stake.id, user.email);
     },
-    onSuccess: (pending) => {
+    onSuccess: () => {
       queryClient.invalidateQueries(['staked-nfts']);
       queryClient.invalidateQueries(['my-nfts']);
       queryClient.invalidateQueries(['user-profile']);
-      toast.success(`NFT removido do staking! ${pending > 0 ? `+${pending} JC` : ''}`);
+      toast.success('NFT removido do staking!');
     },
     onError: (err) => {
       toast.error(err.message);
