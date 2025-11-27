@@ -27,7 +27,14 @@ import BorderPanel from "@/components/nft-lab/editor/BorderPanel";
 import LayersPanel from "@/components/nft-lab/editor/LayersPanel";
 import CertificateEditor from "@/components/nft-lab/editor/CertificateEditor";
 
-// Templates
+// Cards - Estilo v0-nft-card-generator
+import BasicCard from "@/components/nft-lab/cards/BasicCard";
+import HolographicCard from "@/components/nft-lab/cards/HolographicCard";
+import PremiumCard from "@/components/nft-lab/cards/PremiumCard";
+import TraditionalCard from "@/components/nft-lab/cards/TraditionalCard";
+import PassTicket from "@/components/nft-lab/cards/PassTicket";
+
+// Templates antigos
 import PremiumBlackDeck from "@/components/nft-lab/templates/PremiumBlackDeck";
 import SportsCard from "@/components/nft-lab/templates/SportsCard";
 import LocationPinCard from "@/components/nft-lab/templates/LocationPinCard";
@@ -35,12 +42,16 @@ import CharacterCard from "@/components/nft-lab/templates/CharacterCard";
 import VegasTicketCard from "@/components/nft-lab/templates/VegasTicketCard";
 
 const TEMPLATES = [
-  { id: "blank", name: "Canvas em Branco", icon: "🎨", component: null },
-  { id: "premium-black-deck", name: "Premium Black Deck", icon: "♠️", component: PremiumBlackDeck },
-  { id: "sports-card", name: "Sports Card", icon: "⚽", component: SportsCard },
-  { id: "location-pin", name: "Location Pin", icon: "📍", component: LocationPinCard },
-  { id: "character-card", name: "Character Card", icon: "👤", component: CharacterCard },
-  { id: "vegas-ticket", name: "Vegas Ticket", icon: "🎰", component: VegasTicketCard },
+  { id: "basic", name: "Básico", icon: "🎨", component: BasicCard, category: "cards" },
+  { id: "holographic", name: "Holográfico", icon: "✨", component: HolographicCard, category: "cards" },
+  { id: "premium", name: "Premium", icon: "👑", component: PremiumCard, category: "cards" },
+  { id: "traditional", name: "Tradicional", icon: "♠️", component: TraditionalCard, category: "cards" },
+  { id: "pass", name: "Pass VIP", icon: "🎫", component: PassTicket, category: "cards" },
+  { id: "premium-black-deck", name: "Black Deck", icon: "🃏", component: PremiumBlackDeck, category: "special" },
+  { id: "sports-card", name: "Sports Card", icon: "⚽", component: SportsCard, category: "special" },
+  { id: "location-pin", name: "Location Pin", icon: "📍", component: LocationPinCard, category: "special" },
+  { id: "character-card", name: "Character", icon: "👤", component: CharacterCard, category: "special" },
+  { id: "vegas-ticket", name: "Vegas Ticket", icon: "🎰", component: VegasTicketCard, category: "special" },
 ];
 
 const NftCardLab = () => {
@@ -236,13 +247,42 @@ const NftCardLab = () => {
       <div className="flex h-[calc(100vh-57px)]">
         {/* Left Sidebar - Templates & Layers */}
         <div className="w-64 border-r border-borderSubtle bg-surface/50 overflow-y-auto p-4 space-y-4">
-          {/* Templates */}
+          {/* Cards NFT */}
           <div>
             <h3 className="text-xs font-semibold text-textSecondary uppercase tracking-wider mb-3">
-              Templates
+              Cards NFT
             </h3>
             <div className="grid grid-cols-2 gap-2">
-              {TEMPLATES.map((template) => (
+              {TEMPLATES.filter(t => t.category === "cards").map((template) => (
+                <button
+                  key={template.id}
+                  onClick={() => {
+                    setSelectedTemplate(template.id);
+                    setCardData({});
+                  }}
+                  className={cn(
+                    "flex flex-col items-center gap-1 p-3 rounded-lg border transition-all",
+                    selectedTemplate === template.id
+                      ? "border-primary bg-primary/10"
+                      : "border-borderSubtle bg-surface hover:border-primary/50"
+                  )}
+                >
+                  <span className="text-2xl">{template.icon}</span>
+                  <span className="text-[10px] text-textSecondary text-center leading-tight">
+                    {template.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Templates Especiais */}
+          <div>
+            <h3 className="text-xs font-semibold text-textSecondary uppercase tracking-wider mb-3">
+              Especiais
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              {TEMPLATES.filter(t => t.category === "special").map((template) => (
                 <button
                   key={template.id}
                   onClick={() => {
@@ -342,7 +382,200 @@ const NftCardLab = () => {
 
             <div className="flex-1 overflow-y-auto p-4">
               <TabsContent value="template" className="mt-0 space-y-4">
-                {/* Template-specific fields */}
+                {/* Cards NFT - campos universais */}
+                {["basic", "holographic", "premium", "traditional", "pass"].includes(selectedTemplate) && (
+                  <>
+                    <div>
+                      <Label className="text-xs">Nome do NFT</Label>
+                      <Input
+                        value={cardData.name || ""}
+                        onChange={(e) => handleDataChange("name", e.target.value)}
+                        placeholder="Cosmic Explorer #4721"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Coleção</Label>
+                      <Input
+                        value={cardData.collection || ""}
+                        onChange={(e) => handleDataChange("collection", e.target.value)}
+                        placeholder="Space Odyssey Collection"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label className="text-xs">Raridade</Label>
+                        <Select
+                          value={cardData.rarity || "Legendary"}
+                          onValueChange={(v) => handleDataChange("rarity", v)}
+                        >
+                          <SelectTrigger className="mt-1 h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Common">Common</SelectItem>
+                            <SelectItem value="Uncommon">Uncommon</SelectItem>
+                            <SelectItem value="Rare">Rare</SelectItem>
+                            <SelectItem value="Epic">Epic</SelectItem>
+                            <SelectItem value="Legendary">Legendary</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label className="text-xs">Preço</Label>
+                        <Input
+                          value={cardData.price || ""}
+                          onChange={(e) => handleDataChange("price", e.target.value)}
+                          placeholder="2.5 ETH"
+                          className="mt-1 h-8 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-xs">Edição</Label>
+                      <Input
+                        value={cardData.edition || ""}
+                        onChange={(e) => handleDataChange("edition", e.target.value)}
+                        placeholder="1/100"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">Imagem / Vídeo</Label>
+                      <div className="mt-1">
+                        <label className="flex items-center gap-2 p-3 border border-dashed border-borderSubtle rounded-lg cursor-pointer hover:border-primary/50 transition-colors">
+                          <Upload className="w-4 h-4 text-textSecondary" />
+                          <span className="text-xs text-textSecondary">
+                            {uploading ? "Enviando..." : "Upload de mídia"}
+                          </span>
+                          <input type="file" accept="image/*,video/*" className="hidden" onChange={handleImageUpload} />
+                        </label>
+                        {cardData.imageUrl && (
+                          <div className="mt-2 p-2 bg-surfaceAlt rounded-lg">
+                            <img src={cardData.imageUrl} alt="" className="h-16 object-contain mx-auto rounded" />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Campos específicos do Traditional */}
+                    {selectedTemplate === "traditional" && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <Label className="text-xs">Naipe</Label>
+                          <div className="grid grid-cols-4 gap-1 mt-1">
+                            {[
+                              { id: "spades", icon: "♠", color: "text-white" },
+                              { id: "hearts", icon: "♥", color: "text-red-500" },
+                              { id: "diamonds", icon: "♦", color: "text-red-500" },
+                              { id: "clubs", icon: "♣", color: "text-white" },
+                            ].map((suit) => (
+                              <button
+                                key={suit.id}
+                                onClick={() => handleDataChange("suit", suit.id)}
+                                className={cn(
+                                  "w-full h-10 rounded-lg border text-xl transition-all",
+                                  cardData.suit === suit.id
+                                    ? "border-primary bg-primary/10"
+                                    : "border-borderSubtle bg-surface hover:border-primary/50",
+                                  suit.color
+                                )}
+                              >
+                                {suit.icon}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <Label className="text-xs">Número</Label>
+                          <Select
+                            value={cardData.number || "A"}
+                            onValueChange={(v) => handleDataChange("number", v)}
+                          >
+                            <SelectTrigger className="mt-1 h-8 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"].map(n => (
+                                <SelectItem key={n} value={n}>{n}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Campos específicos do Premium */}
+                    {selectedTemplate === "premium" && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <Label className="text-xs">Cor Primária</Label>
+                          <Input
+                            type="color"
+                            value={cardData.primaryColor || "#FFD700"}
+                            onChange={(e) => handleDataChange("primaryColor", e.target.value)}
+                            className="mt-1 h-8"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs">Cor Secundária</Label>
+                          <Input
+                            type="color"
+                            value={cardData.secondaryColor || "#000000"}
+                            onChange={(e) => handleDataChange("secondaryColor", e.target.value)}
+                            className="mt-1 h-8"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Campos específicos do Pass VIP */}
+                    {selectedTemplate === "pass" && (
+                      <>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <Label className="text-xs">Data do Evento</Label>
+                            <Input
+                              value={cardData.eventDate || ""}
+                              onChange={(e) => handleDataChange("eventDate", e.target.value)}
+                              placeholder="31 Dez 2025"
+                              className="mt-1 h-8 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Local</Label>
+                            <Input
+                              value={cardData.venue || ""}
+                              onChange={(e) => handleDataChange("venue", e.target.value)}
+                              placeholder="Arena Premium"
+                              className="mt-1 h-8 text-xs"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <Label className="text-xs">Tier</Label>
+                          <Select
+                            value={cardData.rarity || "VIP"}
+                            onValueChange={(v) => handleDataChange("rarity", v)}
+                          >
+                            <SelectTrigger className="mt-1 h-8 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="GENERAL">General</SelectItem>
+                              <SelectItem value="VIP">VIP</SelectItem>
+                              <SelectItem value="BACKSTAGE">Backstage</SelectItem>
+                              <SelectItem value="PLATINUM">Platinum</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+
+                {/* Template-specific fields - Special templates */}
                 {selectedTemplate === "premium-black-deck" && (
                   <>
                     <div>
