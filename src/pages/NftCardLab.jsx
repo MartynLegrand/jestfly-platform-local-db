@@ -60,6 +60,8 @@ const NftCardLab = () => {
     // Colors
     primaryColor: '#8B5CF6',
     secondaryColor: '#3B82F6',
+    // 3D thickness
+    cardThickness: 8,
     // Basic card controls
     glassIntensity: 60,
     borderGlow: 80,
@@ -316,9 +318,9 @@ const NftCardLab = () => {
                 />
               )}
 
-              {/* Video generator - always visible */}
+              {/* Actions */}
               <div className="flex gap-3 w-full max-w-[400px]">
-                <SocialVideoGenerator cardData={cardData} activeStyle={activeStyle} />
+                <SocialVideoGenerator cardData={{ ...cardData, cardThickness: cardData.cardThickness || 8 }} activeStyle={activeStyle} />
               </div>
 
               <div className="flex gap-3 w-full max-w-[400px]">
