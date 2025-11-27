@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Ticket, Calendar, MapPin, Star, Sparkles, QrCode } from 'lucide-react';
 
 /**
- * PassTicket - Card estilo ingresso VIP premium
+ * PassTicket - Card estilo ingresso VIP premium para eventos
  */
 const PassTicket = ({
   name = "JESTFLY LIVE",
@@ -11,7 +11,6 @@ const PassTicket = ({
   rarity = "VIP",
   price = "0.5 ETH",
   imageUrl = "",
-  videoUrl = "",
   eventDate = "31 Dez 2025",
   venue = "Arena Premium",
   edition = "001/500",
@@ -49,6 +48,7 @@ const PassTicket = ({
   };
 
   const tier = tierColors[rarity] || tierColors.VIP;
+  const starCount = rarity === 'PLATINUM' ? 5 : rarity === 'BACKSTAGE' ? 4 : rarity === 'VIP' ? 3 : 1;
 
   return (
     <div
@@ -154,7 +154,7 @@ const PassTicket = ({
                   {rarity}
                 </div>
                 <div className="flex gap-0.5">
-                  {[...Array(rarity === 'PLATINUM' ? 5 : rarity === 'BACKSTAGE' ? 4 : rarity === 'VIP' ? 3 : 1)].map((_, i) => (
+                  {[...Array(starCount)].map((_, i) => (
                     <Star key={i} className="w-3 h-3 text-amber-400 fill-amber-400" />
                   ))}
                 </div>

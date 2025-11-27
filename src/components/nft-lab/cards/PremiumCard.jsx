@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Crown, Shield } from 'lucide-react';
 
 /**
- * PremiumCard - Card NFT premium Black & Gold com moldura dourada
+ * PremiumCard - Card NFT premium Black & Gold com moldura dourada realista
  */
 const PremiumCard = ({
   name = "Cosmic Explorer #4721",
@@ -116,12 +116,12 @@ const PremiumCard = ({
               <div className="absolute top-4 right-4 z-10">
                 <div className="relative w-16 h-16">
                   <div
-                    className="absolute inset-0 rounded-full animate-spin"
+                    className="absolute inset-0 rounded-full"
                     style={{
                       background: `conic-gradient(from ${shineX * 3.6}deg,
                         #ff0080, #ff8c00, #40e0d0, #00ff00, #ff1493,
                         #00bfff, #ffd700, #ff69b4, #ff0080)`,
-                      animationDuration: '4s',
+                      animation: 'spin 4s linear infinite',
                     }}
                   />
                   <div
@@ -272,6 +272,12 @@ const PremiumCard = ({
           </div>
         </div>
       </div>
+
+      <style>{`
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+      `}</style>
     </div>
   );
 };

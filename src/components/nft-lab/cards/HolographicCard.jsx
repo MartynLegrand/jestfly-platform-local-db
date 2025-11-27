@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Shield } from 'lucide-react';
 
 /**
- * HolographicCard - Card NFT com efeitos holográficos vibrantes
+ * HolographicCard - Card NFT com efeitos holográficos vibrantes arco-íris
  */
 const HolographicCard = ({
   name = "Cosmic Explorer #4721",
