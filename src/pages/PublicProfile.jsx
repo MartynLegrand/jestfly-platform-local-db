@@ -162,7 +162,7 @@ export default function PublicProfile() {
   const isOwnProfile = currentUser?.email === profileUserId;
 
   return (
-    <PageShell title="">
+    <PageShell title="" maxWidth="7xl">
       {/* Profile Header */}
       <JCard className="overflow-hidden mb-6">
         {/* Cover */}
@@ -171,8 +171,8 @@ export default function PublicProfile() {
           style={profile.cover_url ? { backgroundImage: `url(${profile.cover_url})`, backgroundSize: 'cover' } : {}}
         />
         
-        <div className="px-6 pb-6 -mt-16 md:-mt-20">
-          <div className="flex flex-col md:flex-row md:items-end gap-6">
+        <div className="px-4 sm:px-6 pb-6 -mt-16 md:-mt-20">
+          <div className="flex flex-col md:flex-row md:items-end gap-4 md:gap-6">
             {/* Avatar 3D */}
             <SlideUp>
               <JAvatar3D
@@ -348,7 +348,7 @@ export default function PublicProfile() {
               <p className="text-textSecondary">Nenhum NFT na coleção</p>
             </JCard>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {nfts.map((nft, idx) => (
                 <SlideUp key={nft.id} delay={idx * 0.03}>
                   <JCard className="overflow-hidden group">
@@ -390,7 +390,7 @@ export default function PublicProfile() {
               <p className="text-textSecondary">Nenhum emblema conquistado</p>
             </JCard>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {userBadges.map((ub, idx) => {
                 const badge = allBadges.find(b => b.id === ub.badge_id);
                 if (!badge) return null;

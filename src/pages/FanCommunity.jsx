@@ -231,8 +231,8 @@ const FanCommunity = () => {
   });
 
   return (
-    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen w-full px-4 md:px-6 lg:px-8 py-6">
+      <div className="max-w-7xl mx-auto w-full">
         <GlassBanner
           icon={Users}
           title="Comunidade"
@@ -243,9 +243,9 @@ const FanCommunity = () => {
           className="mb-6"
         />
 
-        <div className="grid lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Main Content */}
-          <div className="lg:col-span-8 space-y-5">
+          <div className="lg:col-span-8 space-y-5 order-2 lg:order-1">
             {/* Featured Banner */}
             <FeaturedBanner />
 
@@ -514,7 +514,7 @@ const FanCommunity = () => {
         </div>
 
         {/* Sidebar */}
-        <div className="lg:col-span-4 space-y-5">
+        <div className="lg:col-span-4 space-y-5 order-1 lg:order-2">
           {/* Daily Missions */}
           {user && (
             <DailyMissions user={user} profile={profile} />

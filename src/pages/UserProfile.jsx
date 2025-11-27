@@ -159,6 +159,7 @@ export default function UserProfile() {
     <PageShell
       title="Meu Perfil"
       subtitle="Seus emblemas, conquistas e desafios"
+      maxWidth="7xl"
     >
       {/* Profile Header */}
       <SectionBlock>
@@ -248,7 +249,7 @@ export default function UserProfile() {
       </SectionBlock>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {stats.map((stat, idx) => (
           <SlideUp key={stat.label} delay={idx * 0.05}>
             <JCard className="p-4">
@@ -294,7 +295,7 @@ export default function UserProfile() {
                   <p className="text-sm text-textSecondary mt-1">Complete desafios e ações para ganhar emblemas!</p>
                 </JCard>
               ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                   {userBadges.map(ub => {
                     const badge = allBadges.find(b => b.id === ub.badge_id);
                     if (!badge) return null;
