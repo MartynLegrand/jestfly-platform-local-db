@@ -8,6 +8,7 @@ import {
   Users, Coins, Sparkles, TrendingUp, ArrowRight, Calendar,
   Gift, Store, BarChart3, Eye, Heart, MessageCircle
 } from "lucide-react";
+import { XPService } from "@/components/services/XPService";
 import StatCard from "@/components/ui/StatCard";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
 import CoinBalanceCard from "@/components/economy/CoinBalanceCard";
@@ -29,6 +30,9 @@ const ArtistDashboard = () => {
       try {
         const userData = await base44.auth.me();
         setUser(userData);
+        
+        // Award daily login XP
+        await XPService.claimDailyLogin(userData.email);
       } catch (e) {}
     };
     loadUser();
