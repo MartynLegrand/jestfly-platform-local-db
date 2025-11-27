@@ -220,19 +220,18 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
       />
 
       {/* Logo */}
-      <div className="relative h-16 flex items-center px-4 border-b border-white/[0.06]">
+      <div className="relative h-16 flex items-center px-4">
         <Link to={createPageUrl("Landing")} className="flex items-center gap-3 group">
           <motion.div 
             className={cn(
               "w-10 h-10 rounded-xl flex items-center justify-center",
               "bg-gradient-to-br from-primary via-primary to-purple-600",
-              "shadow-[0_0_25px_rgba(79,70,229,0.5)]",
-              "border border-white/20"
+              "border border-white/10"
             )}
-            whileHover={{ scale: 1.08, rotate: 5 }}
+            whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
-            <Sparkles className="h-5 w-5 text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]" />
+            <Sparkles className="h-5 w-5 text-white" />
           </motion.div>
           <AnimatePresence>
             {isExpanded && (
