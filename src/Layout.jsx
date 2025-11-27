@@ -219,7 +219,7 @@ export default function Layout({ children, currentPageName }) {
         <div className="hidden lg:block">
           <AppSidebar 
             persona={persona}
-            isOfficialArtist={isSysAdmin ? true : isOfficialArtist}
+            isOfficialArtist={isOfficialArtist}
             collapsed={sidebarCollapsed}
             onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
           />
@@ -240,7 +240,7 @@ export default function Layout({ children, currentPageName }) {
         )}>
           <AppSidebar 
             persona={persona}
-            isOfficialArtist={isSysAdmin ? true : isOfficialArtist}
+            isOfficialArtist={isOfficialArtist}
             collapsed={false}
             onToggle={() => setMobileMenuOpen(false)}
           />
