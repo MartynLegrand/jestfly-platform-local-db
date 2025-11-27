@@ -13,6 +13,7 @@ import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle, JCardContent } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
+import JAvatar3D from "@/components/ui/JAvatar3D";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import BadgeCard from "@/components/gamification/BadgeCard";
@@ -164,21 +165,22 @@ export default function UserProfile() {
         <JCard className="overflow-hidden">
           <div className="h-32 bg-gradient-to-r from-primary/30 via-purple-500/30 to-pink-500/30" />
           <div className="px-6 pb-6 -mt-16">
-            <div className="flex flex-col md:flex-row md:items-end gap-4">
-              <div className="relative">
-                <div className="w-28 h-28 rounded-2xl bg-surface border-4 border-background overflow-hidden">
-                  {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-primary/20">
-                      <User className="h-12 w-12 text-primary" />
-                    </div>
-                  )}
+            <div className="flex flex-col md:flex-row md:items-end gap-6">
+              <SlideUp>
+                <div className="relative">
+                  <JAvatar3D
+                    src={profile?.avatar_url}
+                    fallback={user?.full_name}
+                    size="2xl"
+                    status="online"
+                    showGlow={true}
+                    glowColor="primary"
+                  />
+                  <button className="absolute bottom-0 right-0 p-2.5 rounded-xl bg-primary text-white shadow-lg hover:bg-primary/90 transition-colors">
+                    <Camera className="h-4 w-4" />
+                  </button>
                 </div>
-                <button className="absolute bottom-0 right-0 p-2 rounded-full bg-primary text-white">
-                  <Camera className="h-4 w-4" />
-                </button>
-              </div>
+              </SlideUp>
               
               <div className="flex-1">
                 <h2 className="text-2xl font-bold text-textPrimary">
