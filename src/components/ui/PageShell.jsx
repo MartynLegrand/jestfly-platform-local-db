@@ -24,7 +24,7 @@ const PageShell = ({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className={cn("px-4 md:px-6 py-6 md:py-8", maxWidths[maxWidth], className)}
+      className={cn("w-full px-4 md:px-6 lg:px-8 py-6 md:py-8 mx-auto", maxWidths[maxWidth], className)}
       {...props}
     >
       {(title || actions) && (

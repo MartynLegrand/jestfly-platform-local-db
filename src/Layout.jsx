@@ -298,7 +298,7 @@ export default function Layout({ children, currentPageName }) {
             viewMode={adminViewMode}
             onViewModeChange={setAdminViewMode}
           />
-          <main className="min-h-[calc(100vh-4rem)]">
+          <main className="min-h-[calc(100vh-4rem)] w-full">
             {children}
           </main>
         </div>

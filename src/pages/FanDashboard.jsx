@@ -78,10 +78,10 @@ const FanDashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
+    <div className="min-h-screen w-full px-4 md:px-6 lg:px-8 py-6">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header with 3D Avatar */}
-        <div className="flex items-center gap-6 mb-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 mb-6">
           <SlideUp>
             <JAvatar3D
               src={userProfile?.avatar_url}
@@ -105,7 +105,7 @@ const FanDashboard = () => {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <GlassCard padding="default">
             <div className="flex items-center gap-3">
               <Coins className="w-5 h-5 text-emerald-400" />
@@ -188,9 +188,9 @@ const FanDashboard = () => {
                 </JButton>
               </Link>
             </div>
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {airdrops.length === 0 ? (
-                <GlassCard padding="lg" className="col-span-2 text-center">
+                <GlassCard padding="lg" className="sm:col-span-2 text-center">
                   <Gift className="h-8 w-8 text-gray-600 mx-auto mb-2" />
                   <p className="text-gray-500">Nenhum airdrop ativo no momento</p>
                 </GlassCard>
@@ -229,9 +229,9 @@ const FanDashboard = () => {
                 </JButton>
               </Link>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mt-4">
               {tokens.length === 0 ? (
-                <GlassCard padding="lg" className="col-span-4 text-center">
+                <GlassCard padding="lg" className="col-span-2 md:col-span-4 text-center">
                   <Sparkles className="h-8 w-8 text-gray-600 mx-auto mb-2" />
                   <p className="text-gray-500">Nenhum token disponível ainda</p>
                 </GlassCard>
