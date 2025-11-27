@@ -179,18 +179,19 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
   return (
     <motion.aside
       initial={false}
-      animate={{ width: isExpanded ? 260 : 72 }}
+      animate={{ width: isExpanded ? 240 : 72 }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      transition={{ type: "spring", stiffness: 300, damping: 30 }}
       className={cn(
         "fixed left-0 top-0 h-screen z-40",
         "flex flex-col",
-        // Glassmorphism background with more color
-        "bg-gradient-to-b from-[#0c0c18] via-[#080810] to-[#050508]",
+        // Glassmorphism background with subtle purple/blue ambient
+        "bg-gradient-to-b from-[#0c0c18]/95 via-[#080810]/95 to-[#050508]/95",
         "backdrop-blur-2xl",
         "border-r border-white/[0.03]",
-        // Glow effect on hover
-        isHovered && "shadow-[0_0_60px_-10px_rgba(79,70,229,0.3)]",
+        // Subtle glow effect
+        isHovered && "shadow-[0_0_40px_-10px_rgba(79,70,229,0.2)]",
         "transition-shadow duration-500"
       )}
     >

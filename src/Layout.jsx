@@ -286,10 +286,28 @@ export default function Layout({ children, currentPageName }) {
         </div>
 
         {/* Main Content - Adapts to sidebar width, content stays centered */}
+        <motion.div 
+          initial={false}
+          animate={{ marginLeft: sidebarHovered ? 240 : 72 }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+          className="hidden lg:block min-h-screen pb-24"
+        >
+        </motion.div>
         <div 
           className={cn(
-            "transition-all duration-300 min-h-screen pb-24",
-            sidebarHovered ? "lg:ml-[240px]" : "lg:ml-[72px]"
+            "min-h-screen pb-24",
+            "lg:hidden", // Mobile: no margin
+          )}
+          style={{ marginLeft: 0 }}
+        >
+        </div>
+        {/* Desktop Content */}
+        <motion.div 
+          initial={false}
+          animate={{ marginLeft: sidebarHovered ? 240 : 72 }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+          className={cn(
+            "hidden lg:block min-h-screen pb-24"
           )}
         >
           <AppTopbar 
