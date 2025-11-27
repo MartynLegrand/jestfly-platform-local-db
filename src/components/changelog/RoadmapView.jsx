@@ -1,242 +1,413 @@
 import React, { useState } from 'react';
-import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { 
-  CheckCircle, Clock, Calendar, AlertCircle, Target,
-  ChevronRight, Sparkles, Zap, Database, Layout, Palette,
-  ArrowRight, Filter
+  CheckCircle2, Clock, Calendar, AlertCircle, 
+  ArrowRight, Filter, LayoutGrid, List, 
+  ChevronRight, Tag, HelpCircle, Zap, Target
 } from "lucide-react";
 import JCard from "@/components/ui/JCard";
 import JBadge from "@/components/ui/JBadge";
-import JButton from "@/components/ui/JButton";
-import { Progress } from "@/components/ui/progress";
+import { SlideUp } from "@/components/ui/FadeIn";
+import { cn } from "@/lib/utils";
+import moment from 'moment';
 
 const statusConfig = {
   done: { 
-    label: "Concluído", 
-    icon: CheckCircle, 
-    color: "text-emerald-400",
-    bg: "bg-emerald-500/10",
-    border: "border-emerald-500/30"
+    label: 'Concluído', 
+    icon: CheckCircle2, 
+    color: 'text-emerald-400',
+    bg: 'bg-emerald-500/10',
+    border: 'border-emerald-500/20'
   },
   in_progress: { 
-    label: "Em Andamento", 
+    label: 'Em Progresso', 
     icon: Clock, 
-    color: "text-blue-400",
-    bg: "bg-blue-500/10",
-    border: "border-blue-500/30"
+    color: 'text-amber-400',
+    bg: 'bg-amber-500/10',
+    border: 'border-amber-500/20'
   },
   planned: { 
-    label: "Planejado", 
+    label: 'Planejado', 
     icon: Calendar, 
-    color: "text-amber-400",
-    bg: "bg-amber-500/10",
-    border: "border-amber-500/30"
+    color: 'text-blue-400',
+    bg: 'bg-blue-500/10',
+    border: 'border-blue-500/20'
   },
   backlog: { 
-    label: "Backlog", 
-    icon: Target, 
-    color: "text-textSecondary",
-    bg: "bg-surface",
-    border: "border-borderSubtle"
+    label: 'Backlog', 
+    icon: AlertCircle, 
+    color: 'text-gray-400',
+    bg: 'bg-gray-500/10',
+    border: 'border-gray-500/20'
   },
 };
 
-const categoryIcons = {
-  frontend: Layout,
-  backend: Zap,
-  database: Database,
-  ux: Palette,
-  infrastructure: Target,
-  feature: Sparkles,
+const categoryColors = {
+  frontend: 'bg-blue-500/20 text-blue-400',
+  backend: 'bg-emerald-500/20 text-emerald-400',
+  database: 'bg-amber-500/20 text-amber-400',
+  ux: 'bg-pink-500/20 text-pink-400',
+  infrastructure: 'bg-purple-500/20 text-purple-400',
+  feature: 'bg-indigo-500/20 text-indigo-400',
+  security: 'bg-red-500/20 text-red-400',
+  api: 'bg-cyan-500/20 text-cyan-400',
 };
 
-const priorityColors = {
-  critical: "bg-red-500",
-  high: "bg-orange-500",
-  medium: "bg-amber-500",
-  low: "bg-blue-500",
-};
-
-const RoadmapCard = ({ item, showCopilotHelp }) => {
-  const status = statusConfig[item.status] || statusConfig.backlog;
-  const CategoryIcon = categoryIcons[item.category] || Sparkles;
-  const StatusIcon = status.icon;
+const RoadmapItem = ({ item, assistantOn }) => {
+  const [expanded, setExpanded] = useState(false);
+  const config = statusConfig[item.status] || statusConfig.backlog;
+  const StatusIcon = config.icon;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={{ scale: 1.02 }}
+      whileHover={{ scale: 1.01 }}
       className={cn(
-        "p-4 rounded-xl border transition-all cursor-pointer",
-        status.bg, status.border
+        "rounded-xl border p-4 cursor-pointer transition-all",
+        config.bg, config.border,
+        "hover:shadow-lg"
       )}
+      onClick={() => setExpanded(!expanded)}
     >
-      {/* Priority indicator */}
-      <div className={cn(
-        "w-full h-1 rounded-full mb-3",
-        priorityColors[item.priority] || priorityColors.medium
-      )} />
-
-      {/* Header */}
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <div className={cn("p-1.5 rounded-lg", status.bg)}>
-            <CategoryIcon className={cn("h-4 w-4", status.color)} />
+      <div className="flex items-start gap-3">
+        <StatusIcon className={cn("h-5 w-5 mt-0.5 flex-shrink-0", config.color)} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap mb-1">
+            {item.priority === 'critical' && (
+              <JBadge variant="danger" size="sm">🔥 Crítico</JBadge>
+            )}
+            {item.priority === 'high' && (
+              <JBadge variant="warning" size="sm">⚡ Alta</JBadge>
+            )}
+            {item.module && (
+              <JBadge variant="outline" size="sm">{item.module}</JBadge>
+            )}
           </div>
-          <JBadge variant="outline" size="sm">{item.category}</JBadge>
+          <h4 className="font-medium text-textPrimary">{item.title}</h4>
+          {item.description && (
+            <p className="text-sm text-textSecondary mt-1 line-clamp-2">{item.description}</p>
+          )}
+          
+          {/* Tags */}
+          <div className="flex items-center gap-2 flex-wrap mt-2">
+            {item.category && (
+              <span className={cn("text-xs px-2 py-0.5 rounded-full", categoryColors[item.category])}>
+                {item.category}
+              </span>
+            )}
+            {item.type && (
+              <span className="text-xs text-textSecondary">{item.type}</span>
+            )}
+            {item.version && (
+              <JBadge variant="success" size="sm">v{item.version}</JBadge>
+            )}
+          </div>
+
+          {/* Progress Bar */}
+          {item.progress > 0 && item.progress < 100 && (
+            <div className="mt-3">
+              <div className="flex items-center justify-between text-xs text-textSecondary mb-1">
+                <span>Progresso</span>
+                <span>{item.progress}%</span>
+              </div>
+              <div className="h-1.5 bg-surface rounded-full overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${item.progress}%` }}
+                  className="h-full bg-primary rounded-full"
+                />
+              </div>
+            </div>
+          )}
         </div>
-        <StatusIcon className={cn("h-5 w-5", status.color)} />
+        
+        {assistantOn && (
+          <HelpCircle className="h-4 w-4 text-primary flex-shrink-0" />
+        )}
       </div>
 
-      {/* Title */}
-      <h4 className="font-semibold text-textPrimary mb-2">{item.title}</h4>
-      <p className="text-sm text-textSecondary mb-3 line-clamp-2">{item.description}</p>
-
-      {/* Tags */}
-      {item.tags?.length > 0 && (
-        <div className="flex flex-wrap gap-1 mb-3">
-          {item.tags.map((tag, i) => (
-            <span key={i} className="px-2 py-0.5 text-xs rounded bg-backgroundAlt text-textSecondary">
-              {tag}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Progress */}
-      {item.status === 'in_progress' && (
-        <div className="space-y-1">
-          <div className="flex justify-between text-xs">
-            <span className="text-textSecondary">Progresso</span>
-            <span className="text-primary">{item.progress || 0}%</span>
+      {/* Expanded Details */}
+      {expanded && item.details && (
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1 }}
+          className="mt-4 pt-4 border-t border-borderSubtle"
+        >
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            {item.details.pages?.length > 0 && (
+              <div>
+                <span className="text-textSecondary">Páginas:</span>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {item.details.pages.map(p => (
+                    <JBadge key={p} variant="outline" size="sm">{p}</JBadge>
+                  ))}
+                </div>
+              </div>
+            )}
+            {item.details.components?.length > 0 && (
+              <div>
+                <span className="text-textSecondary">Componentes:</span>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {item.details.components.map(c => (
+                    <JBadge key={c} variant="outline" size="sm">{c}</JBadge>
+                  ))}
+                </div>
+              </div>
+            )}
+            {item.details.entities?.length > 0 && (
+              <div>
+                <span className="text-textSecondary">Entidades:</span>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {item.details.entities.map(e => (
+                    <JBadge key={e} variant="outline" size="sm">{e}</JBadge>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-          <Progress value={item.progress || 0} className="h-1.5" />
-        </div>
-      )}
-
-      {/* Dates */}
-      {(item.estimated_date || item.completed_date) && (
-        <div className="flex items-center gap-2 mt-3 text-xs text-textSecondary">
-          <Calendar className="h-3 w-3" />
-          {item.completed_date || item.estimated_date}
-        </div>
-      )}
-
-      {/* Milestone */}
-      {item.milestone && (
-        <div className="mt-3 pt-3 border-t border-borderSubtle">
-          <span className="text-xs text-primary font-medium">{item.milestone}</span>
-        </div>
+          {item.details.technical_notes && (
+            <p className="mt-3 text-sm text-textSecondary bg-surface p-3 rounded-lg">
+              📝 {item.details.technical_notes}
+            </p>
+          )}
+        </motion.div>
       )}
     </motion.div>
   );
 };
 
-const KanbanColumn = ({ title, items, status, showCopilotHelp }) => {
-  const config = statusConfig[status];
-  const Icon = config.icon;
-
+const KanbanColumn = ({ status, items, config, assistantOn }) => {
+  const StatusIcon = config.icon;
+  
   return (
-    <div className="flex-1 min-w-[300px]">
+    <div className="flex-1 min-w-[280px]">
+      {/* Column Header */}
       <div className={cn(
-        "flex items-center gap-2 p-3 rounded-t-xl",
-        config.bg
+        "flex items-center gap-2 p-3 rounded-t-xl border-b",
+        config.bg, config.border
       )}>
-        <Icon className={cn("h-5 w-5", config.color)} />
-        <h3 className="font-semibold text-textPrimary">{title}</h3>
+        <StatusIcon className={cn("h-5 w-5", config.color)} />
+        <span className="font-medium text-textPrimary">{config.label}</span>
         <JBadge variant="secondary" size="sm">{items.length}</JBadge>
       </div>
+      
+      {/* Column Items */}
       <div className={cn(
-        "p-3 rounded-b-xl space-y-3 min-h-[200px]",
-        "bg-backgroundAlt border border-t-0 border-borderSubtle"
+        "p-3 rounded-b-xl border-x border-b min-h-[300px] space-y-3",
+        config.border, "bg-background/50"
       )}>
-        {items.length === 0 ? (
-          <div className="text-center py-8 text-textSecondary text-sm">
+        {items.map((item, idx) => (
+          <SlideUp key={item.id} delay={idx * 0.02}>
+            <RoadmapItem item={item} assistantOn={assistantOn} />
+          </SlideUp>
+        ))}
+        {items.length === 0 && (
+          <p className="text-center text-textSecondary text-sm py-8">
             Nenhum item
-          </div>
-        ) : (
-          items.map(item => (
-            <RoadmapCard key={item.id} item={item} showCopilotHelp={showCopilotHelp} />
-          ))
+          </p>
         )}
       </div>
     </div>
   );
 };
 
-export default function RoadmapView({ items = [], showCopilotHelp }) {
+const RoadmapView = ({ items, changelogEntries, assistantOn }) => {
+  const [viewMode, setViewMode] = useState('kanban');
+  const [filterModule, setFilterModule] = useState('all');
   const [filterCategory, setFilterCategory] = useState('all');
 
-  const filteredItems = filterCategory === 'all' 
-    ? items 
-    : items.filter(i => i.category === filterCategory);
+  // Get unique modules and categories
+  const modules = [...new Set(items.map(i => i.module).filter(Boolean))];
+  const categories = [...new Set(items.map(i => i.category).filter(Boolean))];
 
-  const done = filteredItems.filter(i => i.status === 'done');
-  const inProgress = filteredItems.filter(i => i.status === 'in_progress');
-  const planned = filteredItems.filter(i => i.status === 'planned');
-  const backlog = filteredItems.filter(i => i.status === 'backlog');
+  // Filter items
+  const filteredItems = items.filter(item => {
+    if (filterModule !== 'all' && item.module !== filterModule) return false;
+    if (filterCategory !== 'all' && item.category !== filterCategory) return false;
+    return true;
+  });
 
-  const categories = ['all', 'frontend', 'backend', 'database', 'ux', 'feature'];
+  // Group by status
+  const grouped = {
+    done: filteredItems.filter(i => i.status === 'done'),
+    in_progress: filteredItems.filter(i => i.status === 'in_progress'),
+    planned: filteredItems.filter(i => i.status === 'planned'),
+    backlog: filteredItems.filter(i => i.status === 'backlog'),
+  };
+
+  // Stats
+  const stats = {
+    total: items.length,
+    done: grouped.done.length,
+    inProgress: grouped.in_progress.length,
+    planned: grouped.planned.length + grouped.backlog.length,
+  };
 
   return (
     <div className="space-y-6">
-      {/* Intro */}
-      <JCard className="p-4 bg-primary/5 border-primary/20">
-        <div className="flex items-start gap-3">
-          <div className="p-2 rounded-lg bg-primary/10">
-            <Target className="h-5 w-5 text-primary" />
+      {/* Header */}
+      <div className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 rounded-xl p-6 border border-purple-500/20">
+        <div className="flex items-center gap-3 mb-2">
+          <Target className="h-6 w-6 text-purple-400" />
+          <h2 className="text-xl font-bold text-textPrimary">Roadmap do Sistema</h2>
+          <JBadge variant="success" size="sm">LIVE</JBadge>
+          {assistantOn && (
+            <div className="relative group">
+              <HelpCircle className="h-5 w-5 text-purple-400 cursor-help" />
+              <div className="absolute left-0 top-full mt-2 w-72 p-3 bg-surface border border-borderSubtle rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity z-50 pointer-events-none">
+                <p className="text-xs text-textSecondary">
+                  <strong>Como ler o Roadmap:</strong><br/><br/>
+                  🟢 <strong>Concluído:</strong> Funcionalidades já finalizadas<br/>
+                  🟡 <strong>Em Progresso:</strong> O que estamos construindo agora<br/>
+                  🔵 <strong>Planejado:</strong> Próximos passos definidos<br/>
+                  ⚪ <strong>Backlog:</strong> Ideias para o futuro
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+        <p className="text-textSecondary">
+          Visão completa do desenvolvimento: passado, presente e futuro. Atualizado em tempo real.
+        </p>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <JCard hover={false} className="p-4 text-center">
+          <p className="text-2xl font-bold text-textPrimary">{stats.total}</p>
+          <p className="text-sm text-textSecondary">Total de Items</p>
+        </JCard>
+        <JCard hover={false} className="p-4 text-center bg-emerald-500/5 border-emerald-500/20">
+          <p className="text-2xl font-bold text-emerald-400">{stats.done}</p>
+          <p className="text-sm text-textSecondary">Concluídos</p>
+        </JCard>
+        <JCard hover={false} className="p-4 text-center bg-amber-500/5 border-amber-500/20">
+          <p className="text-2xl font-bold text-amber-400">{stats.inProgress}</p>
+          <p className="text-sm text-textSecondary">Em Progresso</p>
+        </JCard>
+        <JCard hover={false} className="p-4 text-center bg-blue-500/5 border-blue-500/20">
+          <p className="text-2xl font-bold text-blue-400">{stats.planned}</p>
+          <p className="text-sm text-textSecondary">Planejados</p>
+        </JCard>
+      </div>
+
+      {/* How to Read (for users) */}
+      <JCard hover={false} className="p-4 bg-surface/50">
+        <h3 className="font-medium text-textPrimary mb-3">📖 Como ler este Roadmap:</h3>
+        <div className="grid md:grid-cols-4 gap-4 text-sm">
+          <div className="flex items-start gap-2">
+            <CheckCircle2 className="h-5 w-5 text-emerald-400 mt-0.5" />
+            <div>
+              <p className="font-medium text-emerald-400">Concluído (Done)</p>
+              <p className="text-textSecondary">O que já terminamos e está funcionando</p>
+            </div>
           </div>
-          <div>
-            <h4 className="font-semibold text-textPrimary mb-1">Como ler o Roadmap</h4>
-            <p className="text-sm text-textSecondary">
-              <strong className="text-emerald-400">Done</strong> mostra o que já terminamos. 
-              <strong className="text-blue-400 ml-1">In Progress</strong> é o que estamos construindo agora. 
-              <strong className="text-amber-400 ml-1">Planned</strong> são as próximas features. 
-              <strong className="text-textSecondary ml-1">Backlog</strong> guarda as ideias futuras.
-            </p>
+          <div className="flex items-start gap-2">
+            <Clock className="h-5 w-5 text-amber-400 mt-0.5" />
+            <div>
+              <p className="font-medium text-amber-400">Em Progresso (Now)</p>
+              <p className="text-textSecondary">O que estamos construindo agora</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-2">
+            <Calendar className="h-5 w-5 text-blue-400 mt-0.5" />
+            <div>
+              <p className="font-medium text-blue-400">Planejado (Next)</p>
+              <p className="text-textSecondary">O que vamos fazer em breve</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-2">
+            <AlertCircle className="h-5 w-5 text-gray-400 mt-0.5" />
+            <div>
+              <p className="font-medium text-gray-400">Backlog (Ideas)</p>
+              <p className="text-textSecondary">Ideias que ainda vamos avaliar</p>
+            </div>
           </div>
         </div>
       </JCard>
 
-      {/* Filters */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <Filter className="h-4 w-4 text-textSecondary" />
-        {categories.map(cat => (
-          <JButton
-            key={cat}
-            variant={filterCategory === cat ? "default" : "ghost"}
-            size="sm"
-            onClick={() => setFilterCategory(cat)}
+      {/* Filters & View Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 text-textSecondary" />
+            <select
+              value={filterModule}
+              onChange={(e) => setFilterModule(e.target.value)}
+              className="bg-surface border border-borderSubtle rounded-lg px-3 py-2 text-sm text-textPrimary"
+            >
+              <option value="all">Todos Módulos</option>
+              {modules.map(mod => (
+                <option key={mod} value={mod}>{mod}</option>
+              ))}
+            </select>
+          </div>
+          <select
+            value={filterCategory}
+            onChange={(e) => setFilterCategory(e.target.value)}
+            className="bg-surface border border-borderSubtle rounded-lg px-3 py-2 text-sm text-textPrimary"
           >
-            {cat === 'all' ? 'Todos' : cat}
-          </JButton>
-        ))}
+            <option value="all">Todas Categorias</option>
+            {categories.map(cat => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2 bg-surface rounded-lg p-1">
+          <button
+            onClick={() => setViewMode('kanban')}
+            className={cn(
+              "p-2 rounded-md transition-colors",
+              viewMode === 'kanban' ? "bg-primary text-white" : "text-textSecondary hover:text-textPrimary"
+            )}
+          >
+            <LayoutGrid className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => setViewMode('list')}
+            className={cn(
+              "p-2 rounded-md transition-colors",
+              viewMode === 'list' ? "bg-primary text-white" : "text-textSecondary hover:text-textPrimary"
+            )}
+          >
+            <List className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: "Concluídos", count: done.length, color: "text-emerald-400" },
-          { label: "Em Andamento", count: inProgress.length, color: "text-blue-400" },
-          { label: "Planejados", count: planned.length, color: "text-amber-400" },
-          { label: "Backlog", count: backlog.length, color: "text-textSecondary" },
-        ].map(stat => (
-          <JCard key={stat.label} className="p-4 text-center">
-            <p className={cn("text-2xl font-bold", stat.color)}>{stat.count}</p>
-            <p className="text-sm text-textSecondary">{stat.label}</p>
-          </JCard>
-        ))}
-      </div>
+      {/* Kanban View */}
+      {viewMode === 'kanban' && (
+        <div className="flex gap-4 overflow-x-auto pb-4">
+          {Object.entries(statusConfig).map(([status, config]) => (
+            <KanbanColumn
+              key={status}
+              status={status}
+              items={grouped[status]}
+              config={config}
+              assistantOn={assistantOn}
+            />
+          ))}
+        </div>
+      )}
 
-      {/* Kanban Board */}
-      <div className="flex gap-4 overflow-x-auto pb-4">
-        <KanbanColumn title="Concluído" items={done} status="done" showCopilotHelp={showCopilotHelp} />
-        <KanbanColumn title="Em Andamento" items={inProgress} status="in_progress" showCopilotHelp={showCopilotHelp} />
-        <KanbanColumn title="Planejado" items={planned} status="planned" showCopilotHelp={showCopilotHelp} />
-        <KanbanColumn title="Backlog" items={backlog} status="backlog" showCopilotHelp={showCopilotHelp} />
-      </div>
+      {/* List View */}
+      {viewMode === 'list' && (
+        <div className="space-y-3">
+          {filteredItems.map((item, idx) => (
+            <SlideUp key={item.id} delay={idx * 0.02}>
+              <RoadmapItem item={item} assistantOn={assistantOn} />
+            </SlideUp>
+          ))}
+          {filteredItems.length === 0 && (
+            <JCard hover={false} className="p-12 text-center">
+              <Target className="h-12 w-12 text-textSecondary mx-auto mb-4" />
+              <p className="text-textSecondary">Nenhum item encontrado com os filtros selecionados</p>
+            </JCard>
+          )}
+        </div>
+      )}
     </div>
   );
-}
+};
+
+export default RoadmapView;

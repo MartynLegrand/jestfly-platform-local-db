@@ -1,204 +1,251 @@
 import React, { useState } from 'react';
-import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  ChevronRight, CheckCircle, Circle, MousePointer, 
-  Lightbulb, ArrowRight, Play, RotateCcw
+  Users, ChevronRight, ChevronDown, MousePointer, 
+  CheckCircle2, Lightbulb, Play, HelpCircle, Sparkles
 } from "lucide-react";
 import JCard from "@/components/ui/JCard";
 import JBadge from "@/components/ui/JBadge";
 import JButton from "@/components/ui/JButton";
+import { SlideUp } from "@/components/ui/FadeIn";
+import { cn } from "@/lib/utils";
+import moment from 'moment';
 
-const UIElementBadge = ({ element }) => {
-  const elementTypes = {
-    button: { label: "Botão", color: "bg-blue-500/10 text-blue-400" },
-    card: { label: "Card", color: "bg-purple-500/10 text-purple-400" },
-    modal: { label: "Modal", color: "bg-amber-500/10 text-amber-400" },
-    menu: { label: "Menu", color: "bg-emerald-500/10 text-emerald-400" },
-    input: { label: "Campo", color: "bg-pink-500/10 text-pink-400" },
-    tab: { label: "Aba", color: "bg-cyan-500/10 text-cyan-400" },
-    sidebar: { label: "Sidebar", color: "bg-indigo-500/10 text-indigo-400" },
-    header: { label: "Header", color: "bg-orange-500/10 text-orange-400" },
-  };
-
-  const type = elementTypes[element?.toLowerCase()] || { label: element, color: "bg-surface text-textSecondary" };
+const StepCard = ({ step, index, isLast, assistantOn }) => {
+  const [completed, setCompleted] = useState(false);
 
   return (
-    <span className={cn("px-2 py-0.5 rounded text-xs font-medium", type.color)}>
-      {type.label}
-    </span>
-  );
-};
-
-const StepCard = ({ step, index, isActive, isCompleted, onActivate }) => {
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: -20 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: index * 0.1 }}
-      className={cn(
-        "relative p-4 rounded-xl border transition-all cursor-pointer",
-        isActive 
-          ? "border-primary bg-primary/5 shadow-lg shadow-primary/10" 
-          : isCompleted
-            ? "border-emerald-500/30 bg-emerald-500/5"
-            : "border-borderSubtle bg-surface hover:border-primary/30"
+    <div className="relative">
+      {/* Connector Line */}
+      {!isLast && (
+        <div className="absolute left-6 top-14 w-0.5 h-full bg-borderSubtle" />
       )}
-      onClick={onActivate}
-    >
-      {/* Linha conectora */}
-      {index > 0 && (
+      
+      <div className={cn(
+        "relative bg-surface rounded-xl p-4 border transition-all",
+        completed ? "border-emerald-500/30 bg-emerald-500/5" : "border-borderSubtle"
+      )}>
+        {/* Step Number */}
         <div className={cn(
-          "absolute -top-4 left-6 w-0.5 h-4",
-          isCompleted ? "bg-emerald-500" : "bg-borderSubtle"
-        )} />
-      )}
-
-      <div className="flex items-start gap-4">
-        {/* Step number */}
-        <div className={cn(
-          "flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold",
-          isActive 
-            ? "bg-primary text-white" 
-            : isCompleted
-              ? "bg-emerald-500 text-white"
-              : "bg-surface border border-borderSubtle text-textSecondary"
+          "absolute -left-3 top-4 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold",
+          completed ? "bg-emerald-500 text-white" : "bg-primary text-white"
         )}>
-          {isCompleted ? <CheckCircle className="h-4 w-4" /> : index + 1}
+          {completed ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
         </div>
 
-        {/* Content */}
-        <div className="flex-1">
-          <h4 className="font-semibold text-textPrimary mb-1">{step.title}</h4>
+        <div className="ml-4">
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="font-medium text-textPrimary">{step.title}</h4>
+            {assistantOn && (
+              <div className="relative group">
+                <HelpCircle className="h-4 w-4 text-primary cursor-help" />
+                <div className="absolute right-0 top-full mt-2 w-48 p-2 bg-surface border border-borderSubtle rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity z-50 pointer-events-none">
+                  <p className="text-xs text-textSecondary">
+                    Passo {index + 1} do tutorial
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+          
           <p className="text-sm text-textSecondary mb-3">{step.description}</p>
 
-          {/* Action indicator */}
+          {/* Action Button Simulation */}
           {step.action && (
-            <div className="flex items-center gap-2 p-2 rounded-lg bg-backgroundAlt mb-3">
-              <MousePointer className="h-4 w-4 text-primary" />
-              <span className="text-sm text-textPrimary">{step.action}</span>
-            </div>
-          )}
-
-          {/* UI Element tag */}
-          {step.ui_element && (
             <div className="flex items-center gap-2 mb-3">
-              <span className="text-xs text-textSecondary">Elemento:</span>
-              <UIElementBadge element={step.ui_element} />
+              <MousePointer className="h-4 w-4 text-primary" />
+              <span className="text-sm text-primary font-medium">{step.action}</span>
             </div>
           )}
 
-          {/* Expected result */}
-          {step.expected_result && isActive && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20"
-            >
-              <div className="flex items-center gap-2 text-emerald-400 text-sm">
-                <ArrowRight className="h-4 w-4" />
-                <span>Resultado: {step.expected_result}</span>
+          {/* UI Element Reference */}
+          {step.ui_element && (
+            <div className="bg-surfaceAlt rounded-lg p-3 mb-3 border border-borderSubtle">
+              <div className="flex items-center gap-2 text-xs text-textSecondary mb-1">
+                <Sparkles className="h-3 w-3" />
+                Elemento da Interface
               </div>
-            </motion.div>
+              <p className="text-sm text-textPrimary">{step.ui_element}</p>
+            </div>
           )}
+
+          {/* Expected Result */}
+          {step.expected_result && (
+            <div className="bg-emerald-500/10 rounded-lg p-3 border border-emerald-500/20">
+              <div className="flex items-center gap-2 text-xs text-emerald-400 mb-1">
+                <CheckCircle2 className="h-3 w-3" />
+                Resultado Esperado
+              </div>
+              <p className="text-sm text-emerald-300">{step.expected_result}</p>
+            </div>
+          )}
+
+          {/* Complete Step Button */}
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => setCompleted(!completed)}
+            className={cn(
+              "mt-3 w-full py-2 rounded-lg text-sm font-medium transition-all",
+              completed 
+                ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                : "bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20"
+            )}
+          >
+            {completed ? "✓ Passo Concluído" : "Marcar como Concluído"}
+          </motion.button>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 };
 
-export default function ChangelogUserSection({ entry, showCopilotHelp }) {
-  const [activeStep, setActiveStep] = useState(0);
-  const [completedSteps, setCompletedSteps] = useState([]);
-  const user = entry.user_content || {};
-  const steps = user.steps || [];
+const TutorialEntry = ({ entry, assistantOn }) => {
+  const [expanded, setExpanded] = useState(false);
+  const steps = entry.user_content?.steps || [];
+  const tips = entry.user_content?.tips || [];
 
-  const handleStepClick = (index) => {
-    setActiveStep(index);
-    if (!completedSteps.includes(index)) {
-      setCompletedSteps([...completedSteps, index]);
-    }
-  };
+  return (
+    <JCard className="overflow-hidden">
+      {/* Header */}
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full p-4 flex items-start gap-4 text-left hover:bg-surface/50 transition-colors"
+      >
+        <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+          <Play className="h-5 w-5 text-primary" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap mb-1">
+            <JBadge variant="info" size="sm">Tutorial</JBadge>
+            {entry.version && <JBadge variant="success" size="sm">v{entry.version}</JBadge>}
+          </div>
+          <h3 className="font-semibold text-textPrimary">{entry.title}</h3>
+          {entry.description && (
+            <p className="text-sm text-textSecondary mt-1 line-clamp-2">
+              {entry.description}
+            </p>
+          )}
+          <div className="flex items-center gap-4 mt-2 text-xs text-textSecondary">
+            <span>{steps.length} passos</span>
+            {tips.length > 0 && <span>{tips.length} dicas</span>}
+          </div>
+        </div>
+        {expanded ? (
+          <ChevronDown className="h-5 w-5 text-textSecondary flex-shrink-0" />
+        ) : (
+          <ChevronRight className="h-5 w-5 text-textSecondary flex-shrink-0" />
+        )}
+      </button>
 
-  const handleReset = () => {
-    setActiveStep(0);
-    setCompletedSteps([]);
-  };
+      {/* Expanded Steps */}
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0 }}
+            animate={{ height: 'auto' }}
+            exit={{ height: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-4 border-t border-borderSubtle pt-4">
+              {/* Steps */}
+              <div className="space-y-4 pl-4">
+                {steps.map((step, idx) => (
+                  <StepCard 
+                    key={idx}
+                    step={step}
+                    index={idx}
+                    isLast={idx === steps.length - 1}
+                    assistantOn={assistantOn}
+                  />
+                ))}
+              </div>
 
-  const handlePlayAll = () => {
-    let current = 0;
-    const interval = setInterval(() => {
-      if (current < steps.length) {
-        setActiveStep(current);
-        setCompletedSteps(prev => [...prev, current]);
-        current++;
-      } else {
-        clearInterval(interval);
-      }
-    }, 1500);
-  };
+              {/* Tips */}
+              {tips.length > 0 && (
+                <div className="mt-6 bg-amber-500/10 rounded-xl p-4 border border-amber-500/20">
+                  <h4 className="flex items-center gap-2 font-medium text-amber-400 mb-3">
+                    <Lightbulb className="h-5 w-5" />
+                    Dicas Úteis
+                  </h4>
+                  <ul className="space-y-2">
+                    {tips.map((tip, idx) => (
+                      <li key={idx} className="flex items-start gap-2 text-sm text-amber-200">
+                        <span className="text-amber-400">💡</span>
+                        {tip}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </JCard>
+  );
+};
 
-  if (!steps.length) {
-    return (
-      <div className="text-center py-12 text-textSecondary">
-        <Lightbulb className="h-12 w-12 mx-auto mb-3 opacity-50" />
-        <p>Nenhum tutorial disponível para esta atualização.</p>
-      </div>
-    );
-  }
+const ChangelogUserSection = ({ entries, assistantOn }) => {
+  // Filter entries that have user content
+  const entriesWithTutorials = entries.filter(e => e.user_content?.steps?.length > 0);
 
   return (
     <div className="space-y-6">
-      {/* Controls */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <JBadge variant="success">
-            {completedSteps.length}/{steps.length} passos
-          </JBadge>
+      {/* Section Header */}
+      <div className="bg-gradient-to-r from-emerald-500/10 to-teal-500/10 rounded-xl p-6 border border-emerald-500/20">
+        <div className="flex items-center gap-3 mb-2">
+          <Users className="h-6 w-6 text-emerald-400" />
+          <h2 className="text-xl font-bold text-textPrimary">Tutoriais de Uso</h2>
+          {assistantOn && (
+            <div className="relative group">
+              <HelpCircle className="h-5 w-5 text-emerald-400 cursor-help" />
+              <div className="absolute left-0 top-full mt-2 w-64 p-3 bg-surface border border-borderSubtle rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity z-50 pointer-events-none">
+                <p className="text-xs text-textSecondary">
+                  Esta seção contém tutoriais passo a passo para usar cada funcionalidade 
+                  do sistema. Siga os passos e marque-os como concluídos!
+                </p>
+              </div>
+            </div>
+          )}
         </div>
-        <div className="flex gap-2">
-          <JButton variant="outline" size="sm" onClick={handleReset}>
-            <RotateCcw className="h-4 w-4 mr-1" />
-            Reiniciar
-          </JButton>
-          <JButton variant="secondary" size="sm" onClick={handlePlayAll}>
-            <Play className="h-4 w-4 mr-1" />
-            Assistir
-          </JButton>
-        </div>
+        <p className="text-textSecondary">
+          Aprenda a usar cada funcionalidade com tutoriais interativos passo a passo. 
+          Simples, didático e visual!
+        </p>
       </div>
 
-      {/* Steps */}
+      {/* How to Use This Section */}
+      <JCard hover={false} className="p-4 bg-surface/50">
+        <h3 className="font-medium text-textPrimary mb-2">📚 Como usar esta seção:</h3>
+        <ul className="space-y-1 text-sm text-textSecondary">
+          <li>1️⃣ Clique em um tutorial para expandi-lo</li>
+          <li>2️⃣ Siga cada passo na ordem indicada</li>
+          <li>3️⃣ Marque os passos como "Concluído" conforme avança</li>
+          <li>4️⃣ Leia as dicas úteis no final de cada tutorial</li>
+        </ul>
+      </JCard>
+
+      {/* Tutorial Entries */}
       <div className="space-y-4">
-        {steps.map((step, index) => (
-          <StepCard
-            key={index}
-            step={step}
-            index={index}
-            isActive={activeStep === index}
-            isCompleted={completedSteps.includes(index)}
-            onActivate={() => handleStepClick(index)}
-          />
+        {entriesWithTutorials.map((entry, idx) => (
+          <SlideUp key={entry.id} delay={idx * 0.03}>
+            <TutorialEntry entry={entry} assistantOn={assistantOn} />
+          </SlideUp>
         ))}
       </div>
 
-      {/* Tips */}
-      {user.tips?.length > 0 && (
-        <JCard className="p-4 bg-amber-500/5 border-amber-500/20">
-          <div className="flex items-center gap-2 mb-3">
-            <Lightbulb className="h-5 w-5 text-amber-400" />
-            <h4 className="font-medium text-amber-400">Dicas</h4>
-          </div>
-          <ul className="space-y-2">
-            {user.tips.map((tip, i) => (
-              <li key={i} className="flex items-start gap-2 text-sm text-textSecondary">
-                <ChevronRight className="h-4 w-4 text-amber-400 flex-shrink-0 mt-0.5" />
-                {tip}
-              </li>
-            ))}
-          </ul>
+      {entriesWithTutorials.length === 0 && (
+        <JCard hover={false} className="p-12 text-center">
+          <Users className="h-12 w-12 text-textSecondary mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-textPrimary mb-2">Nenhum tutorial disponível</h3>
+          <p className="text-textSecondary">
+            Os tutoriais de uso aparecerão aqui conforme as funcionalidades forem documentadas.
+          </p>
         </JCard>
       )}
     </div>
   );
-}
+};
+
+export default ChangelogUserSection;
