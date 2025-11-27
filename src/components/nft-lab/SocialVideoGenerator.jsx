@@ -3,9 +3,11 @@ import { toast } from "sonner";
 import html2canvas from 'html2canvas';
 import {
   Video, Download, Play, Pause, Square, 
-  Loader2, Check, Smartphone, Monitor, Instagram,
-  Diamond, Plus, Trash2, RotateCcw, Settings, Palette,
-  Clock, Layers, Move3D, ZoomIn, ZoomOut, SkipBack, SkipForward, Sparkles
+  Loader2, Smartphone, Monitor, Instagram,
+  Diamond, Plus, Trash2, RotateCcw, Palette,
+  Clock, Layers, Move3D, ZoomIn, ZoomOut, SkipBack, SkipForward,
+  Sparkles, Sun, Eye, Settings, ChevronDown, ChevronRight,
+  Lightbulb, Box, Wand2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -13,7 +15,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
@@ -28,9 +30,8 @@ import PassTicket from "@/components/nft-lab/cards/PassTicket";
 const PRESETS = [
   { id: 'instagram-post', name: 'Instagram', width: 1080, height: 1080, icon: Instagram },
   { id: 'instagram-story', name: 'Story', width: 1080, height: 1920, icon: Smartphone },
-  { id: 'twitter', name: 'Twitter/X', width: 1200, height: 675, icon: Monitor },
-  { id: 'tiktok', name: 'TikTok', width: 1080, height: 1920, icon: Smartphone },
-  { id: 'landscape', name: '16:9 HD', width: 1920, height: 1080, icon: Monitor },
+  { id: 'twitter', name: 'Twitter', width: 1200, height: 675, icon: Monitor },
+  { id: 'landscape', name: '16:9', width: 1920, height: 1080, icon: Monitor },
 ];
 
 const CARD_COMPONENTS = {
@@ -53,71 +54,52 @@ const EASING_FUNCTIONS = {
     if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375;
     return n1 * (t -= 2.625 / d1) * t + 0.984375;
   },
-  elastic: t => t === 0 ? 0 : t === 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1,
 };
 
-// Property categories for timeline
-const PROPERTY_CATEGORIES = [
-  {
-    id: 'transform',
-    label: 'Transformação',
-    color: '#8B5CF6',
-    properties: [
-      { id: 'rotateY', label: 'Rotação Y', min: -45, max: 45, unit: '°' },
-      { id: 'rotateX', label: 'Rotação X', min: -30, max: 30, unit: '°' },
-      { id: 'rotateZ', label: 'Inclinação', min: -15, max: 15, unit: '°' },
-      { id: 'scale', label: 'Escala', min: 0.5, max: 1.5, step: 0.05, unit: 'x' },
-      { id: 'translateX', label: 'Posição X', min: -150, max: 150, unit: 'px' },
-      { id: 'translateY', label: 'Posição Y', min: -150, max: 150, unit: 'px' },
-    ]
-  },
-  {
-    id: 'effects',
-    label: 'Efeitos Visuais',
-    color: '#3B82F6',
-    properties: [
-      { id: 'glassIntensity', label: 'Glassmorphism', min: 0, max: 100, unit: '%' },
-      { id: 'glassDepth', label: 'Profundidade', min: 0, max: 100, unit: '%' },
-      { id: 'borderGlow', label: 'Brilho Borda', min: 0, max: 100, unit: '%' },
-      { id: 'parallaxIntensity', label: 'Parallax', min: 0, max: 100, unit: '%' },
-    ]
-  },
-  {
-    id: 'holographic',
-    label: 'Holográfico',
-    color: '#10B981',
-    properties: [
-      { id: 'holoIntensity', label: 'Intensidade', min: 0, max: 100, unit: '%' },
-      { id: 'sparkleAmount', label: 'Brilhos', min: 0, max: 100, unit: '%' },
-      { id: 'primaryHue', label: 'Matiz', min: 0, max: 360, unit: '°' },
-    ]
-  },
-  {
-    id: 'lighting',
-    label: 'Iluminação',
-    color: '#F59E0B',
-    properties: [
-      { id: 'lightX', label: 'Luz X', min: 0, max: 100, unit: '%' },
-      { id: 'lightY', label: 'Luz Y', min: 0, max: 100, unit: '%' },
-    ]
-  },
-];
+// All animatable properties
+const ANIMATABLE_PROPS = {
+  // Transform
+  rotateX: { label: 'Rotação X', min: -45, max: 45, default: 0, category: 'transform', color: '#8B5CF6' },
+  rotateY: { label: 'Rotação Y', min: -45, max: 45, default: 0, category: 'transform', color: '#8B5CF6' },
+  rotateZ: { label: 'Rotação Z', min: -30, max: 30, default: 0, category: 'transform', color: '#8B5CF6' },
+  scale: { label: 'Escala', min: 0.5, max: 1.5, step: 0.05, default: 1, category: 'transform', color: '#8B5CF6' },
+  translateX: { label: 'Posição X', min: -200, max: 200, default: 0, category: 'transform', color: '#8B5CF6' },
+  translateY: { label: 'Posição Y', min: -200, max: 200, default: 0, category: 'transform', color: '#8B5CF6' },
+  // Effects
+  glassIntensity: { label: 'Glassmorphism', min: 0, max: 100, default: 60, category: 'effects', color: '#3B82F6' },
+  glassDepth: { label: 'Profundidade', min: 0, max: 100, default: 50, category: 'effects', color: '#3B82F6' },
+  borderGlow: { label: 'Brilho Borda', min: 0, max: 100, default: 80, category: 'effects', color: '#3B82F6' },
+  parallaxIntensity: { label: 'Parallax', min: 0, max: 100, default: 30, category: 'effects', color: '#3B82F6' },
+  // Holographic
+  holoIntensity: { label: 'Intensidade Holo', min: 0, max: 100, default: 80, category: 'holo', color: '#10B981' },
+  sparkleAmount: { label: 'Brilhos', min: 0, max: 100, default: 60, category: 'holo', color: '#10B981' },
+  primaryHue: { label: 'Matiz', min: 0, max: 360, default: 280, category: 'holo', color: '#10B981' },
+  // Premium
+  luxuryLevel: { label: 'Nível Luxo', min: 0, max: 100, default: 80, category: 'premium', color: '#F59E0B' },
+  innerGlow: { label: 'Brilho Interno', min: 0, max: 100, default: 60, category: 'premium', color: '#F59E0B' },
+  // Lighting
+  lightX: { label: 'Luz X', min: 0, max: 100, default: 50, category: 'lighting', color: '#EF4444' },
+  lightY: { label: 'Luz Y', min: 0, max: 100, default: 50, category: 'lighting', color: '#EF4444' },
+};
 
-const lerp = (start, end, t) => start + (end - start) * t;
+const lerp = (a, b, t) => a + (b - a) * t;
 
-const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
+const SocialVideoGenerator = ({ cardData: initialCardData, activeStyle = 'basic' }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [generatedVideoUrl, setGeneratedVideoUrl] = useState(null);
-  const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0); // 0-1
   const [timelineZoom, setTimelineZoom] = useState(1);
-  
+  const [selectedProp, setSelectedProp] = useState(null);
+  const [expandedCats, setExpandedCats] = useState(['transform', 'lighting']);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
   const canvasRef = useRef(null);
   const cardContainerRef = useRef(null);
-  const animationRef = useRef(null);
-  const previewIntervalRef = useRef(null);
+  const playIntervalRef = useRef(null);
   const timelineRef = useRef(null);
 
   // Config
@@ -126,156 +108,174 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
     duration: 4,
     fps: 30,
     easing: 'easeInOut',
-    backgroundType: 'gradient',
     gradientStart: '#0a0a0f',
     gradientEnd: '#1a1a2e',
     gradientAngle: 135,
   });
 
-  // Keyframes: array of { time, property, value }
-  const [keyframes, setKeyframes] = useState([
-    // Default animation keyframes
-    { time: 0, property: 'rotateY', value: -20 },
-    { time: 1, property: 'rotateY', value: 20 },
-    { time: 0, property: 'lightX', value: 20 },
-    { time: 1, property: 'lightX', value: 80 },
-    { time: 0, property: 'lightY', value: 30 },
-    { time: 1, property: 'lightY', value: 70 },
-  ]);
+  // Live card state (what's being edited)
+  const [liveState, setLiveState] = useState(() => {
+    const state = {};
+    Object.keys(ANIMATABLE_PROPS).forEach(key => {
+      state[key] = initialCardData[key] ?? ANIMATABLE_PROPS[key].default;
+    });
+    return state;
+  });
 
-  const [selectedKeyframe, setSelectedKeyframe] = useState(null);
-  const [expandedCategories, setExpandedCategories] = useState(['transform', 'lighting']);
+  // Keyframes: { [time]: { prop1: val, prop2: val, ... } }
+  const [keyframes, setKeyframes] = useState({
+    0: { rotateY: -20, lightX: 20, lightY: 30 },
+    1: { rotateY: 20, lightX: 80, lightY: 70 },
+  });
 
   const currentPreset = PRESETS.find(p => p.id === config.preset) || PRESETS[0];
   const CardComponent = CARD_COMPONENTS[activeStyle] || BasicCard;
 
-  // Get keyframes for a property
-  const getPropertyKeyframes = (propertyId) => {
-    return keyframes.filter(kf => kf.property === propertyId).sort((a, b) => a.time - b.time);
-  };
+  // Get sorted keyframe times
+  const keyframeTimes = Object.keys(keyframes).map(Number).sort((a, b) => a - b);
 
-  // Get interpolated value at time t (normalized 0-1)
-  const getValueAtTime = useCallback((propertyId, t) => {
-    const propKfs = getPropertyKeyframes(propertyId);
-    if (propKfs.length === 0) {
-      // Return default from cardData or 0
-      return cardData[propertyId] ?? 0;
-    }
-    if (propKfs.length === 1) return propKfs[0].value;
+  // Check if current time has a keyframe
+  const hasKeyframeAtCurrentTime = keyframeTimes.some(t => Math.abs(t - currentTime) < 0.01);
+
+  // Get interpolated value at time t
+  const getValueAt = useCallback((prop, t) => {
+    const propDef = ANIMATABLE_PROPS[prop];
+    const defaultVal = propDef?.default ?? 0;
+
+    // Find keyframes that have this property
+    const relevantTimes = keyframeTimes.filter(time => keyframes[time]?.[prop] !== undefined);
+    if (relevantTimes.length === 0) return liveState[prop] ?? defaultVal;
+    if (relevantTimes.length === 1) return keyframes[relevantTimes[0]][prop];
 
     // Find surrounding keyframes
-    let before = propKfs[0];
-    let after = propKfs[propKfs.length - 1];
+    let beforeTime = relevantTimes[0];
+    let afterTime = relevantTimes[relevantTimes.length - 1];
 
-    for (let i = 0; i < propKfs.length - 1; i++) {
-      if (propKfs[i].time <= t && propKfs[i + 1].time >= t) {
-        before = propKfs[i];
-        after = propKfs[i + 1];
+    for (let i = 0; i < relevantTimes.length - 1; i++) {
+      if (relevantTimes[i] <= t && relevantTimes[i + 1] >= t) {
+        beforeTime = relevantTimes[i];
+        afterTime = relevantTimes[i + 1];
         break;
       }
     }
 
-    if (t <= before.time) return before.value;
-    if (t >= after.time) return after.value;
+    if (t <= beforeTime) return keyframes[beforeTime][prop];
+    if (t >= afterTime) return keyframes[afterTime][prop];
 
-    const localT = (t - before.time) / (after.time - before.time);
+    const localT = (t - beforeTime) / (afterTime - beforeTime);
     const ease = EASING_FUNCTIONS[config.easing] || EASING_FUNCTIONS.easeInOut;
-    return lerp(before.value, after.value, ease(localT));
-  }, [keyframes, cardData, config.easing]);
+    return lerp(keyframes[beforeTime][prop], keyframes[afterTime][prop], ease(localT));
+  }, [keyframes, keyframeTimes, liveState, config.easing]);
 
-  // Add keyframe at current time with current value
-  const addKeyframe = (propertyId) => {
-    const propDef = PROPERTY_CATEGORIES.flatMap(c => c.properties).find(p => p.id === propertyId);
-    const currentValue = getValueAtTime(propertyId, currentTime);
-    
-    // Check if keyframe exists at this time
-    const existingIdx = keyframes.findIndex(kf => kf.property === propertyId && Math.abs(kf.time - currentTime) < 0.01);
-    
-    if (existingIdx >= 0) {
-      // Update existing
-      const updated = [...keyframes];
-      updated[existingIdx] = { ...updated[existingIdx], value: currentValue };
-      setKeyframes(updated);
-    } else {
-      setKeyframes(prev => [...prev, { time: currentTime, property: propertyId, value: currentValue }]);
-    }
-    toast.success(`Keyframe adicionado em ${(currentTime * config.duration).toFixed(1)}s`);
-  };
-
-  // Remove keyframe
-  const removeKeyframe = (propertyId, time) => {
-    setKeyframes(prev => prev.filter(kf => !(kf.property === propertyId && Math.abs(kf.time - time) < 0.01)));
-    setSelectedKeyframe(null);
-  };
-
-  // Update keyframe value
-  const updateKeyframeValue = (propertyId, time, newValue) => {
-    setKeyframes(prev => prev.map(kf => 
-      kf.property === propertyId && Math.abs(kf.time - time) < 0.01 
-        ? { ...kf, value: newValue }
-        : kf
-    ));
-  };
-
-  // Get animated card props at time t
-  const getAnimatedProps = useCallback((t) => {
-    const animated = { ...cardData };
-    
-    // Apply all animated properties
-    PROPERTY_CATEGORIES.forEach(cat => {
-      cat.properties.forEach(prop => {
-        animated[prop.id] = getValueAtTime(prop.id, t);
-      });
+  // Get full state at time t
+  const getStateAt = useCallback((t) => {
+    const state = {};
+    Object.keys(ANIMATABLE_PROPS).forEach(prop => {
+      state[prop] = getValueAt(prop, t);
     });
+    return state;
+  }, [getValueAt]);
 
-    return animated;
-  }, [cardData, getValueAtTime]);
-
-  // Get transform at time t
-  const getTransformAtTime = useCallback((t) => ({
-    rotateX: getValueAtTime('rotateX', t),
-    rotateY: getValueAtTime('rotateY', t),
-    rotateZ: getValueAtTime('rotateZ', t),
-    scale: getValueAtTime('scale', t) || 1,
-    translateX: getValueAtTime('translateX', t),
-    translateY: getValueAtTime('translateY', t),
-  }), [getValueAtTime]);
-
-  // Preview animation loop
+  // Update live state when time changes (load from keyframes)
   useEffect(() => {
-    if (isPreviewPlaying && !isGenerating) {
+    if (!isPlaying) {
+      const state = getStateAt(currentTime);
+      setLiveState(state);
+    }
+  }, [currentTime, isPlaying]);
+
+  // Add/Update keyframe at current time with current live state
+  const saveKeyframe = () => {
+    const roundedTime = Math.round(currentTime * 100) / 100;
+    setKeyframes(prev => ({
+      ...prev,
+      [roundedTime]: { ...liveState }
+    }));
+    toast.success(`Keyframe salvo em ${(roundedTime * config.duration).toFixed(1)}s`);
+  };
+
+  // Remove keyframe at time
+  const removeKeyframe = (time) => {
+    setKeyframes(prev => {
+      const updated = { ...prev };
+      delete updated[time];
+      return updated;
+    });
+    toast.success('Keyframe removido');
+  };
+
+  // Update a single property in live state
+  const updateLiveProp = (prop, value) => {
+    setLiveState(prev => ({ ...prev, [prop]: value }));
+    
+    // Auto-save to keyframe if one exists at current time
+    if (hasKeyframeAtCurrentTime) {
+      const roundedTime = keyframeTimes.find(t => Math.abs(t - currentTime) < 0.01);
+      if (roundedTime !== undefined) {
+        setKeyframes(prev => ({
+          ...prev,
+          [roundedTime]: { ...prev[roundedTime], [prop]: value }
+        }));
+      }
+    }
+  };
+
+  // Play animation
+  useEffect(() => {
+    if (isPlaying && !isGenerating) {
       const startTime = Date.now();
       const startT = currentTime;
       
       const animate = () => {
         const elapsed = (Date.now() - startTime) / 1000;
         let newT = startT + elapsed / config.duration;
-        
-        if (newT >= 1) {
-          newT = 0; // Loop
-        }
+        if (newT >= 1) newT = 0;
         
         setCurrentTime(newT);
-        previewIntervalRef.current = requestAnimationFrame(animate);
+        setLiveState(getStateAt(newT));
+        playIntervalRef.current = requestAnimationFrame(animate);
       };
       
-      previewIntervalRef.current = requestAnimationFrame(animate);
+      playIntervalRef.current = requestAnimationFrame(animate);
     }
-    
     return () => {
-      if (previewIntervalRef.current) {
-        cancelAnimationFrame(previewIntervalRef.current);
-      }
+      if (playIntervalRef.current) cancelAnimationFrame(playIntervalRef.current);
     };
-  }, [isPreviewPlaying, isGenerating, config.duration]);
+  }, [isPlaying, isGenerating, config.duration]);
 
-  const transform = getTransformAtTime(currentTime);
-  const animatedProps = getAnimatedProps(currentTime);
+  // 3D drag handlers
+  const handleMouseDown = (e) => {
+    if (e.target.closest('button') || e.target.closest('input')) return;
+    setIsDragging(true);
+    setDragStart({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleMouseMove = (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    
+    updateLiveProp('rotateY', Math.max(-45, Math.min(45, liveState.rotateY + dx * 0.5)));
+    updateLiveProp('rotateX', Math.max(-45, Math.min(45, liveState.rotateX - dy * 0.5)));
+    
+    setDragStart({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleMouseUp = () => setIsDragging(false);
+
+  // Timeline click
+  const handleTimelineClick = (e) => {
+    if (!timelineRef.current) return;
+    const rect = timelineRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const newTime = Math.max(0, Math.min(1, x / rect.width));
+    setCurrentTime(newTime);
+    setIsPlaying(false);
+  };
 
   // Generate video
   const generateVideo = async () => {
     if (!cardContainerRef.current || !canvasRef.current) return;
-
     setIsGenerating(true);
     setProgress(0);
     setGeneratedVideoUrl(null);
@@ -300,8 +300,7 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
 
     mediaRecorder.onstop = () => {
       const blob = new Blob(chunks, { type: 'video/webm' });
-      const url = URL.createObjectURL(blob);
-      setGeneratedVideoUrl(url);
+      setGeneratedVideoUrl(URL.createObjectURL(blob));
       setIsGenerating(false);
       setProgress(100);
       toast.success("Vídeo gerado!");
@@ -311,18 +310,18 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
 
     for (let frame = 0; frame < totalFrames; frame++) {
       const t = frame / totalFrames;
+      const state = getStateAt(t);
       setCurrentTime(t);
+      setLiveState(state);
       setProgress((frame / totalFrames) * 100);
 
       // Draw background
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
       const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
       gradient.addColorStop(0, config.gradientStart);
       gradient.addColorStop(1, config.gradientEnd);
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Capture card
       try {
         const cardElement = cardContainerRef.current.querySelector('.card-capture');
         if (cardElement) {
@@ -333,27 +332,19 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
             useCORS: true,
           });
 
-          const trans = getTransformAtTime(t);
-          const scale = Math.min(canvas.width * 0.7 / cardCanvas.width, canvas.height * 0.7 / cardCanvas.height) * (trans.scale || 1);
-
+          const scale = Math.min(canvas.width * 0.7 / cardCanvas.width, canvas.height * 0.7 / cardCanvas.height) * (state.scale || 1);
           ctx.save();
-          ctx.translate(canvas.width / 2 + (trans.translateX || 0), canvas.height / 2 + (trans.translateY || 0));
-          
-          const rotateYRad = (trans.rotateY || 0) * Math.PI / 180;
-          const scaleX = Math.cos(rotateYRad);
-          
+          ctx.translate(canvas.width / 2 + (state.translateX || 0), canvas.height / 2 + (state.translateY || 0));
+          const scaleX = Math.cos((state.rotateY || 0) * Math.PI / 180);
           ctx.transform(scaleX * scale, 0, 0, scale, 0, 0);
-          ctx.rotate((trans.rotateZ || 0) * Math.PI / 180);
-
           ctx.shadowColor = 'rgba(0,0,0,0.5)';
           ctx.shadowBlur = 50;
           ctx.shadowOffsetY = 30;
-
           ctx.drawImage(cardCanvas, -cardCanvas.width / 2, -cardCanvas.height / 2);
           ctx.restore();
         }
       } catch (err) {
-        console.error('Frame error:', err);
+        console.error(err);
       }
 
       await new Promise(r => setTimeout(r, 1000 / config.fps));
@@ -362,451 +353,343 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
     mediaRecorder.stop();
   };
 
-  const stopGeneration = () => {
-    setIsGenerating(false);
+  // Build card props
+  const cardProps = {
+    ...initialCardData,
+    ...liveState,
+    _simulatedMouseX: liveState.lightX,
+    _simulatedMouseY: liveState.lightY,
   };
 
-  const downloadVideo = () => {
-    if (!generatedVideoUrl) return;
-    const a = document.createElement('a');
-    a.href = generatedVideoUrl;
-    a.download = `${cardData.name || 'nft-video'}-${Date.now()}.webm`;
-    a.click();
-    toast.success("Download iniciado!");
-  };
-
-  const toggleCategory = (catId) => {
-    setExpandedCategories(prev => 
-      prev.includes(catId) ? prev.filter(c => c !== catId) : [...prev, catId]
-    );
-  };
-
-  // Timeline click handler
-  const handleTimelineClick = (e) => {
-    if (!timelineRef.current) return;
-    const rect = timelineRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const newTime = Math.max(0, Math.min(1, x / rect.width));
-    setCurrentTime(newTime);
-    setIsPreviewPlaying(false);
-  };
+  const categories = [
+    { id: 'transform', label: 'Transformação', icon: Move3D, color: '#8B5CF6' },
+    { id: 'effects', label: 'Efeitos', icon: Sparkles, color: '#3B82F6' },
+    { id: 'holo', label: 'Holográfico', icon: Wand2, color: '#10B981' },
+    { id: 'premium', label: 'Premium', icon: Box, color: '#F59E0B' },
+    { id: 'lighting', label: 'Iluminação', icon: Lightbulb, color: '#EF4444' },
+  ];
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 flex-1 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white border-0">
+        <Button className="gap-2 flex-1 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700">
           <Video className="w-4 h-4" />
           Criar Vídeo Animado
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="max-w-[95vw] max-h-[95vh] overflow-hidden bg-[#0a0a0f] border-gray-800 p-0">
-        <div className="flex flex-col h-[90vh]">
+      <DialogContent className="max-w-[98vw] max-h-[98vh] w-[1400px] overflow-hidden bg-[#08080c] border-gray-800 p-0">
+        <div className="flex flex-col h-[92vh]">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800 bg-gradient-to-r from-purple-900/20 to-blue-900/20">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 bg-gradient-to-r from-purple-900/30 to-blue-900/30">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
-                <Video className="w-5 h-5 text-white" />
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
+                <Video className="w-4 h-4 text-white" />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">Studio de Animação</h2>
-                <p className="text-xs text-gray-400">Crie vídeos animados do seu NFT Card</p>
+                <h2 className="text-base font-bold text-white">Studio de Animação</h2>
+                <p className="text-[10px] text-gray-400">Arraste o card • Ajuste controles • Salve keyframes</p>
               </div>
             </div>
             
-            <div className="flex items-center gap-3">
-              {/* Preset selector */}
-              <Select value={config.preset} onValueChange={(v) => setConfig(prev => ({ ...prev, preset: v }))}>
-                <SelectTrigger className="w-36 bg-gray-900 border-gray-700">
+            <div className="flex items-center gap-2">
+              <Select value={config.preset} onValueChange={(v) => setConfig(p => ({ ...p, preset: v }))}>
+                <SelectTrigger className="w-28 h-8 bg-gray-900 border-gray-700 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {PRESETS.map(p => (
-                    <SelectItem key={p.id} value={p.id}>
-                      <div className="flex items-center gap-2">
-                        <p.icon className="w-4 h-4" />
-                        {p.name}
-                      </div>
-                    </SelectItem>
+                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
 
-              {/* Duration */}
-              <div className="flex items-center gap-2 bg-gray-900 rounded-lg px-3 py-1.5 border border-gray-700">
-                <Clock className="w-4 h-4 text-gray-400" />
+              <div className="flex items-center gap-1 bg-gray-900 rounded px-2 py-1 border border-gray-700">
+                <Clock className="w-3 h-3 text-gray-400" />
                 <Input
                   type="number"
                   value={config.duration}
-                  onChange={(e) => setConfig(prev => ({ ...prev, duration: Math.max(1, Math.min(10, parseInt(e.target.value) || 4)) }))}
-                  className="w-12 h-6 bg-transparent border-0 p-0 text-center text-white"
+                  onChange={(e) => setConfig(p => ({ ...p, duration: Math.max(1, Math.min(10, parseInt(e.target.value) || 4)) }))}
+                  className="w-8 h-5 bg-transparent border-0 p-0 text-center text-xs text-white"
                 />
-                <span className="text-xs text-gray-400">seg</span>
+                <span className="text-[10px] text-gray-500">s</span>
               </div>
+
+              <Select value={config.easing} onValueChange={(v) => setConfig(p => ({ ...p, easing: v }))}>
+                <SelectTrigger className="w-24 h-8 bg-gray-900 border-gray-700 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.keys(EASING_FUNCTIONS).map(e => (
+                    <SelectItem key={e} value={e}>{e}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
+          {/* Main content */}
           <div className="flex flex-1 overflow-hidden">
-            {/* Left: Preview */}
-            <div className="w-[450px] flex-shrink-0 border-r border-gray-800 flex flex-col">
-              {/* Preview area */}
+            {/* Left: 3D Preview */}
+            <div className="w-[420px] flex-shrink-0 border-r border-gray-800 flex flex-col">
               <div 
                 ref={cardContainerRef}
-                className="flex-1 relative bg-gradient-to-b from-gray-900/50 to-black flex items-center justify-center overflow-hidden"
+                className="flex-1 relative cursor-grab active:cursor-grabbing overflow-hidden"
                 style={{
                   background: `linear-gradient(${config.gradientAngle}deg, ${config.gradientStart}, ${config.gradientEnd})`,
                 }}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseUp}
               >
-                {/* Ambient glow */}
-                <div 
-                  className="absolute inset-0 pointer-events-none"
+                {/* Light indicator */}
+                <div
+                  className="absolute w-6 h-6 rounded-full pointer-events-none opacity-60 blur-sm"
                   style={{
-                    background: `radial-gradient(circle at ${getValueAtTime('lightX', currentTime)}% ${getValueAtTime('lightY', currentTime)}%, ${cardData.primaryColor || '#8B5CF6'}40 0%, transparent 60%)`,
+                    left: `${liveState.lightX}%`,
+                    top: `${liveState.lightY}%`,
+                    transform: 'translate(-50%, -50%)',
+                    background: 'radial-gradient(white, transparent)',
+                    boxShadow: '0 0 30px white',
                   }}
                 />
 
-                {/* Card with transforms */}
-                <div
-                  className="card-capture transition-none"
-                  style={{
-                    transform: `
-                      perspective(1200px)
-                      rotateX(${transform.rotateX}deg)
-                      rotateY(${transform.rotateY}deg)
-                      rotateZ(${transform.rotateZ}deg)
-                      scale(${transform.scale * 0.65})
-                      translateX(${transform.translateX}px)
-                      translateY(${transform.translateY}px)
-                    `,
-                    transformStyle: 'preserve-3d',
-                  }}
-                >
-                  <CardComponent {...animatedProps} />
+                {/* Card */}
+                <div className="absolute inset-0 flex items-center justify-center" style={{ perspective: '1200px' }}>
+                  <div
+                    className="card-capture transition-none"
+                    style={{
+                      transform: `
+                        rotateX(${liveState.rotateX}deg)
+                        rotateY(${liveState.rotateY}deg)
+                        rotateZ(${liveState.rotateZ}deg)
+                        scale(${(liveState.scale || 1) * 0.6})
+                        translateX(${liveState.translateX}px)
+                        translateY(${liveState.translateY}px)
+                      `,
+                      transformStyle: 'preserve-3d',
+                    }}
+                  >
+                    <CardComponent {...cardProps} />
+                  </div>
                 </div>
 
                 {/* Progress overlay */}
                 {isGenerating && (
                   <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center">
-                    <Loader2 className="w-12 h-12 text-purple-500 animate-spin mb-4" />
-                    <p className="text-white font-medium mb-2">Renderizando...</p>
-                    <div className="w-48">
-                      <Progress value={progress} className="h-2" />
-                    </div>
-                    <p className="text-gray-400 text-sm mt-2">{Math.round(progress)}%</p>
+                    <Loader2 className="w-10 h-10 text-purple-500 animate-spin mb-3" />
+                    <p className="text-white text-sm mb-2">Renderizando...</p>
+                    <Progress value={progress} className="w-40 h-1.5" />
+                    <p className="text-gray-400 text-xs mt-1">{Math.round(progress)}%</p>
                   </div>
                 )}
+
+                {/* Drag hint */}
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] text-gray-500 bg-black/50 px-2 py-1 rounded-full">
+                  Arraste para rotacionar
+                </div>
               </div>
 
-              {/* Hidden canvas */}
               <canvas ref={canvasRef} className="hidden" />
 
               {/* Generated video */}
               {generatedVideoUrl && (
-                <div className="p-4 border-t border-gray-800 bg-gray-900/50">
-                  <video src={generatedVideoUrl} className="w-full h-32 rounded-lg object-cover" controls loop autoPlay muted />
-                  <Button onClick={downloadVideo} className="w-full mt-3 gap-2 bg-green-600 hover:bg-green-700">
-                    <Download className="w-4 h-4" />
-                    Baixar Vídeo
+                <div className="p-3 border-t border-gray-800 bg-gray-900/50">
+                  <video src={generatedVideoUrl} className="w-full h-24 rounded object-cover" controls loop autoPlay muted />
+                  <Button onClick={() => {
+                    const a = document.createElement('a');
+                    a.href = generatedVideoUrl;
+                    a.download = `nft-${Date.now()}.webm`;
+                    a.click();
+                  }} size="sm" className="w-full mt-2 gap-1 bg-green-600 hover:bg-green-700 h-8 text-xs">
+                    <Download className="w-3 h-3" />
+                    Download
                   </Button>
                 </div>
               )}
+
+              {/* Background controls */}
+              <div className="px-3 py-2 border-t border-gray-800 bg-gray-900/30 flex items-center gap-3">
+                <Palette className="w-3 h-3 text-gray-400" />
+                <input type="color" value={config.gradientStart} onChange={(e) => setConfig(p => ({ ...p, gradientStart: e.target.value }))} className="w-6 h-5 rounded border border-gray-700 bg-transparent cursor-pointer" />
+                <span className="text-[10px] text-gray-500">→</span>
+                <input type="color" value={config.gradientEnd} onChange={(e) => setConfig(p => ({ ...p, gradientEnd: e.target.value }))} className="w-6 h-5 rounded border border-gray-700 bg-transparent cursor-pointer" />
+                <Slider value={[config.gradientAngle]} onValueChange={([v]) => setConfig(p => ({ ...p, gradientAngle: v }))} max={360} className="w-16" />
+                <span className="text-[10px] text-gray-500">{config.gradientAngle}°</span>
+              </div>
             </div>
 
-            {/* Right: Timeline and controls */}
+            {/* Right: Controls */}
             <div className="flex-1 flex flex-col overflow-hidden">
-              {/* Transport controls */}
-              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 bg-gray-900/30">
-                <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => setCurrentTime(0)}>
-                    <SkipBack className="w-4 h-4" />
-                  </Button>
-                  <Button 
-                    size="sm" 
-                    onClick={() => setIsPreviewPlaying(!isPreviewPlaying)}
-                    disabled={isGenerating}
-                    className={isPreviewPlaying ? "bg-purple-600" : ""}
-                  >
-                    {isPreviewPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setCurrentTime(1)}>
-                    <SkipForward className="w-4 h-4" />
-                  </Button>
+              {/* Controls panel */}
+              <div className="flex-1 overflow-y-auto p-4">
+                <div className="grid grid-cols-2 gap-3">
+                  {categories.map(cat => {
+                    const props = Object.entries(ANIMATABLE_PROPS).filter(([_, def]) => def.category === cat.id);
+                    if (props.length === 0) return null;
+                    const isExpanded = expandedCats.includes(cat.id);
+                    const Icon = cat.icon;
 
-                  <div className="ml-4 px-3 py-1 bg-gray-800 rounded-lg font-mono text-sm text-white">
-                    {(currentTime * config.duration).toFixed(2)}s / {config.duration}s
-                  </div>
-                </div>
+                    return (
+                      <div key={cat.id} className="bg-gray-900/50 rounded-xl border border-gray-800 overflow-hidden">
+                        <button
+                          onClick={() => setExpandedCats(prev => isExpanded ? prev.filter(c => c !== cat.id) : [...prev, cat.id])}
+                          className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-gray-800/50 transition-colors"
+                        >
+                          <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ backgroundColor: cat.color + '20' }}>
+                            <Icon className="w-3 h-3" style={{ color: cat.color }} />
+                          </div>
+                          <span className="text-sm font-medium text-gray-200 flex-1 text-left">{cat.label}</span>
+                          {isExpanded ? <ChevronDown className="w-4 h-4 text-gray-500" /> : <ChevronRight className="w-4 h-4 text-gray-500" />}
+                        </button>
 
-                <div className="flex items-center gap-3">
-                  <Select value={config.easing} onValueChange={(v) => setConfig(prev => ({ ...prev, easing: v }))}>
-                    <SelectTrigger className="w-28 h-8 bg-gray-800 border-gray-700 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.keys(EASING_FUNCTIONS).map(e => (
-                        <SelectItem key={e} value={e}>{e}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-
-                  <div className="flex items-center gap-1 border-l border-gray-700 pl-3">
-                    <Button variant="ghost" size="sm" onClick={() => setTimelineZoom(z => Math.max(0.5, z - 0.25))}>
-                      <ZoomOut className="w-4 h-4" />
-                    </Button>
-                    <span className="text-xs text-gray-400 w-10 text-center">{(timelineZoom * 100).toFixed(0)}%</span>
-                    <Button variant="ghost" size="sm" onClick={() => setTimelineZoom(z => Math.min(3, z + 0.25))}>
-                      <ZoomIn className="w-4 h-4" />
-                    </Button>
-                  </div>
-
-                  {!isGenerating ? (
-                    <Button onClick={generateVideo} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">
-                      <Video className="w-4 h-4" />
-                      Renderizar
-                    </Button>
-                  ) : (
-                    <Button onClick={stopGeneration} variant="destructive" className="gap-2">
-                      <Square className="w-4 h-4" />
-                      Parar
-                    </Button>
-                  )}
+                        {isExpanded && (
+                          <div className="px-3 pb-3 space-y-3">
+                            {props.map(([propId, propDef]) => {
+                              const hasKf = keyframeTimes.some(t => keyframes[t]?.[propId] !== undefined);
+                              return (
+                                <div key={propId} className="space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <Label className="text-[11px] text-gray-400">{propDef.label}</Label>
+                                    <div className="flex items-center gap-1">
+                                      {hasKf && <Diamond className="w-2.5 h-2.5" style={{ color: cat.color }} />}
+                                      <span className="text-[10px] font-mono text-gray-500 w-10 text-right">
+                                        {(liveState[propId] ?? propDef.default).toFixed(propDef.step ? 2 : 0)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <Slider
+                                    value={[liveState[propId] ?? propDef.default]}
+                                    onValueChange={([v]) => updateLiveProp(propId, v)}
+                                    min={propDef.min}
+                                    max={propDef.max}
+                                    step={propDef.step || 1}
+                                    className="h-1.5"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Timeline */}
-              <div className="flex-1 overflow-hidden flex">
-                {/* Property list */}
-                <div className="w-56 flex-shrink-0 border-r border-gray-800 overflow-y-auto">
-                  {PROPERTY_CATEGORIES.map(category => (
-                    <div key={category.id}>
-                      <button
-                        onClick={() => toggleCategory(category.id)}
-                        className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-gray-800/50 transition-colors border-b border-gray-800/50"
-                      >
-                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: category.color }} />
-                        <span className="text-sm font-medium text-gray-200 flex-1">{category.label}</span>
-                        <span className={cn("text-xs text-gray-500 transition-transform", expandedCategories.includes(category.id) && "rotate-90")}>▶</span>
-                      </button>
+              <div className="border-t border-gray-800 bg-gray-900/30">
+                {/* Transport */}
+                <div className="flex items-center justify-between px-4 py-2 border-b border-gray-800/50">
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => { setCurrentTime(0); setIsPlaying(false); }}>
+                      <SkipBack className="w-3 h-3" />
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      className={cn("h-7 w-7 p-0", isPlaying && "bg-purple-600")}
+                      onClick={() => setIsPlaying(!isPlaying)}
+                      disabled={isGenerating}
+                    >
+                      {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => { setCurrentTime(1); setIsPlaying(false); }}>
+                      <SkipForward className="w-3 h-3" />
+                    </Button>
 
-                      {expandedCategories.includes(category.id) && (
-                        <div className="bg-gray-900/30">
-                          {category.properties.map(prop => {
-                            const propKfs = getPropertyKeyframes(prop.id);
-                            return (
-                              <div key={prop.id} className="flex items-center gap-2 px-3 py-2 border-b border-gray-800/30 hover:bg-gray-800/30">
-                                <button
-                                  onClick={() => addKeyframe(prop.id)}
-                                  className="w-5 h-5 flex items-center justify-center rounded hover:bg-gray-700 transition-colors"
-                                  title="Adicionar keyframe"
-                                >
-                                  <Diamond className="w-3 h-3 text-gray-400" />
-                                </button>
-                                <span className="text-xs text-gray-400 flex-1">{prop.label}</span>
-                                <span className="text-[10px] font-mono text-gray-500">
-                                  {getValueAtTime(prop.id, currentTime).toFixed(1)}{prop.unit}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                    <div className="ml-2 px-2 py-0.5 bg-gray-800 rounded text-xs font-mono text-white">
+                      {(currentTime * config.duration).toFixed(2)}s
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant={hasKeyframeAtCurrentTime ? "default" : "outline"}
+                      className="h-7 gap-1 text-xs"
+                      onClick={saveKeyframe}
+                    >
+                      <Diamond className="w-3 h-3" />
+                      {hasKeyframeAtCurrentTime ? 'Atualizar' : 'Salvar'} Keyframe
+                    </Button>
+
+                    {!isGenerating ? (
+                      <Button onClick={generateVideo} size="sm" className="h-7 gap-1 text-xs bg-gradient-to-r from-purple-600 to-blue-600">
+                        <Video className="w-3 h-3" />
+                        Renderizar
+                      </Button>
+                    ) : (
+                      <Button onClick={() => setIsGenerating(false)} variant="destructive" size="sm" className="h-7">
+                        <Square className="w-3 h-3" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Timeline track */}
+                <div 
+                  ref={timelineRef}
+                  className="h-16 relative cursor-pointer mx-4 my-2 bg-gray-800/30 rounded-lg overflow-hidden"
+                  onClick={handleTimelineClick}
+                  style={{ width: `calc(100% - 2rem)` }}
+                >
+                  {/* Time markers */}
+                  {Array.from({ length: config.duration + 1 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="absolute top-0 h-full flex flex-col"
+                      style={{ left: `${(i / config.duration) * 100}%` }}
+                    >
+                      <div className="w-px h-2 bg-gray-600" />
+                      <span className="text-[9px] text-gray-500 ml-0.5">{i}s</span>
                     </div>
                   ))}
-                </div>
 
-                {/* Timeline tracks */}
-                <div className="flex-1 overflow-x-auto overflow-y-auto">
-                  <div style={{ width: `${100 * timelineZoom}%`, minWidth: '100%' }}>
-                    {/* Time ruler */}
-                    <div 
-                      ref={timelineRef}
-                      className="h-8 border-b border-gray-800 relative cursor-pointer bg-gray-900/50"
-                      onClick={handleTimelineClick}
+                  {/* Keyframe diamonds */}
+                  {keyframeTimes.map(time => (
+                    <div
+                      key={time}
+                      className="absolute top-1/2 -translate-y-1/2 z-10 group"
+                      style={{ left: `${time * 100}%` }}
                     >
-                      {Array.from({ length: Math.ceil(config.duration) + 1 }).map((_, i) => (
-                        <div
-                          key={i}
-                          className="absolute top-0 h-full flex flex-col items-center"
-                          style={{ left: `${(i / config.duration) * 100}%` }}
-                        >
-                          <div className="w-px h-3 bg-gray-600" />
-                          <span className="text-[10px] text-gray-500 mt-0.5">{i}s</span>
-                        </div>
-                      ))}
-                      
-                      {/* Playhead */}
-                      <div 
-                        className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-10"
-                        style={{ left: `${currentTime * 100}%` }}
-                      >
-                        <div className="absolute -top-0 left-1/2 -translate-x-1/2 w-3 h-3 bg-red-500 rounded-full" />
-                      </div>
-                    </div>
-
-                    {/* Tracks */}
-                    {PROPERTY_CATEGORIES.map(category => (
-                      <div key={category.id}>
-                        {/* Category header track */}
-                        <div className="h-10 border-b border-gray-800/50 bg-gray-900/20" />
-
-                        {/* Property tracks */}
-                        {expandedCategories.includes(category.id) && category.properties.map(prop => {
-                          const propKfs = getPropertyKeyframes(prop.id);
-                          return (
-                            <div 
-                              key={prop.id}
-                              className="h-8 border-b border-gray-800/30 relative group cursor-pointer"
-                              onClick={(e) => {
-                                // Add keyframe on double click
-                                if (e.detail === 2) {
-                                  addKeyframe(prop.id);
-                                }
-                              }}
-                            >
-                              {/* Keyframe diamonds */}
-                              {propKfs.map((kf, i) => {
-                                const isSelected = selectedKeyframe?.property === prop.id && Math.abs(selectedKeyframe.time - kf.time) < 0.01;
-                                return (
-                                  <div
-                                    key={i}
-                                    className={cn(
-                                      "absolute top-1/2 -translate-y-1/2 w-3 h-3 cursor-pointer transform rotate-45 transition-all hover:scale-125",
-                                      isSelected ? "ring-2 ring-white scale-125" : ""
-                                    )}
-                                    style={{ 
-                                      left: `${kf.time * 100}%`, 
-                                      transform: 'translateX(-50%) translateY(-50%) rotate(45deg)',
-                                      backgroundColor: category.color,
-                                    }}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedKeyframe({ property: prop.id, time: kf.time, value: kf.value, ...prop });
-                                    }}
-                                  />
-                                );
-                              })}
-
-                              {/* Hover indicator */}
-                              <div 
-                                className="absolute top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-gray-500 rounded-full opacity-0 group-hover:opacity-50 pointer-events-none"
-                                style={{ left: `${currentTime * 100}%`, transform: 'translateX(-50%) translateY(-50%)' }}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Keyframe editor panel */}
-              {selectedKeyframe && (
-                <div className="h-32 border-t border-gray-800 bg-gray-900/50 p-4 flex gap-6">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-3">
-                      <Diamond className="w-4 h-4" style={{ color: PROPERTY_CATEGORIES.find(c => c.properties.some(p => p.id === selectedKeyframe.property))?.color }} />
-                      <span className="font-medium text-white">{selectedKeyframe.label}</span>
-                      <span className="text-xs text-gray-500">@ {(selectedKeyframe.time * config.duration).toFixed(2)}s</span>
-                    </div>
-                    
-                    <div className="flex items-center gap-4">
-                      <div className="flex-1">
-                        <Slider
-                          value={[selectedKeyframe.value]}
-                          onValueChange={([v]) => {
-                            updateKeyframeValue(selectedKeyframe.property, selectedKeyframe.time, v);
-                            setSelectedKeyframe(prev => ({ ...prev, value: v }));
-                          }}
-                          min={selectedKeyframe.min}
-                          max={selectedKeyframe.max}
-                          step={selectedKeyframe.step || 1}
-                        />
-                      </div>
-                      <Input
-                        type="number"
-                        value={selectedKeyframe.value}
-                        onChange={(e) => {
-                          const v = parseFloat(e.target.value);
-                          updateKeyframeValue(selectedKeyframe.property, selectedKeyframe.time, v);
-                          setSelectedKeyframe(prev => ({ ...prev, value: v }));
+                      <button
+                        className="w-4 h-4 rounded-sm bg-purple-500 rotate-45 transform -translate-x-1/2 hover:scale-125 transition-transform shadow-lg shadow-purple-500/50"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCurrentTime(time);
+                          setIsPlaying(false);
                         }}
-                        className="w-20 h-8 bg-gray-800 border-gray-700 text-center"
                       />
-                      <span className="text-xs text-gray-500 w-8">{selectedKeyframe.unit}</span>
+                      <button
+                        className="absolute -top-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-300 transition-opacity"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (keyframeTimes.length > 1) removeKeyframe(time);
+                        }}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
                     </div>
+                  ))}
+
+                  {/* Playhead */}
+                  <div 
+                    className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-20"
+                    style={{ left: `${currentTime * 100}%` }}
+                  >
+                    <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-red-500 rounded-full shadow-lg shadow-red-500/50" />
                   </div>
 
-                  <div className="flex flex-col gap-2">
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      onClick={() => removeKeyframe(selectedKeyframe.property, selectedKeyframe.time)}
-                      className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                    >
-                      <Trash2 className="w-4 h-4 mr-1" />
-                      Remover
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setSelectedKeyframe(null)}
-                    >
-                      Fechar
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {/* Background settings */}
-              <div className="h-14 border-t border-gray-800 bg-gray-900/30 px-4 flex items-center gap-6">
-                <div className="flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-gray-400" />
-                  <Label className="text-xs text-gray-400">Fundo:</Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="color"
-                    value={config.gradientStart}
-                    onChange={(e) => setConfig(prev => ({ ...prev, gradientStart: e.target.value }))}
-                    className="w-8 h-6 rounded border border-gray-700 bg-transparent cursor-pointer"
-                  />
-                  <span className="text-xs text-gray-500">→</span>
-                  <input
-                    type="color"
-                    value={config.gradientEnd}
-                    onChange={(e) => setConfig(prev => ({ ...prev, gradientEnd: e.target.value }))}
-                    className="w-8 h-6 rounded border border-gray-700 bg-transparent cursor-pointer"
-                  />
+                  {/* Gradient track visualization */}
+                  <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-gradient-to-r from-purple-600 via-blue-500 to-purple-600 opacity-30 rounded-b" />
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <Label className="text-xs text-gray-400">Ângulo:</Label>
-                  <Slider
-                    value={[config.gradientAngle]}
-                    onValueChange={([v]) => setConfig(prev => ({ ...prev, gradientAngle: v }))}
-                    max={360}
-                    className="w-24"
-                  />
-                  <span className="text-xs text-gray-500 w-8">{config.gradientAngle}°</span>
-                </div>
-
-                <div className="flex items-center gap-2 ml-auto">
-                  <Label className="text-xs text-gray-400">FPS:</Label>
-                  <Select value={String(config.fps)} onValueChange={(v) => setConfig(prev => ({ ...prev, fps: parseInt(v) }))}>
-                    <SelectTrigger className="w-16 h-7 bg-gray-800 border-gray-700 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="24">24</SelectItem>
-                      <SelectItem value="30">30</SelectItem>
-                      <SelectItem value="60">60</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="text-xs text-gray-500">
-                  {currentPreset.width}x{currentPreset.height}
+                {/* Keyframe info */}
+                <div className="px-4 pb-2 flex items-center justify-between text-[10px] text-gray-500">
+                  <span>{keyframeTimes.length} keyframes</span>
+                  <span>Clique na timeline para navegar • Ajuste controles • Salve keyframe</span>
+                  <span>{currentPreset.width}x{currentPreset.height} @ {config.fps}fps</span>
                 </div>
               </div>
             </div>
