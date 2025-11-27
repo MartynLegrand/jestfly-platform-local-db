@@ -65,6 +65,14 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton, isAdmin, viewMode, onVi
         {/* Global Search */}
         <GlobalSearch className="hidden md:block w-48 lg:w-72" />
 
+        {/* View Mode Selector for Admins */}
+        {isAdmin && onViewModeChange && (
+          <ViewModeSelector 
+            currentMode={viewMode || "admin"} 
+            onModeChange={onViewModeChange} 
+          />
+        )}
+
         {/* Wallet Balance */}
         {wallet && (
           <Link 
