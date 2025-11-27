@@ -57,8 +57,6 @@ const getArtistOfficialNav = () => [
   { id: "airdrop", label: "Airdrops", icon: "Gift", path: "ArtistAirdrop" }]
 },
 { group: "NFTs", items: [
-  { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
-  { id: "nftlab", label: "NFT Card Lab", icon: "Wand2", path: "NftCardLab" },
   { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
   { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" }]
 },
