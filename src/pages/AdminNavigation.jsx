@@ -7,6 +7,7 @@ import {
   Home, Store, Users, Calendar, Gift, LayoutGrid, Radio, Send, 
   FileText, User, Settings, Award, Eye, EyeOff
 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -71,10 +72,15 @@ const AdminNavigation = () => {
   const saveMutation = useMutation({
     mutationFn: async (items) => {
       const existingConfig = navConfigs?.find(c => c.persona_type === selectedPersona);
+      let result;
       if (existingConfig) {
-        return base44.entities.NavigationConfig.update(existingConfig.id, { items });
+        result = await base44.entities.NavigationConfig.update(existingConfig.id, { items });
+        await AuditService.logConfigChange(`NavigationConfig.${selectedPersona}`, existingConfig.items, items);
+      } else {
+        result = await base44.entities.NavigationConfig.create({ persona_type: selectedPersona, items });
+        await AuditService.logEntityCreate('NavigationConfig', result.id, { persona_type: selectedPersona, items });
       }
-      return base44.entities.NavigationConfig.create({ persona_type: selectedPersona, items });
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['navigationConfigs'] });

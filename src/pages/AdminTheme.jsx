@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from "sonner";
 import { Palette, Save, Sun, Moon, Check, Image, Video, Upload, Loader2 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import GlassBanner from "@/components/ui/GlassBanner";
@@ -54,10 +55,15 @@ const AdminTheme = () => {
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
+      let result;
       if (configData) {
-        return base44.entities.PlatformConfig.update(configData.id, data);
+        result = await base44.entities.PlatformConfig.update(configData.id, data);
+        await AuditService.logConfigChange('PlatformConfig.theme', configData, data);
+      } else {
+        result = await base44.entities.PlatformConfig.create({ config_key: 'main', ...data });
+        await AuditService.logEntityCreate('PlatformConfig', result.id, data);
       }
-      return base44.entities.PlatformConfig.create({ config_key: 'main', ...data });
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['platformConfig'] });
