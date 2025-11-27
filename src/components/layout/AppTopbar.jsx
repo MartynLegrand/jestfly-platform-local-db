@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formatJC, getOrCreateWallet } from "@/components/wallet/WalletService";
 import GlobalSearch from "@/components/layout/GlobalSearch";
 import NotificationDropdown from "@/components/notifications/NotificationDropdown";
+import ViewModeSelector from "@/components/admin/ViewModeSelector";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const AppTopbar = ({ title, onMenuClick, showMenuButton }) => {
+const AppTopbar = ({ title, onMenuClick, showMenuButton, isAdmin, viewMode, onViewModeChange }) => {
   const [user, setUser] = useState(null);
 
   useEffect(() => {
