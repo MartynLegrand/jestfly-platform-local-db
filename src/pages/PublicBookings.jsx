@@ -169,7 +169,7 @@ Jestfly Team
                   <label className="block text-sm font-medium text-textPrimary mb-3">
                     What type of booking?
                   </label>
-                  <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {bookingTypes.map((type) => {
                       const Icon = type.icon;
                       const isSelected = form.booking_type === type.id;

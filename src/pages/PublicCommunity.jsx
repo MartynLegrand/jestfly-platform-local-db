@@ -66,7 +66,7 @@ const PublicCommunity = () => {
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
+        <div className="flex items-center gap-2 flex-wrap mb-6">
           {[
             { id: 'all', label: 'All Posts' },
             { id: 'artists', label: 'Artists' },

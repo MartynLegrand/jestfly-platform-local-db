@@ -12,7 +12,7 @@ import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JInput from "@/components/ui/JInput";
 import JBadge from "@/components/ui/JBadge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { CardSkeleton } from "@/components/ui/LoadingState";
@@ -92,22 +92,26 @@ const PublicStore = () => {
             />
           </div>
           <div className="flex items-center gap-3 flex-wrap">
-            <Tabs value={typeFilter} onValueChange={setTypeFilter}>
-              <TabsList className="bg-surface border border-borderSubtle">
-                <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  All
-                </TabsTrigger>
-                <TabsTrigger value="nft" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  NFTs
-                </TabsTrigger>
-                <TabsTrigger value="digital" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  Digital
-                </TabsTrigger>
-                <TabsTrigger value="merch" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  Merch
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { value: 'all', label: 'All' },
+                { value: 'nft', label: 'NFTs' },
+                { value: 'digital', label: 'Digital' },
+                { value: 'merch', label: 'Merch' },
+              ].map(tab => (
+                <button
+                  key={tab.value}
+                  onClick={() => setTypeFilter(tab.value)}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                    typeFilter === tab.value 
+                      ? 'bg-primary text-white' 
+                      : 'bg-surface text-textSecondary hover:text-textPrimary border border-borderSubtle'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
             
             <Select value={priceSort} onValueChange={setPriceSort}>
               <SelectTrigger className="w-[140px] bg-surface border-borderSubtle text-textPrimary">

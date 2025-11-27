@@ -68,18 +68,18 @@ const Landing = () => {
           </SlideUp>
           
           <SlideUp delay={0.5}>
-            <div className="flex items-center justify-center gap-8 mt-12 text-textSecondary">
+            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-8 mt-12 text-textSecondary">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4" />
-                <span className="text-sm">10K+ JestFlyers</span>
+                <span className="text-xs sm:text-sm">10K+ JestFlyers</span>
               </div>
               <div className="flex items-center gap-2">
                 <Music className="h-4 w-4" />
-                <span className="text-sm">500+ JestCreators</span>
+                <span className="text-xs sm:text-sm">500+ JestCreators</span>
               </div>
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4" />
-                <span className="text-sm">50K+ JestTokens</span>
+                <span className="text-xs sm:text-sm">50K+ JestTokens</span>
               </div>
             </div>
           </SlideUp>

@@ -125,7 +125,7 @@ const PublicPressKit = () => {
       {/* Stats */}
       <section className="py-12 bg-backgroundAlt">
         <div className="max-w-5xl mx-auto px-6">
-          <div className="grid grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             {[
               { label: 'Followers', value: artistData.stats.followers, icon: Users },
               { label: 'Monthly Listeners', value: artistData.stats.monthlyListeners, icon: Music },
@@ -223,7 +223,7 @@ const PublicPressKit = () => {
             </div>
           </SlideUp>
           
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {artistData.photos.map((photo, idx) => (
               <SlideUp key={idx} delay={idx * 0.1}>
                 <motion.div 
@@ -284,7 +284,7 @@ const PublicPressKit = () => {
 
             <SlideUp delay={0.1}>
               <h2 className="text-2xl font-bold text-textPrimary mb-6">Social Media</h2>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
                   { icon: Instagram, label: 'Instagram', href: artistData.socials.instagram },
                   { icon: Twitter, label: 'Twitter', href: artistData.socials.twitter },

@@ -36,7 +36,7 @@ const PublicHeader = ({ currentPage }) => {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-1">
             {navItems.map((item) => {
               const isActive = currentPage === item.id;
               return (
@@ -44,7 +44,7 @@ const PublicHeader = ({ currentPage }) => {
                   key={item.id}
                   to={createPageUrl(item.path)}
                   className={cn(
-                    "px-4 py-2 rounded-lg text-sm font-medium transition-all",
+                    "px-3 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap",
                     isActive 
                       ? "bg-primary/10 text-primary" 
                       : "text-textSecondary hover:text-textPrimary hover:bg-surface"
@@ -72,7 +72,7 @@ const PublicHeader = ({ currentPage }) => {
 
             {/* Mobile Menu Toggle */}
             <button
-              className="lg:hidden p-2 text-textSecondary hover:text-textPrimary"
+              className="md:hidden p-2 text-textSecondary hover:text-textPrimary"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -88,7 +88,7 @@ const PublicHeader = ({ currentPage }) => {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden border-t border-borderSubtle bg-background"
+            className="md:hidden border-t border-borderSubtle bg-background"
           >
             <nav className="p-4 space-y-1">
               {navItems.map((item) => {
