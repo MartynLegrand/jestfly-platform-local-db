@@ -564,7 +564,7 @@ const AdminMedia = () => {
             </DialogHeader>
             <div className="space-y-4 mt-4">
               <p className="text-sm text-gray-400">
-                Selecione um NFT do generator para importar. Ele ficará disponível para uso em banners, loja e qualquer componente configurável.
+                Selecione um design do NFT Card Lab para importar. Ele ficará disponível para uso em banners, loja e qualquer componente configurável.
               </p>
               
               {unlinkedNfts.length === 0 ? (
