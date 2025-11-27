@@ -115,6 +115,15 @@ export default function Layout({ children, currentPageName }) {
               color: var(--textPrimary);
               font-family: 'Inter', system-ui, sans-serif;
             }
+            html, body, * {
+              scrollbar-width: none;
+              -ms-overflow-style: none;
+            }
+            ::-webkit-scrollbar {
+              width: 0;
+              height: 0;
+              display: none;
+            }
             .bg-background { background-color: var(--background); }
             .bg-backgroundAlt { background-color: var(--backgroundAlt); }
             .bg-surface { background-color: var(--surface); }
