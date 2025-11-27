@@ -145,10 +145,10 @@ class MediaLibraryServiceClass {
   }
 
   /**
-   * Importa um NFT para a biblioteca de mídia
+   * Importa um CardDesign do NFT Lab para a biblioteca de mídia
    */
   async importNFTToLibrary(nft) {
-    if (!nft || !nft.id) throw new Error('NFT inválido');
+    if (!nft || !nft.id) throw new Error('Design inválido');
     
     try {
       const result = await base44.entities.MediaFile.create({
@@ -156,20 +156,22 @@ class MediaLibraryServiceClass {
         type: 'nft_card',
         url: nft.image_url,
         source: 'nft_generator',
-        linked_nft_id: nft.id,
+        linked_card_design_id: nft.id,
         nft_config: {
           rarity: nft.rarity,
+          template_id: nft.template_id,
+          card_data: nft.card_data,
           interactive: true,
           effects: true,
         },
         thumbnail_url: nft.image_url,
-        tags: ['nft', nft.rarity, nft.token_type].filter(Boolean),
+        tags: ['nft', nft.rarity, nft.template_id].filter(Boolean),
       });
       
       this.invalidateCache();
       return result;
     } catch (error) {
-      console.error('Erro ao importar NFT:', error);
+      console.error('Erro ao importar design:', error);
       throw error;
     }
   }
