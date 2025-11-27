@@ -60,11 +60,42 @@ export default function TrendingSidebar({ user, following = [] }) {
 
   return (
     <div className="space-y-5">
+      {/* Quick Actions Card */}
+      <div className="bg-gradient-to-br from-indigo-500/15 via-purple-500/10 to-blue-500/8 rounded-xl p-4">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 blur-[60px] rounded-full" />
+        </div>
+        <h3 className="font-semibold text-white text-sm mb-3 flex items-center gap-2">
+          <Users className="h-4 w-4 text-indigo-400" />
+          Como usar a Comunidade
+        </h3>
+        <div className="space-y-2 text-xs">
+          <div className="flex items-start gap-2 p-2 rounded-lg bg-white/5">
+            <div className="w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <span className="text-[10px] text-primary font-bold">1</span>
+            </div>
+            <p className="text-gray-300">Clique em <strong className="text-white">"Criar publicação"</strong> acima para postar</p>
+          </div>
+          <div className="flex items-start gap-2 p-2 rounded-lg bg-white/5">
+            <div className="w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <span className="text-[10px] text-primary font-bold">2</span>
+            </div>
+            <p className="text-gray-300">Clique no <strong className="text-white"><UserPlus className="h-3 w-3 inline" /></strong> para seguir artistas</p>
+          </div>
+          <div className="flex items-start gap-2 p-2 rounded-lg bg-white/5">
+            <div className="w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <span className="text-[10px] text-primary font-bold">3</span>
+            </div>
+            <p className="text-gray-300">Curta e comente nas publicações do feed</p>
+          </div>
+        </div>
+      </div>
+
       {/* Artists to Follow */}
       {suggestedArtists.length > 0 && (
-        <div className="bg-surface/50 backdrop-blur-sm rounded-xl border border-borderSubtle p-4">
+        <div className="bg-gradient-to-br from-white/[0.04] to-white/[0.02] backdrop-blur-sm rounded-xl border border-white/[0.06] p-4">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold text-textPrimary text-sm">Artistas em Alta</h3>
+            <h3 className="font-semibold text-textPrimary text-sm">Artistas para Seguir</h3>
             <Link 
               to={createPageUrl('Leaderboard')}
               className="text-xs text-primary hover:underline flex items-center gap-1"
@@ -94,9 +125,10 @@ export default function TrendingSidebar({ user, following = [] }) {
                   <button
                     onClick={() => followMutation.mutate(artist)}
                     disabled={followMutation.isPending}
-                    className="p-1.5 rounded-lg text-textSecondary hover:text-primary hover:bg-primary/10 transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-primary/20 text-primary hover:bg-primary/30 transition-colors text-xs font-medium flex items-center gap-1"
                   >
-                    <UserPlus className="h-4 w-4" />
+                    <UserPlus className="h-3 w-3" />
+                    Seguir
                   </button>
                 )}
               </div>
@@ -107,7 +139,7 @@ export default function TrendingSidebar({ user, following = [] }) {
 
       {/* Trending NFTs */}
       {trendingNFTs.length > 0 && (
-        <div className="bg-surface/50 backdrop-blur-sm rounded-xl border border-borderSubtle p-4">
+        <div className="bg-gradient-to-br from-white/[0.04] to-white/[0.02] backdrop-blur-sm rounded-xl border border-white/[0.06] p-4">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-textPrimary text-sm flex items-center gap-2">
               <Disc3 className="h-4 w-4 text-purple-400" />
@@ -157,7 +189,7 @@ export default function TrendingSidebar({ user, following = [] }) {
 
       {/* Recent Demos */}
       {recentDemos.length > 0 && (
-        <div className="bg-surface/50 backdrop-blur-sm rounded-xl border border-borderSubtle p-4">
+        <div className="bg-gradient-to-br from-white/[0.04] to-white/[0.02] backdrop-blur-sm rounded-xl border border-white/[0.06] p-4">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-textPrimary text-sm flex items-center gap-2">
               <Music className="h-4 w-4 text-emerald-400" />
@@ -184,7 +216,7 @@ export default function TrendingSidebar({ user, following = [] }) {
       )}
 
       {/* Quick Stats */}
-      <div className="bg-gradient-to-br from-primary/10 to-purple-500/10 rounded-xl border border-primary/20 p-4">
+      <div className="bg-gradient-to-br from-indigo-500/10 via-purple-500/8 to-blue-500/5 rounded-xl border border-indigo-500/20 p-4">
         <p className="text-xs uppercase tracking-wider text-primary/80 font-medium mb-3">Sua Semana</p>
         <div className="grid grid-cols-2 gap-3">
           <div className="text-center p-2 rounded-lg bg-background/30">
