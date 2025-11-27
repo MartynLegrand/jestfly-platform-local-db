@@ -3,11 +3,11 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { 
   Users, Activity, BarChart3, Shield, AlertTriangle, 
   TrendingUp, ArrowRight, Server, Database, Zap, Loader2
 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import StatCard from "@/components/ui/StatCard";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
@@ -42,6 +42,11 @@ const AdminDashboard = () => {
   const { data: bookings = [], isLoading: loadingBookings } = useQuery({
     queryKey: ['admin-bookings'],
     queryFn: () => base44.entities.Booking.list('-created_date', 50),
+  });
+
+  const { data: auditLogs = [] } = useQuery({
+    queryKey: ['admin-audit-logs'],
+    queryFn: () => base44.entities.AuditLog.list('-created_date', 20),
   });
 
   const isLoading = loadingProfiles || loadingAirdrops || loadingTransactions;
@@ -80,29 +85,35 @@ const AdminDashboard = () => {
     }));
   })();
 
-  // Build recent activity from real data
-  const recentActivity = [
-    ...profiles.slice(0, 2).map(p => ({
-      action: "New user registered",
-      user: p.display_name || 'User',
-      time: moment(p.created_date).fromNow()
-    })),
-    ...tokens.slice(0, 1).map(t => ({
-      action: "NFT minted",
-      user: t.artist_name || t.owner_name || 'Artist',
-      time: moment(t.created_date).fromNow()
-    })),
-    ...airdrops.slice(0, 1).map(a => ({
-      action: "Airdrop created",
-      user: a.artist_name || 'Artist',
-      time: moment(a.created_date).fromNow()
-    })),
-    ...bookings.slice(0, 1).map(b => ({
-      action: `Booking ${b.status}`,
-      user: b.artist_name || b.requester_name || 'User',
-      time: moment(b.created_date).fromNow()
-    }))
-  ].slice(0, 4);
+  // Build recent activity from real audit logs first, then fallback to entity data
+  const recentActivity = auditLogs.length > 0 
+    ? auditLogs.slice(0, 5).map(log => ({
+        action: log.action || 'Action',
+        user: log.user_email?.split('@')[0] || 'User',
+        time: moment(log.created_date).fromNow()
+      }))
+    : [
+        ...profiles.slice(0, 2).map(p => ({
+          action: "New user registered",
+          user: p.display_name || 'User',
+          time: moment(p.created_date).fromNow()
+        })),
+        ...tokens.slice(0, 1).map(t => ({
+          action: "NFT minted",
+          user: t.artist_name || t.owner_name || 'Artist',
+          time: moment(t.created_date).fromNow()
+        })),
+        ...airdrops.slice(0, 1).map(a => ({
+          action: "Airdrop created",
+          user: a.artist_name || 'Artist',
+          time: moment(a.created_date).fromNow()
+        })),
+        ...bookings.slice(0, 1).map(b => ({
+          action: `Booking ${b.status}`,
+          user: b.artist_name || b.requester_name || 'User',
+          time: moment(b.created_date).fromNow()
+        }))
+      ].slice(0, 4);
 
   const alerts = [
     activeAirdrops > 10 && { type: "warning", message: `${activeAirdrops} active airdrops running`, time: "now" },
