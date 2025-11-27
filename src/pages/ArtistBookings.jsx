@@ -3,14 +3,15 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Calendar, Clock, User, Check, X, Mail, 
-  Video, MessageCircle, Filter
+  Video, MessageCircle, Filter, Coins
 } from "lucide-react";
-import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import StatCard from "@/components/ui/StatCard";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
+import GlassBanner from "@/components/ui/GlassBanner";
+import GlassCard from "@/components/ui/GlassCard";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
 
@@ -58,31 +59,56 @@ const ArtistBookings = () => {
   const handleReject = (id) => updateBooking.mutate({ id, status: 'rejected' });
 
   return (
-    <PageShell
-      title="Bookings"
-      subtitle="Manage booking requests and calendar"
-    >
-      {/* Stats */}
-      <SectionBlock>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <SlideUp delay={0}>
-            <StatCard title="Pending Requests" value={stats.pending} icon={Clock} />
-          </SlideUp>
-          <SlideUp delay={0.05}>
-            <StatCard title="Upcoming" value={stats.accepted} icon={Calendar} />
-          </SlideUp>
-          <SlideUp delay={0.1}>
-            <StatCard title="Completed" value={stats.completed} icon={Check} />
-          </SlideUp>
-          <SlideUp delay={0.15}>
-            <StatCard 
-              title="Total Earnings" 
-              value={`${stats.totalEarnings} JC`} 
-              icon={User}
-            />
-          </SlideUp>
+    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
+      <div className="max-w-5xl mx-auto space-y-6">
+        <GlassBanner
+          icon={Calendar}
+          title="Bookings"
+          subtitle="Gerencie solicitações de agendamento"
+          gradient="from-blue-500/20 via-cyan-500/10 to-transparent"
+          iconColor="text-blue-400"
+          iconBg="bg-blue-500/20"
+        />
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Clock className="w-5 h-5 text-amber-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{stats.pending}</p>
+                <p className="text-xs text-gray-500">Pendentes</p>
+              </div>
+            </div>
+          </GlassCard>
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Calendar className="w-5 h-5 text-blue-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{stats.accepted}</p>
+                <p className="text-xs text-gray-500">Próximos</p>
+              </div>
+            </div>
+          </GlassCard>
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Check className="w-5 h-5 text-emerald-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{stats.completed}</p>
+                <p className="text-xs text-gray-500">Concluídos</p>
+              </div>
+            </div>
+          </GlassCard>
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Coins className="w-5 h-5 text-purple-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{stats.totalEarnings} JC</p>
+                <p className="text-xs text-gray-500">Receita Total</p>
+              </div>
+            </div>
+          </GlassCard>
         </div>
-      </SectionBlock>
 
       {/* Tabs */}
       <Tabs value={filter} onValueChange={setFilter}>
@@ -101,22 +127,22 @@ const ArtistBookings = () => {
           </TabsTrigger>
         </TabsList>
 
-        <div className="space-y-4">
+        <div className="space-y-4 mt-6">
           {displayBookings.map((booking, idx) => {
             const typeConfig = bookingTypeConfig[booking.booking_type] || bookingTypeConfig.consultation;
             const status = statusConfig[booking.status];
 
             return (
               <SlideUp key={booking.id} delay={idx * 0.05}>
-                <JCard>
+                <GlassCard padding="lg" hover>
                   <div className="flex flex-col md:flex-row md:items-center gap-4">
                     {/* Info */}
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-2">
                         <JAvatar fallback={booking.requester_name} size="default" />
                         <div>
-                          <h3 className="font-semibold text-textPrimary">{booking.title}</h3>
-                          <p className="text-sm text-textSecondary">{booking.requester_name}</p>
+                          <h3 className="font-semibold text-white">{booking.title}</h3>
+                          <p className="text-sm text-gray-400">{booking.requester_name}</p>
                         </div>
                       </div>
                       
@@ -143,9 +169,7 @@ const ArtistBookings = () => {
                       </div>
 
                       {booking.notes && (
-                        <p className="text-sm text-textSecondary mt-3 italic">
-                          "{booking.notes}"
-                        </p>
+                        <p className="text-sm text-gray-400 mt-3 italic">"{booking.notes}"</p>
                       )}
                     </div>
 
@@ -187,20 +211,21 @@ const ArtistBookings = () => {
                       </JButton>
                     </div>
                   </div>
-                </JCard>
+                </GlassCard>
               </SlideUp>
             );
           })}
 
           {displayBookings.length === 0 && (
-            <div className="text-center py-16">
-              <Calendar className="h-12 w-12 text-textSecondary mx-auto mb-4" />
-              <p className="text-textSecondary">No bookings found</p>
-            </div>
+            <GlassCard padding="lg" className="text-center">
+              <Calendar className="h-12 w-12 text-gray-600 mx-auto mb-4" />
+              <p className="text-gray-500">Nenhum booking encontrado</p>
+            </GlassCard>
           )}
         </div>
       </Tabs>
-    </PageShell>
+      </div>
+    </div>
   );
 };
 

@@ -6,13 +6,14 @@ import {
   Users, TrendingUp, TrendingDown, Filter, Search,
   Star, Heart, MessageCircle, MoreHorizontal, Loader2
 } from "lucide-react";
-import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import StatCard from "@/components/ui/StatCard";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JInput from "@/components/ui/JInput";
 import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
+import GlassBanner from "@/components/ui/GlassBanner";
+import GlassCard from "@/components/ui/GlassCard";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -101,68 +102,70 @@ const ArtistFanbase = () => {
 
   if (isLoading) {
     return (
-      <PageShell title="Fanbase" subtitle="Manage and engage with your community">
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      </PageShell>
+      <div className="min-h-screen bg-[#050509] flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
+      </div>
     );
   }
 
   return (
-    <PageShell
-      title="Fanbase"
-      subtitle="Manage and engage with your community"
-    >
-      {/* Stats */}
-      <SectionBlock>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <SlideUp delay={0}>
-            <StatCard
-              title="Total Fans"
-              value={totalFans.toLocaleString()}
-              icon={Users}
-              change={`${profiles.filter(p => moment(p.created_date).isAfter(moment().subtract(30, 'days'))).length} this month`}
-              changeType="positive"
-            />
-          </SlideUp>
-          <SlideUp delay={0.05}>
-            <StatCard
-              title="Engagement Rate"
-              value={`${avgEngagement}%`}
-              icon={Heart}
-              change="average score"
-              changeType="positive"
-            />
-          </SlideUp>
-          <SlideUp delay={0.1}>
-            <StatCard
-              title="Gold Members"
-              value={goldMembers.toLocaleString()}
-              icon={Star}
-            />
-          </SlideUp>
-          <SlideUp delay={0.15}>
-            <StatCard
-              title="Avg. NFTs/Fan"
-              value={avgNfts}
-              icon={TrendingUp}
-              change={`${tokens.length} total`}
-              changeType="positive"
-            />
-          </SlideUp>
+    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
+      <div className="max-w-7xl mx-auto space-y-6">
+        <GlassBanner
+          icon={Users}
+          title="Fanbase"
+          subtitle="Gerencie e engaje com sua comunidade"
+          gradient="from-blue-500/20 via-purple-500/10 to-transparent"
+          iconColor="text-blue-400"
+          iconBg="bg-blue-500/20"
+        />
+        {/* Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Users className="w-5 h-5 text-blue-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{totalFans.toLocaleString()}</p>
+                <p className="text-xs text-gray-500">Total Fãs</p>
+              </div>
+            </div>
+          </GlassCard>
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Heart className="w-5 h-5 text-pink-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{avgEngagement}%</p>
+                <p className="text-xs text-gray-500">Engajamento</p>
+              </div>
+            </div>
+          </GlassCard>
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Star className="w-5 h-5 text-amber-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{goldMembers}</p>
+                <p className="text-xs text-gray-500">Membros Gold</p>
+              </div>
+            </div>
+          </GlassCard>
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <TrendingUp className="w-5 h-5 text-purple-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{avgNfts}</p>
+                <p className="text-xs text-gray-500">NFTs/Fã</p>
+              </div>
+            </div>
+          </GlassCard>
         </div>
-      </SectionBlock>
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Growth Chart */}
-          <SlideUp delay={0.1}>
-            <JCard>
-              <JCardHeader>
-                <JCardTitle>Fan Growth</JCardTitle>
-              </JCardHeader>
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Main Content */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Growth Chart */}
+            <SlideUp delay={0.1}>
+              <GlassCard padding="lg">
+                <h3 className="font-semibold text-white mb-4">Crescimento de Fãs</h3>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={growthData}>
@@ -185,12 +188,10 @@ const ArtistFanbase = () => {
                     <Area type="monotone" dataKey="fans" stroke="#4F46E5" strokeWidth={2} fillOpacity={1} fill="url(#colorFansGrowth)" />
                   </AreaChart>
                 </ResponsiveContainer>
-              </div>
-            </JCard>
-          </SlideUp>
+              </GlassCard>
+            </SlideUp>
 
-          {/* Fan List */}
-          <SectionBlock>
+            {/* Fan List */}
             <div className="flex flex-col md:flex-row gap-4 mb-6">
               <div className="flex-1">
                 <JInput
@@ -215,10 +216,10 @@ const ArtistFanbase = () => {
               </Tabs>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3 mt-4">
               {filteredFans.slice(0, 20).map((fan, idx) => (
                 <SlideUp key={fan.id} delay={idx * 0.03}>
-                  <JCard hover={false} className="p-4">
+                  <GlassCard padding="default" hover>
                     <div className="flex items-center gap-4">
                       <JAvatar
                         src={fan.avatar}
@@ -227,30 +228,30 @@ const ArtistFanbase = () => {
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="font-semibold text-textPrimary">{fan.name}</p>
+                          <p className="font-semibold text-white">{fan.name}</p>
                           <Star className={`h-4 w-4 fill-current ${tierColors[fan.tier]}`} />
                         </div>
-                        <p className="text-sm text-textSecondary">{fan.username}</p>
+                        <p className="text-sm text-gray-400">{fan.username}</p>
                       </div>
                       <div className="hidden md:flex items-center gap-6 text-sm">
                         <div className="text-center">
-                          <p className="font-semibold text-textPrimary">{fan.engagement}%</p>
-                          <p className="text-xs text-textSecondary">Engagement</p>
+                          <p className="font-semibold text-white">{fan.engagement}%</p>
+                          <p className="text-xs text-gray-500">Engajamento</p>
                         </div>
                         <div className="text-center">
-                          <p className="font-semibold text-textPrimary">{fan.nfts}</p>
-                          <p className="text-xs text-textSecondary">NFTs</p>
+                          <p className="font-semibold text-white">{fan.nfts}</p>
+                          <p className="text-xs text-gray-500">NFTs</p>
                         </div>
                         <div className="text-center">
-                          <p className="font-semibold text-primary">{fan.spent} JC</p>
-                          <p className="text-xs text-textSecondary">Spent</p>
+                          <p className="font-semibold text-emerald-400">{fan.spent} JC</p>
+                          <p className="text-xs text-gray-500">Gasto</p>
                         </div>
                       </div>
                       <JButton variant="ghost" size="sm">
                         <MoreHorizontal className="h-4 w-4" />
                       </JButton>
                     </div>
-                  </JCard>
+                  </GlassCard>
                 </SlideUp>
               ))}
             </div>
@@ -259,65 +260,55 @@ const ArtistFanbase = () => {
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* Tier Breakdown */}
-          <SlideUp delay={0.1}>
-            <JCard>
-              <JCardHeader>
-                <JCardTitle>Tier Breakdown</JCardTitle>
-              </JCardHeader>
-              <div className="space-y-4">
-                {[
-                  { tier: "Gold", count: fansWithMetrics.filter(f => f.tier === 'gold').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'gold').length / totalFans * 100) : 0, color: "bg-amber-400" },
-                  { tier: "Silver", count: fansWithMetrics.filter(f => f.tier === 'silver').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'silver').length / totalFans * 100) : 0, color: "bg-gray-400" },
-                  { tier: "Bronze", count: fansWithMetrics.filter(f => f.tier === 'bronze').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'bronze').length / totalFans * 100) : 0, color: "bg-orange-400" },
-                ].map((item) => (
-                  <div key={item.tier}>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-sm text-textPrimary">{item.tier}</span>
-                      <span className="text-sm text-textSecondary">{item.count.toLocaleString()}</span>
-                    </div>
-                    <div className="w-full h-2 bg-surface rounded-full overflow-hidden">
-                      <div 
-                        className={`h-full ${item.color} rounded-full`}
-                        style={{ width: `${item.percent}%` }}
-                      />
-                    </div>
+              {/* Tier Breakdown */}
+              <SlideUp delay={0.1}>
+                <GlassCard padding="lg">
+                  <h4 className="font-semibold text-white mb-4">Divisão por Tier</h4>
+                  <div className="space-y-4">
+                    {[
+                      { tier: "Gold", count: fansWithMetrics.filter(f => f.tier === 'gold').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'gold').length / totalFans * 100) : 0, color: "bg-amber-400" },
+                      { tier: "Silver", count: fansWithMetrics.filter(f => f.tier === 'silver').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'silver').length / totalFans * 100) : 0, color: "bg-gray-400" },
+                      { tier: "Bronze", count: fansWithMetrics.filter(f => f.tier === 'bronze').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'bronze').length / totalFans * 100) : 0, color: "bg-orange-400" },
+                    ].map((item) => (
+                      <div key={item.tier}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-sm text-white">{item.tier}</span>
+                          <span className="text-sm text-gray-400">{item.count.toLocaleString()}</span>
+                        </div>
+                        <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                          <div className={`h-full ${item.color} rounded-full`} style={{ width: `${item.percent}%` }} />
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </JCard>
-          </SlideUp>
+                </GlassCard>
+              </SlideUp>
 
-          {/* Top Engaged */}
-          <SlideUp delay={0.15}>
-            <JCard>
-              <JCardHeader>
-                <JCardTitle className="flex items-center gap-2">
-                  <Heart className="h-4 w-4 text-red-400" />
-                  Most Engaged
-                </JCardTitle>
-              </JCardHeader>
-              <div className="space-y-3">
-                {fansWithMetrics.sort((a, b) => b.engagement - a.engagement).slice(0, 5).map((fan, idx) => (
-                  <div key={fan.id} className="flex items-center gap-3">
-                    <span className="text-sm text-textSecondary w-4">{idx + 1}</span>
-                    <JAvatar
-                      src={fan.avatar}
-                      fallback={fan.name}
-                      size="sm"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-textPrimary truncate">{fan.name}</p>
-                    </div>
-                    <JBadge variant="success" size="sm">{fan.engagement}%</JBadge>
+              {/* Top Engaged */}
+              <SlideUp delay={0.15}>
+                <GlassCard padding="lg">
+                  <h4 className="font-semibold text-white mb-4 flex items-center gap-2">
+                    <Heart className="h-4 w-4 text-pink-400" />
+                    Mais Engajados
+                  </h4>
+                  <div className="space-y-3">
+                    {fansWithMetrics.sort((a, b) => b.engagement - a.engagement).slice(0, 5).map((fan, idx) => (
+                      <div key={fan.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors">
+                        <span className="text-sm text-gray-500 w-4">{idx + 1}</span>
+                        <JAvatar src={fan.avatar} fallback={fan.name} size="sm" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-white truncate">{fan.name}</p>
+                        </div>
+                        <JBadge variant="success" size="sm">{fan.engagement}%</JBadge>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </JCard>
-          </SlideUp>
+                </GlassCard>
+              </SlideUp>
+            </div>
+          </div>
         </div>
       </div>
-    </PageShell>
   );
 };
 
