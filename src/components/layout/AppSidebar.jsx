@@ -144,6 +144,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
       ]},
       { group: "Media", items: [
         { id: "radio", label: "Jestfly Radio", icon: "Radio", path: "AdminRadio" },
+        { id: "live", label: "Live Streaming", icon: "Activity", path: "AdminLive" },
       ]},
       { group: "System", items: [
         { id: "permissions", label: "Permissões", icon: "Lock", path: "AdminPermissions" },
