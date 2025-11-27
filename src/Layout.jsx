@@ -91,10 +91,13 @@ export default function Layout({ children, currentPageName }) {
   // Verificar se é artista oficial
   const isOfficialArtist = userProfile?.persona_type === 'artist' && userProfile?.is_official_artist === true;
 
-  // Determine persona: page-specific overrides profile-based
-  const pagePersona = getPersonaFromPage(currentPageName);
+  // Determine persona: sysadmin/operator always get admin, otherwise check page then profile
   const profilePersona = userProfile ? mapPersonaType(userProfile.persona_type) : "fan";
-  const persona = pagePersona || profilePersona;
+  const pagePersona = getPersonaFromPage(currentPageName);
+  
+  // Sysadmin/operator always uses admin sidebar regardless of page
+  const isSysAdmin = userProfile?.persona_type === 'sysadmin' || userProfile?.persona_type === 'operator';
+  const persona = isSysAdmin ? "admin" : (pagePersona || profilePersona);
 
   // Close mobile menu on route change
   useEffect(() => {
