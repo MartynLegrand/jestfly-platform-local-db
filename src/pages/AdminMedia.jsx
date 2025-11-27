@@ -418,7 +418,7 @@ const AdminMedia = () => {
                 <div>
                   <h3 className="font-semibold text-white">NFT Cards na Biblioteca</h3>
                   <p className="text-sm text-gray-400 mt-1">
-                    Cards importados do NFT Generator que podem ser usados em banners, loja e qualquer lugar
+                    Cards importados do NFT Card Lab que podem ser usados em banners, loja e qualquer lugar
                   </p>
                 </div>
                 <JButton onClick={() => setShowLinkNftDialog(true)} glow>
