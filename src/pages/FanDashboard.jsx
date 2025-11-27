@@ -158,7 +158,6 @@ const FanDashboard = () => {
                 </SlideUp>
               ))}
             </div>
-          </SectionBlock>
 
             {/* Featured NFTs */}
             <div className="flex items-center justify-between mt-6">
@@ -216,7 +215,8 @@ const FanDashboard = () => {
             />
           </SlideUp>
 
-            {/* Top Artists */}
+          {/* Top Artists */}
+          <SlideUp delay={0.15}>
             <GlassCard padding="lg">
               <h4 className="font-semibold text-white mb-4 flex items-center gap-2">
                 <Star className="h-4 w-4 text-amber-400" />
@@ -241,8 +241,9 @@ const FanDashboard = () => {
                 ))}
               </div>
             </GlassCard>
-          </div>
+          </SlideUp>
         </div>
+      </div>
       </div>
     </div>
   );
