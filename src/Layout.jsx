@@ -90,6 +90,9 @@ export default function Layout({ children, currentPageName }) {
   // Verificar se é artista oficial
   const isOfficialArtist = userProfile?.persona_type === 'artist' && userProfile?.is_official_artist === true;
 
+  // Determinar persona baseado na role do usuário
+  const persona = getPersona(currentPageName, userRole);
+
   // Close mobile menu on route change
   useEffect(() => {
     setMobileMenuOpen(false);
