@@ -53,6 +53,8 @@ import Home from './pages/Home';
 import AdminPermissions from './pages/AdminPermissions';
 import NftCardLab from './pages/NftCardLab';
 import NftGallery from './pages/NftGallery';
+import AdminLive from './pages/AdminLive';
+import PublicLabs from './pages/PublicLabs';
 import __Layout from './Layout.jsx';
 
 
@@ -112,6 +114,8 @@ export const PAGES = {
     "AdminPermissions": AdminPermissions,
     "NftCardLab": NftCardLab,
     "NftGallery": NftGallery,
+    "AdminLive": AdminLive,
+    "PublicLabs": PublicLabs,
 }
 
 export const pagesConfig = {
