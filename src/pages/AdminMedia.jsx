@@ -1,6 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { base44 } from "@/api/base44Client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { 
   Upload, Image, Video, FileText, Search, 
   Grid3X3, LayoutList, Trash2, Eye, Loader2,
@@ -22,7 +21,13 @@ import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
-import NFTMediaRenderer from "@/components/media/NFTMediaRenderer";
+import { 
+  NFTMediaRenderer, 
+  useMediaLibrary, 
+  useCardDesigns, 
+  useUnlinkedNFTs,
+  mediaLibraryQueryKeys 
+} from "@/components/media";
 
 const RARITY_COLORS = {
   common: "text-slate-400",
@@ -47,105 +52,52 @@ const AdminMedia = () => {
   const fileInputRef = useRef(null);
   const queryClient = useQueryClient();
 
-  // Fetch media files
-  const { data: mediaFiles = [], isLoading } = useQuery({
-    queryKey: ['admin-media'],
-    queryFn: () => base44.entities.MediaFile.list('-created_date', 200),
-  });
-
-  // Fetch NFTs for linking
-  const { data: allNfts = [] } = useQuery({
-    queryKey: ['all-nfts-media'],
-    queryFn: () => base44.entities.JestToken.list('-created_date', 100),
-  });
+  // Usando hooks centralizados da biblioteca de mídia
+  const {
+    files: mediaFiles,
+    stats,
+    isLoading,
+    upload,
+    importNFT,
+    deleteFile,
+    updateFile,
+    isUploading,
+    isImporting,
+    isDeleting,
+  } = useMediaLibrary();
 
   // Fetch CardDesigns
-  const { data: cardDesigns = [] } = useQuery({
-    queryKey: ['card-designs-media'],
-    queryFn: () => base44.entities.CardDesign.filter({ status: 'published' }, '-created_date', 50),
-  });
+  const { data: cardDesigns = [] } = useCardDesigns();
 
-  // Upload mutation
-  const uploadMutation = useMutation({
-    mutationFn: async (file) => {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      const fileType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'document';
-      const result = await base44.entities.MediaFile.create({ 
-        name: file.name, 
-        type: fileType, 
-        url: file_url, 
-        size: `${(file.size / 1024 / 1024).toFixed(1)} MB`, 
-        size_bytes: file.size, 
-        mime_type: file.type,
-        source: 'upload'
-      });
-      await AuditService.logEntityCreate('MediaFile', result.id, { name: file.name, type: fileType });
-      return result;
-    },
-    onSuccess: () => { queryClient.invalidateQueries(['admin-media']); toast.success("Upload concluído!"); },
-  });
-
-  // Import NFT to media library
-  const importNftMutation = useMutation({
-    mutationFn: async (nft) => {
-      const result = await base44.entities.MediaFile.create({
-        name: nft.name,
-        type: 'nft_card',
-        url: nft.image_url,
-        source: 'nft_generator',
-        linked_nft_id: nft.id,
-        nft_config: {
-          rarity: nft.rarity,
-          interactive: true,
-          effects: true,
-        },
-        thumbnail_url: nft.image_url,
-        tags: ['nft', nft.rarity, nft.token_type],
-      });
-      await AuditService.logEntityCreate('MediaFile', result.id, { 
-        name: nft.name, 
-        type: 'nft_card',
-        linked_nft_id: nft.id 
-      });
-      return result;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['admin-media']);
-      toast.success("NFT importado para biblioteca!");
-      setShowLinkNftDialog(false);
-    },
-  });
-
-  // Delete mutation
-  const deleteMutation = useMutation({
-    mutationFn: async (ids) => { 
-      await Promise.all(ids.map(async (id) => {
-        await base44.entities.MediaFile.delete(id);
-        await AuditService.logEntityDelete('MediaFile', id);
-      })); 
-    },
-    onSuccess: () => { queryClient.invalidateQueries(['admin-media']); setSelectedItems([]); toast.success("Arquivos removidos"); }
-  });
-
-  // Update mutation
-  const updateMutation = useMutation({
-    mutationFn: async ({ id, data }) => {
-      await base44.entities.MediaFile.update(id, data);
-      await AuditService.logEntityUpdate('MediaFile', id, data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['admin-media']);
-      toast.success("Arquivo atualizado");
-    }
-  });
+  // Fetch NFTs não importados
+  const { data: unlinkedNfts = [] } = useUnlinkedNFTs();
 
   const handleFileSelect = async (e) => {
     const files = Array.from(e.target.files);
     if (files.length === 0) return;
-    setUploading(true);
-    for (const file of files) { await uploadMutation.mutateAsync(file); }
-    setUploading(false);
+    for (const file of files) { 
+      await upload(file);
+      await AuditService.logEntityCreate('MediaFile', 'new', { name: file.name });
+    }
+    toast.success("Upload concluído!");
     e.target.value = '';
+  };
+
+  const handleImportNFT = async (nft) => {
+    await importNFT(nft);
+    await AuditService.logEntityCreate('MediaFile', 'new', { name: nft.name, type: 'nft_card' });
+    toast.success("NFT importado para biblioteca!");
+    setShowLinkNftDialog(false);
+    setSelectedNftToLink(null);
+  };
+
+  const handleDelete = async (ids) => {
+    for (const id of ids) {
+      await deleteFile(id);
+      await AuditService.logEntityDelete('MediaFile', id);
+    }
+    setSelectedItems([]);
+    toast.success("Arquivos removidos");
   };
 
   const allFolders = [...new Set(mediaFiles.map(m => m.folder || 'root').filter(Boolean))];
@@ -159,14 +111,8 @@ const AdminMedia = () => {
     .filter(m => folderFilter === "all" || (m.folder || 'root') === folderFilter)
     .filter(m => searchQuery === "" || m.name?.toLowerCase().includes(searchQuery.toLowerCase()));
 
-  // NFTs que ainda não estão na biblioteca
-  const unlinkedNfts = allNfts.filter(
-    nft => !mediaFiles.some(m => m.linked_nft_id === nft.id)
-  );
-
-  const totalSize = mediaFiles.reduce((sum, m) => sum + (m.size_bytes || 0), 0);
-  const totalSizeDisplay = totalSize > 1024 * 1024 * 1024 ? `${(totalSize / 1024 / 1024 / 1024).toFixed(2)} GB` : `${(totalSize / 1024 / 1024).toFixed(1)} MB`;
-  const nftCount = mediaFiles.filter(m => m.type === 'nft_card' || m.linked_nft_id).length;
+  const totalSizeDisplay = stats?.totalSizeDisplay || '0 MB';
+  const nftCount = stats?.nftCards || 0;
 
   const getIcon = (type) => {
     if (type === 'nft_card') return Sparkles;
@@ -201,8 +147,8 @@ const AdminMedia = () => {
                 Importar NFT
               </JButton>
               <input ref={fileInputRef} type="file" multiple accept="image/*,video/*,audio/*,.pdf" onChange={handleFileSelect} className="hidden" />
-              <JButton onClick={() => fileInputRef.current?.click()} disabled={uploading} glow>
-                {uploading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Upload className="w-4 h-4 mr-1" />}
+              <JButton onClick={() => fileInputRef.current?.click()} disabled={isUploading} glow>
+                {isUploading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Upload className="w-4 h-4 mr-1" />}
                 Upload
               </JButton>
             </div>
@@ -316,8 +262,9 @@ const AdminMedia = () => {
                     <Input placeholder="Tag..." value={tagInput} onChange={(e) => setTagInput(e.target.value)} className="h-8 w-24 bg-white/5 border-white/10 text-white text-xs" />
                     <JButton variant="outline" size="sm"><Tag className="h-3 w-3" /></JButton>
                   </div>
-                  <JButton variant="danger" size="sm" onClick={() => deleteMutation.mutate(selectedItems)}>
-                    <Trash2 className="h-4 w-4 mr-1" />Excluir
+                  <JButton variant="danger" size="sm" onClick={() => handleDelete(selectedItems)} disabled={isDeleting}>
+                    {isDeleting ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Trash2 className="h-4 w-4 mr-1" />}
+                    Excluir
                   </JButton>
                 </div>
               </GlassCard>
@@ -442,7 +389,7 @@ const AdminMedia = () => {
                               <DropdownMenuSeparator />
                               <DropdownMenuItem 
                                 className="text-red-400"
-                                onClick={(e) => { e.stopPropagation(); deleteMutation.mutate([file.id]); }}
+                                onClick={(e) => { e.stopPropagation(); handleDelete([file.id]); }}
                               >
                                 <Trash2 className="h-4 w-4 mr-2" />Excluir
                               </DropdownMenuItem>
@@ -656,10 +603,10 @@ const AdminMedia = () => {
               <JButton variant="ghost" onClick={() => setShowLinkNftDialog(false)}>Cancelar</JButton>
               <JButton 
                 glow 
-                disabled={!selectedNftToLink || importNftMutation.isPending}
-                onClick={() => selectedNftToLink && importNftMutation.mutate(selectedNftToLink)}
+                disabled={!selectedNftToLink || isImporting}
+                onClick={() => selectedNftToLink && handleImportNFT(selectedNftToLink)}
               >
-                {importNftMutation.isPending ? (
+                {isImporting ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
                 ) : (
                   <Sparkles className="h-4 w-4 mr-2" />
