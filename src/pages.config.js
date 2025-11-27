@@ -43,6 +43,11 @@ import AdminRadio from './pages/AdminRadio';
 import SealProgress from './pages/SealProgress';
 import Wallet from './pages/Wallet';
 import AdminBrain from './pages/AdminBrain';
+import PublicStore from './pages/PublicStore';
+import PublicCommunity from './pages/PublicCommunity';
+import PublicBookings from './pages/PublicBookings';
+import PublicAirdrop from './pages/PublicAirdrop';
+import PublicPressKit from './pages/PublicPressKit';
 import __Layout from './Layout.jsx';
 
 
@@ -92,6 +97,11 @@ export const PAGES = {
     "SealProgress": SealProgress,
     "Wallet": Wallet,
     "AdminBrain": AdminBrain,
+    "PublicStore": PublicStore,
+    "PublicCommunity": PublicCommunity,
+    "PublicBookings": PublicBookings,
+    "PublicAirdrop": PublicAirdrop,
+    "PublicPressKit": PublicPressKit,
 }
 
 export const pagesConfig = {
