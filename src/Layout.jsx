@@ -142,9 +142,8 @@ export default function Layout({ children, currentPageName }) {
             body {
               background-color: var(--background);
               background-image: 
-                radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99,102,241,0.06) 0%, transparent 50%),
-                radial-gradient(ellipse 60% 40% at 100% 100%, rgba(139,92,246,0.04) 0%, transparent 50%),
-                radial-gradient(ellipse 50% 30% at 0% 50%, rgba(79,70,229,0.03) 0%, transparent 40%);
+                radial-gradient(ellipse 80% 50% at 50% -20%, rgba(79,70,229,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse 60% 40% at 100% 100%, rgba(124,58,237,0.05) 0%, transparent 50%);
               color: var(--textPrimary);
               font-family: 'Inter', system-ui, sans-serif;
             }
@@ -254,13 +253,13 @@ export default function Layout({ children, currentPageName }) {
           .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
         `}</style>
 
-        {/* Sidebar - Hidden on mobile, always collapsed */}
+        {/* Sidebar - Hidden on mobile, expands on hover */}
         <div className="hidden lg:block">
           <AppSidebar 
             persona={persona}
             isOfficialArtist={isOfficialArtist}
-            collapsed={sidebarCollapsed}
-            onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+            collapsed={true}
+            onHoverChange={setSidebarHovered}
           />
         </div>
 

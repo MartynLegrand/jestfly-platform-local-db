@@ -233,59 +233,41 @@ const FanCommunity = () => {
   return (
     <div className="min-h-screen w-full px-4 md:px-6 lg:px-8 py-6">
       <div className="max-w-7xl mx-auto w-full">
-        {/* Hero Section with Quick Actions */}
-        <div className="relative mb-8 p-6 rounded-2xl overflow-hidden bg-gradient-to-br from-indigo-500/10 via-purple-500/8 to-blue-500/5">
-          {/* Ambient glow */}
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute top-0 left-1/4 w-64 h-64 bg-indigo-500/10 blur-[100px] rounded-full" />
-            <div className="absolute bottom-0 right-1/4 w-48 h-48 bg-purple-500/10 blur-[80px] rounded-full" />
-          </div>
-          
-          <div className="relative z-10">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 rounded-xl bg-indigo-500/20 flex items-center justify-center">
-                <Users className="h-6 w-6 text-indigo-400" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-white">Comunidade</h1>
-                <p className="text-sm text-gray-400">Conecte-se com artistas e fãs</p>
-              </div>
-            </div>
-
-            {/* Prominent Composer */}
-            {user && !showComposer && (
-              <motion.button
-                onClick={() => setShowComposer(true)}
-                className={cn(
-                  "w-full flex items-center gap-4 p-4 mt-4",
-                  "bg-gradient-to-r from-primary/20 via-purple-500/15 to-indigo-500/10",
-                  "backdrop-blur-sm rounded-xl",
-                  "border-2 border-primary/30 hover:border-primary/50",
-                  "transition-all duration-300",
-                  "hover:shadow-[0_0_40px_rgba(79,70,229,0.2)]",
-                  "group"
-                )}
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.99 }}
-              >
-                <JAvatar3D src={profile?.avatar_url} fallback={user?.full_name} size="default" showGlow={true} glowColor="primary" />
-                <div className="flex-1 text-left">
-                  <p className="text-white font-medium">Criar publicação</p>
-                  <p className="text-textSecondary/70 text-sm">Compartilhe algo com a comunidade...</p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <Send className="h-5 w-5 text-white" />
-                </div>
-              </motion.button>
-            )}
-          </div>
-        </div>
+        <GlassBanner
+          icon={Users}
+          title="Comunidade"
+          subtitle="Conecte-se com artistas e fãs"
+          gradient="from-blue-500/20 via-purple-500/10 to-transparent"
+          iconColor="text-blue-400"
+          iconBg="bg-blue-500/20"
+          className="mb-6"
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Main Content */}
           <div className="lg:col-span-8 space-y-5 order-2 lg:order-1">
             {/* Featured Banner */}
             <FeaturedBanner />
+
+          {/* Composer Toggle */}
+          {user && !showComposer && (
+            <motion.button
+              onClick={() => setShowComposer(true)}
+              className={cn(
+                "w-full flex items-center gap-4 p-4",
+                "bg-gradient-to-r from-white/[0.03] via-white/[0.02] to-transparent",
+                "backdrop-blur-sm rounded-2xl",
+                "border border-white/[0.06] hover:border-primary/30",
+                "transition-all duration-300",
+                "hover:shadow-[0_0_30px_rgba(79,70,229,0.1)]"
+              )}
+              whileHover={{ scale: 1.005 }}
+              whileTap={{ scale: 0.995 }}
+            >
+              <JAvatar3D src={profile?.avatar_url} fallback={user?.full_name} size="sm" showGlow={false} />
+              <span className="text-textSecondary/70 text-sm">O que está acontecendo?</span>
+            </motion.button>
+          )}
 
           {/* Composer */}
           <AnimatePresence>
