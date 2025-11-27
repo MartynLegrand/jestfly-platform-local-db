@@ -183,6 +183,8 @@ class PermissionServiceClass {
 
 export const PermissionService = new PermissionServiceClass();
 
+import React from 'react';
+
 // React hook for permissions
 export function usePermission(userProfile, module, action) {
   const [hasPermission, setHasPermission] = React.useState(false);
@@ -196,8 +198,6 @@ export function usePermission(userProfile, module, action) {
 
   return { hasPermission, loading };
 }
-
-import React from 'react';
 
 // Permission gate component
 export function PermissionGate({ 

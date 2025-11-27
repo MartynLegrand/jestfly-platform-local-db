@@ -289,9 +289,9 @@ class XPServiceClass {
       
       if (!profile) return { success: false, reason: 'Profile not found' };
 
-      const lastLogin = profile.last_daily_login;
+      const lastLogin = profile.last_daily_login?.split('T')[0];
       if (lastLogin === today) {
-        return { success: false, reason: 'Already claimed today' };
+        return { success: false, reason: 'Already claimed today', streak: profile.login_streak || 0 };
       }
 
       // Check streak
