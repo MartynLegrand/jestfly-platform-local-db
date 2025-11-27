@@ -58,7 +58,7 @@ const getArtistOfficialNav = () => [
   ]},
   { group: "NFTs", items: [
     { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
-    { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftGenerator" },
+    { id: "nftlab", label: "NFT Card Lab", icon: "Wand2", path: "NftCardLab" },
     { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
     { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" },
   ]},
@@ -135,7 +135,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
         { id: "store", label: "Store Config", icon: "Store", path: "ArtistStore" },
         { id: "airdrop", label: "Airdrops Config", icon: "Gift", path: "ArtistAirdrop" },
         { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
-        { id: "nftlab", label: "NFT Lab", icon: "Wand2", path: "ArtistNftGenerator" },
+        { id: "nftlab", label: "NFT Card Lab", icon: "Wand2", path: "NftCardLab" },
         { id: "bookings", label: "Bookings", icon: "Calendar", path: "ArtistBookings" },
       ]},
       { group: "Gamification", items: [
