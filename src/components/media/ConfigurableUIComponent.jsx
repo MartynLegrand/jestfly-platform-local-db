@@ -11,6 +11,7 @@ import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import StatCard from "@/components/ui/StatCard";
 import NFTMediaRenderer from "./NFTMediaRenderer";
+import { MediaLibraryService, mediaLibraryQueryKeys } from "./MediaLibraryService";
 import { cn } from "@/lib/utils";
 
 // Componente configurável que renderiza baseado na configuração do banco
@@ -33,24 +34,20 @@ export default function ConfigurableUIComponent({ config, className }) {
     action_config = {},
   } = config;
 
-  // Buscar mídia do banco se necessário
+  // Buscar mídia do banco se necessário usando o serviço centralizado
   const { data: mediaFile } = useQuery({
-    queryKey: ['config-media', media_file_id],
-    queryFn: async () => {
-      const files = await base44.entities.MediaFile.filter({ id: media_file_id });
-      return files[0];
-    },
+    queryKey: mediaLibraryQueryKeys.file(media_file_id),
+    queryFn: () => MediaLibraryService.getMediaFileById(media_file_id),
     enabled: media_source === 'media_library' && !!media_file_id,
+    staleTime: 60000,
   });
 
-  // Buscar NFT se necessário
+  // Buscar NFT se necessário usando o serviço centralizado
   const { data: nftToken } = useQuery({
-    queryKey: ['config-nft', nft_token_id],
-    queryFn: async () => {
-      const tokens = await base44.entities.JestToken.filter({ id: nft_token_id });
-      return tokens[0];
-    },
+    queryKey: mediaLibraryQueryKeys.nft(nft_token_id),
+    queryFn: () => MediaLibraryService.getNFTById(nft_token_id),
     enabled: (media_source === 'nft_card' || component_type === 'nft_display') && !!nft_token_id,
+    staleTime: 60000,
   });
 
   // Determinar URL da mídia
