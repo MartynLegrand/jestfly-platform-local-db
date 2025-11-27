@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
@@ -143,9 +142,8 @@ export default function Layout({ children, currentPageName }) {
             body {
               background-color: var(--background);
               background-image: 
-                radial-gradient(ellipse 120% 80% at 50% 0%, rgba(79,70,229,0.12) 0%, transparent 50%),
-                radial-gradient(ellipse 100% 60% at 0% 50%, rgba(99,102,241,0.08) 0%, transparent 40%),
-                radial-gradient(ellipse 80% 60% at 100% 80%, rgba(124,58,237,0.08) 0%, transparent 50%);
+                radial-gradient(ellipse 80% 50% at 50% -20%, rgba(79,70,229,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse 60% 40% at 100% 100%, rgba(124,58,237,0.05) 0%, transparent 50%);
               color: var(--textPrimary);
               font-family: 'Inter', system-ui, sans-serif;
             }
@@ -216,9 +214,8 @@ export default function Layout({ children, currentPageName }) {
           body {
             background-color: var(--background);
             background-image: 
-              radial-gradient(ellipse 120% 80% at 50% 0%, rgba(79,70,229,0.12) 0%, transparent 50%),
-              radial-gradient(ellipse 100% 60% at 0% 50%, rgba(99,102,241,0.08) 0%, transparent 40%),
-              radial-gradient(ellipse 80% 60% at 100% 80%, rgba(124,58,237,0.08) 0%, transparent 50%);
+              radial-gradient(ellipse 80% 50% at 50% -20%, rgba(79,70,229,0.08) 0%, transparent 50%),
+              radial-gradient(ellipse 60% 40% at 100% 100%, rgba(124,58,237,0.05) 0%, transparent 50%);
             color: var(--textPrimary);
             font-family: 'Inter', system-ui, sans-serif;
           }
@@ -256,12 +253,12 @@ export default function Layout({ children, currentPageName }) {
           .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
         `}</style>
 
-        {/* Sidebar - Hidden on mobile, expands on hover and PUSHES content */}
+        {/* Sidebar - Hidden on mobile, expands on hover */}
         <div className="hidden lg:block">
           <AppSidebar 
             persona={persona}
             isOfficialArtist={isOfficialArtist}
-            collapsed={!sidebarHovered}
+            collapsed={true}
             onHoverChange={setSidebarHovered}
           />
         </div>
@@ -286,30 +283,17 @@ export default function Layout({ children, currentPageName }) {
           />
         </div>
 
-        {/* Mobile Content */}
-        <div className="lg:hidden min-h-screen pb-24">
-          <AppTopbar 
-            title={pageTitle}
-            onMenuClick={() => setMobileMenuOpen(true)}
-            showMenuButton={true}
-            isAdmin={isSysAdmin}
-            viewMode={adminViewMode}
-            onViewModeChange={setAdminViewMode}
-          />
-          <main className="min-h-[calc(100vh-4rem)] w-full">
-            {children}
-          </main>
-        </div>
-
-        {/* Desktop Content - Sidebar pushes content */}
+        {/* Main Content - Always offset by collapsed width, sidebar expands over content */}
         <div 
-          className="hidden lg:block min-h-screen pb-24 transition-all duration-300"
-          style={{ marginLeft: sidebarHovered ? 240 : 72 }}
+          className={cn(
+            "transition-all duration-300 min-h-screen pb-24",
+            "lg:ml-[72px]"
+          )}
         >
           <AppTopbar 
             title={pageTitle}
             onMenuClick={() => setMobileMenuOpen(true)}
-            showMenuButton={false}
+            showMenuButton={true}
             isAdmin={isSysAdmin}
             viewMode={adminViewMode}
             onViewModeChange={setAdminViewMode}
