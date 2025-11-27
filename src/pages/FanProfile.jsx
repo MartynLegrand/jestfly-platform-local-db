@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   User, Coins, Sparkles, Settings, Camera, 
   Twitter, Instagram, Globe, Copy, Check
 } from "lucide-react";
+import { XPService } from "@/components/services/XPService";
+import { toast } from "sonner";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -61,9 +63,17 @@ const FanProfile = () => {
           website: formData.website
         }
       });
+      
+      // Award XP for profile completion
+      if (formData.bio && formData.display_name && user?.email) {
+        await XPService.awardXP(user.email, 'complete_profile');
+      }
+      
       setEditing(false);
+      toast.success('Perfil atualizado!');
     } catch (e) {
       console.error(e);
+      toast.error('Erro ao atualizar perfil');
     }
   };
 

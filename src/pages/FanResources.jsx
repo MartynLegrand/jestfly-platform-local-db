@@ -6,6 +6,7 @@ import {
   FileText, Download, ExternalLink, Search, Filter,
   BookOpen, Video, Music, Image, File, Folder, Loader2
 } from "lucide-react";
+import { XPService } from "@/components/services/XPService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -41,6 +42,13 @@ const FanResources = () => {
       await base44.entities.Resource.update(resource.id, { 
         downloads: (resource.downloads || 0) + 1 
       });
+      
+      // Award XP for downloading resource
+      const user = await base44.auth.me().catch(() => null);
+      if (user) {
+        await XPService.awardXP(user.email, 'explore_feature');
+      }
+      
       return resource;
     },
     onSuccess: (resource) => {

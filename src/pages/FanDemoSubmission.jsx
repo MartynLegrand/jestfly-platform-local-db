@@ -5,6 +5,8 @@ import {
   Upload, Music, FileAudio, Link, Send, CheckCircle,
   AlertCircle, Info, Loader2
 } from "lucide-react";
+import { XPService } from "@/components/services/XPService";
+import { NotificationService } from "@/components/services/NotificationService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -76,7 +78,7 @@ const FanDemoSubmission = () => {
         status: 'pending'
       });
 
-      // Post to activity feed
+      // Post to activity feed and award XP
       const user = await base44.auth.me().catch(() => null);
       if (user) {
         const profiles = await base44.entities.Profile.filter({ created_by: user.email }).catch(() => []);
@@ -99,6 +101,17 @@ const FanDemoSubmission = () => {
             genre: formData.genre,
             artist_name: formData.artist_name
           }
+        });
+        
+        // Award XP for demo submission
+        await XPService.awardXP(user.email, 'submit_demo');
+        
+        // Notify staff about new demo
+        await NotificationService.notify('staff', {
+          type: 'system',
+          title: 'Nova Demo Recebida',
+          message: `${formData.artist_name} enviou: "${formData.track_title}"`,
+          priority: 'medium'
         });
       }
       

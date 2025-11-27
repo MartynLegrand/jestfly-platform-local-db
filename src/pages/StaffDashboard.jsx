@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Users, FileText, AlertTriangle, CheckCircle, Clock,
   TrendingUp, MessageSquare, Flag, Shield, Activity
 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
+import { NotificationService } from "@/components/services/NotificationService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -29,6 +31,7 @@ const recentActivity = [
 
 const StaffDashboard = () => {
   const [user, setUser] = useState(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const loadUser = async () => {
@@ -40,8 +43,42 @@ const StaffDashboard = () => {
     loadUser();
   }, []);
 
-  const handleTask = (taskId, action) => {
-    toast.success(`Task ${action}: #${taskId}`);
+  // Fetch real pending demos for moderation
+  const { data: pendingDemos = [] } = useQuery({
+    queryKey: ['pending-demos'],
+    queryFn: () => base44.entities.DemoSubmission.filter({ status: 'pending' }, '-created_date', 10),
+  });
+
+  // Fetch flagged posts for moderation
+  const { data: flaggedPosts = [] } = useQuery({
+    queryKey: ['flagged-posts'],
+    queryFn: () => base44.entities.CommunityPost.filter({ is_pinned: false }, '-created_date', 5),
+  });
+
+  const handleTaskMutation = useMutation({
+    mutationFn: async ({ entityType, entityId, action, userEmail }) => {
+      if (entityType === 'DemoSubmission') {
+        await base44.entities.DemoSubmission.update(entityId, { 
+          status: action === 'resolved' ? 'reviewed' : 'rejected' 
+        });
+      }
+      await AuditService.logModeration(action, user?.email, `${entityType} #${entityId} ${action}`);
+      if (userEmail) {
+        await NotificationService.notify(userEmail, {
+          type: 'system',
+          title: 'Atualização de Status',
+          message: `Sua submissão foi ${action === 'resolved' ? 'revisada' : 'processada'}.`,
+        });
+      }
+    },
+    onSuccess: (_, { action }) => {
+      queryClient.invalidateQueries(['pending-demos']);
+      toast.success(`Task ${action} com sucesso!`);
+    },
+  });
+
+  const handleTask = (taskId, action, entityType = 'task', userEmail = null) => {
+    handleTaskMutation.mutate({ entityType, entityId: taskId, action, userEmail });
   };
 
   return (
