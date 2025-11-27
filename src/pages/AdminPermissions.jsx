@@ -1,639 +1,342 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
-  Shield, Download, Eye, Plus, Edit2, Trash2, Settings,
-  Users, Store, Gift, Layers, Trophy, Image, Calendar,
-  Wallet, BarChart3, Terminal, Music, CheckCircle2, XCircle,
-  ChevronDown, ChevronRight, Loader2, Crown, Star, Sparkles
+  Shield, Lock, Unlock, Users, Check, X, Save, Plus, Trash2,
+  AlertCircle, ChevronDown, ChevronRight, Settings
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
-import JCard, { JCardHeader, JCardTitle, JCardDescription } from "@/components/ui/JCard";
+import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
+import GlassBanner from "@/components/ui/GlassBanner";
 import { SlideUp } from "@/components/ui/FadeIn";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import RoleGuard from "@/components/auth/RoleGuard";
+import { AuditService } from "@/components/services/AuditService";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
-// Definição das Roles com cores e ícones
 const ROLES = [
-  { 
-    id: "fan", 
-    label: "Fan", 
-    icon: Users,
-    color: "from-blue-500 to-blue-600",
-    bgColor: "bg-blue-500/10",
-    textColor: "text-blue-400",
-    borderColor: "border-blue-500/30",
-    description: "Usuário padrão - consome conteúdo, participa da comunidade",
-    level: 1
-  },
-  { 
-    id: "artist_unofficial", 
-    label: "Artista Não Oficial", 
-    icon: Music,
-    color: "from-purple-500 to-purple-600",
-    bgColor: "bg-purple-500/10",
-    textColor: "text-purple-400",
-    borderColor: "border-purple-500/30",
-    description: "Artista aguardando verificação - acesso limitado",
-    level: 2
-  },
-  { 
-    id: "artist_official", 
-    label: "Artista Oficial", 
-    icon: Star,
-    color: "from-emerald-500 to-emerald-600",
-    bgColor: "bg-emerald-500/10",
-    textColor: "text-emerald-400",
-    borderColor: "border-emerald-500/30",
-    description: "Artista verificado - acesso completo a ferramentas de criação",
-    level: 3
-  },
-  { 
-    id: "staff", 
-    label: "Staff", 
-    icon: Shield,
-    color: "from-amber-500 to-amber-600",
-    bgColor: "bg-amber-500/10",
-    textColor: "text-amber-400",
-    borderColor: "border-amber-500/30",
-    description: "Membro da equipe - moderação e suporte",
-    level: 4
-  },
-  { 
-    id: "operator", 
-    label: "Operator", 
-    icon: Settings,
-    color: "from-orange-500 to-orange-600",
-    bgColor: "bg-orange-500/10",
-    textColor: "text-orange-400",
-    borderColor: "border-orange-500/30",
-    description: "Operador - gerenciamento avançado da plataforma",
-    level: 5
-  },
-  { 
-    id: "sysadmin", 
-    label: "Sysadmin", 
-    icon: Crown,
-    color: "from-red-500 to-red-600",
-    bgColor: "bg-red-500/10",
-    textColor: "text-red-400",
-    borderColor: "border-red-500/30",
-    description: "Administrador total - acesso irrestrito",
-    level: 6
-  },
+  { id: 'fan', label: 'Fan', color: 'text-blue-400', icon: Users },
+  { id: 'artist', label: 'Artist', color: 'text-purple-400', icon: Users },
+  { id: 'staff', label: 'Staff', color: 'text-emerald-400', icon: Shield },
+  { id: 'operator', label: 'Operator', color: 'text-amber-400', icon: Shield },
+  { id: 'sysadmin', label: 'Sysadmin', color: 'text-red-400', icon: Lock },
 ];
 
-// Funcionalidades organizadas por área
-const FEATURES = [
-  {
-    category: "Dashboards",
-    icon: BarChart3,
-    items: [
-      { name: "Fan Dashboard", description: "Painel do fã com visão geral" },
-      { name: "Artist Dashboard", description: "Painel do artista com métricas" },
-      { name: "Staff Dashboard", description: "Painel de moderação" },
-      { name: "Admin Dashboard", description: "Painel administrativo completo" },
-    ],
-    access: {
-      fan: ["Fan Dashboard"],
-      artist_unofficial: ["Fan Dashboard"],
-      artist_official: ["Artist Dashboard"],
-      staff: ["Staff Dashboard"],
-      operator: ["Admin Dashboard", "Staff Dashboard"],
-      sysadmin: ["Admin Dashboard", "Staff Dashboard", "Artist Dashboard", "Fan Dashboard"],
-    }
-  },
-  {
-    category: "Comunidade",
-    icon: Users,
-    items: [
-      { name: "Ver posts", description: "Visualizar conteúdo da comunidade" },
-      { name: "Criar posts", description: "Publicar na comunidade" },
-      { name: "Editar próprios posts", description: "Modificar suas publicações" },
-      { name: "Moderar posts", description: "Editar/remover posts de outros" },
-    ],
-    access: {
-      fan: ["Ver posts", "Criar posts", "Editar próprios posts"],
-      artist_unofficial: ["Ver posts", "Criar posts", "Editar próprios posts"],
-      artist_official: ["Ver posts", "Criar posts", "Editar próprios posts"],
-      staff: ["Ver posts", "Criar posts", "Editar próprios posts", "Moderar posts"],
-      operator: ["Ver posts", "Criar posts", "Editar próprios posts", "Moderar posts"],
-      sysadmin: ["Ver posts", "Criar posts", "Editar próprios posts", "Moderar posts"],
-    }
-  },
-  {
-    category: "Loja & Economia",
-    icon: Store,
-    items: [
-      { name: "Ver produtos", description: "Navegar na loja" },
-      { name: "Comprar", description: "Fazer compras com JestCoin" },
-      { name: "Vender produtos", description: "Listar itens para venda" },
-      { name: "Gerenciar loja", description: "Configurar toda a loja" },
-    ],
-    access: {
-      fan: ["Ver produtos", "Comprar"],
-      artist_unofficial: ["Ver produtos", "Comprar"],
-      artist_official: ["Ver produtos", "Comprar", "Vender produtos"],
-      staff: ["Ver produtos", "Comprar", "Gerenciar loja"],
-      operator: ["Ver produtos", "Comprar", "Vender produtos", "Gerenciar loja"],
-      sysadmin: ["Ver produtos", "Comprar", "Vender produtos", "Gerenciar loja"],
-    }
-  },
-  {
-    category: "NFTs & JestTokens",
-    icon: Sparkles,
-    items: [
-      { name: "Ver NFTs", description: "Visualizar coleções" },
-      { name: "Comprar NFTs", description: "Adquirir tokens" },
-      { name: "Criar NFTs", description: "Mintar novos tokens" },
-      { name: "NFT Lab", description: "Ferramentas avançadas de design" },
-      { name: "Staking", description: "Fazer stake de NFTs" },
-    ],
-    access: {
-      fan: ["Ver NFTs", "Comprar NFTs", "Staking"],
-      artist_unofficial: ["Ver NFTs", "Comprar NFTs", "Staking"],
-      artist_official: ["Ver NFTs", "Comprar NFTs", "Criar NFTs", "NFT Lab", "Staking"],
-      staff: ["Ver NFTs", "Comprar NFTs", "Staking"],
-      operator: ["Ver NFTs", "Comprar NFTs", "Criar NFTs", "NFT Lab", "Staking"],
-      sysadmin: ["Ver NFTs", "Comprar NFTs", "Criar NFTs", "NFT Lab", "Staking"],
-    }
-  },
-  {
-    category: "Airdrops",
-    icon: Gift,
-    items: [
-      { name: "Participar", description: "Resgatar airdrops disponíveis" },
-      { name: "Criar airdrops", description: "Lançar campanhas" },
-      { name: "Gerenciar todos", description: "Editar qualquer campanha" },
-    ],
-    access: {
-      fan: ["Participar"],
-      artist_unofficial: ["Participar"],
-      artist_official: ["Participar", "Criar airdrops"],
-      staff: ["Participar", "Gerenciar todos"],
-      operator: ["Participar", "Criar airdrops", "Gerenciar todos"],
-      sysadmin: ["Participar", "Criar airdrops", "Gerenciar todos"],
-    }
-  },
-  {
-    category: "Planner & Automação",
-    icon: Layers,
-    items: [
-      { name: "Criar notas", description: "Notas pessoais" },
-      { name: "Criar fluxos", description: "Automações visuais" },
-      { name: "Executar fluxos", description: "Rodar automações" },
-      { name: "Templates", description: "Criar e compartilhar templates" },
-    ],
-    access: {
-      fan: [],
-      artist_unofficial: [],
-      artist_official: ["Criar notas", "Criar fluxos", "Executar fluxos", "Templates"],
-      staff: [],
-      operator: ["Criar notas", "Criar fluxos", "Executar fluxos", "Templates"],
-      sysadmin: ["Criar notas", "Criar fluxos", "Executar fluxos", "Templates"],
-    }
-  },
-  {
-    category: "Bookings",
-    icon: Calendar,
-    items: [
-      { name: "Solicitar booking", description: "Agendar com artistas" },
-      { name: "Receber bookings", description: "Aceitar agendamentos" },
-      { name: "Gerenciar todos", description: "Administrar bookings" },
-    ],
-    access: {
-      fan: ["Solicitar booking"],
-      artist_unofficial: ["Solicitar booking"],
-      artist_official: ["Solicitar booking", "Receber bookings"],
-      staff: ["Solicitar booking", "Gerenciar todos"],
-      operator: ["Solicitar booking", "Receber bookings", "Gerenciar todos"],
-      sysadmin: ["Solicitar booking", "Receber bookings", "Gerenciar todos"],
-    }
-  },
-  {
-    category: "Gamificação",
-    icon: Trophy,
-    items: [
-      { name: "Completar missões", description: "Participar de desafios" },
-      { name: "Ver ranking", description: "Acessar leaderboard" },
-      { name: "Criar desafios", description: "Criar missões e challenges" },
-    ],
-    access: {
-      fan: ["Completar missões", "Ver ranking"],
-      artist_unofficial: ["Completar missões", "Ver ranking"],
-      artist_official: ["Completar missões", "Ver ranking"],
-      staff: ["Completar missões", "Ver ranking"],
-      operator: ["Completar missões", "Ver ranking", "Criar desafios"],
-      sysadmin: ["Completar missões", "Ver ranking", "Criar desafios"],
-    }
-  },
-  {
-    category: "Carteira",
-    icon: Wallet,
-    items: [
-      { name: "Ver saldo", description: "Visualizar JestCoins" },
-      { name: "Transferir", description: "Enviar para outros usuários" },
-      { name: "Admin carteiras", description: "Gerenciar todas as carteiras" },
-    ],
-    access: {
-      fan: ["Ver saldo", "Transferir"],
-      artist_unofficial: ["Ver saldo", "Transferir"],
-      artist_official: ["Ver saldo", "Transferir"],
-      staff: ["Ver saldo", "Transferir"],
-      operator: ["Ver saldo", "Transferir", "Admin carteiras"],
-      sysadmin: ["Ver saldo", "Transferir", "Admin carteiras"],
-    }
-  },
-  {
-    category: "Gestão de Usuários",
-    icon: Shield,
-    items: [
-      { name: "Ver usuários", description: "Listar todos os usuários" },
-      { name: "Editar usuários", description: "Modificar dados" },
-      { name: "Verificar artistas", description: "Aprovar artistas oficiais" },
-      { name: "Banir usuários", description: "Suspender contas" },
-      { name: "Alterar roles", description: "Mudar permissões" },
-    ],
-    access: {
-      fan: [],
-      artist_unofficial: [],
-      artist_official: [],
-      staff: ["Ver usuários", "Editar usuários", "Verificar artistas"],
-      operator: ["Ver usuários", "Editar usuários", "Verificar artistas", "Banir usuários"],
-      sysadmin: ["Ver usuários", "Editar usuários", "Verificar artistas", "Banir usuários", "Alterar roles"],
-    }
-  },
-  {
-    category: "Configurações da Plataforma",
-    icon: Settings,
-    items: [
-      { name: "Módulos", description: "Ativar/desativar funcionalidades" },
-      { name: "Navegação", description: "Configurar menus" },
-      { name: "Tema", description: "Personalizar aparência" },
-      { name: "Integrações", description: "APIs e serviços externos" },
-      { name: "JestBrain AI", description: "Configurar IA" },
-    ],
-    access: {
-      fan: [],
-      artist_unofficial: [],
-      artist_official: [],
-      staff: [],
-      operator: ["Módulos", "Navegação", "Tema"],
-      sysadmin: ["Módulos", "Navegação", "Tema", "Integrações", "JestBrain AI"],
-    }
-  },
+const MODULES = [
+  { id: 'profile', label: 'Profile', description: 'User profile management' },
+  { id: 'community', label: 'Community', description: 'Posts, comments, likes' },
+  { id: 'store', label: 'Store', description: 'Store items and purchases' },
+  { id: 'airdrop', label: 'Airdrop', description: 'Airdrop campaigns' },
+  { id: 'nft', label: 'NFT', description: 'NFT management and trading' },
+  { id: 'wallet', label: 'Wallet', description: 'JestCoin transactions' },
+  { id: 'bookings', label: 'Bookings', description: 'Booking requests' },
+  { id: 'presskit', label: 'Press Kit', description: 'Press kit management' },
+  { id: 'planner', label: 'Planner', description: 'Flow and note planning' },
+  { id: 'users', label: 'Users', description: 'User management' },
+  { id: 'analytics', label: 'Analytics', description: 'Platform analytics' },
+  { id: 'config', label: 'Config', description: 'Platform configuration' },
+  { id: 'media', label: 'Media', description: 'Media library' },
+  { id: 'demos', label: 'Demos', description: 'Demo submissions' },
 ];
 
-// Componente de Card de Role
-const RoleCard = ({ role, isSelected, onClick }) => {
-  const Icon = role.icon;
-  const accessCount = FEATURES.reduce((acc, feature) => 
-    acc + (feature.access[role.id]?.length || 0), 0
-  );
-  const totalFeatures = FEATURES.reduce((acc, f) => acc + f.items.length, 0);
-  const percentage = Math.round((accessCount / totalFeatures) * 100);
+const ACTIONS = [
+  { id: 'read', label: 'Read' },
+  { id: 'create', label: 'Create' },
+  { id: 'update', label: 'Update' },
+  { id: 'delete', label: 'Delete' },
+  { id: 'moderate', label: 'Moderate' },
+  { id: 'full_access', label: 'Full Access' },
+];
 
-  return (
-    <div 
-      onClick={onClick}
-      className={cn(
-        "relative p-4 rounded-xl border-2 cursor-pointer transition-all duration-300",
-        "hover:scale-[1.02]",
-        isSelected 
-          ? `${role.borderColor} ${role.bgColor}` 
-          : "border-borderSubtle bg-surface hover:border-primary/30"
-      )}
-    >
-      {/* Level Badge */}
-      <div className={cn(
-        "absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold",
-        `bg-gradient-to-br ${role.color} text-white`
-      )}>
-        {role.level}
-      </div>
-
-      <div className="flex items-center gap-3 mb-3">
-        <div className={cn(
-          "w-10 h-10 rounded-xl flex items-center justify-center",
-          `bg-gradient-to-br ${role.color}`
-        )}>
-          <Icon className="h-5 w-5 text-white" />
-        </div>
-        <div>
-          <h3 className="font-semibold text-textPrimary text-sm">{role.label}</h3>
-          <p className="text-xs text-textSecondary line-clamp-1">{role.description}</p>
-        </div>
-      </div>
-
-      {/* Progress bar */}
-      <div className="mt-3">
-        <div className="flex justify-between text-xs mb-1">
-          <span className="text-textSecondary">Acessos</span>
-          <span className={role.textColor}>{percentage}%</span>
-        </div>
-        <div className="h-1.5 bg-surface rounded-full overflow-hidden">
-          <div 
-            className={cn("h-full rounded-full bg-gradient-to-r", role.color)}
-            style={{ width: `${percentage}%` }}
-          />
-        </div>
-      </div>
-    </div>
-  );
+const DEFAULT_PERMISSIONS = {
+  fan: {
+    profile: ['read', 'update'],
+    community: ['read', 'create'],
+    store: ['read'],
+    airdrop: ['read'],
+    nft: ['read'],
+    wallet: ['read'],
+  },
+  artist: {
+    profile: ['read', 'update'],
+    community: ['read', 'create', 'update'],
+    store: ['read', 'create', 'update'],
+    airdrop: ['read', 'create', 'update'],
+    nft: ['read', 'create', 'update'],
+    wallet: ['read'],
+    bookings: ['read', 'update'],
+    presskit: ['read', 'update'],
+    planner: ['full_access'],
+  },
+  staff: {
+    profile: ['read'],
+    community: ['read', 'moderate'],
+    store: ['read', 'moderate'],
+    users: ['read'],
+    demos: ['read', 'update'],
+  },
+  operator: {
+    profile: ['read', 'update'],
+    community: ['full_access'],
+    store: ['full_access'],
+    airdrop: ['full_access'],
+    nft: ['full_access'],
+    users: ['read', 'update'],
+    analytics: ['read'],
+    config: ['read', 'update'],
+  },
+  sysadmin: {
+    '*': ['full_access'],
+  },
 };
 
-// Componente de Feature Category
-const FeatureCategory = ({ feature, selectedRole }) => {
-  const [isExpanded, setIsExpanded] = useState(true);
-  const Icon = feature.icon;
-  const roleAccess = feature.access[selectedRole] || [];
+export default function AdminPermissions() {
+  const queryClient = useQueryClient();
+  const [activeRole, setActiveRole] = useState('fan');
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [editingModule, setEditingModule] = useState(null);
+  const [localPermissions, setLocalPermissions] = useState({});
+  const [hasChanges, setHasChanges] = useState(false);
+
+  // Fetch saved permissions
+  const { data: savedPermissions = [], isLoading } = useQuery({
+    queryKey: ['role-permissions'],
+    queryFn: () => base44.entities.RolePermission.list(),
+  });
+
+  // Build permissions map
+  useEffect(() => {
+    const permsMap = { ...DEFAULT_PERMISSIONS };
+    
+    savedPermissions.forEach(perm => {
+      if (!permsMap[perm.role]) permsMap[perm.role] = {};
+      permsMap[perm.role][perm.module] = perm.actions;
+    });
+
+    setLocalPermissions(permsMap);
+  }, [savedPermissions]);
+
+  // Save mutations
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      // Delete all existing permissions for role
+      const existing = savedPermissions.filter(p => p.role === activeRole);
+      await Promise.all(existing.map(p => base44.entities.RolePermission.delete(p.id)));
+
+      // Create new permissions
+      const rolePerms = localPermissions[activeRole] || {};
+      const toCreate = Object.entries(rolePerms)
+        .filter(([_, actions]) => actions.length > 0)
+        .map(([module, actions]) => ({
+          role: activeRole,
+          module,
+          actions,
+          is_active: true,
+        }));
+
+      if (toCreate.length > 0) {
+        await base44.entities.RolePermission.bulkCreate(toCreate);
+      }
+
+      // Audit log
+      await AuditService.logPermissionChange(activeRole, rolePerms);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['role-permissions']);
+      setHasChanges(false);
+      toast.success('Permissions saved successfully');
+    },
+    onError: () => {
+      toast.error('Failed to save permissions');
+    }
+  });
+
+  const toggleAction = (module, action) => {
+    setLocalPermissions(prev => {
+      const rolePerms = { ...(prev[activeRole] || {}) };
+      const moduleActions = [...(rolePerms[module] || [])];
+      
+      if (moduleActions.includes(action)) {
+        rolePerms[module] = moduleActions.filter(a => a !== action);
+      } else {
+        rolePerms[module] = [...moduleActions, action];
+      }
+
+      return { ...prev, [activeRole]: rolePerms };
+    });
+    setHasChanges(true);
+  };
+
+  const hasAction = (module, action) => {
+    const rolePerms = localPermissions[activeRole] || {};
+    const moduleActions = rolePerms[module] || [];
+    return moduleActions.includes(action) || moduleActions.includes('full_access');
+  };
+
+  const resetToDefault = () => {
+    setLocalPermissions(prev => ({
+      ...prev,
+      [activeRole]: DEFAULT_PERMISSIONS[activeRole] || {}
+    }));
+    setHasChanges(true);
+  };
 
   return (
-    <div className="border border-borderSubtle rounded-xl overflow-hidden">
-      <button
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full flex items-center justify-between p-4 bg-surface/50 hover:bg-surface transition-colors"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-            <Icon className="h-4 w-4 text-primary" />
+    <RoleGuard allowedRoles={["admin"]}>
+      <PageShell
+        title="Permissions"
+        subtitle="Manage role-based access control"
+        actions={
+          <div className="flex items-center gap-3">
+            <JButton variant="ghost" onClick={resetToDefault}>
+              Reset to Default
+            </JButton>
+            <JButton 
+              glow 
+              onClick={() => saveMutation.mutate()}
+              disabled={!hasChanges || saveMutation.isPending}
+            >
+              <Save className="h-4 w-4 mr-2" />
+              Save Changes
+            </JButton>
           </div>
-          <span className="font-medium text-textPrimary">{feature.category}</span>
-          <JBadge variant={roleAccess.length > 0 ? "success" : "secondary"} size="sm">
-            {roleAccess.length}/{feature.items.length}
-          </JBadge>
-        </div>
-        {isExpanded ? <ChevronDown className="h-4 w-4 text-textSecondary" /> : <ChevronRight className="h-4 w-4 text-textSecondary" />}
-      </button>
+        }
+      >
+        {hasChanges && (
+          <GlassBanner
+            icon={AlertCircle}
+            title="Unsaved changes"
+            subtitle="Click 'Save Changes' to apply permissions"
+            gradient="from-amber-500/20 via-orange-500/10 to-transparent"
+            iconColor="text-amber-400"
+            iconBg="bg-amber-500/20"
+            compact
+            className="mb-6"
+          />
+        )}
 
-      {isExpanded && (
-        <div className="p-4 space-y-2">
-          {feature.items.map((item) => {
-            const hasAccess = roleAccess.includes(item.name);
-            return (
-              <div 
-                key={item.name}
+        {/* Role Tabs */}
+        <Tabs value={activeRole} onValueChange={setActiveRole}>
+          <TabsList className="bg-surface border border-borderSubtle mb-6">
+            {ROLES.map(role => (
+              <TabsTrigger 
+                key={role.id} 
+                value={role.id}
                 className={cn(
-                  "flex items-center justify-between p-3 rounded-lg transition-colors",
-                  hasAccess ? "bg-emerald-500/10" : "bg-surface"
+                  "data-[state=active]:bg-primary data-[state=active]:text-white",
+                  role.color
                 )}
               >
-                <div className="flex items-center gap-3">
-                  {hasAccess ? (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-                  ) : (
-                    <XCircle className="h-5 w-5 text-red-400/50" />
-                  )}
-                  <div>
-                    <p className={cn(
-                      "text-sm font-medium",
-                      hasAccess ? "text-textPrimary" : "text-textSecondary"
-                    )}>
-                      {item.name}
-                    </p>
-                    <p className="text-xs text-textSecondary">{item.description}</p>
-                  </div>
-                </div>
-                <JBadge 
-                  variant={hasAccess ? "success" : "secondary"} 
-                  size="sm"
-                >
-                  {hasAccess ? "Permitido" : "Bloqueado"}
-                </JBadge>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-};
-
-// Comparison Table Component
-const ComparisonTable = () => {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full">
-        <thead>
-          <tr className="border-b border-borderSubtle">
-            <th className="text-left py-3 px-4 text-sm font-medium text-textSecondary">
-              Funcionalidade
-            </th>
-            {ROLES.map(role => (
-              <th key={role.id} className="py-3 px-3 text-center">
-                <div className="flex flex-col items-center gap-1">
-                  <div className={cn(
-                    "w-8 h-8 rounded-lg flex items-center justify-center",
-                    `bg-gradient-to-br ${role.color}`
-                  )}>
-                    <role.icon className="h-4 w-4 text-white" />
-                  </div>
-                  <span className="text-xs font-medium text-textPrimary whitespace-nowrap">
-                    {role.label.split(' ')[0]}
-                  </span>
-                </div>
-              </th>
+                <role.icon className="h-4 w-4 mr-2" />
+                {role.label}
+              </TabsTrigger>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {FEATURES.map((feature) => (
-            <React.Fragment key={feature.category}>
-              <tr className="bg-surface/30">
-                <td colSpan={ROLES.length + 1} className="py-2 px-4">
-                  <div className="flex items-center gap-2">
-                    <feature.icon className="h-4 w-4 text-primary" />
-                    <span className="text-sm font-semibold text-primary">{feature.category}</span>
-                  </div>
-                </td>
-              </tr>
-              {feature.items.map((item) => (
-                <tr key={item.name} className="border-b border-borderSubtle/50 hover:bg-surface/20">
-                  <td className="py-2.5 px-4 pl-8">
-                    <span className="text-sm text-textPrimary">{item.name}</span>
-                  </td>
-                  {ROLES.map(role => {
-                    const hasAccess = feature.access[role.id]?.includes(item.name);
-                    return (
-                      <td key={role.id} className="py-2.5 px-3 text-center">
-                        {hasAccess ? (
-                          <CheckCircle2 className="h-5 w-5 text-emerald-400 mx-auto" />
-                        ) : (
-                          <XCircle className="h-5 w-5 text-red-400/30 mx-auto" />
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </React.Fragment>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
+          </TabsList>
 
-const AdminPermissions = () => {
-  const [activeTab, setActiveTab] = useState("explorer");
-  const [selectedRole, setSelectedRole] = useState("fan");
-
-  const selectedRoleData = ROLES.find(r => r.id === selectedRole);
-
-  return (
-    <PageShell
-      title="Permissões & Roles"
-      subtitle="Veja quem pode fazer o quê na plataforma"
-      actions={
-        <JButton variant="outline" size="sm" onClick={() => {
-          const data = JSON.stringify({ roles: ROLES, features: FEATURES }, null, 2);
-          const blob = new Blob([data], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = 'jestfly-permissions.json';
-          a.click();
-          toast.success("Exportado!");
-        }}>
-          <Download className="h-4 w-4 mr-1" />
-          Exportar
-        </JButton>
-      }
-    >
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="bg-surface border border-borderSubtle mb-6">
-          <TabsTrigger value="explorer" className="data-[state=active]:bg-primary/20">
-            Explorador de Roles
-          </TabsTrigger>
-          <TabsTrigger value="comparison" className="data-[state=active]:bg-primary/20">
-            Comparativo Completo
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Explorer Tab */}
-        <TabsContent value="explorer">
-          <div className="grid lg:grid-cols-12 gap-6">
-            {/* Role Selector */}
-            <div className="lg:col-span-4 space-y-4">
-              <SlideUp>
-                <JCard>
-                  <JCardHeader>
-                    <JCardTitle>Selecione uma Role</JCardTitle>
-                    <JCardDescription>
-                      Clique para ver as permissões de cada tipo de usuário
-                    </JCardDescription>
-                  </JCardHeader>
-                  <div className="grid grid-cols-1 gap-3">
-                    {ROLES.map((role, idx) => (
-                      <RoleCard 
-                        key={role.id}
-                        role={role}
-                        isSelected={selectedRole === role.id}
-                        onClick={() => setSelectedRole(role.id)}
-                      />
-                    ))}
-                  </div>
+          {ROLES.map(role => (
+            <TabsContent key={role.id} value={role.id}>
+              {role.id === 'sysadmin' ? (
+                <JCard className="p-8 text-center">
+                  <Lock className="h-16 w-16 mx-auto mb-4 text-red-400" />
+                  <h3 className="text-lg font-semibold text-textPrimary mb-2">
+                    System Administrator
+                  </h3>
+                  <p className="text-textSecondary">
+                    Sysadmin has full access to all modules and actions.
+                    These permissions cannot be modified.
+                  </p>
                 </JCard>
-              </SlideUp>
-            </div>
-
-            {/* Permissions Display */}
-            <div className="lg:col-span-8 space-y-4">
-              <SlideUp delay={0.1}>
-                {/* Selected Role Header */}
-                <JCard className={cn(selectedRoleData?.bgColor, selectedRoleData?.borderColor, "border-2")}>
-                  <div className="flex items-center gap-4">
-                    <div className={cn(
-                      "w-14 h-14 rounded-xl flex items-center justify-center",
-                      `bg-gradient-to-br ${selectedRoleData?.color}`
-                    )}>
-                      {selectedRoleData && <selectedRoleData.icon className="h-7 w-7 text-white" />}
-                    </div>
-                    <div className="flex-1">
-                      <h2 className="text-xl font-bold text-textPrimary">{selectedRoleData?.label}</h2>
-                      <p className="text-sm text-textSecondary">{selectedRoleData?.description}</p>
-                    </div>
-                    <JBadge variant="default" size="lg">
-                      Nível {selectedRoleData?.level}
-                    </JBadge>
-                  </div>
-                </JCard>
-              </SlideUp>
-
-              <SlideUp delay={0.15}>
-                <div className="space-y-3">
-                  {FEATURES.map((feature, idx) => (
-                    <FeatureCategory 
-                      key={feature.category}
-                      feature={feature}
-                      selectedRole={selectedRole}
-                    />
+              ) : (
+                <div className="space-y-4">
+                  {MODULES.map((module, idx) => (
+                    <SlideUp key={module.id} delay={idx * 0.02}>
+                      <JCard className="p-4">
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <h4 className="font-medium text-textPrimary">{module.label}</h4>
+                            <p className="text-sm text-textSecondary">{module.description}</p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {ACTIONS.map(action => {
+                              const isActive = hasAction(module.id, action.id);
+                              return (
+                                <button
+                                  key={action.id}
+                                  onClick={() => toggleAction(module.id, action.id)}
+                                  className={cn(
+                                    "px-3 py-1.5 rounded-lg text-xs font-medium transition-all",
+                                    isActive
+                                      ? "bg-primary text-white"
+                                      : "bg-surface border border-borderSubtle text-textSecondary hover:border-primary/50"
+                                  )}
+                                >
+                                  {isActive && <Check className="h-3 w-3 inline mr-1" />}
+                                  {action.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </JCard>
+                    </SlideUp>
                   ))}
                 </div>
-              </SlideUp>
-            </div>
-          </div>
-        </TabsContent>
+              )}
+            </TabsContent>
+          ))}
+        </Tabs>
 
-        {/* Comparison Tab */}
-        <TabsContent value="comparison">
-          <SlideUp>
-            <JCard>
-              <JCardHeader>
-                <JCardTitle>Comparativo de Permissões</JCardTitle>
-                <JCardDescription>
-                  Veja todas as permissões lado a lado para cada role
-                </JCardDescription>
-              </JCardHeader>
-              <ComparisonTable />
-            </JCard>
-          </SlideUp>
-        </TabsContent>
-      </Tabs>
-
-      {/* Quick Info */}
-      <SlideUp delay={0.2}>
-        <div className="mt-8 grid md:grid-cols-3 gap-4">
-          <JCard className="bg-blue-500/5 border-blue-500/20">
-            <div className="flex items-start gap-3">
-              <Users className="h-5 w-5 text-blue-400 mt-0.5" />
-              <div>
-                <h4 className="font-medium text-blue-400">Fan → Artista</h4>
-                <p className="text-xs text-textSecondary mt-1">
-                  Qualquer fan pode solicitar ser artista. Após verificação por staff/admin, ganha acesso completo.
-                </p>
-              </div>
-            </div>
+        {/* Permission Matrix Summary */}
+        <SectionBlock title="Permission Matrix" className="mt-8">
+          <JCard className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-borderSubtle">
+                  <th className="text-left p-3 text-sm font-medium text-textSecondary">Module</th>
+                  {ROLES.filter(r => r.id !== 'sysadmin').map(role => (
+                    <th key={role.id} className={cn("text-center p-3 text-sm font-medium", role.color)}>
+                      {role.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {MODULES.map(module => (
+                  <tr key={module.id} className="border-b border-borderSubtle/50">
+                    <td className="p-3 text-sm text-textPrimary">{module.label}</td>
+                    {ROLES.filter(r => r.id !== 'sysadmin').map(role => {
+                      const perms = localPermissions[role.id]?.[module.id] || [];
+                      const hasFullAccess = perms.includes('full_access');
+                      const count = hasFullAccess ? ACTIONS.length : perms.length;
+                      
+                      return (
+                        <td key={role.id} className="text-center p-3">
+                          {count > 0 ? (
+                            <JBadge 
+                              variant={hasFullAccess ? "success" : "default"} 
+                              size="sm"
+                            >
+                              {hasFullAccess ? 'Full' : count}
+                            </JBadge>
+                          ) : (
+                            <span className="text-textSecondary">—</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </JCard>
-          <JCard className="bg-emerald-500/5 border-emerald-500/20">
-            <div className="flex items-start gap-3">
-              <Layers className="h-5 w-5 text-emerald-400 mt-0.5" />
-              <div>
-                <h4 className="font-medium text-emerald-400">Planner é Exclusivo</h4>
-                <p className="text-xs text-textSecondary mt-1">
-                  Apenas artistas oficiais e admins têm acesso ao Planner para criar automações.
-                </p>
-              </div>
-            </div>
-          </JCard>
-          <JCard className="bg-red-500/5 border-red-500/20">
-            <div className="flex items-start gap-3">
-              <Shield className="h-5 w-5 text-red-400 mt-0.5" />
-              <div>
-                <h4 className="font-medium text-red-400">Sysadmin = Acesso Total</h4>
-                <p className="text-xs text-textSecondary mt-1">
-                  Sysadmins têm controle absoluto sobre toda a plataforma, incluindo integrações e IA.
-                </p>
-              </div>
-            </div>
-          </JCard>
-        </div>
-      </SlideUp>
-    </PageShell>
+        </SectionBlock>
+      </PageShell>
+    </RoleGuard>
   );
-};
-
-export default AdminPermissions;
+}
