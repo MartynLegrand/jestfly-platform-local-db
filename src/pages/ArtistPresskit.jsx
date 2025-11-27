@@ -7,6 +7,7 @@ import {
   Camera, Instagram, Twitter, Globe, Check, Plus,
   Palette, Sparkles, Loader2, Upload
 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -89,8 +90,10 @@ const ArtistPresskit = () => {
       };
       if (existingPresskit?.id) {
         await base44.entities.PressKit.update(existingPresskit.id, data);
+        await AuditService.logEntityUpdate('PressKit', existingPresskit.id, data);
       } else {
-        await base44.entities.PressKit.create(data);
+        const created = await base44.entities.PressKit.create(data);
+        await AuditService.logEntityCreate('PressKit', created.id, data);
       }
     },
     onSuccess: () => {

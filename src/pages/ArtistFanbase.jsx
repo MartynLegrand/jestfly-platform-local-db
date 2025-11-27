@@ -5,6 +5,7 @@ import {
   Users, TrendingUp, Search,
   Star, Heart, MoreHorizontal, Loader2
 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
 import JButton from "@/components/ui/JButton";
 import JInput from "@/components/ui/JInput";
 import JBadge from "@/components/ui/JBadge";

@@ -4,6 +4,8 @@ import {
   User, Palette, Bell, CreditCard, Link2, Settings, 
   Shield, Camera, Save, Check
 } from "lucide-react";
+import { XPService } from "@/components/services/XPService";
+import { toast } from "sonner";
 import PageShell from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle, JCardDescription } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -66,10 +68,18 @@ const ArtistSettings = () => {
           website: profile.website
         }
       });
+      
+      // Award XP for profile completion
+      if (profile.bio && profile.display_name && user?.email) {
+        await XPService.awardXP(user.email, 'complete_profile');
+      }
+      
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
+      toast.success('Configurações salvas!');
     } catch (e) {
       console.error(e);
+      toast.error('Erro ao salvar');
     }
   };
 
