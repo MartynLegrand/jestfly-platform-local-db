@@ -118,17 +118,24 @@ const NftCardLab = () => {
   };
 
   const handleSave = async () => {
-    const design = {
-      template: selectedTemplate,
-      data: cardData,
-      config: cardConfig,
-      border: borderConfig,
-      certificate,
-      layers,
-      savedAt: new Date().toISOString(),
-    };
-    setSavedDesigns(prev => [...prev, design]);
-    toast.success("Design salvo!");
+    try {
+      const design = await base44.entities.CardDesign.create({
+        name: cardData.title || cardData.characterName || cardData.eventName || "Untitled Design",
+        template_id: selectedTemplate,
+        purpose: certificate.purpose,
+        card_data: cardData,
+        card_config: cardConfig,
+        border_config: borderConfig,
+        certificate,
+        layers,
+        artist_id: user?.email,
+        status: "draft",
+      });
+      setSavedDesigns(prev => [...prev, design]);
+      toast.success("Design salvo na base de dados!");
+    } catch (err) {
+      toast.error("Erro ao salvar design");
+    }
   };
 
   const handleDownload = () => {
@@ -287,6 +294,7 @@ const NftCardLab = () => {
               <TemplateComponent
                 data={cardData}
                 config={{ ...cardConfig, ...borderConfig }}
+                certificate={certificate}
                 size="xl"
                 interactive={true}
                 onFlip={setIsFlipped}
