@@ -6,7 +6,7 @@ import { createPageUrl } from "@/utils";
 import { motion } from "framer-motion";
 import { 
   Heart, MessageCircle, Share2, Users, Music,
-  ArrowRight, Lock, Sparkles
+  ArrowRight, Lock, Sparkles, Youtube, TrendingUp, Star
 } from "lucide-react";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -15,6 +15,7 @@ import JBadge from "@/components/ui/JBadge";
 import { SlideUp } from "@/components/ui/FadeIn";
 import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
+import ExternalLinkPreview from "@/components/community/ExternalLinkPreview";
 import { cn } from "@/lib/utils";
 import moment from "moment";
 
@@ -38,9 +39,19 @@ const PublicCommunity = () => {
     },
   });
 
+  // Fetch featured profiles
+  const { data: featuredProfiles = [] } = useQuery({
+    queryKey: ['featured-profiles'],
+    queryFn: () => base44.entities.Profile.filter({ is_official_artist: true }, '-followers_count', 5),
+  });
+
+  // Fetch trending posts (most liked)
+  const trendingPosts = [...activities].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0)).slice(0, 3);
+
   const filteredActivities = activities.filter(a => {
     if (filter === 'artists') return a.user_persona === 'artist';
     if (filter === 'nfts') return ['nft_mint', 'nft_purchase'].includes(a.activity_type);
+    if (filter === 'videos') return ['youtube', 'tiktok'].includes(a.activity_type) || a.external_platform === 'youtube';
     return true;
   });
 
@@ -65,11 +76,69 @@ const PublicCommunity = () => {
           </SlideUp>
         </div>
 
+        {/* Featured Artists */}
+        {featuredProfiles.length > 0 && (
+          <div className="mb-8">
+            <div className="flex items-center gap-2 mb-4">
+              <Star className="h-5 w-5 text-amber-400" />
+              <h2 className="text-lg font-semibold text-textPrimary">Artistas em Destaque</h2>
+            </div>
+            <div className="flex gap-4 overflow-x-auto pb-2">
+              {featuredProfiles.map(profile => (
+                <Link 
+                  key={profile.id}
+                  to={`${createPageUrl('PublicProfile')}?id=${profile.created_by}`}
+                  className="flex-shrink-0 group"
+                >
+                  <div className="relative">
+                    <div className="w-20 h-20 rounded-full ring-2 ring-primary/50 ring-offset-2 ring-offset-background overflow-hidden group-hover:ring-primary transition-all">
+                      <img 
+                        src={profile.avatar_url} 
+                        alt={profile.display_name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-primary rounded-full flex items-center justify-center">
+                      <Sparkles className="h-3 w-3 text-white" />
+                    </div>
+                  </div>
+                  <p className="text-xs text-center text-textSecondary mt-2 group-hover:text-primary transition-colors max-w-[80px] truncate">
+                    {profile.display_name}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Trending Section */}
+        {trendingPosts.length > 0 && (
+          <div className="mb-8 p-4 rounded-xl bg-gradient-to-br from-primary/10 to-purple-500/5 border border-primary/20">
+            <div className="flex items-center gap-2 mb-4">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              <h2 className="text-lg font-semibold text-textPrimary">Em Alta</h2>
+            </div>
+            <div className="grid sm:grid-cols-3 gap-3">
+              {trendingPosts.map((post, idx) => (
+                <div key={post.id} className="flex items-center gap-3 p-3 rounded-lg bg-surface/50">
+                  <span className="text-2xl font-bold text-primary/50">#{idx + 1}</span>
+                  <JAvatar src={post.user_avatar} fallback={post.user_name} size="sm" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-textPrimary truncate">{post.user_name}</p>
+                    <p className="text-xs text-textSecondary">{post.likes_count || 0} curtidas</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Filters */}
         <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
           {[
-            { id: 'all', label: 'All Posts' },
-            { id: 'artists', label: 'Artists' },
+            { id: 'all', label: 'Tudo' },
+            { id: 'artists', label: 'Artistas' },
+            { id: 'videos', label: 'Vídeos' },
             { id: 'nfts', label: 'NFTs' },
           ].map(tab => (
             <button
@@ -159,6 +228,19 @@ const PublicCommunity = () => {
                           className="w-full max-h-96 object-cover"
                         />
                       )}
+                    </div>
+                  )}
+
+                  {/* External Link Preview */}
+                  {activity.external_url && (
+                    <div className="mb-4">
+                      <ExternalLinkPreview
+                        url={activity.external_url}
+                        platform={activity.external_platform}
+                        thumbnail={activity.external_thumbnail}
+                        title={activity.external_title}
+                        playable={false}
+                      />
                     </div>
                   )}
 
