@@ -257,6 +257,9 @@ export default function Layout({ children, currentPageName }) {
             title={pageTitle}
             onMenuClick={() => setMobileMenuOpen(true)}
             showMenuButton={true}
+            isAdmin={isSysAdmin}
+            viewMode={adminViewMode}
+            onViewModeChange={setAdminViewMode}
           />
           <main className="min-h-[calc(100vh-4rem)]">
             {children}
