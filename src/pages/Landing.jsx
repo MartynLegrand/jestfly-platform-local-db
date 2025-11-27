@@ -4,7 +4,7 @@ import { createPageUrl } from "@/utils";
 import { motion } from "framer-motion";
 import { 
   Sparkles, Play, ArrowRight, Users, Music, Gift, 
-  Zap, Shield, Globe, Star, ChevronRight 
+  Zap, Shield, Globe, Star, ChevronRight, Store, Calendar, FileText
 } from "lucide-react";
 import JButton from "@/components/ui/JButton";
 import JCard, { JCardHeader, JCardTitle, JCardDescription } from "@/components/ui/JCard";
@@ -12,10 +12,14 @@ import JBadge from "@/components/ui/JBadge";
 import DottedGlowBackground from "@/components/ui/DottedGlowBackground";
 import BackgroundRippleEffect from "@/components/ui/BackgroundRippleEffect";
 import { SlideUp, FloatLoop } from "@/components/ui/FadeIn";
+import PublicHeader from "@/components/public/PublicHeader";
+import PublicFooter from "@/components/public/PublicFooter";
 
 const Landing = () => {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-background">
+      <PublicHeader currentPage="home" />
+      
       {/* Hero Section */}
       <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
         {/* Video Background Placeholder */}
@@ -381,29 +385,45 @@ const Landing = () => {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="py-12 border-t border-borderSubtle">
+      {/* Quick Links Section */}
+      <section className="py-16 bg-backgroundAlt">
         <div className="max-w-6xl mx-auto px-6">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-                <Sparkles className="h-4 w-4 text-white" />
-              </div>
-              <span className="font-semibold text-textPrimary">Jestfly</span>
-            </div>
-            <div className="flex items-center gap-6 text-sm text-textSecondary">
-              <Link to={createPageUrl("About")} className="hover:text-textPrimary transition-colors">About</Link>
-              <Link to={createPageUrl("Changelog")} className="hover:text-textPrimary transition-colors">Changelog</Link>
-              <Link to={createPageUrl("PressKit")} className="hover:text-textPrimary transition-colors">Press Kit</Link>
-              <a href="#" className="hover:text-textPrimary transition-colors">Privacy</a>
-              <a href="#" className="hover:text-textPrimary transition-colors">Terms</a>
-            </div>
-            <p className="text-sm text-textSecondary">
-              © 2024 Jestfly. All rights reserved.
-            </p>
+          <div className="text-center mb-12">
+            <SlideUp>
+              <h2 className="text-2xl font-bold text-textPrimary mb-2">Explore Jestfly</h2>
+              <p className="text-textSecondary">Discover everything we have to offer</p>
+            </SlideUp>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {[
+              { icon: Store, label: 'Store', path: 'PublicStore', desc: 'NFTs & Merch' },
+              { icon: Users, label: 'Community', path: 'PublicCommunity', desc: 'Join the conversation' },
+              { icon: Gift, label: 'Airdrops', path: 'PublicAirdrop', desc: 'Free rewards' },
+              { icon: Calendar, label: 'Bookings', path: 'PublicBookings', desc: 'Book Jestfly' },
+            ].map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <SlideUp key={item.label} delay={idx * 0.1}>
+                  <Link to={createPageUrl(item.path)}>
+                    <motion.div
+                      whileHover={{ y: -4 }}
+                      className="bg-surface border border-borderSubtle rounded-xl p-6 text-center hover:border-primary/30 transition-all"
+                    >
+                      <div className="w-12 h-12 bg-primary/20 rounded-xl flex items-center justify-center mx-auto mb-3">
+                        <Icon className="h-6 w-6 text-primary" />
+                      </div>
+                      <h3 className="font-semibold text-textPrimary">{item.label}</h3>
+                      <p className="text-xs text-textSecondary mt-1">{item.desc}</p>
+                    </motion.div>
+                  </Link>
+                </SlideUp>
+              );
+            })}
           </div>
         </div>
-      </footer>
+      </section>
+
+      <PublicFooter />
     </div>
   );
 };
