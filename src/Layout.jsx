@@ -51,9 +51,17 @@ const pageTitles = {
 };
 
 // Determine persona from page name and user role
-const getPersona = (pageName, userRole) => {
+const getPersona = (pageName, userRole, userProfile) => {
   // Admin users always see admin menu
   if (userRole === "admin") return "admin";
+  
+  // Use profile persona_type if available
+  if (userProfile?.persona_type) {
+    if (userProfile.persona_type === "sysadmin" || userProfile.persona_type === "operator") return "admin";
+    if (userProfile.persona_type === "staff") return "staff";
+    if (userProfile.persona_type === "artist") return "artist";
+    return "fan";
+  }
   
   if (pageName?.startsWith("Fan")) return "fan";
   if (pageName?.startsWith("Artist")) return "artist";
