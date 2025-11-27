@@ -50,14 +50,17 @@ const pageTitles = {
   AdminBrain: "JestBrain AI",
 };
 
-// Determine persona from page name
-const getPersona = (pageName) => {
+// Determine persona from page name and user role
+const getPersona = (pageName, userRole) => {
+  // Admin users always see admin menu
+  if (userRole === "admin") return "admin";
+  
   if (pageName?.startsWith("Fan")) return "fan";
   if (pageName?.startsWith("Artist")) return "artist";
   if (pageName?.startsWith("Admin")) return "admin";
   if (pageName?.startsWith("Staff")) return "staff";
   if (pageName?.startsWith("Sys")) return "admin";
-  if (pageName === "UserProfile") return "fan"; // Could be fan or artist
+  if (pageName === "UserProfile") return "fan";
   return "fan";
 };
 
