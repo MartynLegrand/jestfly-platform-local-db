@@ -5,6 +5,7 @@ import {
   Plus, Edit, Trash2, Trophy, Star, Users, Coins, Crown,
   TrendingUp, Disc3, Target, Flame, Save, X
 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -77,7 +78,11 @@ export default function AdminAchievements() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Achievement.create(data),
+    mutationFn: async (data) => {
+      const result = await base44.entities.Achievement.create(data);
+      await AuditService.logEntityCreate('Achievement', result.id, data);
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['admin-achievements']);
       handleClose();
@@ -86,7 +91,10 @@ export default function AdminAchievements() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Achievement.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      await base44.entities.Achievement.update(id, data);
+      await AuditService.logEntityUpdate('Achievement', id, data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['admin-achievements']);
       handleClose();
@@ -95,7 +103,10 @@ export default function AdminAchievements() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Achievement.delete(id),
+    mutationFn: async (id) => {
+      await base44.entities.Achievement.delete(id);
+      await AuditService.logEntityDelete('Achievement', id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['admin-achievements']);
       toast.success('Conquista removida');

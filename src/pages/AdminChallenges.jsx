@@ -5,6 +5,7 @@ import {
   Target, Plus, Trash2, Edit2, Loader2, Trophy, Gift,
   Calendar, Users, Zap
 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle, JCardContent } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -39,7 +40,11 @@ export default function AdminChallenges() {
 
   // Mutations
   const createChallengeMutation = useMutation({
-    mutationFn: (data) => base44.entities.Challenge.create(data),
+    mutationFn: async (data) => {
+      const result = await base44.entities.Challenge.create(data);
+      await AuditService.logEntityCreate('Challenge', result.id, data);
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['admin-challenges']);
       toast.success('Desafio criado!');
@@ -48,7 +53,10 @@ export default function AdminChallenges() {
   });
 
   const updateChallengeMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Challenge.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      await base44.entities.Challenge.update(id, data);
+      await AuditService.logEntityUpdate('Challenge', id, data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['admin-challenges']);
       toast.success('Desafio atualizado!');
@@ -58,7 +66,10 @@ export default function AdminChallenges() {
   });
 
   const deleteChallengeMutation = useMutation({
-    mutationFn: (id) => base44.entities.Challenge.delete(id),
+    mutationFn: async (id) => {
+      await base44.entities.Challenge.delete(id);
+      await AuditService.logEntityDelete('Challenge', id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['admin-challenges']);
       toast.success('Desafio excluído!');
@@ -66,7 +77,11 @@ export default function AdminChallenges() {
   });
 
   const createBadgeMutation = useMutation({
-    mutationFn: (data) => base44.entities.Badge.create(data),
+    mutationFn: async (data) => {
+      const result = await base44.entities.Badge.create(data);
+      await AuditService.logEntityCreate('Badge', result.id, data);
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['admin-badges']);
       toast.success('Emblema criado!');
@@ -75,7 +90,10 @@ export default function AdminChallenges() {
   });
 
   const deleteBadgeMutation = useMutation({
-    mutationFn: (id) => base44.entities.Badge.delete(id),
+    mutationFn: async (id) => {
+      await base44.entities.Badge.delete(id);
+      await AuditService.logEntityDelete('Badge', id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['admin-badges']);
       toast.success('Emblema excluído!');
