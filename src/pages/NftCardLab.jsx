@@ -273,7 +273,7 @@ const NftCardLab = () => {
               </p>
 
               <div className="flex gap-3 w-full max-w-[400px]">
-                <SocialVideoGenerator cardData={cardData} />
+                <SocialVideoGenerator cardData={cardData} activeStyle={activeStyle} />
               </div>
 
               <div className="flex gap-3 w-full max-w-[400px]">
