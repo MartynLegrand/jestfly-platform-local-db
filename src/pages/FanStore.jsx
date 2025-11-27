@@ -6,11 +6,12 @@ import {
   Search, Filter, Star, Sparkles, ShoppingCart, 
   Grid3X3, LayoutList, SlidersHorizontal, Loader2, Check
 } from "lucide-react";
-import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JInput from "@/components/ui/JInput";
 import JBadge from "@/components/ui/JBadge";
+import GlassBanner from "@/components/ui/GlassBanner";
+import GlassCard from "@/components/ui/GlassCard";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SlideUp } from "@/components/ui/FadeIn";
@@ -150,12 +151,18 @@ const FanStore = () => {
   };
 
   return (
-    <PageShell
-      title="Store"
-      subtitle="Discover exclusive content and collectibles"
-    >
-      {/* Filters */}
-      <SectionBlock>
+    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
+      <div className="max-w-7xl mx-auto space-y-6">
+        <GlassBanner
+          icon={Store}
+          title="Loja"
+          subtitle="Descubra conteúdos exclusivos e colecionáveis"
+          gradient="from-emerald-500/20 via-teal-500/10 to-transparent"
+          iconColor="text-emerald-400"
+          iconBg="bg-emerald-500/20"
+        />
+
+        {/* Filters */}
         <div className="flex flex-col md:flex-row gap-4">
           <div className="flex-1">
             <JInput
@@ -210,9 +217,8 @@ const FanStore = () => {
             </div>
           </div>
         </div>
-      </SectionBlock>
 
-      {/* Items Grid */}
+        {/* Items Grid */}
       <div className={view === "grid" 
         ? "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
         : "space-y-4"
@@ -328,16 +334,16 @@ const FanStore = () => {
         />
       )}
 
-      {!isLoading && !isError && displayItems.length === 0 && (
-        <EmptyState
-          icon="store"
-          title="No Items Found"
-          message={searchQuery 
-            ? `No results for "${searchQuery}". Try a different search.`
-            : "No items available in this category yet."}
-        />
-      )}
-    </PageShell>
+        {!isLoading && !isError && displayItems.length === 0 && (
+          <GlassCard padding="lg" className="text-center">
+            <ShoppingCart className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+            <p className="text-gray-500">
+              {searchQuery ? `Nenhum resultado para "${searchQuery}"` : "Nenhum item disponível nesta categoria"}
+            </p>
+          </GlassCard>
+        )}
+      </div>
+    </div>
   );
 };
 

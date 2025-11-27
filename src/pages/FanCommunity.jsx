@@ -6,10 +6,10 @@ import {
   Send, Image as ImageIcon, X, Filter, Loader2,
   Video, Link as LinkIcon, Mic
 } from "lucide-react";
-import PageShell from "@/components/ui/PageShell";
-import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JAvatar from "@/components/ui/JAvatar";
+import GlassBanner from "@/components/ui/GlassBanner";
+import GlassCard from "@/components/ui/GlassCard";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
@@ -185,12 +185,23 @@ const FanCommunity = () => {
   });
 
   return (
-    <PageShell title="" maxWidth="7xl">
-      <div className="grid lg:grid-cols-12 gap-6">
-        {/* Main Content */}
-        <div className="lg:col-span-8 space-y-5">
-          {/* Featured Banner */}
-          <FeaturedBanner />
+    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
+      <div className="max-w-7xl mx-auto">
+        <GlassBanner
+          icon={Users}
+          title="Comunidade"
+          subtitle="Conecte-se com artistas e fãs"
+          gradient="from-blue-500/20 via-purple-500/10 to-transparent"
+          iconColor="text-blue-400"
+          iconBg="bg-blue-500/20"
+          className="mb-6"
+        />
+
+        <div className="grid lg:grid-cols-12 gap-6">
+          {/* Main Content */}
+          <div className="lg:col-span-8 space-y-5">
+            {/* Featured Banner */}
+            <FeaturedBanner />
 
           {/* Composer Toggle */}
           {user && !showComposer && (
@@ -382,9 +393,10 @@ const FanCommunity = () => {
 
           {/* Trending Sidebar */}
           <TrendingSidebar user={user} following={following} />
+          </div>
         </div>
       </div>
-    </PageShell>
+    </div>
   );
 };
 

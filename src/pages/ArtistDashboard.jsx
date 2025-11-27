@@ -8,7 +8,6 @@ import {
   Users, Coins, Sparkles, TrendingUp, ArrowRight, Calendar,
   Gift, Store, BarChart3, Eye, Heart, MessageCircle
 } from "lucide-react";
-import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import StatCard from "@/components/ui/StatCard";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
 import CoinBalanceCard from "@/components/economy/CoinBalanceCard";
@@ -16,6 +15,8 @@ import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
 import { SlideUp } from "@/components/ui/FadeIn";
+import GlassBanner from "@/components/ui/GlassBanner";
+import GlassCard from "@/components/ui/GlassCard";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 
@@ -100,60 +101,68 @@ const ArtistDashboard = () => {
   }, [transactions, stats.totalFans]);
 
   return (
-    <PageShell
-      title={`Welcome back${user?.full_name ? `, ${user.full_name.split(' ')[0]}` : ''}!`}
-      subtitle="Here's how your Jestfly presence is performing"
-    >
-      {/* Stats Grid */}
-      <SectionBlock>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <SlideUp delay={0}>
-            <StatCard
-              title="Total Fans"
-              value={stats.totalFans.toLocaleString()}
-              icon={Users}
-              change="+234 this month"
-              changeType="positive"
-            />
-          </SlideUp>
-          <SlideUp delay={0.05}>
-            <StatCard
-              title="Monthly Earnings"
-              value={`${stats.monthlyEarnings.toLocaleString()} JC`}
-              icon={Coins}
-              change="+18% vs last month"
-              changeType="positive"
-            />
-          </SlideUp>
-          <SlideUp delay={0.1}>
-            <StatCard
-              title="Active Airdrops"
-              value={stats.activeAirdrops}
-              icon={Gift}
-            />
-          </SlideUp>
-          <SlideUp delay={0.15}>
-            <StatCard
-              title="Pending Bookings"
-              value={stats.pendingBookings}
-              icon={Calendar}
-            />
-          </SlideUp>
-        </div>
-      </SectionBlock>
+    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
+      <div className="max-w-7xl mx-auto space-y-6">
+        <GlassBanner
+          icon={TrendingUp}
+          title={`Bem-vindo, ${user?.full_name ? user.full_name.split(' ')[0] : 'Artista'}!`}
+          subtitle="Veja como sua presença no Jestfly está performando"
+          gradient="from-purple-500/20 via-pink-500/10 to-transparent"
+          iconColor="text-purple-400"
+          iconBg="bg-purple-500/20"
+        />
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Analytics Chart */}
-          <SlideUp delay={0.1}>
-            <JCard>
-              <JCardHeader>
-                <div className="flex items-center justify-between">
-                  <JCardTitle className="flex items-center gap-2">
-                    <BarChart3 className="h-5 w-5 text-primary" />
-                    Fan Growth & Earnings
-                  </JCardTitle>
+        {/* Stats Grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Users className="w-5 h-5 text-blue-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{stats.totalFans.toLocaleString()}</p>
+                <p className="text-xs text-gray-500">Total Fãs</p>
+              </div>
+            </div>
+          </GlassCard>
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Coins className="w-5 h-5 text-emerald-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{stats.monthlyEarnings.toLocaleString()} JC</p>
+                <p className="text-xs text-gray-500">Receita Mensal</p>
+              </div>
+            </div>
+          </GlassCard>
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Gift className="w-5 h-5 text-amber-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{stats.activeAirdrops}</p>
+                <p className="text-xs text-gray-500">Airdrops Ativos</p>
+              </div>
+            </div>
+          </GlassCard>
+          <GlassCard padding="default">
+            <div className="flex items-center gap-3">
+              <Calendar className="w-5 h-5 text-purple-400" />
+              <div>
+                <p className="text-2xl font-bold text-white">{stats.pendingBookings}</p>
+                <p className="text-xs text-gray-500">Bookings Pendentes</p>
+              </div>
+            </div>
+          </GlassCard>
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Main Content */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Analytics Chart */}
+            <SlideUp delay={0.1}>
+              <GlassCard padding="lg">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-semibold text-white flex items-center gap-2">
+                    <BarChart3 className="h-5 w-5 text-purple-400" />
+                    Crescimento & Receita
+                  </h3>
                   <Link to={createPageUrl("ArtistFanbase")}>
                     <JButton variant="ghost" size="sm">
                       View Details <ArrowRight className="ml-1 h-4 w-4" />
@@ -188,66 +197,55 @@ const ArtistDashboard = () => {
                     <Area type="monotone" dataKey="earnings" stroke="#22c55e" fillOpacity={1} fill="url(#colorEarnings)" />
                   </AreaChart>
                 </ResponsiveContainer>
-              </div>
-            </JCard>
-          </SlideUp>
+              </GlassCard>
+            </SlideUp>
 
-          {/* Quick Actions */}
-          <SectionBlock title="Quick Actions">
+            {/* Quick Actions */}
+            <div>
+              <h3 className="text-lg font-semibold text-white mb-4">Ações Rápidas</h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {[
-                { label: "New Airdrop", icon: Gift, path: "ArtistAirdrop", color: "text-purple-400" },
-                { label: "Add Product", icon: Store, path: "ArtistStore", color: "text-emerald-400" },
-                { label: "Create NFT", icon: Sparkles, path: "ArtistNFT", color: "text-amber-400" },
-                { label: "Open Planner", icon: Calendar, path: "ArtistPlanner", color: "text-blue-400" },
-              ].map((action, idx) => (
-                <SlideUp key={action.label} delay={idx * 0.05}>
-                  <Link to={createPageUrl(action.path)}>
-                    <JCard className="text-center py-6 cursor-pointer group">
-                      <action.icon className={`h-8 w-8 mx-auto mb-2 ${action.color} group-hover:scale-110 transition-transform`} />
-                      <p className="text-sm font-medium text-textPrimary">{action.label}</p>
-                    </JCard>
-                  </Link>
-                </SlideUp>
-              ))}
+                {[
+                  { label: "Novo Airdrop", icon: Gift, path: "ArtistAirdrop", color: "text-purple-400" },
+                  { label: "Add Produto", icon: Store, path: "ArtistStore", color: "text-emerald-400" },
+                  { label: "Criar NFT", icon: Sparkles, path: "ArtistNFT", color: "text-amber-400" },
+                  { label: "Planner", icon: Calendar, path: "ArtistPlanner", color: "text-blue-400" },
+                ].map((action, idx) => (
+                  <SlideUp key={action.label} delay={idx * 0.05}>
+                    <Link to={createPageUrl(action.path)}>
+                      <GlassCard padding="lg" hover className="text-center cursor-pointer group">
+                        <action.icon className={`h-8 w-8 mx-auto mb-2 ${action.color} group-hover:scale-110 transition-transform`} />
+                        <p className="text-sm font-medium text-white">{action.label}</p>
+                      </GlassCard>
+                    </Link>
+                  </SlideUp>
+                ))}
+              </div>
             </div>
-          </SectionBlock>
 
-          {/* Recent Posts Performance */}
-          <SectionBlock
-            title="Recent Posts"
-            actions={
+            {/* Recent Posts */}
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-white">Posts Recentes</h3>
               <Link to={createPageUrl("ArtistCommunity")}>
                 <JButton variant="ghost" size="sm">
-                  View All <ArrowRight className="ml-1 h-4 w-4" />
+                  Ver Todos <ArrowRight className="ml-1 h-4 w-4" />
                 </JButton>
               </Link>
-            }
-          >
-            <div className="space-y-3">
+            </div>
+            <div className="space-y-3 mt-4">
               {posts.length === 0 ? (
-                <JCard hover={false} className="p-4 text-center">
-                  <p className="text-sm text-textSecondary">No posts yet. Share something with your fans!</p>
-                </JCard>
+                <GlassCard padding="default" className="text-center">
+                  <p className="text-sm text-gray-500">Nenhum post ainda. Compartilhe algo com seus fãs!</p>
+                </GlassCard>
               ) : posts.map((post, idx) => (
                 <SlideUp key={post.id || idx} delay={idx * 0.05}>
-                  <JCard hover={false} className="p-4">
-                    <p className="text-sm text-textPrimary mb-3 line-clamp-1">{post.content}</p>
-                    <div className="flex items-center gap-4 text-sm text-textSecondary">
-                      <span className="flex items-center gap-1">
-                        <Eye className="h-4 w-4" />
-                        {post.views || 0}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Heart className="h-4 w-4" />
-                        {post.likes_count || 0}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MessageCircle className="h-4 w-4" />
-                        {post.comments_count || 0}
-                      </span>
+                  <GlassCard padding="default" hover>
+                    <p className="text-sm text-white mb-3 line-clamp-1">{post.content}</p>
+                    <div className="flex items-center gap-4 text-sm text-gray-400">
+                      <span className="flex items-center gap-1"><Eye className="h-4 w-4" />{post.views || 0}</span>
+                      <span className="flex items-center gap-1"><Heart className="h-4 w-4" />{post.likes_count || 0}</span>
+                      <span className="flex items-center gap-1"><MessageCircle className="h-4 w-4" />{post.comments_count || 0}</span>
                     </div>
-                  </JCard>
+                  </GlassCard>
                 </SlideUp>
               ))}
             </div>
@@ -344,9 +342,10 @@ const ArtistDashboard = () => {
               </div>
             </JCard>
           </SlideUp>
+          </div>
         </div>
       </div>
-    </PageShell>
+    </div>
   );
 };
 
