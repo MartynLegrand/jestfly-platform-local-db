@@ -265,7 +265,7 @@ export default function Layout({ children, currentPageName }) {
         {/* Mobile Sidebar Overlay */}
         {mobileMenuOpen && (
           <div 
-            className="fixed inset-0 bg-black/60 z-30 lg:hidden"
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-30 lg:hidden"
             onClick={() => setMobileMenuOpen(false)}
           />
         )}
@@ -286,8 +286,8 @@ export default function Layout({ children, currentPageName }) {
         {/* Main Content */}
         <div 
           className={cn(
-            "transition-all duration-300 min-h-screen pb-20",
-            sidebarCollapsed ? "lg:ml-[72px]" : "lg:ml-64"
+            "transition-all duration-300 min-h-screen pb-24",
+            sidebarCollapsed ? "lg:ml-[72px]" : "lg:ml-[260px]"
           )}
         >
           <AppTopbar 

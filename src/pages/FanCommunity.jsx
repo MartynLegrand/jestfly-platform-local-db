@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import JButton from "@/components/ui/JButton";
 import JAvatar from "@/components/ui/JAvatar";
+import JAvatar3D from "@/components/ui/JAvatar3D";
 import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import { Textarea } from "@/components/ui/textarea";
@@ -263,7 +264,7 @@ const FanCommunity = () => {
               whileHover={{ scale: 1.005 }}
               whileTap={{ scale: 0.995 }}
             >
-              <JAvatar src={profile?.avatar_url} fallback={user?.full_name} size="sm" />
+              <JAvatar3D src={profile?.avatar_url} fallback={user?.full_name} size="sm" showGlow={false} />
               <span className="text-textSecondary/70 text-sm">O que está acontecendo?</span>
             </motion.button>
           )}
@@ -283,9 +284,9 @@ const FanCommunity = () => {
                   "shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
                 )}
               >
-                <div className="p-4">
+                <div className="p-5">
                   <div className="flex items-start gap-3">
-                    <JAvatar src={profile?.avatar_url} fallback={user?.full_name} size="default" />
+                    <JAvatar3D src={profile?.avatar_url} fallback={user?.full_name} size="default" showGlow={false} />
                     <div className="flex-1">
                       <Textarea
                         placeholder="Compartilhe algo..."
