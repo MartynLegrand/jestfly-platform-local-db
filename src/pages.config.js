@@ -51,6 +51,7 @@ import PublicPressKit from './pages/PublicPressKit';
 import AdminChangelog from './pages/AdminChangelog';
 import Home from './pages/Home';
 import AdminPermissions from './pages/AdminPermissions';
+import NftCardLab from './pages/NftCardLab';
 import __Layout from './Layout.jsx';
 
 
@@ -108,6 +109,7 @@ export const PAGES = {
     "AdminChangelog": AdminChangelog,
     "Home": Home,
     "AdminPermissions": AdminPermissions,
+    "NftCardLab": NftCardLab,
 }
 
 export const pagesConfig = {
