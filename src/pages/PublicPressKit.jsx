@@ -10,7 +10,7 @@ import {
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
-import { SlideUp, FadeIn } from "@/components/ui/FadeIn";
+import { SlideUp } from "@/components/ui/FadeIn";
 import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 import BackgroundRippleEffect from "@/components/ui/BackgroundRippleEffect";

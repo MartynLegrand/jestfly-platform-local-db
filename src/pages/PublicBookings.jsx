@@ -12,7 +12,7 @@ import JInput from "@/components/ui/JInput";
 import JBadge from "@/components/ui/JBadge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SlideUp, FadeIn } from "@/components/ui/FadeIn";
+import { SlideUp } from "@/components/ui/FadeIn";
 import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 import { toast } from "sonner";
