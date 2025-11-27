@@ -162,26 +162,13 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
   const [activeItem, setActiveItem] = React.useState(null);
   const [isHovered, setIsHovered] = React.useState(false);
 
-  // Expand on hover (desktop only)
-  const handleMouseEnter = () => {
-    setIsHovered(true);
-    if (onHoverChange) onHoverChange(true);
-  };
-
-  const handleMouseLeave = () => {
-    setIsHovered(false);
-    if (onHoverChange) onHoverChange(false);
-  };
-
-  // Determine if expanded (hover takes priority on desktop)
-  const isExpanded = isHovered || !collapsed;
+  // Sidebar always collapsed - no hover expand
+  const isExpanded = !collapsed;
 
   return (
     <motion.aside
       initial={false}
       animate={{ width: isExpanded ? 260 : 72 }}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
       className={cn(
         "fixed left-0 top-0 h-screen z-40",
         "flex flex-col",
@@ -189,25 +176,13 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
         "bg-gradient-to-b from-[#0c0c18] via-[#080810] to-[#050508]",
         "backdrop-blur-2xl",
         "border-r border-white/[0.03]",
-        // Glow effect on hover
-        isHovered && "shadow-[0_0_60px_-10px_rgba(79,70,229,0.3)]",
-        "transition-shadow duration-500"
+        "transition-all duration-300"
       )}
     >
-      {/* Ambient glow */}
+      {/* Ambient glow - soft purple/blue */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className={cn(
-          "absolute -top-20 -left-20 w-60 h-60 rounded-full",
-          "bg-primary/10 blur-[100px]",
-          "transition-opacity duration-500",
-          isHovered ? "opacity-60" : "opacity-20"
-        )} />
-        <div className={cn(
-          "absolute -bottom-20 -left-10 w-40 h-40 rounded-full",
-          "bg-purple-500/10 blur-[80px]",
-          "transition-opacity duration-500",
-          isHovered ? "opacity-50" : "opacity-10"
-        )} />
+        <div className="absolute -top-20 -left-20 w-60 h-60 rounded-full bg-indigo-500/8 blur-[100px] opacity-40" />
+        <div className="absolute -bottom-20 -left-10 w-40 h-40 rounded-full bg-purple-500/8 blur-[80px] opacity-30" />
       </div>
 
       {/* Background texture */}

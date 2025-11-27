@@ -253,13 +253,13 @@ export default function Layout({ children, currentPageName }) {
           .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
         `}</style>
 
-        {/* Sidebar - Hidden on mobile, expands on hover */}
+        {/* Sidebar - Hidden on mobile, always collapsed */}
         <div className="hidden lg:block">
           <AppSidebar 
             persona={persona}
             isOfficialArtist={isOfficialArtist}
-            collapsed={true}
-            onHoverChange={setSidebarHovered}
+            collapsed={sidebarCollapsed}
+            onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
           />
         </div>
 
