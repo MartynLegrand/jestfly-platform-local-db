@@ -175,21 +175,32 @@ class MediaLibraryServiceClass {
   }
 
   /**
-   * Busca NFTs que ainda não foram importados para a biblioteca
+   * Busca CardDesigns do NFT Lab que ainda não foram importados para a biblioteca
    */
   async getUnlinkedNFTs() {
-    const [mediaFiles, nftTokens] = await Promise.all([
+    const [mediaFiles, cardDesigns] = await Promise.all([
       this.getMediaFiles(),
-      this.getNFTTokens(),
+      this.getCardDesigns(true),
     ]);
     
     const linkedIds = new Set(
       mediaFiles
-        .filter(m => m.linked_nft_id)
-        .map(m => m.linked_nft_id)
+        .filter(m => m.linked_card_design_id)
+        .map(m => m.linked_card_design_id)
     );
     
-    return nftTokens.filter(nft => !linkedIds.has(nft.id));
+    // Retorna CardDesigns formatados como NFTs para compatibilidade
+    return cardDesigns
+      .filter(design => !linkedIds.has(design.id))
+      .map(design => ({
+        id: design.id,
+        name: design.name,
+        image_url: design.thumbnail_url || design.card_data?.imageUrl,
+        rarity: design.card_data?.rarity || 'Common',
+        token_type: design.template_id,
+        card_data: design.card_data,
+        template_id: design.template_id,
+      }));
   }
 
   /**
