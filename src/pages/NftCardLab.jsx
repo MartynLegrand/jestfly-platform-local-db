@@ -42,12 +42,11 @@ const NftCardLab = () => {
   const [uploading, setUploading] = useState(false);
   
   const [cardData, setCardData] = useState({
+    // Basic info
     name: 'Cosmic Explorer #4721',
     collection: 'Space Odyssey Collection',
     rarity: 'Legendary',
     price: '2.5 ETH',
-    suit: 'spades',
-    number: 'A',
     edition: '1/100',
     imageUrl: '',
     videoUrl: '',
@@ -55,17 +54,49 @@ const NftCardLab = () => {
       { trait: 'Power', value: '95' },
       { trait: 'Speed', value: '88' },
     ],
-    primaryColor: '#FFD700',
-    secondaryColor: '#000000',
     holoSticker: true,
-    eventDate: '25 Dez 2025',
+    // Colors
+    primaryColor: '#8B5CF6',
+    secondaryColor: '#3B82F6',
+    // Basic card controls
+    glassIntensity: 60,
+    borderGlow: 80,
+    reflectionSpeed: 3,
+    gradientAngle: 135,
+    shadowIntensity: 70,
+    borderRadius: 20,
+    // Holographic controls
+    holoIntensity: 80,
+    rainbowSpeed: 4,
+    sparkleAmount: 60,
+    glareIntensity: 70,
+    patternType: 'waves',
+    chromeEffect: true,
+    primaryHue: 280,
+    // Premium controls
+    frameColor: '#FFD700',
+    frameStyle: 'ornate',
+    innerGlow: 60,
+    metalType: 'gold',
+    embossDepth: 70,
+    textureType: 'leather',
+    luxuryLevel: 80,
+    // Traditional controls
+    suit: 'spades',
+    number: 'A',
+    cardStock: 'linen',
+    cornerStyle: 'classic',
+    suitSize: 60,
+    borderWidth: 12,
+    patternDensity: 50,
+    edgeWear: 0,
+    // Pass controls
+    passType: 'vip',
+    neonIntensity: 70,
+    scanlineEffect: true,
+    perforationStyle: 'circles',
+    eventDate: '25 DEZ 2025',
     venue: 'Arena Premium',
-  });
-
-  const [effects3D, setEffects3D] = useState({
-    intensity: 50,
-    enabled: true,
-    holographicEnabled: true,
   });
 
   const { data: user } = useQuery({
@@ -157,6 +188,37 @@ const NftCardLab = () => {
     setCardData(prev => ({ ...prev, attributes: items }));
   };
 
+  const getCardProps = () => {
+    const base = {
+      name: cardData.name,
+      collection: cardData.collection,
+      rarity: cardData.rarity,
+      price: cardData.price,
+      edition: cardData.edition,
+      imageUrl: cardData.imageUrl,
+      videoUrl: cardData.videoUrl,
+      attributes: cardData.attributes,
+      holoSticker: cardData.holoSticker,
+      primaryColor: cardData.primaryColor,
+      secondaryColor: cardData.secondaryColor,
+    };
+
+    switch (activeStyle) {
+      case 'basic':
+        return { ...base, glassIntensity: cardData.glassIntensity, borderGlow: cardData.borderGlow, reflectionSpeed: cardData.reflectionSpeed, gradientAngle: cardData.gradientAngle, shadowIntensity: cardData.shadowIntensity, borderRadius: cardData.borderRadius };
+      case 'holographic':
+        return { ...base, holoIntensity: cardData.holoIntensity, rainbowSpeed: cardData.rainbowSpeed, sparkleAmount: cardData.sparkleAmount, glareIntensity: cardData.glareIntensity, patternType: cardData.patternType, chromeEffect: cardData.chromeEffect, primaryHue: cardData.primaryHue };
+      case 'premium':
+        return { ...base, frameStyle: cardData.frameStyle, innerGlow: cardData.innerGlow, metalType: cardData.metalType, embossDepth: cardData.embossDepth, textureType: cardData.textureType, luxuryLevel: cardData.luxuryLevel };
+      case 'traditional':
+        return { ...base, suit: cardData.suit, number: cardData.number, cardStock: cardData.cardStock, cornerStyle: cardData.cornerStyle, suitSize: cardData.suitSize, borderWidth: cardData.borderWidth, patternDensity: cardData.patternDensity, edgeWear: cardData.edgeWear };
+      case 'pass':
+        return { ...base, passType: cardData.passType, neonIntensity: cardData.neonIntensity, scanlineEffect: cardData.scanlineEffect, perforationStyle: cardData.perforationStyle, eventDate: cardData.eventDate, venue: cardData.venue };
+      default:
+        return base;
+    }
+  };
+
   const CardComponent = {
     basic: BasicCard,
     holographic: HolographicCard,
@@ -181,23 +243,7 @@ const NftCardLab = () => {
           {/* Card Preview */}
           <div className="flex justify-center items-start lg:sticky lg:top-8">
             <div className="flex flex-col items-center gap-6 w-full">
-              <CardComponent
-                name={cardData.name}
-                collection={cardData.collection}
-                rarity={cardData.rarity}
-                price={cardData.price}
-                edition={cardData.edition}
-                imageUrl={cardData.imageUrl}
-                videoUrl={cardData.videoUrl}
-                attributes={cardData.attributes}
-                suit={cardData.suit}
-                number={cardData.number}
-                primaryColor={cardData.primaryColor}
-                secondaryColor={cardData.secondaryColor}
-                holoSticker={cardData.holoSticker}
-                eventDate={cardData.eventDate}
-                venue={cardData.venue}
-              />
+              <CardComponent {...getCardProps()} />
 
               <p className="text-sm text-gray-500 text-center max-w-xs">
                 Mova o mouse sobre o card para ver os efeitos 3D
@@ -650,42 +696,335 @@ const NftCardLab = () => {
 
                   {/* Advanced Tab */}
                   <TabsContent value="advanced" className="mt-0 space-y-4">
-                    <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <Label className="text-white">Efeitos 3D</Label>
-                          <p className="text-xs text-gray-500">Habilita rotação e parallax</p>
-                        </div>
-                        <Switch
-                          checked={effects3D.enabled}
-                          onCheckedChange={(v) => setEffects3D(prev => ({ ...prev, enabled: v }))}
-                        />
-                      </div>
-
-                      {effects3D.enabled && (
-                        <div className="space-y-4 pt-4 border-t border-gray-700">
+                    {/* Basic Card Controls */}
+                    {activeStyle === 'basic' && (
+                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                        <h4 className="font-medium text-white text-sm flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-purple-500" />
+                          Controles do Card Básico
+                        </h4>
+                        <div className="grid grid-cols-2 gap-4">
                           <div>
                             <div className="flex justify-between mb-2">
-                              <Label className="text-sm">Intensidade</Label>
-                              <span className="text-sm text-gray-400">{effects3D.intensity}%</span>
+                              <Label className="text-xs">Glassmorphism</Label>
+                              <span className="text-xs text-purple-400">{cardData.glassIntensity}%</span>
                             </div>
-                            <Slider
-                              value={[effects3D.intensity]}
-                              onValueChange={([v]) => setEffects3D(prev => ({ ...prev, intensity: v }))}
-                              max={100}
-                              step={5}
-                            />
+                            <Slider value={[cardData.glassIntensity]} onValueChange={([v]) => updateField('glassIntensity', v)} max={100} step={5} />
                           </div>
-
-                          <div className="flex items-center justify-between">
-                            <Label className="text-sm">Efeito Holográfico</Label>
-                            <Switch
-                              checked={effects3D.holographicEnabled}
-                              onCheckedChange={(v) => setEffects3D(prev => ({ ...prev, holographicEnabled: v }))}
-                            />
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Brilho da Borda</Label>
+                              <span className="text-xs text-purple-400">{cardData.borderGlow}%</span>
+                            </div>
+                            <Slider value={[cardData.borderGlow]} onValueChange={([v]) => updateField('borderGlow', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Velocidade Reflexo</Label>
+                              <span className="text-xs text-purple-400">{cardData.reflectionSpeed}s</span>
+                            </div>
+                            <Slider value={[cardData.reflectionSpeed]} onValueChange={([v]) => updateField('reflectionSpeed', v)} min={1} max={10} step={1} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Ângulo Gradiente</Label>
+                              <span className="text-xs text-purple-400">{cardData.gradientAngle}°</span>
+                            </div>
+                            <Slider value={[cardData.gradientAngle]} onValueChange={([v]) => updateField('gradientAngle', v)} max={360} step={15} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Sombra</Label>
+                              <span className="text-xs text-purple-400">{cardData.shadowIntensity}%</span>
+                            </div>
+                            <Slider value={[cardData.shadowIntensity]} onValueChange={([v]) => updateField('shadowIntensity', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Raio da Borda</Label>
+                              <span className="text-xs text-purple-400">{cardData.borderRadius}px</span>
+                            </div>
+                            <Slider value={[cardData.borderRadius]} onValueChange={([v]) => updateField('borderRadius', v)} min={8} max={40} step={2} />
                           </div>
                         </div>
-                      )}
+                      </div>
+                    )}
+
+                    {/* Holographic Card Controls */}
+                    {activeStyle === 'holographic' && (
+                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                        <h4 className="font-medium text-white text-sm flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-cyan-500" />
+                          Controles Holográficos
+                        </h4>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Intensidade Holo</Label>
+                              <span className="text-xs text-cyan-400">{cardData.holoIntensity}%</span>
+                            </div>
+                            <Slider value={[cardData.holoIntensity]} onValueChange={([v]) => updateField('holoIntensity', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Velocidade Arco-íris</Label>
+                              <span className="text-xs text-cyan-400">{cardData.rainbowSpeed}s</span>
+                            </div>
+                            <Slider value={[cardData.rainbowSpeed]} onValueChange={([v]) => updateField('rainbowSpeed', v)} min={1} max={10} step={1} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Brilhos/Sparkles</Label>
+                              <span className="text-xs text-cyan-400">{cardData.sparkleAmount}%</span>
+                            </div>
+                            <Slider value={[cardData.sparkleAmount]} onValueChange={([v]) => updateField('sparkleAmount', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Glare</Label>
+                              <span className="text-xs text-cyan-400">{cardData.glareIntensity}%</span>
+                            </div>
+                            <Slider value={[cardData.glareIntensity]} onValueChange={([v]) => updateField('glareIntensity', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Matiz Principal</Label>
+                              <span className="text-xs text-cyan-400">{cardData.primaryHue}°</span>
+                            </div>
+                            <Slider value={[cardData.primaryHue]} onValueChange={([v]) => updateField('primaryHue', v)} max={360} step={10} />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Padrão</Label>
+                            <Select value={cardData.patternType} onValueChange={(v) => updateField('patternType', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="waves">Ondas</SelectItem>
+                                <SelectItem value="grid">Grade</SelectItem>
+                                <SelectItem value="diagonal">Diagonal</SelectItem>
+                                <SelectItem value="circles">Círculos</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between pt-2">
+                          <Label className="text-xs">Efeito Chrome</Label>
+                          <Switch checked={cardData.chromeEffect} onCheckedChange={(v) => updateField('chromeEffect', v)} />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Premium Card Controls */}
+                    {activeStyle === 'premium' && (
+                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                        <h4 className="font-medium text-white text-sm flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-yellow-500" />
+                          Controles Premium
+                        </h4>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label className="text-xs">Tipo de Metal</Label>
+                            <Select value={cardData.metalType} onValueChange={(v) => updateField('metalType', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="gold">Ouro</SelectItem>
+                                <SelectItem value="silver">Prata</SelectItem>
+                                <SelectItem value="bronze">Bronze</SelectItem>
+                                <SelectItem value="platinum">Platina</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Estilo da Moldura</Label>
+                            <Select value={cardData.frameStyle} onValueChange={(v) => updateField('frameStyle', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="ornate">Ornamentado</SelectItem>
+                                <SelectItem value="minimal">Minimalista</SelectItem>
+                                <SelectItem value="classic">Clássico</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Textura</Label>
+                            <Select value={cardData.textureType} onValueChange={(v) => updateField('textureType', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="leather">Couro</SelectItem>
+                                <SelectItem value="velvet">Veludo</SelectItem>
+                                <SelectItem value="carbon">Carbono</SelectItem>
+                                <SelectItem value="marble">Mármore</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Nível Luxo</Label>
+                              <span className="text-xs text-yellow-400">{cardData.luxuryLevel}%</span>
+                            </div>
+                            <Slider value={[cardData.luxuryLevel]} onValueChange={([v]) => updateField('luxuryLevel', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Brilho Interno</Label>
+                              <span className="text-xs text-yellow-400">{cardData.innerGlow}%</span>
+                            </div>
+                            <Slider value={[cardData.innerGlow]} onValueChange={([v]) => updateField('innerGlow', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Profundidade</Label>
+                              <span className="text-xs text-yellow-400">{cardData.embossDepth}%</span>
+                            </div>
+                            <Slider value={[cardData.embossDepth]} onValueChange={([v]) => updateField('embossDepth', v)} max={100} step={5} />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Traditional Card Controls */}
+                    {activeStyle === 'traditional' && (
+                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                        <h4 className="font-medium text-white text-sm flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-red-500" />
+                          Controles do Baralho
+                        </h4>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label className="text-xs">Material</Label>
+                            <Select value={cardData.cardStock} onValueChange={(v) => updateField('cardStock', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="linen">Linho</SelectItem>
+                                <SelectItem value="plastic">Plástico</SelectItem>
+                                <SelectItem value="vintage">Vintage</SelectItem>
+                                <SelectItem value="foil">Metalizado</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Cantos</Label>
+                            <Select value={cardData.cornerStyle} onValueChange={(v) => updateField('cornerStyle', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="classic">Clássico</SelectItem>
+                                <SelectItem value="rounded">Arredondado</SelectItem>
+                                <SelectItem value="square">Quadrado</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Tamanho Naipe</Label>
+                              <span className="text-xs text-red-400">{cardData.suitSize}px</span>
+                            </div>
+                            <Slider value={[cardData.suitSize]} onValueChange={([v]) => updateField('suitSize', v)} min={40} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Largura Borda</Label>
+                              <span className="text-xs text-red-400">{cardData.borderWidth}px</span>
+                            </div>
+                            <Slider value={[cardData.borderWidth]} onValueChange={([v]) => updateField('borderWidth', v)} min={4} max={24} step={2} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Textura</Label>
+                              <span className="text-xs text-red-400">{cardData.patternDensity}%</span>
+                            </div>
+                            <Slider value={[cardData.patternDensity]} onValueChange={([v]) => updateField('patternDensity', v)} max={100} step={10} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Desgaste</Label>
+                              <span className="text-xs text-red-400">{cardData.edgeWear}%</span>
+                            </div>
+                            <Slider value={[cardData.edgeWear]} onValueChange={([v]) => updateField('edgeWear', v)} max={100} step={10} />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Pass Ticket Controls */}
+                    {activeStyle === 'pass' && (
+                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                        <h4 className="font-medium text-white text-sm flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-purple-500" />
+                          Controles do Pass
+                        </h4>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label className="text-xs">Tipo de Pass</Label>
+                            <Select value={cardData.passType} onValueChange={(v) => updateField('passType', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="general">General</SelectItem>
+                                <SelectItem value="vip">VIP</SelectItem>
+                                <SelectItem value="backstage">Backstage</SelectItem>
+                                <SelectItem value="platinum">Platinum</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Perfuração</Label>
+                            <Select value={cardData.perforationStyle} onValueChange={(v) => updateField('perforationStyle', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="circles">Círculos</SelectItem>
+                                <SelectItem value="lines">Linhas</SelectItem>
+                                <SelectItem value="zigzag">Zigzag</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="col-span-2">
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Intensidade Neon</Label>
+                              <span className="text-xs text-purple-400">{cardData.neonIntensity}%</span>
+                            </div>
+                            <Slider value={[cardData.neonIntensity]} onValueChange={([v]) => updateField('neonIntensity', v)} max={100} step={5} />
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between pt-2">
+                          <Label className="text-xs">Efeito Scanline</Label>
+                          <Switch checked={cardData.scanlineEffect} onCheckedChange={(v) => updateField('scanlineEffect', v)} />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Colors Section - All cards */}
+                    <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                      <h4 className="font-medium text-white text-sm">Cores</h4>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <Label className="text-xs">Cor Primária</Label>
+                          <div className="flex gap-2 mt-1">
+                            <Input type="color" value={cardData.primaryColor} onChange={(e) => updateField('primaryColor', e.target.value)} className="w-10 h-8 p-1 bg-transparent border-gray-700" />
+                            <Input value={cardData.primaryColor} onChange={(e) => updateField('primaryColor', e.target.value)} className="flex-1 h-8 bg-transparent border-gray-700 font-mono text-xs" />
+                          </div>
+                        </div>
+                        <div>
+                          <Label className="text-xs">Cor Secundária</Label>
+                          <div className="flex gap-2 mt-1">
+                            <Input type="color" value={cardData.secondaryColor} onChange={(e) => updateField('secondaryColor', e.target.value)} className="w-10 h-8 p-1 bg-transparent border-gray-700" />
+                            <Input value={cardData.secondaryColor} onChange={(e) => updateField('secondaryColor', e.target.value)} className="flex-1 h-8 bg-transparent border-gray-700 font-mono text-xs" />
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </TabsContent>
                 </div>
