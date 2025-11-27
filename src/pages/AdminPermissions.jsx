@@ -152,7 +152,7 @@ const AdminPermissions = () => {
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full md:w-64"
-                    icon={<Search className="h-4 w-4" />}
+                    icon={Search}
                   />
                 </div>
               </JCardHeader>
