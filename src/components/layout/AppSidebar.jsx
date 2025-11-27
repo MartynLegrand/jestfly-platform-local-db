@@ -159,29 +159,54 @@ const getNavItems = (persona, isOfficialArtist = false) => {
 
 const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onToggle }) => {
   const navGroups = getNavItems(persona, isOfficialArtist);
+  const [activeItem, setActiveItem] = React.useState(null);
 
   return (
     <motion.aside
       initial={false}
-      animate={{ width: collapsed ? 72 : 256 }}
+      animate={{ width: collapsed ? 72 : 260 }}
       className={cn(
-        "fixed left-0 top-0 h-screen bg-background border-r border-borderSubtle",
-        "flex flex-col z-40"
+        "fixed left-0 top-0 h-screen z-40",
+        "flex flex-col",
+        // Glassmorphism background
+        "bg-gradient-to-b from-surface/95 via-background/98 to-background",
+        "backdrop-blur-xl",
+        "border-r border-white/[0.06]",
+        // Subtle inner glow
+        "shadow-[inset_1px_0_0_0_rgba(255,255,255,0.03)]"
       )}
     >
+      {/* Background texture */}
+      <div 
+        className="absolute inset-0 opacity-[0.015] pointer-events-none"
+        style={{
+          backgroundImage: `radial-gradient(circle at 1px 1px, white 1px, transparent 1px)`,
+          backgroundSize: '32px 32px',
+        }}
+      />
+
       {/* Logo */}
-      <div className="h-16 flex items-center px-4 border-b border-borderSubtle">
-        <Link to={createPageUrl("Landing")} className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
+      <div className="relative h-16 flex items-center px-4 border-b border-white/[0.04]">
+        <Link to={createPageUrl("Landing")} className="flex items-center gap-3 group">
+          <motion.div 
+            className={cn(
+              "w-10 h-10 rounded-xl flex items-center justify-center",
+              "bg-gradient-to-br from-primary via-primary to-purple-600",
+              "shadow-lg shadow-primary/25",
+              "border border-white/10"
+            )}
+            whileHover={{ scale: 1.05, rotate: 5 }}
+            whileTap={{ scale: 0.95 }}
+          >
             <Sparkles className="h-5 w-5 text-white" />
-          </div>
+          </motion.div>
           <AnimatePresence>
             {!collapsed && (
               <motion.span
-                initial={{ opacity: 0, width: 0 }}
-                animate={{ opacity: 1, width: "auto" }}
-                exit={{ opacity: 0, width: 0 }}
-                className="font-semibold text-textPrimary text-lg overflow-hidden whitespace-nowrap"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -10 }}
+                className="font-bold text-textPrimary text-lg tracking-tight"
               >
                 Jestfly
               </motion.span>
@@ -191,41 +216,66 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 px-3">
+      <nav className="relative flex-1 overflow-y-auto py-4 px-3">
         {navGroups.map((group, idx) => (
-          <div key={group.group} className={cn(idx > 0 && "mt-6")}>
+          <div key={group.group} className={cn(idx > 0 && "mt-5")}>
             <AnimatePresence>
               {!collapsed && (
                 <motion.p
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="text-[10px] uppercase tracking-wider text-textSecondary/60 font-medium px-3 mb-2"
+                  initial={{ opacity: 0, y: -5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -5 }}
+                  className="text-[10px] uppercase tracking-widest text-textSecondary/40 font-semibold px-3 mb-2"
                 >
                   {group.group}
                 </motion.p>
               )}
             </AnimatePresence>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = iconMap[item.icon] || Home;
+                const isActive = window.location.pathname.includes(item.path);
+                
                 return (
                   <Link
                     key={item.id}
                     to={createPageUrl(item.path)}
+                    onMouseEnter={() => setActiveItem(item.id)}
+                    onMouseLeave={() => setActiveItem(null)}
                     className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200",
-                      "text-textSecondary hover:text-textPrimary hover:bg-surface",
-                      "group"
+                      "relative flex items-center gap-3 px-3 py-2.5 rounded-xl",
+                      "transition-all duration-200 group",
+                      isActive 
+                        ? "text-primary bg-primary/10 shadow-[inset_0_0_0_1px_rgba(79,70,229,0.2)]" 
+                        : "text-textSecondary hover:text-textPrimary"
                     )}
                   >
-                    <Icon className="h-5 w-5 flex-shrink-0 group-hover:text-primary transition-colors" />
+                    {/* Hover background */}
+                    <motion.div
+                      className="absolute inset-0 rounded-xl bg-white/[0.03] opacity-0"
+                      animate={{ opacity: activeItem === item.id && !isActive ? 1 : 0 }}
+                      transition={{ duration: 0.15 }}
+                    />
+                    
+                    {/* Active indicator */}
+                    {isActive && (
+                      <motion.div
+                        layoutId="activeIndicator"
+                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 rounded-full bg-primary shadow-lg shadow-primary/50"
+                      />
+                    )}
+                    
+                    <Icon className={cn(
+                      "h-5 w-5 flex-shrink-0 transition-all duration-200",
+                      isActive ? "text-primary" : "group-hover:text-primary group-hover:scale-110"
+                    )} />
+                    
                     <AnimatePresence>
                       {!collapsed && (
                         <motion.span
-                          initial={{ opacity: 0, width: 0 }}
-                          animate={{ opacity: 1, width: "auto" }}
-                          exit={{ opacity: 0, width: 0 }}
+                          initial={{ opacity: 0, x: -5 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: -5 }}
                           className="text-sm font-medium overflow-hidden whitespace-nowrap"
                         >
                           {item.label}
@@ -241,23 +291,28 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
       </nav>
 
       {/* Toggle Button */}
-      <div className="p-3 border-t border-borderSubtle">
-        <button
+      <div className="relative p-3 border-t border-white/[0.04]">
+        <motion.button
           onClick={onToggle}
           className={cn(
-            "w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg",
-            "text-textSecondary hover:text-textPrimary hover:bg-surface transition-colors"
+            "w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl",
+            "text-textSecondary hover:text-textPrimary",
+            "bg-white/[0.02] hover:bg-white/[0.05]",
+            "border border-white/[0.04] hover:border-white/[0.08]",
+            "transition-all duration-200"
           )}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
         >
           {collapsed ? (
             <ChevronRight className="h-5 w-5" />
           ) : (
             <>
               <ChevronLeft className="h-5 w-5" />
-              <span className="text-sm">Collapse</span>
+              <span className="text-sm font-medium">Recolher</span>
             </>
           )}
-        </button>
+        </motion.button>
       </div>
     </motion.aside>
   );

@@ -58,7 +58,7 @@ export default function GlobalRadioPlayer() {
       >
         <AnimatePresence mode="wait">
           {!isExpanded ? (
-            // Mini Player / Button
+            // Mini Player / Button - Glassmorphism Premium
             <motion.div
               key="mini"
               initial={{ scale: 0.8, opacity: 0 }}
@@ -69,10 +69,15 @@ export default function GlobalRadioPlayer() {
               className="group cursor-pointer"
             >
               <div className={cn(
-                "relative flex items-center gap-3 bg-surface/95 backdrop-blur-xl",
-                "border border-borderSubtle rounded-2xl p-3 pr-5 shadow-2xl",
+                "relative flex items-center gap-3",
+                // Glassmorphism premium
+                "bg-gradient-to-r from-surface/90 via-surface/95 to-surface/90",
+                "backdrop-blur-2xl",
+                "border border-white/[0.08] rounded-2xl p-3 pr-5",
+                // Shadow e glow
+                "shadow-[0_8px_32px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.05)]",
                 "hover:border-primary/30 transition-all duration-300",
-                "hover:shadow-[0_0_30px_rgba(79,70,229,0.2)]"
+                "hover:shadow-[0_8px_40px_rgba(79,70,229,0.25),inset_0_1px_0_rgba(255,255,255,0.08)]"
               )}>
                 {/* Album Art */}
                 <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-primary/10 flex-shrink-0">
@@ -145,13 +150,18 @@ export default function GlobalRadioPlayer() {
               </div>
             </motion.div>
           ) : (
-            // Expanded Player
+            // Expanded Player - Glassmorphism Premium
             <motion.div
               key="expanded"
               initial={{ y: 100, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 100, opacity: 0 }}
-              className="bg-surface/98 backdrop-blur-xl border-t border-borderSubtle shadow-2xl"
+              className={cn(
+                "bg-gradient-to-r from-surface/95 via-background/98 to-surface/95",
+                "backdrop-blur-2xl",
+                "border-t border-white/[0.06]",
+                "shadow-[0_-8px_32px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.03)]"
+              )}
             >
               {/* Progress bar at top */}
               <div 

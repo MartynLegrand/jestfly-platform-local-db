@@ -221,11 +221,22 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
   }
 
   return (
-    <div className={cn(
-      "bg-surface/80 backdrop-blur-sm rounded-xl border border-borderSubtle overflow-hidden",
-      "hover:border-borderSubtle/80 transition-all duration-300",
-      config.accent && `border-l-2 ${config.accent}`
-    )}>
+    <motion.div 
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className={cn(
+        // Glassmorphism card
+        "relative overflow-hidden rounded-2xl",
+        "bg-gradient-to-br from-white/[0.04] via-white/[0.02] to-transparent",
+        "backdrop-blur-sm",
+        "border border-white/[0.06]",
+        // Hover effect
+        "hover:border-white/[0.1] hover:bg-white/[0.03]",
+        "transition-all duration-300",
+        // Shadow
+        "shadow-[0_4px_24px_rgba(0,0,0,0.2)]",
+        "hover:shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
+      )}>
       {/* Header */}
       <div className="flex items-start gap-3 p-4 pb-0">
         <Link to={`${createPageUrl('PublicProfile')}?id=${activity.user_id}`}>
@@ -385,7 +396,7 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
       )}
 
       {/* Actions */}
-      <div className="flex items-center gap-1 px-4 py-3 border-t border-borderSubtle/50">
+      <div className="flex items-center gap-1 px-4 py-3 border-t border-white/[0.04] bg-white/[0.01]">
         <button 
           onClick={() => user && likeMutation.mutate()}
           disabled={!user || likeMutation.isPending}
@@ -420,7 +431,7 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
 
       {/* Comments */}
       {showComments && (
-        <div className="px-4 pb-4 border-t border-borderSubtle/50">
+        <div className="px-4 pb-4 border-t border-white/[0.04] bg-black/20">
           {user && (
             <div className="flex items-start gap-2 pt-3 pb-2">
               <JAvatar src={null} fallback={user?.full_name} size="sm" className="mt-1" />
@@ -478,6 +489,6 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }
