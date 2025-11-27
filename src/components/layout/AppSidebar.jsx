@@ -157,55 +157,90 @@ const getNavItems = (persona, isOfficialArtist = false) => {
   return items[persona] || items.fan;
 };
 
-const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onToggle }) => {
+const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onToggle, onHoverChange }) => {
   const navGroups = getNavItems(persona, isOfficialArtist);
   const [activeItem, setActiveItem] = React.useState(null);
+  const [isHovered, setIsHovered] = React.useState(false);
+
+  // Expand on hover (desktop only)
+  const handleMouseEnter = () => {
+    setIsHovered(true);
+    if (onHoverChange) onHoverChange(true);
+  };
+
+  const handleMouseLeave = () => {
+    setIsHovered(false);
+    if (onHoverChange) onHoverChange(false);
+  };
+
+  // Determine if expanded (hover takes priority on desktop)
+  const isExpanded = isHovered || !collapsed;
 
   return (
     <motion.aside
       initial={false}
-      animate={{ width: collapsed ? 72 : 260 }}
+      animate={{ width: isExpanded ? 260 : 72 }}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       className={cn(
         "fixed left-0 top-0 h-screen z-40",
         "flex flex-col",
-        // Glassmorphism background
-        "bg-gradient-to-b from-surface/95 via-background/98 to-background",
-        "backdrop-blur-xl",
-        "border-r border-white/[0.06]",
-        // Subtle inner glow
-        "shadow-[inset_1px_0_0_0_rgba(255,255,255,0.03)]"
+        // Glassmorphism background with more color
+        "bg-gradient-to-b from-[#0c0c18] via-[#080810] to-[#050508]",
+        "backdrop-blur-2xl",
+        "border-r border-primary/10",
+        // Glow effect on hover
+        isHovered && "shadow-[0_0_60px_-10px_rgba(79,70,229,0.3)]",
+        "transition-shadow duration-500"
       )}
     >
+      {/* Ambient glow */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className={cn(
+          "absolute -top-20 -left-20 w-60 h-60 rounded-full",
+          "bg-primary/10 blur-[100px]",
+          "transition-opacity duration-500",
+          isHovered ? "opacity-60" : "opacity-20"
+        )} />
+        <div className={cn(
+          "absolute -bottom-20 -left-10 w-40 h-40 rounded-full",
+          "bg-purple-500/10 blur-[80px]",
+          "transition-opacity duration-500",
+          isHovered ? "opacity-50" : "opacity-10"
+        )} />
+      </div>
+
       {/* Background texture */}
       <div 
-        className="absolute inset-0 opacity-[0.015] pointer-events-none"
+        className="absolute inset-0 opacity-[0.02] pointer-events-none"
         style={{
-          backgroundImage: `radial-gradient(circle at 1px 1px, white 1px, transparent 1px)`,
-          backgroundSize: '32px 32px',
+          backgroundImage: `radial-gradient(circle at 1px 1px, rgba(255,255,255,0.5) 1px, transparent 1px)`,
+          backgroundSize: '24px 24px',
         }}
       />
 
       {/* Logo */}
-      <div className="relative h-16 flex items-center px-4 border-b border-white/[0.04]">
+      <div className="relative h-16 flex items-center px-4 border-b border-white/[0.06]">
         <Link to={createPageUrl("Landing")} className="flex items-center gap-3 group">
           <motion.div 
             className={cn(
               "w-10 h-10 rounded-xl flex items-center justify-center",
               "bg-gradient-to-br from-primary via-primary to-purple-600",
-              "shadow-lg shadow-primary/25",
-              "border border-white/10"
+              "shadow-[0_0_25px_rgba(79,70,229,0.5)]",
+              "border border-white/20"
             )}
-            whileHover={{ scale: 1.05, rotate: 5 }}
+            whileHover={{ scale: 1.08, rotate: 5 }}
             whileTap={{ scale: 0.95 }}
           >
-            <Sparkles className="h-5 w-5 text-white" />
+            <Sparkles className="h-5 w-5 text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]" />
           </motion.div>
           <AnimatePresence>
-            {!collapsed && (
+            {isExpanded && (
               <motion.span
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -10 }}
+                transition={{ duration: 0.15 }}
                 className="font-bold text-textPrimary text-lg tracking-tight"
               >
                 Jestfly
@@ -215,23 +250,24 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
         </Link>
       </div>
 
-      {/* Navigation */}
-      <nav className="relative flex-1 overflow-y-auto py-4 px-3">
+      {/* Navigation - Hidden scrollbar */}
+      <nav className="relative flex-1 overflow-y-auto py-4 px-3 scrollbar-none" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
         {navGroups.map((group, idx) => (
-          <div key={group.group} className={cn(idx > 0 && "mt-5")}>
+          <div key={group.group} className={cn(idx > 0 && "mt-6")}>
             <AnimatePresence>
-              {!collapsed && (
+              {isExpanded && (
                 <motion.p
                   initial={{ opacity: 0, y: -5 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -5 }}
-                  className="text-[10px] uppercase tracking-widest text-textSecondary/40 font-semibold px-3 mb-2"
+                  transition={{ duration: 0.15 }}
+                  className="text-[10px] uppercase tracking-widest text-primary/50 font-semibold px-3 mb-2"
                 >
                   {group.group}
                 </motion.p>
               )}
             </AnimatePresence>
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               {group.items.map((item) => {
                 const Icon = iconMap[item.icon] || Home;
                 const isActive = window.location.pathname.includes(item.path);
@@ -246,37 +282,48 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
                       "relative flex items-center gap-3 px-3 py-2.5 rounded-xl",
                       "transition-all duration-200 group",
                       isActive 
-                        ? "text-primary bg-primary/10 shadow-[inset_0_0_0_1px_rgba(79,70,229,0.2)]" 
-                        : "text-textSecondary hover:text-textPrimary"
+                        ? "text-white bg-gradient-to-r from-primary/20 to-purple-500/10 shadow-[inset_0_0_0_1px_rgba(79,70,229,0.3),0_0_20px_-5px_rgba(79,70,229,0.4)]" 
+                        : "text-textSecondary hover:text-textPrimary hover:bg-white/[0.04]"
                     )}
                   >
-                    {/* Hover background */}
-                    <motion.div
-                      className="absolute inset-0 rounded-xl bg-white/[0.03] opacity-0"
-                      animate={{ opacity: activeItem === item.id && !isActive ? 1 : 0 }}
-                      transition={{ duration: 0.15 }}
-                    />
+                    {/* Active glow */}
+                    {isActive && (
+                      <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-primary/5 to-transparent pointer-events-none" />
+                    )}
                     
-                    {/* Active indicator */}
+                    {/* Active indicator bar */}
                     {isActive && (
                       <motion.div
                         layoutId="activeIndicator"
-                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 rounded-full bg-primary shadow-lg shadow-primary/50"
+                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-7 rounded-full bg-gradient-to-b from-primary to-purple-500 shadow-[0_0_12px_rgba(79,70,229,0.8)]"
                       />
                     )}
                     
-                    <Icon className={cn(
-                      "h-5 w-5 flex-shrink-0 transition-all duration-200",
-                      isActive ? "text-primary" : "group-hover:text-primary group-hover:scale-110"
-                    )} />
+                    <div className={cn(
+                      "relative flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-200",
+                      isActive 
+                        ? "bg-primary/20 shadow-[0_0_15px_rgba(79,70,229,0.5)]" 
+                        : "group-hover:bg-primary/10"
+                    )}>
+                      <Icon className={cn(
+                        "h-[18px] w-[18px] transition-all duration-200",
+                        isActive 
+                          ? "text-primary drop-shadow-[0_0_8px_rgba(79,70,229,0.8)]" 
+                          : "text-textSecondary group-hover:text-primary"
+                      )} />
+                    </div>
                     
                     <AnimatePresence>
-                      {!collapsed && (
+                      {isExpanded && (
                         <motion.span
-                          initial={{ opacity: 0, x: -5 }}
+                          initial={{ opacity: 0, x: -10 }}
                           animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -5 }}
-                          className="text-sm font-medium overflow-hidden whitespace-nowrap"
+                          exit={{ opacity: 0, x: -10 }}
+                          transition={{ duration: 0.15 }}
+                          className={cn(
+                            "text-sm font-medium overflow-hidden whitespace-nowrap",
+                            isActive && "text-white"
+                          )}
                         >
                           {item.label}
                         </motion.span>
@@ -290,30 +337,6 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
         ))}
       </nav>
 
-      {/* Toggle Button */}
-      <div className="relative p-3 border-t border-white/[0.04]">
-        <motion.button
-          onClick={onToggle}
-          className={cn(
-            "w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl",
-            "text-textSecondary hover:text-textPrimary",
-            "bg-white/[0.02] hover:bg-white/[0.05]",
-            "border border-white/[0.04] hover:border-white/[0.08]",
-            "transition-all duration-200"
-          )}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-        >
-          {collapsed ? (
-            <ChevronRight className="h-5 w-5" />
-          ) : (
-            <>
-              <ChevronLeft className="h-5 w-5" />
-              <span className="text-sm font-medium">Recolher</span>
-            </>
-          )}
-        </motion.button>
-      </div>
     </motion.aside>
   );
 };

@@ -77,6 +77,7 @@ const mapPersonaType = (personaType) => {
 
 export default function Layout({ children, currentPageName }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [adminViewMode, setAdminViewMode] = useState("admin"); // admin, artist, fan
 
@@ -252,13 +253,13 @@ export default function Layout({ children, currentPageName }) {
           .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
         `}</style>
 
-        {/* Sidebar - Hidden on mobile */}
+        {/* Sidebar - Hidden on mobile, expands on hover */}
         <div className="hidden lg:block">
           <AppSidebar 
             persona={persona}
             isOfficialArtist={isOfficialArtist}
-            collapsed={sidebarCollapsed}
-            onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+            collapsed={true}
+            onHoverChange={setSidebarHovered}
           />
         </div>
 
@@ -270,7 +271,7 @@ export default function Layout({ children, currentPageName }) {
           />
         )}
 
-        {/* Mobile Sidebar */}
+        {/* Mobile Sidebar - Always expanded when open */}
         <div className={cn(
           "fixed inset-y-0 left-0 z-40 lg:hidden transform transition-transform duration-300",
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
@@ -279,15 +280,14 @@ export default function Layout({ children, currentPageName }) {
             persona={persona}
             isOfficialArtist={isOfficialArtist}
             collapsed={false}
-            onToggle={() => setMobileMenuOpen(false)}
           />
         </div>
 
-        {/* Main Content */}
+        {/* Main Content - Always offset by collapsed width, sidebar expands over content */}
         <div 
           className={cn(
             "transition-all duration-300 min-h-screen pb-24",
-            sidebarCollapsed ? "lg:ml-[72px]" : "lg:ml-[260px]"
+            "lg:ml-[72px]"
           )}
         >
           <AppTopbar 
