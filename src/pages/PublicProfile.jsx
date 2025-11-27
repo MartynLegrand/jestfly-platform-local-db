@@ -13,6 +13,7 @@ import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
+import JAvatar3D from "@/components/ui/JAvatar3D";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
 import BadgeCard from "@/components/gamification/BadgeCard";
@@ -171,20 +172,17 @@ export default function PublicProfile() {
         />
         
         <div className="px-6 pb-6 -mt-16 md:-mt-20">
-          <div className="flex flex-col md:flex-row md:items-end gap-4">
-            {/* Avatar */}
-            <div className={cn(
-              "relative w-28 h-28 md:w-36 md:h-36 rounded-2xl overflow-hidden border-4 border-background",
-              profile.profile_frame && "ring-4 ring-primary/50"
-            )}>
-              {profile.avatar_url ? (
-                <img src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-surface">
-                  <User className="h-16 w-16 text-textSecondary" />
-                </div>
-              )}
-            </div>
+          <div className="flex flex-col md:flex-row md:items-end gap-6">
+            {/* Avatar 3D */}
+            <SlideUp>
+              <JAvatar3D
+                src={profile.avatar_url}
+                fallback={profile.display_name}
+                size="2xl"
+                showGlow={true}
+                glowColor={profile.is_official_artist ? "amber" : "primary"}
+              />
+            </SlideUp>
 
             {/* Info */}
             <div className="flex-1">

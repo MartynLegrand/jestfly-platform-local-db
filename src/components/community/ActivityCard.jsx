@@ -12,6 +12,7 @@ import JCard from "@/components/ui/JCard";
 import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
 import JButton from "@/components/ui/JButton";
+import JAvatar3D from "@/components/ui/JAvatar3D";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -239,13 +240,14 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
         "hover:shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
       )}>
       {/* Header */}
-      <div className="flex items-start gap-3 p-4 pb-0">
+      <div className="flex items-start gap-3 p-5 pb-3">
         <Link to={`${createPageUrl('PublicProfile')}?id=${activity.user_id}`}>
-          <JAvatar
+          <JAvatar3D
             src={activity.user_avatar}
             fallback={activity.user_name}
             size="default"
-            className="ring-2 ring-background hover:ring-primary transition-all cursor-pointer"
+            showGlow={activity.user_persona === 'artist'}
+            glowColor={activity.user_persona === 'artist' ? 'amber' : 'primary'}
           />
         </Link>
         <div className="flex-1 min-w-0">
@@ -434,8 +436,8 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
       {showComments && (
         <div className="px-4 pb-4 border-t border-white/[0.04] bg-black/20">
           {user && (
-            <div className="flex items-start gap-2 pt-3 pb-2">
-              <JAvatar src={null} fallback={user?.full_name} size="sm" className="mt-1" />
+            <div className="flex items-start gap-2.5 pt-3 pb-2">
+              <JAvatar3D src={null} fallback={user?.full_name} size="sm" showGlow={false} />
               <div className="flex-1">
                 <Input
                   value={newComment}
@@ -454,13 +456,13 @@ export default function ActivityCard({ activity, user, onDelete, compact = false
 
           <div className="space-y-3 mt-2">
             {comments.map(comment => (
-              <div key={comment.id} className="flex items-start gap-2 group">
+              <div key={comment.id} className="flex items-start gap-2.5 group">
                 <Link to={`${createPageUrl('PublicProfile')}?id=${comment.author_id}`}>
-                  <JAvatar 
+                  <JAvatar3D
                     src={comment.author_avatar} 
                     fallback={comment.author_name} 
-                    size="sm" 
-                    className="hover:ring-2 hover:ring-primary transition-all cursor-pointer"
+                    size="sm"
+                    showGlow={false}
                   />
                 </Link>
                 <div className="flex-1 bg-background/50 rounded-lg p-2.5">
