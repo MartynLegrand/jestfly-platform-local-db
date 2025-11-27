@@ -6,6 +6,7 @@ import {
   MessageCircle, Settings, Code, BookOpen, ChevronDown, ChevronUp,
   Loader2, Activity, Cpu, Globe
 } from "lucide-react";
+import { AuditService } from "@/components/services/AuditService";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -87,10 +88,15 @@ export default function AdminBrain() {
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
+      let result;
       if (brainConfig) {
-        return base44.entities.PlatformBrain.update(brainConfig.id, data);
+        result = await base44.entities.PlatformBrain.update(brainConfig.id, data);
+        await AuditService.logEntityUpdate('PlatformBrain', brainConfig.id, data);
+      } else {
+        result = await base44.entities.PlatformBrain.create(data);
+        await AuditService.logEntityCreate('PlatformBrain', result.id, data);
       }
-      return base44.entities.PlatformBrain.create(data);
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['brain-config']);
