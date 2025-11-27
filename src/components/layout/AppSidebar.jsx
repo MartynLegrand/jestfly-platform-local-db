@@ -155,8 +155,9 @@ const AppSidebar = ({ persona = "fan", isOfficialArtist = false, collapsed, onTo
       animate={{ width: collapsed ? 72 : 256 }}
       className={cn(
         "fixed left-0 top-0 h-screen bg-background border-r border-borderSubtle",
-        "flex flex-col z-40"
+        "flex flex-col z-40 overflow-hidden"
       )}
+      style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
     >
       {/* Logo */}
       <div className="h-16 flex items-center px-4 border-b border-borderSubtle">
