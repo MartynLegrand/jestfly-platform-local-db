@@ -331,24 +331,34 @@ const NftCardLab = () => {
             style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'center center' }}
           >
             {selectedTemplate && TemplateComponent ? (
-              <TemplateComponent
-                data={cardData}
-                config={{ ...cardConfig, ...borderConfig }}
-                certificate={certificate}
-                size="xl"
-                interactive={true}
-                onFlip={setIsFlipped}
-              />
-            ) : selectedTemplate === "blank" ? (
-              <div className="w-80 h-[480px] rounded-2xl border-2 border-dashed border-borderSubtle bg-surface/50 flex items-center justify-center">
-                <div className="text-center">
-                  <Palette className="w-12 h-12 text-textSecondary/30 mx-auto mb-3" />
-                  <p className="text-textSecondary text-sm">Canvas em Branco</p>
-                  <p className="text-textSecondary/50 text-xs mt-1">
-                    Adicione elementos no painel lateral
-                  </p>
-                </div>
-              </div>
+              ["basic", "holographic", "premium", "traditional", "pass"].includes(selectedTemplate) ? (
+                <TemplateComponent
+                  name={cardData.name || "Cosmic Explorer #4721"}
+                  collection={cardData.collection || "Space Odyssey Collection"}
+                  rarity={cardData.rarity || "Legendary"}
+                  price={cardData.price || "2.5 ETH"}
+                  edition={cardData.edition || "1/100"}
+                  imageUrl={cardData.imageUrl || ""}
+                  videoUrl={cardData.videoUrl || ""}
+                  attributes={cardData.attributes || []}
+                  suit={cardData.suit || "spades"}
+                  number={cardData.number || "A"}
+                  primaryColor={cardData.primaryColor || "#FFD700"}
+                  secondaryColor={cardData.secondaryColor || "#000000"}
+                  holoSticker={cardConfig.holographyEnabled !== false}
+                  eventDate={cardData.eventDate || "31 Dez 2025"}
+                  venue={cardData.venue || "Arena Premium"}
+                />
+              ) : (
+                <TemplateComponent
+                  data={cardData}
+                  config={{ ...cardConfig, ...borderConfig }}
+                  certificate={certificate}
+                  size="xl"
+                  interactive={true}
+                  onFlip={setIsFlipped}
+                />
+              )
             ) : (
               <div className="text-center">
                 <LayoutGrid className="w-16 h-16 text-textSecondary/20 mx-auto mb-4" />
