@@ -4,7 +4,7 @@ import { createPageUrl } from "@/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Sparkles, Menu, X, Store, Users, Calendar, Gift, 
-  FileText, Radio, Home, ArrowRight
+  FileText, Radio, Home, ArrowRight, Palette
 } from "lucide-react";
 import JButton from "@/components/ui/JButton";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ const navItems = [
   { id: 'community', label: 'Community', path: 'PublicCommunity', icon: Users },
   { id: 'airdrop', label: 'Airdrops', path: 'PublicAirdrop', icon: Gift },
   { id: 'bookings', label: 'Bookings', path: 'PublicBookings', icon: Calendar },
+  { id: 'labs', label: 'NFT Labs', path: 'PublicLabs', icon: Palette },
   { id: 'presskit', label: 'Press Kit', path: 'PublicPressKit', icon: FileText },
 ];
 
