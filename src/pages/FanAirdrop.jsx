@@ -17,8 +17,9 @@ import { SlideUp } from "@/components/ui/FadeIn";
 import { PageLoading, StatCardSkeleton } from "@/components/ui/LoadingState";
 import { PageError } from "@/components/ui/ErrorState";
 import EmptyState from "@/components/ui/EmptyState";
-import { logAuditEvent, AuditActions } from "@/components/audit/AuditLogger";
-import { notifyAirdropClaimed, notifyTransactionReceived } from "@/components/notifications/NotificationService";
+import { TransactionService } from "@/components/services/TransactionService";
+import { NotificationService } from "@/components/services/NotificationService";
+import { XPService } from "@/components/services/XPService";
 import { toast } from "sonner";
 
 
@@ -60,53 +61,18 @@ const FanAirdrop = () => {
 
   const claimAirdrop = useMutation({
     mutationFn: async (campaign) => {
-      const profile = userProfile?.[0];
-      const newBalance = (profile?.jestcoin_balance || 0) + campaign.reward_amount;
+      // Use TransactionService for atomic claim
+      const result = await TransactionService.claimAirdrop(user?.email, campaign.id);
       
-      // Update campaign claimed count
-      await base44.entities.AirdropCampaign.update(campaign.id, {
-        claimed_count: (campaign.claimed_count || 0) + 1,
-        status: (campaign.claimed_count || 0) + 1 >= campaign.max_claims ? 'ended' : campaign.status
-      });
+      // Award XP for claiming
+      await XPService.awardXP(user?.email, 'claim_airdrop');
       
-      // Create transaction for user with balance_after
-      await base44.entities.Transaction.create({
-        user_id: user?.email,
-        amount: campaign.reward_amount,
-        type: 'earn',
-        source: 'airdrop',
-        description: `Claimed from ${campaign.title}`,
-        reference_id: campaign.id,
-        balance_after: newBalance
-      });
+      // Send notification
+      await NotificationService.notifyAirdropClaimed(user?.email, campaign.title, campaign.reward_amount);
       
-      // Update user balance
-      if (profile) {
-        await base44.entities.Profile.update(profile.id, {
-          jestcoin_balance: newBalance
-        });
-      }
-      
-      // Audit log
-      await logAuditEvent(AuditActions.CLAIM_AIRDROP, {
-        entityType: 'AirdropCampaign',
-        entityId: campaign.id,
-        details: { 
-          campaignTitle: campaign.title,
-          rewardAmount: campaign.reward_amount,
-          rewardType: campaign.reward_type,
-          newBalance
-        },
-        persona: 'fan'
-      });
-      
-      // Send notifications
-      await notifyAirdropClaimed(user?.email, campaign, campaign.reward_amount);
-      await notifyTransactionReceived(user?.email, campaign.reward_amount, campaign.title);
-      
-      return campaign;
+      return { campaign, newBalance: result.newBalance };
     },
-    onSuccess: (campaign) => {
+    onSuccess: ({ campaign }) => {
       queryClient.invalidateQueries(['airdrop-campaigns']);
       queryClient.invalidateQueries(['user-transactions']);
       queryClient.invalidateQueries(['user-profile']);
