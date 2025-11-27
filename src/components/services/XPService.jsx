@@ -10,6 +10,7 @@ const XP_VALUES = {
   // Basic actions
   daily_login: 10,
   profile_complete: 50,
+  complete_profile: 50,
   first_purchase: 100,
   
   // Community
@@ -18,6 +19,8 @@ const XP_VALUES = {
   receive_comment: 10,
   follow_artist: 5,
   be_followed: 10,
+  comment: 10,
+  like_post: 3,
   
   // Store
   purchase_item: 25,
@@ -30,6 +33,8 @@ const XP_VALUES = {
   mint_nft: 100,
   sell_nft: 75,
   stake_nft: 40,
+  unstake_nft: 10,
+  transfer_nft: 15,
   
   // Referrals
   referral_signup: 100,
@@ -43,6 +48,19 @@ const XP_VALUES = {
   streak_bonus_3: 25,
   streak_bonus_7: 50,
   streak_bonus_30: 200,
+  
+  // Resources & Exploration
+  download_resource: 5,
+  explore_feature: 5,
+  
+  // Demo & Content
+  submit_demo: 50,
+  demo_accepted: 200,
+  
+  // Marketplace
+  list_nft: 10,
+  make_offer: 5,
+  accept_offer: 30,
 };
 
 // Level thresholds
