@@ -55,6 +55,7 @@ import NftCardLab from './pages/NftCardLab';
 import NftGallery from './pages/NftGallery';
 import AdminLive from './pages/AdminLive';
 import PublicLabs from './pages/PublicLabs';
+import AdminBots from './pages/AdminBots';
 import __Layout from './Layout.jsx';
 
 
@@ -116,6 +117,7 @@ export const PAGES = {
     "NftGallery": NftGallery,
     "AdminLive": AdminLive,
     "PublicLabs": PublicLabs,
+    "AdminBots": AdminBots,
 }
 
 export const pagesConfig = {
