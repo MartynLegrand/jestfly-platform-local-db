@@ -142,8 +142,9 @@ export default function Layout({ children, currentPageName }) {
             body {
               background-color: var(--background);
               background-image: 
-                radial-gradient(ellipse 80% 50% at 50% -20%, rgba(79,70,229,0.08) 0%, transparent 50%),
-                radial-gradient(ellipse 60% 40% at 100% 100%, rgba(124,58,237,0.05) 0%, transparent 50%);
+                radial-gradient(ellipse 120% 80% at 50% 0%, rgba(79,70,229,0.12) 0%, transparent 50%),
+                radial-gradient(ellipse 100% 60% at 0% 50%, rgba(99,102,241,0.08) 0%, transparent 40%),
+                radial-gradient(ellipse 80% 60% at 100% 80%, rgba(124,58,237,0.08) 0%, transparent 50%);
               color: var(--textPrimary);
               font-family: 'Inter', system-ui, sans-serif;
             }
@@ -214,8 +215,9 @@ export default function Layout({ children, currentPageName }) {
           body {
             background-color: var(--background);
             background-image: 
-              radial-gradient(ellipse 80% 50% at 50% -20%, rgba(79,70,229,0.08) 0%, transparent 50%),
-              radial-gradient(ellipse 60% 40% at 100% 100%, rgba(124,58,237,0.05) 0%, transparent 50%);
+              radial-gradient(ellipse 120% 80% at 50% 0%, rgba(79,70,229,0.12) 0%, transparent 50%),
+              radial-gradient(ellipse 100% 60% at 0% 50%, rgba(99,102,241,0.08) 0%, transparent 40%),
+              radial-gradient(ellipse 80% 60% at 100% 80%, rgba(124,58,237,0.08) 0%, transparent 50%);
             color: var(--textPrimary);
             font-family: 'Inter', system-ui, sans-serif;
           }
@@ -253,12 +255,12 @@ export default function Layout({ children, currentPageName }) {
           .focus\\:ring-primary\\/30:focus { --tw-ring-color: rgba(79,70,229,0.3); }
         `}</style>
 
-        {/* Sidebar - Hidden on mobile, expands on hover */}
+        {/* Sidebar - Hidden on mobile, expands on hover and PUSHES content */}
         <div className="hidden lg:block">
           <AppSidebar 
             persona={persona}
             isOfficialArtist={isOfficialArtist}
-            collapsed={true}
+            collapsed={!sidebarHovered}
             onHoverChange={setSidebarHovered}
           />
         </div>
@@ -283,11 +285,11 @@ export default function Layout({ children, currentPageName }) {
           />
         </div>
 
-        {/* Main Content - Always offset by collapsed width, sidebar expands over content */}
+        {/* Main Content - Adapts to sidebar width, content stays centered */}
         <div 
           className={cn(
             "transition-all duration-300 min-h-screen pb-24",
-            "lg:ml-[72px]"
+            sidebarHovered ? "lg:ml-[240px]" : "lg:ml-[72px]"
           )}
         >
           <AppTopbar 

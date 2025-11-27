@@ -236,11 +236,23 @@ const FanCommunity = () => {
         <GlassBanner
           icon={Users}
           title="Comunidade"
-          subtitle="Conecte-se com artistas e fãs"
+          subtitle="Conecte-se com artistas e fãs. Poste, siga perfis e interaja!"
           gradient="from-blue-500/20 via-purple-500/10 to-transparent"
           iconColor="text-blue-400"
           iconBg="bg-blue-500/20"
           className="mb-6"
+          action={
+            user && (
+              <JButton 
+                size="sm" 
+                onClick={() => setShowComposer(true)}
+                className="whitespace-nowrap"
+              >
+                <Send className="h-4 w-4 mr-2" />
+                Criar Post
+              </JButton>
+            )
+          }
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -249,25 +261,31 @@ const FanCommunity = () => {
             {/* Featured Banner */}
             <FeaturedBanner />
 
-          {/* Composer Toggle */}
-          {user && !showComposer && (
-            <motion.button
-              onClick={() => setShowComposer(true)}
-              className={cn(
-                "w-full flex items-center gap-4 p-4",
-                "bg-gradient-to-r from-white/[0.03] via-white/[0.02] to-transparent",
-                "backdrop-blur-sm rounded-2xl",
-                "border border-white/[0.06] hover:border-primary/30",
-                "transition-all duration-300",
-                "hover:shadow-[0_0_30px_rgba(79,70,229,0.1)]"
-              )}
-              whileHover={{ scale: 1.005 }}
-              whileTap={{ scale: 0.995 }}
-            >
-              <JAvatar3D src={profile?.avatar_url} fallback={user?.full_name} size="sm" showGlow={false} />
-              <span className="text-textSecondary/70 text-sm">O que está acontecendo?</span>
-            </motion.button>
-          )}
+          {/* Quick Actions Bar */}
+          <div className="flex flex-wrap items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-white/[0.03] via-white/[0.02] to-transparent border border-white/[0.06]">
+            {user ? (
+              <>
+                <JAvatar3D src={profile?.avatar_url} fallback={user?.full_name} size="sm" showGlow={false} />
+                <motion.button
+                  onClick={() => setShowComposer(true)}
+                  className="flex-1 text-left px-4 py-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] text-textSecondary/70 text-sm transition-colors border border-white/[0.04]"
+                  whileHover={{ scale: 1.005 }}
+                >
+                  O que está acontecendo?
+                </motion.button>
+                <div className="flex items-center gap-2">
+                  <JButton variant="outline" size="sm" onClick={() => { setShowComposer(true); }}>
+                    <ImageIcon className="h-4 w-4" />
+                  </JButton>
+                  <JButton variant="outline" size="sm" onClick={() => { setShowComposer(true); setExternalLink(''); }}>
+                    <Youtube className="h-4 w-4" />
+                  </JButton>
+                </div>
+              </>
+            ) : (
+              <p className="text-textSecondary text-sm">Faça login para interagir com a comunidade</p>
+            )}
+          </div>
 
           {/* Composer */}
           <AnimatePresence>
