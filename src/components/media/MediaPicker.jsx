@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { 
   Image, Video, Music, FileText, Sparkles, Search, 
-  Check, X, Upload, Link2, Grid3X3
+  Check, X, Upload, Link2, Grid3X3, Loader2
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,6 +11,7 @@ import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import GlassCard from "@/components/ui/GlassCard";
 import NFTMediaRenderer from "./NFTMediaRenderer";
+import { MediaLibraryService, mediaLibraryQueryKeys } from "./MediaLibraryService";
 import { cn } from "@/lib/utils";
 
 // Componente para selecionar mídia da biblioteca
@@ -36,18 +36,20 @@ export default function MediaPicker({
   const [searchQuery, setSearchQuery] = useState('');
   const [selected, setSelected] = useState([]);
 
-  // Fetch media files
+  // Fetch media files usando o serviço centralizado
   const { data: mediaFiles = [], isLoading } = useQuery({
-    queryKey: ['media-picker-files'],
-    queryFn: () => base44.entities.MediaFile.list('-created_date', 200),
+    queryKey: mediaLibraryQueryKeys.files,
+    queryFn: () => MediaLibraryService.getMediaFiles(true),
     enabled: open,
+    staleTime: 30000,
   });
 
-  // Fetch NFTs
+  // Fetch NFTs usando o serviço centralizado
   const { data: nftTokens = [] } = useQuery({
-    queryKey: ['media-picker-nfts'],
-    queryFn: () => base44.entities.JestToken.list('-created_date', 100),
+    queryKey: mediaLibraryQueryKeys.nfts,
+    queryFn: () => MediaLibraryService.getNFTTokens(true),
     enabled: open && allowedTypes.includes('nft_card'),
+    staleTime: 30000,
   });
 
   const filteredMedia = mediaFiles
