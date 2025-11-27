@@ -12,7 +12,7 @@ import GlobalRadioPlayer from "@/components/radio/GlobalRadioPlayer";
 // Public pages that use the marketing header (no app shell)
 const publicPages = [
   "Landing", "About", "PressKit",
-  "PublicStore", "PublicCommunity", "PublicBookings", "PublicAirdrop", "PublicPressKit"
+  "PublicStore", "PublicCommunity", "PublicBookings", "PublicAirdrop", "PublicPressKit", "PublicLabs"
 ];
 
 // Page title mapping
@@ -48,6 +48,11 @@ const pageTitles = {
   AdminChallenges: "Gamificação",
   AdminChangelog: "Changelog & Roadmap",
   AdminBrain: "JestBrain AI",
+  AdminLive: "Live Streaming",
+  AdminRadio: "Jestfly Radio",
+  AdminIntegrations: "Integrações",
+  AdminAudit: "Audit Logs",
+  AdminPermissions: "Permissões",
 };
 
 // Determine persona from page name or user profile
