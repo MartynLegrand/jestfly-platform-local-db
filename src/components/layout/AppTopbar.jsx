@@ -10,6 +10,7 @@ import { formatJC, getOrCreateWallet } from "@/components/wallet/WalletService";
 import GlobalSearch from "@/components/layout/GlobalSearch";
 import NotificationDropdown from "@/components/notifications/NotificationDropdown";
 import ViewModeSelector from "@/components/admin/ViewModeSelector";
+import { LanguageSelector } from "@/components/i18n/LocaleContext";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -72,6 +73,9 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton, isAdmin, viewMode, onVi
             onModeChange={onViewModeChange} 
           />
         )}
+
+        {/* Language Selector */}
+        <LanguageSelector className="hidden sm:block" />
 
         {/* Wallet Balance */}
         {wallet && (
