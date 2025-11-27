@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { XPService } from "@/components/services/XPService";
+import { TransactionService } from "@/components/services/TransactionService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle, JCardContent } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -91,6 +93,9 @@ export default function UserProfile() {
       await base44.entities.Challenge.update(challenge.id, {
         participants_count: (challenge.participants_count || 0) + 1
       });
+      
+      // Award XP for joining a challenge
+      await XPService.awardXP(user.email, 'explore_feature');
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['challenge-progress']);
@@ -105,28 +110,18 @@ export default function UserProfile() {
       // Update progress as claimed
       await base44.entities.ChallengeProgress.update(progress.id, { reward_claimed: true });
       
-      // Give reward
-      if (challenge.reward_type === 'jestcoin' && profile) {
-        await base44.entities.Profile.update(profile.id, {
-          jestcoin_balance: (profile.jestcoin_balance || 0) + challenge.reward_value
-        });
-        await base44.entities.Transaction.create({
-          user_id: user.email,
-          amount: challenge.reward_value,
-          type: 'earn',
-          source: 'reward',
-          description: `Desafio completado: ${challenge.title}`,
-        });
+      // Give reward using TransactionService
+      if (challenge.reward_type === 'jestcoin' && user?.email) {
+        await TransactionService.credit(
+          user.email,
+          challenge.reward_value,
+          'reward',
+          `Desafio completado: ${challenge.title}`
+        );
       }
       
-      // Create notification
-      await base44.entities.Notification.create({
-        user_id: user.email,
-        type: 'system',
-        title: 'Recompensa Resgatada!',
-        message: `Você resgatou a recompensa do desafio "${challenge.title}"`,
-        icon: 'gift',
-      });
+      // Award XP for challenge completion
+      await XPService.awardXP(user.email, 'challenge_complete');
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['challenge-progress']);
