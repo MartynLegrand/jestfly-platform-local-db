@@ -13,6 +13,8 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { AuditService } from "@/components/services/AuditService";
+import { toast } from "sonner";
 import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
@@ -34,13 +36,21 @@ const ArtistAirdrop = () => {
   });
 
   const createCampaign = useMutation({
-    mutationFn: (data) => base44.entities.AirdropCampaign.create(data),
-    onSuccess: () => { queryClient.invalidateQueries(['artist-campaigns']); resetForm(); }
+    mutationFn: async (data) => {
+      const result = await base44.entities.AirdropCampaign.create(data);
+      await AuditService.logEntityCreate('AirdropCampaign', result.id, data);
+      return result;
+    },
+    onSuccess: () => { queryClient.invalidateQueries(['artist-campaigns']); resetForm(); toast.success('Campanha criada!'); }
   });
 
   const updateCampaign = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.AirdropCampaign.update(id, data),
-    onSuccess: () => { queryClient.invalidateQueries(['artist-campaigns']); resetForm(); }
+    mutationFn: async ({ id, data }) => {
+      const result = await base44.entities.AirdropCampaign.update(id, data);
+      await AuditService.logEntityUpdate('AirdropCampaign', id, data);
+      return result;
+    },
+    onSuccess: () => { queryClient.invalidateQueries(['artist-campaigns']); resetForm(); toast.success('Campanha atualizada!'); }
   });
 
   const resetForm = () => {

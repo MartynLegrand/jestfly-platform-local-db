@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { AuditService } from "@/components/services/AuditService";
 import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
@@ -43,17 +44,28 @@ const ArtistStore = () => {
   });
 
   const createProduct = useMutation({
-    mutationFn: (data) => base44.entities.StoreItem.create(data),
+    mutationFn: async (data) => {
+      const result = await base44.entities.StoreItem.create(data);
+      await AuditService.logEntityCreate('StoreItem', result.id, data);
+      return result;
+    },
     onSuccess: () => { queryClient.invalidateQueries(['artist-products']); resetForm(); toast.success("Produto criado!"); }
   });
 
   const updateProduct = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.StoreItem.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const result = await base44.entities.StoreItem.update(id, data);
+      await AuditService.logEntityUpdate('StoreItem', id, data);
+      return result;
+    },
     onSuccess: () => { queryClient.invalidateQueries(['artist-products']); resetForm(); toast.success("Produto atualizado!"); }
   });
 
   const deleteProduct = useMutation({
-    mutationFn: (id) => base44.entities.StoreItem.delete(id),
+    mutationFn: async (id) => {
+      await AuditService.logEntityDelete('StoreItem', id);
+      return base44.entities.StoreItem.delete(id);
+    },
     onSuccess: () => queryClient.invalidateQueries(['artist-products'])
   });
 
