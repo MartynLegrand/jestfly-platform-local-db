@@ -17,6 +17,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
+import AnimationTimeline from "@/components/nft-lab/AnimationTimeline";
+
 // Cards
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
 import HolographicCard from "@/components/nft-lab/cards/HolographicCard";
@@ -568,7 +570,8 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
                 <TabsTrigger value="effects">Efeitos</TabsTrigger>
                 <TabsTrigger value="lighting">Iluminação</TabsTrigger>
                 <TabsTrigger value="output">Saída</TabsTrigger>
-              </TabsList>
+                <TabsTrigger value="timeline">Timeline</TabsTrigger>
+                </TabsList>
 
               {/* Transform Tab */}
               <TabsContent value="transform" className="mt-4 space-y-3 max-h-[500px] overflow-y-auto pr-2">
@@ -638,6 +641,20 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
 
                 <KeyframeControl label="Posição Luz X" keyName="lightX" unit="%" />
                 <KeyframeControl label="Posição Luz Y" keyName="lightY" unit="%" />
+              </TabsContent>
+
+              {/* Timeline Tab */}
+              <TabsContent value="timeline" className="mt-4">
+                <AnimationTimeline
+                  duration={config.duration}
+                  fps={config.fps}
+                  keyframes={keyframes}
+                  onKeyframesChange={setKeyframes}
+                  currentTime={previewFrame / (config.duration * 30) * config.duration}
+                  onTimeChange={(t) => setPreviewFrame(Math.floor((t / config.duration) * config.duration * 30))}
+                  isPlaying={isPreviewPlaying}
+                  onPlaybackChange={setIsPreviewPlaying}
+                />
               </TabsContent>
 
               {/* Output Tab */}
