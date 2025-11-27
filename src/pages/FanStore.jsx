@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
-  Search, Filter, Star, Sparkles, ShoppingCart, 
+  Search, Filter, Star, Sparkles, ShoppingCart, Store,
   Grid3X3, LayoutList, SlidersHorizontal, Loader2, Check
 } from "lucide-react";
 import JCard from "@/components/ui/JCard";
@@ -19,8 +19,10 @@ import { toast } from "sonner";
 import { PageLoading, CardSkeleton } from "@/components/ui/LoadingState";
 import { PageError } from "@/components/ui/ErrorState";
 import EmptyState from "@/components/ui/EmptyState";
-import { logAuditEvent, AuditActions } from "@/components/audit/AuditLogger";
-import { notifyPurchaseComplete } from "@/components/notifications/NotificationService";
+import { AuditService } from "@/components/services/AuditService";
+import { TransactionService } from "@/components/services/TransactionService";
+import { NotificationService } from "@/components/services/NotificationService";
+import { XPService } from "@/components/services/XPService";
 
 
 
@@ -59,7 +61,7 @@ const FanStore = () => {
     queryFn: () => base44.entities.StoreItem.filter({ status: 'active' }, '-created_date', 50),
   });
 
-  // Purchase mutation
+  // Purchase mutation using TransactionService
   const purchaseMutation = useMutation({
     mutationFn: async (item) => {
       if (!userProfile) throw new Error("Profile not found");
@@ -67,50 +69,30 @@ const FanStore = () => {
         throw new Error("Insufficient JestCoin balance");
       }
 
-      // Deduct balance
-      await base44.entities.Profile.update(userProfile.id, {
-        jestcoin_balance: (userProfile.jestcoin_balance || 0) - item.price
-      });
+      // Use TransactionService for atomic purchase
+      const result = await TransactionService.purchaseItem(user.email, item.id);
 
-      // Create transaction
-      await base44.entities.Transaction.create({
-        user_id: user.email,
-        amount: item.price,
-        type: 'spend',
-        source: 'store',
-        description: `Purchased: ${item.title}`,
-        reference_id: item.id,
-        balance_after: (userProfile.jestcoin_balance || 0) - item.price
-      });
+      // Award XP for purchase
+      await XPService.awardXP(user.email, 'purchase_item');
 
-      // Update stock if limited
-      if (item.stock > 0) {
-        await base44.entities.StoreItem.update(item.id, {
-          stock: item.stock - 1,
-          status: item.stock - 1 <= 0 ? 'sold_out' : 'active'
-        });
+      // Notify user
+      await NotificationService.notifyPurchase(user.email, item.title, item.price);
+
+      // Notify artist if applicable
+      if (item.artist_id) {
+        await NotificationService.notifySale(
+          item.artist_id, 
+          item.title, 
+          item.price, 
+          user.full_name || 'A fan'
+        );
       }
 
-      // Audit log
-      await logAuditEvent(AuditActions.PURCHASE_ITEM, {
-        entityType: 'StoreItem',
-        entityId: item.id,
-        details: {
-          itemTitle: item.title,
-          price: item.price,
-          type: item.type
-        },
-        persona: 'fan'
-      });
-
-      // Send notification
-      await notifyPurchaseComplete(user.email, item);
-
-      return item;
+      return { item, newBalance: result.newBalance };
     },
-    onSuccess: (item) => {
+    onSuccess: ({ item, newBalance }) => {
       queryClient.invalidateQueries(['store-items']);
-      setUserProfile(prev => ({ ...prev, jestcoin_balance: (prev.jestcoin_balance || 0) - item.price }));
+      setUserProfile(prev => ({ ...prev, jestcoin_balance: newBalance }));
       toast.success(`Successfully purchased ${item.title}!`);
       setPurchasingId(null);
     },
