@@ -316,11 +316,10 @@ const NftCardLab = () => {
                 />
               )}
 
-              {previewMode === 'standard' && (
-                <div className="flex gap-3 w-full max-w-[400px]">
-                  <SocialVideoGenerator cardData={cardData} activeStyle={activeStyle} />
-                </div>
-              )}
+              {/* Video generator - always visible */}
+              <div className="flex gap-3 w-full max-w-[400px]">
+                <SocialVideoGenerator cardData={cardData} activeStyle={activeStyle} />
+              </div>
 
               <div className="flex gap-3 w-full max-w-[400px]">
                 <Button
@@ -1145,22 +1144,88 @@ const NftCardLab = () => {
 
                     {/* Colors Section - All cards */}
                     <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
-                      <h4 className="font-medium text-white text-sm">Cores</h4>
+                      <h4 className="font-medium text-white text-sm flex items-center gap-2">
+                        <div className="w-4 h-4 rounded-full" style={{ background: `linear-gradient(135deg, ${cardData.primaryColor}, ${cardData.secondaryColor})` }} />
+                        Paleta de Cores
+                      </h4>
                       <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <Label className="text-xs">Cor Primária</Label>
-                          <div className="flex gap-2 mt-1">
-                            <Input type="color" value={cardData.primaryColor} onChange={(e) => updateField('primaryColor', e.target.value)} className="w-10 h-8 p-1 bg-transparent border-gray-700" />
-                            <Input value={cardData.primaryColor} onChange={(e) => updateField('primaryColor', e.target.value)} className="flex-1 h-8 bg-transparent border-gray-700 font-mono text-xs" />
+                        <div className="space-y-2">
+                          <Label className="text-xs text-gray-400">Cor Primária</Label>
+                          <div className="flex gap-2">
+                            <div className="relative">
+                              <input 
+                                type="color" 
+                                value={cardData.primaryColor} 
+                                onChange={(e) => updateField('primaryColor', e.target.value)} 
+                                className="w-12 h-10 rounded-lg border-2 border-gray-700 bg-transparent cursor-pointer appearance-none"
+                                style={{ backgroundColor: cardData.primaryColor }}
+                              />
+                            </div>
+                            <Input 
+                              value={cardData.primaryColor} 
+                              onChange={(e) => updateField('primaryColor', e.target.value)} 
+                              className="flex-1 h-10 bg-gray-900 border-gray-700 font-mono text-xs uppercase" 
+                            />
+                          </div>
+                          {/* Quick color presets */}
+                          <div className="flex gap-1">
+                            {['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899'].map(color => (
+                              <button
+                                key={color}
+                                onClick={() => updateField('primaryColor', color)}
+                                className={cn(
+                                  "w-6 h-6 rounded-md border-2 transition-transform hover:scale-110",
+                                  cardData.primaryColor === color ? "border-white" : "border-transparent"
+                                )}
+                                style={{ backgroundColor: color }}
+                              />
+                            ))}
                           </div>
                         </div>
-                        <div>
-                          <Label className="text-xs">Cor Secundária</Label>
-                          <div className="flex gap-2 mt-1">
-                            <Input type="color" value={cardData.secondaryColor} onChange={(e) => updateField('secondaryColor', e.target.value)} className="w-10 h-8 p-1 bg-transparent border-gray-700" />
-                            <Input value={cardData.secondaryColor} onChange={(e) => updateField('secondaryColor', e.target.value)} className="flex-1 h-8 bg-transparent border-gray-700 font-mono text-xs" />
+                        <div className="space-y-2">
+                          <Label className="text-xs text-gray-400">Cor Secundária</Label>
+                          <div className="flex gap-2">
+                            <div className="relative">
+                              <input 
+                                type="color" 
+                                value={cardData.secondaryColor} 
+                                onChange={(e) => updateField('secondaryColor', e.target.value)} 
+                                className="w-12 h-10 rounded-lg border-2 border-gray-700 bg-transparent cursor-pointer appearance-none"
+                                style={{ backgroundColor: cardData.secondaryColor }}
+                              />
+                            </div>
+                            <Input 
+                              value={cardData.secondaryColor} 
+                              onChange={(e) => updateField('secondaryColor', e.target.value)} 
+                              className="flex-1 h-10 bg-gray-900 border-gray-700 font-mono text-xs uppercase" 
+                            />
+                          </div>
+                          {/* Quick color presets */}
+                          <div className="flex gap-1">
+                            {['#6366F1', '#2563EB', '#059669', '#D97706', '#DC2626', '#DB2777'].map(color => (
+                              <button
+                                key={color}
+                                onClick={() => updateField('secondaryColor', color)}
+                                className={cn(
+                                  "w-6 h-6 rounded-md border-2 transition-transform hover:scale-110",
+                                  cardData.secondaryColor === color ? "border-white" : "border-transparent"
+                                )}
+                                style={{ backgroundColor: color }}
+                              />
+                            ))}
                           </div>
                         </div>
+                      </div>
+                      
+                      {/* Gradient preview */}
+                      <div className="pt-2">
+                        <Label className="text-xs text-gray-400 mb-2 block">Preview do Gradiente</Label>
+                        <div 
+                          className="h-8 rounded-lg"
+                          style={{
+                            background: `linear-gradient(${cardData.gradientAngle || 135}deg, ${cardData.primaryColor}, ${cardData.secondaryColor})`,
+                          }}
+                        />
                       </div>
                     </div>
                   </TabsContent>
