@@ -49,6 +49,7 @@ import PublicBookings from './pages/PublicBookings';
 import PublicAirdrop from './pages/PublicAirdrop';
 import PublicPressKit from './pages/PublicPressKit';
 import AdminChangelog from './pages/AdminChangelog';
+import Home from './pages/Home';
 import __Layout from './Layout.jsx';
 
 
@@ -104,6 +105,7 @@ export const PAGES = {
     "PublicAirdrop": PublicAirdrop,
     "PublicPressKit": PublicPressKit,
     "AdminChangelog": AdminChangelog,
+    "Home": Home,
 }
 
 export const pagesConfig = {
