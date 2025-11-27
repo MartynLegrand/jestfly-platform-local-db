@@ -250,13 +250,22 @@ const FanCommunity = () => {
 
           {/* Composer Toggle */}
           {user && !showComposer && (
-            <button
+            <motion.button
               onClick={() => setShowComposer(true)}
-              className="w-full flex items-center gap-3 p-4 bg-surface/50 backdrop-blur-sm rounded-xl border border-borderSubtle hover:border-primary/30 transition-all"
+              className={cn(
+                "w-full flex items-center gap-4 p-4",
+                "bg-gradient-to-r from-white/[0.03] via-white/[0.02] to-transparent",
+                "backdrop-blur-sm rounded-2xl",
+                "border border-white/[0.06] hover:border-primary/30",
+                "transition-all duration-300",
+                "hover:shadow-[0_0_30px_rgba(79,70,229,0.1)]"
+              )}
+              whileHover={{ scale: 1.005 }}
+              whileTap={{ scale: 0.995 }}
             >
               <JAvatar src={profile?.avatar_url} fallback={user?.full_name} size="sm" />
-              <span className="text-textSecondary text-sm">O que está acontecendo?</span>
-            </button>
+              <span className="text-textSecondary/70 text-sm">O que está acontecendo?</span>
+            </motion.button>
           )}
 
           {/* Composer */}
@@ -266,7 +275,13 @@ const FanCommunity = () => {
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                className="bg-surface/80 backdrop-blur-sm rounded-xl border border-borderSubtle overflow-hidden"
+                className={cn(
+                  "overflow-hidden rounded-2xl",
+                  "bg-gradient-to-br from-white/[0.04] via-white/[0.02] to-transparent",
+                  "backdrop-blur-xl",
+                  "border border-white/[0.08]",
+                  "shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
+                )}
               >
                 <div className="p-4">
                   <div className="flex items-start gap-3">
@@ -364,7 +379,7 @@ const FanCommunity = () => {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between px-4 py-3 border-t border-borderSubtle/50 bg-background/30">
+                <div className="flex items-center justify-between px-4 py-3 border-t border-white/[0.04] bg-black/20">
                   <div className="flex items-center gap-1">
                     <input
                       ref={fileInputRef}
@@ -432,7 +447,7 @@ const FanCommunity = () => {
           </AnimatePresence>
 
           {/* Filters */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-hide">
             {[
               { id: 'all', label: 'Tudo' },
               { id: 'following', label: 'Seguindo' },
@@ -441,18 +456,20 @@ const FanCommunity = () => {
               { id: 'videos', label: 'Vídeos' },
               { id: 'demos', label: 'Demos' },
             ].map(tab => (
-              <button
+              <motion.button
                 key={tab.id}
                 onClick={() => setFilter(tab.id)}
                 className={cn(
-                  "px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all",
+                  "relative px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all",
                   filter === tab.id 
-                    ? "bg-primary text-white" 
-                    : "bg-surface/50 text-textSecondary hover:text-textPrimary hover:bg-surface"
+                    ? "bg-primary text-white shadow-lg shadow-primary/25" 
+                    : "bg-white/[0.03] text-textSecondary hover:text-textPrimary hover:bg-white/[0.06] border border-white/[0.04]"
                 )}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
               >
                 {tab.label}
-              </button>
+              </motion.button>
             ))}
             
             {isFetching && !isLoading && (
@@ -461,7 +478,7 @@ const FanCommunity = () => {
           </div>
 
           {/* Feed */}
-          <div className="space-y-4">
+          <div className="space-y-5">
             {isLoading ? (
               <div className="space-y-4">
                 {[1, 2, 3].map(i => (
