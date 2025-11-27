@@ -129,6 +129,22 @@ export default function ArtistNftGenerator() {
         await addNFTToWallet(wallet.id, token.id, true);
       }
       
+      // Adicionar automaticamente à biblioteca de mídia
+      await base44.entities.MediaFile.create({
+        name: nft.name,
+        type: 'nft_card',
+        url: nft.image_url,
+        source: 'nft_generator',
+        linked_nft_id: token.id,
+        nft_config: {
+          rarity: nft.rarity,
+          interactive: true,
+          effects: true,
+        },
+        thumbnail_url: nft.image_url,
+        tags: ['nft', nft.rarity, nft.token_type],
+      });
+      
       // Audit log
       await logAuditEvent(AuditActions.CREATE_NFT, {
         entityType: 'JestToken',
@@ -146,7 +162,8 @@ export default function ArtistNftGenerator() {
     onSuccess: () => {
       queryClient.invalidateQueries(['artist-tokens']);
       queryClient.invalidateQueries(['user-wallet']);
-      toast.success("NFT criado com sucesso!");
+      queryClient.invalidateQueries(['admin-media']);
+      toast.success("NFT criado e adicionado à biblioteca!");
     },
     onError: () => toast.error("Erro ao criar NFT")
   });
