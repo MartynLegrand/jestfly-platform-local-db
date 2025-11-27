@@ -4,7 +4,8 @@ import html2canvas from 'html2canvas';
 import {
   Video, Download, Play, Pause, Square, 
   Loader2, Check, Smartphone, Monitor, Instagram,
-  KeyRound, Sparkles, RotateCcw, Eye, Copy
+  Diamond, Plus, Trash2, RotateCcw, Settings, Palette,
+  Clock, Layers, Move3D, ZoomIn, ZoomOut, SkipBack, SkipForward, Sparkles
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -17,8 +18,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
-import AnimationTimeline from "@/components/nft-lab/AnimationTimeline";
-
 // Cards
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
 import HolographicCard from "@/components/nft-lab/cards/HolographicCard";
@@ -27,12 +26,11 @@ import TraditionalCard from "@/components/nft-lab/cards/TraditionalCard";
 import PassTicket from "@/components/nft-lab/cards/PassTicket";
 
 const PRESETS = [
-  { id: 'instagram-post', name: 'Instagram Post', width: 1080, height: 1080, icon: Instagram },
-  { id: 'instagram-story', name: 'Instagram Story', width: 1080, height: 1920, icon: Smartphone },
+  { id: 'instagram-post', name: 'Instagram', width: 1080, height: 1080, icon: Instagram },
+  { id: 'instagram-story', name: 'Story', width: 1080, height: 1920, icon: Smartphone },
   { id: 'twitter', name: 'Twitter/X', width: 1200, height: 675, icon: Monitor },
   { id: 'tiktok', name: 'TikTok', width: 1080, height: 1920, icon: Smartphone },
-  { id: 'youtube-short', name: 'YouTube Short', width: 1080, height: 1920, icon: Smartphone },
-  { id: 'landscape', name: 'Landscape HD', width: 1920, height: 1080, icon: Monitor },
+  { id: 'landscape', name: '16:9 HD', width: 1920, height: 1080, icon: Monitor },
 ];
 
 const CARD_COMPONENTS = {
@@ -46,11 +44,10 @@ const CARD_COMPONENTS = {
 const EASING_FUNCTIONS = {
   linear: t => t,
   easeInOut: t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2,
-  easeIn: t => t * t,
-  easeOut: t => 1 - (1 - t) * (1 - t),
+  easeIn: t => t * t * t,
+  easeOut: t => 1 - Math.pow(1 - t, 3),
   bounce: t => {
-    const n1 = 7.5625;
-    const d1 = 2.75;
+    const n1 = 7.5625, d1 = 2.75;
     if (t < 1 / d1) return n1 * t * t;
     if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75;
     if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375;
@@ -59,256 +56,273 @@ const EASING_FUNCTIONS = {
   elastic: t => t === 0 ? 0 : t === 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1,
 };
 
-// Interpolate between two values
+// Property categories for timeline
+const PROPERTY_CATEGORIES = [
+  {
+    id: 'transform',
+    label: 'Transformação',
+    color: '#8B5CF6',
+    properties: [
+      { id: 'rotateY', label: 'Rotação Y', min: -45, max: 45, unit: '°' },
+      { id: 'rotateX', label: 'Rotação X', min: -30, max: 30, unit: '°' },
+      { id: 'rotateZ', label: 'Inclinação', min: -15, max: 15, unit: '°' },
+      { id: 'scale', label: 'Escala', min: 0.5, max: 1.5, step: 0.05, unit: 'x' },
+      { id: 'translateX', label: 'Posição X', min: -150, max: 150, unit: 'px' },
+      { id: 'translateY', label: 'Posição Y', min: -150, max: 150, unit: 'px' },
+    ]
+  },
+  {
+    id: 'effects',
+    label: 'Efeitos Visuais',
+    color: '#3B82F6',
+    properties: [
+      { id: 'glassIntensity', label: 'Glassmorphism', min: 0, max: 100, unit: '%' },
+      { id: 'glassDepth', label: 'Profundidade', min: 0, max: 100, unit: '%' },
+      { id: 'borderGlow', label: 'Brilho Borda', min: 0, max: 100, unit: '%' },
+      { id: 'parallaxIntensity', label: 'Parallax', min: 0, max: 100, unit: '%' },
+    ]
+  },
+  {
+    id: 'holographic',
+    label: 'Holográfico',
+    color: '#10B981',
+    properties: [
+      { id: 'holoIntensity', label: 'Intensidade', min: 0, max: 100, unit: '%' },
+      { id: 'sparkleAmount', label: 'Brilhos', min: 0, max: 100, unit: '%' },
+      { id: 'primaryHue', label: 'Matiz', min: 0, max: 360, unit: '°' },
+    ]
+  },
+  {
+    id: 'lighting',
+    label: 'Iluminação',
+    color: '#F59E0B',
+    properties: [
+      { id: 'lightX', label: 'Luz X', min: 0, max: 100, unit: '%' },
+      { id: 'lightY', label: 'Luz Y', min: 0, max: 100, unit: '%' },
+    ]
+  },
+];
+
 const lerp = (start, end, t) => start + (end - start) * t;
 
 const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [generatedVideoUrl, setGeneratedVideoUrl] = useState(null);
-  const [previewFrame, setPreviewFrame] = useState(0);
   const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [timelineZoom, setTimelineZoom] = useState(1);
   
   const canvasRef = useRef(null);
   const cardContainerRef = useRef(null);
   const animationRef = useRef(null);
-  const mediaRecorderRef = useRef(null);
-  const chunksRef = useRef([]);
   const previewIntervalRef = useRef(null);
+  const timelineRef = useRef(null);
 
-  // Video config
+  // Config
   const [config, setConfig] = useState({
     preset: 'instagram-post',
     duration: 4,
     fps: 30,
-    loop: true,
     easing: 'easeInOut',
     backgroundType: 'gradient',
-    backgroundColor: '#0a0a0f',
     gradientStart: '#0a0a0f',
     gradientEnd: '#1a1a2e',
+    gradientAngle: 135,
   });
 
-  // Keyframe animation controls - mirrors the card customization panel
-  const [keyframes, setKeyframes] = useState({
-    // Transform keyframes
-    rotateX: { start: 0, end: 0 },
-    rotateY: { start: -20, end: 20 },
-    rotateZ: { start: 0, end: 0 },
-    scale: { start: 1, end: 1 },
-    translateX: { start: 0, end: 0 },
-    translateY: { start: 0, end: 0 },
-    
-    // Card effect keyframes (mirrors customization)
-    glassIntensity: { start: cardData.glassIntensity || 60, end: cardData.glassIntensity || 60 },
-    borderGlow: { start: cardData.borderGlow || 80, end: 100 },
-    glassDepth: { start: cardData.glassDepth || 50, end: cardData.glassDepth || 50 },
-    parallaxIntensity: { start: 0, end: cardData.parallaxIntensity || 30 },
-    
-    // Holographic keyframes
-    holoIntensity: { start: cardData.holoIntensity || 80, end: 100 },
-    rainbowSpeed: { start: cardData.rainbowSpeed || 4, end: cardData.rainbowSpeed || 4 },
-    sparkleAmount: { start: 30, end: cardData.sparkleAmount || 60 },
-    primaryHue: { start: cardData.primaryHue || 280, end: (cardData.primaryHue || 280) + 60 },
-    
-    // Premium keyframes
-    luxuryLevel: { start: cardData.luxuryLevel || 80, end: 100 },
-    innerGlow: { start: 40, end: cardData.innerGlow || 60 },
-    
-    // Lighting simulation
-    lightX: { start: 20, end: 80 },
-    lightY: { start: 30, end: 70 },
-    
-    // Flip animation
-    flipProgress: { start: 0, end: 0 }, // 0 = front, 1 = back
-  });
+  // Keyframes: array of { time, property, value }
+  const [keyframes, setKeyframes] = useState([
+    // Default animation keyframes
+    { time: 0, property: 'rotateY', value: -20 },
+    { time: 1, property: 'rotateY', value: 20 },
+    { time: 0, property: 'lightX', value: 20 },
+    { time: 1, property: 'lightX', value: 80 },
+    { time: 0, property: 'lightY', value: 30 },
+    { time: 1, property: 'lightY', value: 70 },
+  ]);
+
+  const [selectedKeyframe, setSelectedKeyframe] = useState(null);
+  const [expandedCategories, setExpandedCategories] = useState(['transform', 'lighting']);
 
   const currentPreset = PRESETS.find(p => p.id === config.preset) || PRESETS[0];
   const CardComponent = CARD_COMPONENTS[activeStyle] || BasicCard;
 
-  const updateConfig = (key, value) => {
-    setConfig(prev => ({ ...prev, [key]: value }));
+  // Get keyframes for a property
+  const getPropertyKeyframes = (propertyId) => {
+    return keyframes.filter(kf => kf.property === propertyId).sort((a, b) => a.time - b.time);
   };
 
-  const updateKeyframe = (key, type, value) => {
-    setKeyframes(prev => ({
-      ...prev,
-      [key]: { ...prev[key], [type]: value }
-    }));
-  };
+  // Get interpolated value at time t (normalized 0-1)
+  const getValueAtTime = useCallback((propertyId, t) => {
+    const propKfs = getPropertyKeyframes(propertyId);
+    if (propKfs.length === 0) {
+      // Return default from cardData or 0
+      return cardData[propertyId] ?? 0;
+    }
+    if (propKfs.length === 1) return propKfs[0].value;
 
-  const copyStartToEnd = (key) => {
-    setKeyframes(prev => ({
-      ...prev,
-      [key]: { ...prev[key], end: prev[key].start }
-    }));
-  };
+    // Find surrounding keyframes
+    let before = propKfs[0];
+    let after = propKfs[propKfs.length - 1];
 
-  const copyEndToStart = (key) => {
-    setKeyframes(prev => ({
-      ...prev,
-      [key]: { ...prev[key], start: prev[key].end }
-    }));
-  };
-
-  const swapKeyframes = (key) => {
-    setKeyframes(prev => ({
-      ...prev,
-      [key]: { start: prev[key].end, end: prev[key].start }
-    }));
-  };
-
-  // Get interpolated card props at a given time (0-1)
-  const getAnimatedCardProps = useCallback((t) => {
-    const ease = EASING_FUNCTIONS[config.easing] || EASING_FUNCTIONS.easeInOut;
-    const et = ease(t);
-
-    return {
-      ...cardData,
-      // Interpolated values
-      glassIntensity: lerp(keyframes.glassIntensity.start, keyframes.glassIntensity.end, et),
-      borderGlow: lerp(keyframes.borderGlow.start, keyframes.borderGlow.end, et),
-      glassDepth: lerp(keyframes.glassDepth.start, keyframes.glassDepth.end, et),
-      parallaxIntensity: lerp(keyframes.parallaxIntensity.start, keyframes.parallaxIntensity.end, et),
-      holoIntensity: lerp(keyframes.holoIntensity.start, keyframes.holoIntensity.end, et),
-      sparkleAmount: lerp(keyframes.sparkleAmount.start, keyframes.sparkleAmount.end, et),
-      primaryHue: lerp(keyframes.primaryHue.start, keyframes.primaryHue.end, et),
-      luxuryLevel: lerp(keyframes.luxuryLevel.start, keyframes.luxuryLevel.end, et),
-      innerGlow: lerp(keyframes.innerGlow.start, keyframes.innerGlow.end, et),
-      // Simulated mouse position for lighting
-      _simulatedMouseX: lerp(keyframes.lightX.start, keyframes.lightX.end, et),
-      _simulatedMouseY: lerp(keyframes.lightY.start, keyframes.lightY.end, et),
-    };
-  }, [cardData, keyframes, config.easing]);
-
-  // Get transform at a given time
-  const getAnimatedTransform = useCallback((t) => {
-    const ease = EASING_FUNCTIONS[config.easing] || EASING_FUNCTIONS.easeInOut;
-    // Use sine wave for smooth oscillation on rotation
-    const oscillate = Math.sin(t * Math.PI * 2);
-    const et = ease(t);
-
-    return {
-      rotateX: lerp(keyframes.rotateX.start, keyframes.rotateX.end, oscillate * 0.5 + 0.5),
-      rotateY: lerp(keyframes.rotateY.start, keyframes.rotateY.end, oscillate * 0.5 + 0.5),
-      rotateZ: lerp(keyframes.rotateZ.start, keyframes.rotateZ.end, et),
-      scale: lerp(keyframes.scale.start, keyframes.scale.end, et),
-      translateX: lerp(keyframes.translateX.start, keyframes.translateX.end, et),
-      translateY: lerp(keyframes.translateY.start, keyframes.translateY.end, et),
-      flipProgress: lerp(keyframes.flipProgress.start, keyframes.flipProgress.end, et),
-    };
-  }, [keyframes, config.easing]);
-
-  // Preview animation
-  useEffect(() => {
-    if (isPreviewPlaying && !isGenerating) {
-      previewIntervalRef.current = setInterval(() => {
-        setPreviewFrame(prev => (prev + 1) % (config.duration * 30));
-      }, 1000 / 30);
-    } else {
-      if (previewIntervalRef.current) {
-        clearInterval(previewIntervalRef.current);
+    for (let i = 0; i < propKfs.length - 1; i++) {
+      if (propKfs[i].time <= t && propKfs[i + 1].time >= t) {
+        before = propKfs[i];
+        after = propKfs[i + 1];
+        break;
       }
     }
+
+    if (t <= before.time) return before.value;
+    if (t >= after.time) return after.value;
+
+    const localT = (t - before.time) / (after.time - before.time);
+    const ease = EASING_FUNCTIONS[config.easing] || EASING_FUNCTIONS.easeInOut;
+    return lerp(before.value, after.value, ease(localT));
+  }, [keyframes, cardData, config.easing]);
+
+  // Add keyframe at current time with current value
+  const addKeyframe = (propertyId) => {
+    const propDef = PROPERTY_CATEGORIES.flatMap(c => c.properties).find(p => p.id === propertyId);
+    const currentValue = getValueAtTime(propertyId, currentTime);
+    
+    // Check if keyframe exists at this time
+    const existingIdx = keyframes.findIndex(kf => kf.property === propertyId && Math.abs(kf.time - currentTime) < 0.01);
+    
+    if (existingIdx >= 0) {
+      // Update existing
+      const updated = [...keyframes];
+      updated[existingIdx] = { ...updated[existingIdx], value: currentValue };
+      setKeyframes(updated);
+    } else {
+      setKeyframes(prev => [...prev, { time: currentTime, property: propertyId, value: currentValue }]);
+    }
+    toast.success(`Keyframe adicionado em ${(currentTime * config.duration).toFixed(1)}s`);
+  };
+
+  // Remove keyframe
+  const removeKeyframe = (propertyId, time) => {
+    setKeyframes(prev => prev.filter(kf => !(kf.property === propertyId && Math.abs(kf.time - time) < 0.01)));
+    setSelectedKeyframe(null);
+  };
+
+  // Update keyframe value
+  const updateKeyframeValue = (propertyId, time, newValue) => {
+    setKeyframes(prev => prev.map(kf => 
+      kf.property === propertyId && Math.abs(kf.time - time) < 0.01 
+        ? { ...kf, value: newValue }
+        : kf
+    ));
+  };
+
+  // Get animated card props at time t
+  const getAnimatedProps = useCallback((t) => {
+    const animated = { ...cardData };
+    
+    // Apply all animated properties
+    PROPERTY_CATEGORIES.forEach(cat => {
+      cat.properties.forEach(prop => {
+        animated[prop.id] = getValueAtTime(prop.id, t);
+      });
+    });
+
+    return animated;
+  }, [cardData, getValueAtTime]);
+
+  // Get transform at time t
+  const getTransformAtTime = useCallback((t) => ({
+    rotateX: getValueAtTime('rotateX', t),
+    rotateY: getValueAtTime('rotateY', t),
+    rotateZ: getValueAtTime('rotateZ', t),
+    scale: getValueAtTime('scale', t) || 1,
+    translateX: getValueAtTime('translateX', t),
+    translateY: getValueAtTime('translateY', t),
+  }), [getValueAtTime]);
+
+  // Preview animation loop
+  useEffect(() => {
+    if (isPreviewPlaying && !isGenerating) {
+      const startTime = Date.now();
+      const startT = currentTime;
+      
+      const animate = () => {
+        const elapsed = (Date.now() - startTime) / 1000;
+        let newT = startT + elapsed / config.duration;
+        
+        if (newT >= 1) {
+          newT = 0; // Loop
+        }
+        
+        setCurrentTime(newT);
+        previewIntervalRef.current = requestAnimationFrame(animate);
+      };
+      
+      previewIntervalRef.current = requestAnimationFrame(animate);
+    }
+    
     return () => {
       if (previewIntervalRef.current) {
-        clearInterval(previewIntervalRef.current);
+        cancelAnimationFrame(previewIntervalRef.current);
       }
     };
   }, [isPreviewPlaying, isGenerating, config.duration]);
 
-  const currentTime = previewFrame / (config.duration * 30);
-  const previewTransform = getAnimatedTransform(currentTime);
-  const previewCardProps = getAnimatedCardProps(currentTime);
+  const transform = getTransformAtTime(currentTime);
+  const animatedProps = getAnimatedProps(currentTime);
 
-  // Generate video by capturing real card frames
+  // Generate video
   const generateVideo = async () => {
     if (!cardContainerRef.current || !canvasRef.current) return;
 
     setIsGenerating(true);
     setProgress(0);
     setGeneratedVideoUrl(null);
-    chunksRef.current = [];
 
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-    
     canvas.width = currentPreset.width;
     canvas.height = currentPreset.height;
 
     const totalFrames = config.duration * config.fps;
-    const frameDelay = 1000 / config.fps;
+    const chunks = [];
 
-    // Create MediaRecorder
     const stream = canvas.captureStream(config.fps);
     const mediaRecorder = new MediaRecorder(stream, {
       mimeType: 'video/webm;codecs=vp9',
-      videoBitsPerSecond: 12000000, // High quality
+      videoBitsPerSecond: 12000000,
     });
 
-    mediaRecorderRef.current = mediaRecorder;
-
     mediaRecorder.ondataavailable = (e) => {
-      if (e.data.size > 0) {
-        chunksRef.current.push(e.data);
-      }
+      if (e.data.size > 0) chunks.push(e.data);
     };
 
     mediaRecorder.onstop = () => {
-      const blob = new Blob(chunksRef.current, { type: 'video/webm' });
+      const blob = new Blob(chunks, { type: 'video/webm' });
       const url = URL.createObjectURL(blob);
       setGeneratedVideoUrl(url);
       setIsGenerating(false);
       setProgress(100);
-      toast.success("Vídeo gerado com sucesso!");
+      toast.success("Vídeo gerado!");
     };
 
     mediaRecorder.start();
-    setIsRecording(true);
 
-    let currentFrame = 0;
+    for (let frame = 0; frame < totalFrames; frame++) {
+      const t = frame / totalFrames;
+      setCurrentTime(t);
+      setProgress((frame / totalFrames) * 100);
 
-    const renderFrame = async () => {
-      if (currentFrame >= totalFrames) {
-        mediaRecorder.stop();
-        setIsRecording(false);
-        return;
-      }
-
-      const t = currentFrame / totalFrames;
-      setPreviewFrame(Math.floor(t * config.duration * 30));
-
-      // Clear and draw background
+      // Draw background
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
-      if (config.backgroundType === 'gradient') {
-        const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-        gradient.addColorStop(0, config.gradientStart);
-        gradient.addColorStop(1, config.gradientEnd);
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      } else {
-        ctx.fillStyle = config.backgroundColor;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-
-      // Add ambient glow
-      const transform = getAnimatedTransform(t);
-      const glowIntensity = 0.3 + Math.sin(t * Math.PI * 4) * 0.15;
-      const primaryColor = cardData.primaryColor || '#8B5CF6';
-      
-      const glowGradient = ctx.createRadialGradient(
-        canvas.width / 2, canvas.height / 2, 0,
-        canvas.width / 2, canvas.height / 2, canvas.width * 0.5
-      );
-      glowGradient.addColorStop(0, `${primaryColor}${Math.floor(glowIntensity * 80).toString(16).padStart(2, '0')}`);
-      glowGradient.addColorStop(1, 'transparent');
-      ctx.fillStyle = glowGradient;
+      const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      gradient.addColorStop(0, config.gradientStart);
+      gradient.addColorStop(1, config.gradientEnd);
+      ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Capture the card element
+      // Capture card
       try {
         const cardElement = cardContainerRef.current.querySelector('.card-capture');
         if (cardElement) {
@@ -319,70 +333,36 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
             useCORS: true,
           });
 
-          // Calculate positioning and apply transforms
-          const cardWidth = cardCanvas.width;
-          const cardHeight = cardCanvas.height;
-          
-          const maxWidth = canvas.width * 0.75;
-          const maxHeight = canvas.height * 0.75;
-          const scale = Math.min(maxWidth / cardWidth, maxHeight / cardHeight) * transform.scale;
-
-          const centerX = canvas.width / 2;
-          const centerY = canvas.height / 2;
+          const trans = getTransformAtTime(t);
+          const scale = Math.min(canvas.width * 0.7 / cardCanvas.width, canvas.height * 0.7 / cardCanvas.height) * (trans.scale || 1);
 
           ctx.save();
-          ctx.translate(centerX + transform.translateX, centerY + transform.translateY);
+          ctx.translate(canvas.width / 2 + (trans.translateX || 0), canvas.height / 2 + (trans.translateY || 0));
           
-          // Apply 3D-like perspective transform
-          const perspective = 1000;
-          const rotateYRad = (transform.rotateY + transform.flipProgress * 180) * Math.PI / 180;
-          const rotateXRad = transform.rotateX * Math.PI / 180;
-          
+          const rotateYRad = (trans.rotateY || 0) * Math.PI / 180;
           const scaleX = Math.cos(rotateYRad);
-          const skewY = Math.sin(rotateXRad) * 0.3;
           
-          ctx.transform(scaleX * scale, skewY * scale, 0, scale, 0, 0);
-          ctx.rotate(transform.rotateZ * Math.PI / 180);
+          ctx.transform(scaleX * scale, 0, 0, scale, 0, 0);
+          ctx.rotate((trans.rotateZ || 0) * Math.PI / 180);
 
-          // Shadow
           ctx.shadowColor = 'rgba(0,0,0,0.5)';
           ctx.shadowBlur = 50;
-          ctx.shadowOffsetX = transform.rotateY * 2;
           ctx.shadowOffsetY = 30;
 
-          // Draw card
-          ctx.drawImage(cardCanvas, -cardWidth / 2, -cardHeight / 2, cardWidth, cardHeight);
-
+          ctx.drawImage(cardCanvas, -cardCanvas.width / 2, -cardCanvas.height / 2);
           ctx.restore();
         }
       } catch (err) {
-        console.error('Frame capture error:', err);
+        console.error('Frame error:', err);
       }
 
-      // Add overlay effects
-      // Vignette
-      const vignette = ctx.createRadialGradient(
-        canvas.width / 2, canvas.height / 2, canvas.height * 0.3,
-        canvas.width / 2, canvas.height / 2, canvas.height * 0.9
-      );
-      vignette.addColorStop(0, 'transparent');
-      vignette.addColorStop(1, 'rgba(0,0,0,0.3)');
-      ctx.fillStyle = vignette;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await new Promise(r => setTimeout(r, 1000 / config.fps));
+    }
 
-      currentFrame++;
-      setProgress((currentFrame / totalFrames) * 100);
-
-      animationRef.current = setTimeout(renderFrame, frameDelay);
-    };
-
-    renderFrame();
+    mediaRecorder.stop();
   };
 
   const stopGeneration = () => {
-    if (animationRef.current) clearTimeout(animationRef.current);
-    if (mediaRecorderRef.current && isRecording) mediaRecorderRef.current.stop();
-    setIsRecording(false);
     setIsGenerating(false);
   };
 
@@ -390,382 +370,446 @@ const SocialVideoGenerator = ({ cardData, activeStyle = 'basic' }) => {
     if (!generatedVideoUrl) return;
     const a = document.createElement('a');
     a.href = generatedVideoUrl;
-    a.download = `${cardData.name || 'nft-card'}-${config.preset}-${Date.now()}.webm`;
-    document.body.appendChild(a);
+    a.download = `${cardData.name || 'nft-video'}-${Date.now()}.webm`;
     a.click();
-    document.body.removeChild(a);
     toast.success("Download iniciado!");
   };
 
-  // Cleanup
-  useEffect(() => {
-    return () => {
-      if (animationRef.current) clearTimeout(animationRef.current);
-      if (generatedVideoUrl) URL.revokeObjectURL(generatedVideoUrl);
-    };
-  }, []);
+  const toggleCategory = (catId) => {
+    setExpandedCategories(prev => 
+      prev.includes(catId) ? prev.filter(c => c !== catId) : [...prev, catId]
+    );
+  };
 
-  // Keyframe control component
-  const KeyframeControl = ({ label, keyName, min = 0, max = 100, step = 1, unit = '' }) => (
-    <div className="space-y-2 p-3 bg-[#0a0a0f] rounded-lg border border-gray-800">
-      <div className="flex items-center justify-between">
-        <Label className="text-xs font-medium text-gray-300">{label}</Label>
-        <Button variant="ghost" size="sm" className="h-6 px-2" onClick={() => swapKeyframes(keyName)}>
-          <RotateCcw className="w-3 h-3" />
-        </Button>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] text-green-400 flex items-center gap-1">
-              <KeyRound className="w-3 h-3" /> INÍCIO
-            </span>
-            <span className="text-[10px] text-gray-500">{keyframes[keyName].start}{unit}</span>
-          </div>
-          <Slider
-            value={[keyframes[keyName].start]}
-            onValueChange={([v]) => updateKeyframe(keyName, 'start', v)}
-            min={min}
-            max={max}
-            step={step}
-            className="[&_[role=slider]]:bg-green-500"
-          />
-        </div>
-        <div>
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] text-red-400 flex items-center gap-1">
-              <KeyRound className="w-3 h-3" /> FIM
-            </span>
-            <span className="text-[10px] text-gray-500">{keyframes[keyName].end}{unit}</span>
-          </div>
-          <Slider
-            value={[keyframes[keyName].end]}
-            onValueChange={([v]) => updateKeyframe(keyName, 'end', v)}
-            min={min}
-            max={max}
-            step={step}
-            className="[&_[role=slider]]:bg-red-500"
-          />
-        </div>
-      </div>
-    </div>
-  );
+  // Timeline click handler
+  const handleTimelineClick = (e) => {
+    if (!timelineRef.current) return;
+    const rect = timelineRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const newTime = Math.max(0, Math.min(1, x / rect.width));
+    setCurrentTime(newTime);
+    setIsPreviewPlaying(false);
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="gap-2 flex-1">
+        <Button className="gap-2 flex-1 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white border-0">
           <Video className="w-4 h-4" />
-          Gerar Vídeo Social
+          Criar Vídeo Animado
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="max-w-6xl max-h-[95vh] overflow-y-auto bg-[#111118] border-gray-800">
-        <DialogHeader>
-          <DialogTitle className="text-white flex items-center gap-2">
-            <Video className="w-5 h-5 text-purple-500" />
-            Gerador de Vídeo para Redes Sociais
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="grid lg:grid-cols-[400px_1fr] gap-6 mt-4">
-          {/* Preview */}
-          <div className="space-y-4">
-            {/* Card container for capture */}
-            <div 
-              ref={cardContainerRef}
-              className="relative bg-gradient-to-b from-[#0a0a0f] to-[#1a1a2e] rounded-xl p-6 flex items-center justify-center overflow-hidden"
-              style={{ minHeight: '420px' }}
-            >
-              <div
-                className="card-capture transition-transform duration-100"
-                style={{
-                  transform: `
-                    perspective(1000px)
-                    rotateX(${previewTransform.rotateX}deg)
-                    rotateY(${previewTransform.rotateY}deg)
-                    rotateZ(${previewTransform.rotateZ}deg)
-                    scale(${previewTransform.scale * 0.7})
-                    translateX(${previewTransform.translateX}px)
-                    translateY(${previewTransform.translateY}px)
-                  `,
-                  transformStyle: 'preserve-3d',
-                }}
-              >
-                <CardComponent {...previewCardProps} />
+      <DialogContent className="max-w-[95vw] max-h-[95vh] overflow-hidden bg-[#0a0a0f] border-gray-800 p-0">
+        <div className="flex flex-col h-[90vh]">
+          {/* Header */}
+          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800 bg-gradient-to-r from-purple-900/20 to-blue-900/20">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
+                <Video className="w-5 h-5 text-white" />
               </div>
-
-              {/* Progress overlay */}
-              {isGenerating && (
-                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center rounded-xl">
-                  <Loader2 className="w-10 h-10 text-purple-500 animate-spin mb-4" />
-                  <p className="text-white font-medium mb-2">Gerando vídeo...</p>
-                  <div className="w-48">
-                    <Progress value={progress} className="h-2" />
-                  </div>
-                  <p className="text-gray-400 text-sm mt-2">{Math.round(progress)}%</p>
-                </div>
-              )}
-            </div>
-
-            {/* Hidden canvas */}
-            <canvas ref={canvasRef} className="hidden" />
-
-            {/* Timeline */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-400">Timeline</span>
-                <span className="text-xs text-purple-400">{(currentTime * config.duration).toFixed(1)}s / {config.duration}s</span>
+              <div>
+                <h2 className="text-lg font-bold text-white">Studio de Animação</h2>
+                <p className="text-xs text-gray-400">Crie vídeos animados do seu NFT Card</p>
               </div>
-              <Slider
-                value={[previewFrame]}
-                onValueChange={([v]) => { setIsPreviewPlaying(false); setPreviewFrame(v); }}
-                max={config.duration * 30 - 1}
-                step={1}
-              />
             </div>
+            
+            <div className="flex items-center gap-3">
+              {/* Preset selector */}
+              <Select value={config.preset} onValueChange={(v) => setConfig(prev => ({ ...prev, preset: v }))}>
+                <SelectTrigger className="w-36 bg-gray-900 border-gray-700">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PRESETS.map(p => (
+                    <SelectItem key={p.id} value={p.id}>
+                      <div className="flex items-center gap-2">
+                        <p.icon className="w-4 h-4" />
+                        {p.name}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            {/* Controls */}
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsPreviewPlaying(!isPreviewPlaying)}
-                disabled={isGenerating}
-                className="flex-1"
-              >
-                {isPreviewPlaying ? <Pause className="w-4 h-4 mr-2" /> : <Play className="w-4 h-4 mr-2" />}
-                {isPreviewPlaying ? 'Pausar' : 'Preview'}
-              </Button>
-
-              {!isGenerating ? (
-                <Button onClick={generateVideo} className="flex-1 bg-purple-600 hover:bg-purple-700">
-                  <Video className="w-4 h-4 mr-2" />
-                  Gerar Vídeo
-                </Button>
-              ) : (
-                <Button onClick={stopGeneration} variant="destructive" className="flex-1">
-                  <Square className="w-4 h-4 mr-2" />
-                  Parar
-                </Button>
-              )}
-            </div>
-
-            {generatedVideoUrl && (
-              <div className="space-y-3">
-                <video src={generatedVideoUrl} className="w-full rounded-lg" controls loop autoPlay muted />
-                <Button onClick={downloadVideo} variant="outline" className="w-full gap-2">
-                  <Download className="w-4 h-4" />
-                  Baixar Vídeo
-                </Button>
+              {/* Duration */}
+              <div className="flex items-center gap-2 bg-gray-900 rounded-lg px-3 py-1.5 border border-gray-700">
+                <Clock className="w-4 h-4 text-gray-400" />
+                <Input
+                  type="number"
+                  value={config.duration}
+                  onChange={(e) => setConfig(prev => ({ ...prev, duration: Math.max(1, Math.min(10, parseInt(e.target.value) || 4)) }))}
+                  className="w-12 h-6 bg-transparent border-0 p-0 text-center text-white"
+                />
+                <span className="text-xs text-gray-400">seg</span>
               </div>
-            )}
+            </div>
           </div>
 
-          {/* Settings */}
-          <div className="space-y-4">
-            <Tabs defaultValue="transform" className="w-full">
-              <TabsList className="w-full grid grid-cols-4 bg-[#0a0a0f]">
-                <TabsTrigger value="transform">Transformação</TabsTrigger>
-                <TabsTrigger value="effects">Efeitos</TabsTrigger>
-                <TabsTrigger value="lighting">Iluminação</TabsTrigger>
-                <TabsTrigger value="output">Saída</TabsTrigger>
-                <TabsTrigger value="timeline">Timeline</TabsTrigger>
-                </TabsList>
-
-              {/* Transform Tab */}
-              <TabsContent value="transform" className="mt-4 space-y-3 max-h-[500px] overflow-y-auto pr-2">
-                <div className="p-3 bg-purple-500/10 border border-purple-500/30 rounded-lg">
-                  <p className="text-xs text-purple-400 flex items-center gap-2">
-                    <KeyRound className="w-4 h-4" />
-                    Configure os valores de <span className="text-green-400">INÍCIO</span> e <span className="text-red-400">FIM</span> para animar
-                  </p>
-                </div>
-
-                <KeyframeControl label="Rotação Y (Horizontal)" keyName="rotateY" min={-45} max={45} unit="°" />
-                <KeyframeControl label="Rotação X (Vertical)" keyName="rotateX" min={-30} max={30} unit="°" />
-                <KeyframeControl label="Rotação Z (Inclinação)" keyName="rotateZ" min={-15} max={15} unit="°" />
-                <KeyframeControl label="Escala" keyName="scale" min={0.5} max={1.5} step={0.05} unit="x" />
-                <KeyframeControl label="Posição X" keyName="translateX" min={-100} max={100} unit="px" />
-                <KeyframeControl label="Posição Y" keyName="translateY" min={-100} max={100} unit="px" />
-                
-                <div className="pt-2 border-t border-gray-800">
-                  <KeyframeControl label="Flip (Virar Card)" keyName="flipProgress" min={0} max={1} step={0.1} />
-                </div>
-              </TabsContent>
-
-              {/* Effects Tab */}
-              <TabsContent value="effects" className="mt-4 space-y-3 max-h-[500px] overflow-y-auto pr-2">
-                <div className="p-3 bg-cyan-500/10 border border-cyan-500/30 rounded-lg">
-                  <p className="text-xs text-cyan-400 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4" />
-                    Controles espelhados do painel de customização
-                  </p>
-                </div>
-
-                <KeyframeControl label="Intensidade Vidro" keyName="glassIntensity" />
-                <KeyframeControl label="Profundidade Vidro" keyName="glassDepth" />
-                <KeyframeControl label="Brilho da Borda" keyName="borderGlow" />
-                <KeyframeControl label="Parallax" keyName="parallaxIntensity" />
-                
-                {(activeStyle === 'holographic' || activeStyle === 'basic') && (
-                  <>
-                    <div className="pt-2 border-t border-gray-800">
-                      <p className="text-xs text-gray-400 mb-3">Efeitos Holográficos</p>
-                    </div>
-                    <KeyframeControl label="Intensidade Holo" keyName="holoIntensity" />
-                    <KeyframeControl label="Brilhos/Sparkles" keyName="sparkleAmount" />
-                    <KeyframeControl label="Matiz (Hue)" keyName="primaryHue" max={360} unit="°" />
-                  </>
-                )}
-
-                {activeStyle === 'premium' && (
-                  <>
-                    <div className="pt-2 border-t border-gray-800">
-                      <p className="text-xs text-gray-400 mb-3">Efeitos Premium</p>
-                    </div>
-                    <KeyframeControl label="Nível de Luxo" keyName="luxuryLevel" />
-                    <KeyframeControl label="Brilho Interno" keyName="innerGlow" />
-                  </>
-                )}
-              </TabsContent>
-
-              {/* Lighting Tab */}
-              <TabsContent value="lighting" className="mt-4 space-y-3">
-                <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
-                  <p className="text-xs text-yellow-400 flex items-center gap-2">
-                    <Eye className="w-4 h-4" />
-                    Simula movimento do mouse/luz sobre o card
-                  </p>
-                </div>
-
-                <KeyframeControl label="Posição Luz X" keyName="lightX" unit="%" />
-                <KeyframeControl label="Posição Luz Y" keyName="lightY" unit="%" />
-              </TabsContent>
-
-              {/* Timeline Tab */}
-              <TabsContent value="timeline" className="mt-4">
-                <AnimationTimeline
-                  duration={config.duration}
-                  fps={config.fps}
-                  keyframes={keyframes}
-                  onKeyframesChange={setKeyframes}
-                  currentTime={previewFrame / (config.duration * 30) * config.duration}
-                  onTimeChange={(t) => setPreviewFrame(Math.floor((t / config.duration) * config.duration * 30))}
-                  isPlaying={isPreviewPlaying}
-                  onPlaybackChange={setIsPreviewPlaying}
+          <div className="flex flex-1 overflow-hidden">
+            {/* Left: Preview */}
+            <div className="w-[450px] flex-shrink-0 border-r border-gray-800 flex flex-col">
+              {/* Preview area */}
+              <div 
+                ref={cardContainerRef}
+                className="flex-1 relative bg-gradient-to-b from-gray-900/50 to-black flex items-center justify-center overflow-hidden"
+                style={{
+                  background: `linear-gradient(${config.gradientAngle}deg, ${config.gradientStart}, ${config.gradientEnd})`,
+                }}
+              >
+                {/* Ambient glow */}
+                <div 
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background: `radial-gradient(circle at ${getValueAtTime('lightX', currentTime)}% ${getValueAtTime('lightY', currentTime)}%, ${cardData.primaryColor || '#8B5CF6'}40 0%, transparent 60%)`,
+                  }}
                 />
-              </TabsContent>
 
-              {/* Output Tab */}
-              <TabsContent value="output" className="mt-4 space-y-4">
-                <div>
-                  <Label className="text-sm text-gray-400 mb-3 block">Preset de Rede Social</Label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {PRESETS.map(preset => {
-                      const Icon = preset.icon;
-                      return (
-                        <button
-                          key={preset.id}
-                          onClick={() => updateConfig('preset', preset.id)}
-                          className={cn(
-                            "p-3 rounded-lg border text-left transition-all",
-                            config.preset === preset.id
-                              ? "bg-purple-500/20 border-purple-500"
-                              : "bg-[#0a0a0f] border-gray-700 hover:border-gray-600"
-                          )}
-                        >
-                          <div className="flex items-center gap-2 mb-1">
-                            <Icon className="w-4 h-4 text-gray-400" />
-                            <span className="text-sm font-medium text-white">{preset.name}</span>
-                          </div>
-                          <p className="text-xs text-gray-500">{preset.width}x{preset.height}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
+                {/* Card with transforms */}
+                <div
+                  className="card-capture transition-none"
+                  style={{
+                    transform: `
+                      perspective(1200px)
+                      rotateX(${transform.rotateX}deg)
+                      rotateY(${transform.rotateY}deg)
+                      rotateZ(${transform.rotateZ}deg)
+                      scale(${transform.scale * 0.65})
+                      translateX(${transform.translateX}px)
+                      translateY(${transform.translateY}px)
+                    `,
+                    transformStyle: 'preserve-3d',
+                  }}
+                >
+                  <CardComponent {...animatedProps} />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <div className="flex justify-between mb-2">
-                      <Label className="text-sm">Duração</Label>
-                      <span className="text-sm text-purple-400">{config.duration}s</span>
+                {/* Progress overlay */}
+                {isGenerating && (
+                  <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center">
+                    <Loader2 className="w-12 h-12 text-purple-500 animate-spin mb-4" />
+                    <p className="text-white font-medium mb-2">Renderizando...</p>
+                    <div className="w-48">
+                      <Progress value={progress} className="h-2" />
                     </div>
-                    <Slider value={[config.duration]} onValueChange={([v]) => updateConfig('duration', v)} min={2} max={10} step={1} />
-                  </div>
-                  <div>
-                    <div className="flex justify-between mb-2">
-                      <Label className="text-sm">FPS</Label>
-                      <span className="text-sm text-purple-400">{config.fps}</span>
-                    </div>
-                    <Slider value={[config.fps]} onValueChange={([v]) => updateConfig('fps', v)} min={15} max={60} step={5} />
-                  </div>
-                </div>
-
-                <div>
-                  <Label className="text-sm mb-2 block">Easing (Curva de Animação)</Label>
-                  <Select value={config.easing} onValueChange={(v) => updateConfig('easing', v)}>
-                    <SelectTrigger className="bg-[#0a0a0f] border-gray-700">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="linear">Linear</SelectItem>
-                      <SelectItem value="easeInOut">Ease In/Out</SelectItem>
-                      <SelectItem value="easeIn">Ease In</SelectItem>
-                      <SelectItem value="easeOut">Ease Out</SelectItem>
-                      <SelectItem value="bounce">Bounce</SelectItem>
-                      <SelectItem value="elastic">Elastic</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <Label className="text-sm mb-2 block">Fundo</Label>
-                  <Select value={config.backgroundType} onValueChange={(v) => updateConfig('backgroundType', v)}>
-                    <SelectTrigger className="bg-[#0a0a0f] border-gray-700">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="gradient">Gradiente</SelectItem>
-                      <SelectItem value="solid">Cor Sólida</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {config.backgroundType === 'gradient' && (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label className="text-xs mb-1 block">Cor Início</Label>
-                      <input type="color" value={config.gradientStart} onChange={(e) => updateConfig('gradientStart', e.target.value)} className="w-full h-8 rounded border border-gray-700 bg-transparent" />
-                    </div>
-                    <div>
-                      <Label className="text-xs mb-1 block">Cor Fim</Label>
-                      <input type="color" value={config.gradientEnd} onChange={(e) => updateConfig('gradientEnd', e.target.value)} className="w-full h-8 rounded border border-gray-700 bg-transparent" />
-                    </div>
+                    <p className="text-gray-400 text-sm mt-2">{Math.round(progress)}%</p>
                   </div>
                 )}
+              </div>
 
-                <div className="flex items-center justify-between p-3 bg-[#0a0a0f] rounded-lg border border-gray-700">
-                  <Label className="text-sm">Loop Infinito</Label>
-                  <Switch checked={config.loop} onCheckedChange={(v) => updateConfig('loop', v)} />
+              {/* Hidden canvas */}
+              <canvas ref={canvasRef} className="hidden" />
+
+              {/* Generated video */}
+              {generatedVideoUrl && (
+                <div className="p-4 border-t border-gray-800 bg-gray-900/50">
+                  <video src={generatedVideoUrl} className="w-full h-32 rounded-lg object-cover" controls loop autoPlay muted />
+                  <Button onClick={downloadVideo} className="w-full mt-3 gap-2 bg-green-600 hover:bg-green-700">
+                    <Download className="w-4 h-4" />
+                    Baixar Vídeo
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Right: Timeline and controls */}
+            <div className="flex-1 flex flex-col overflow-hidden">
+              {/* Transport controls */}
+              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 bg-gray-900/30">
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setCurrentTime(0)}>
+                    <SkipBack className="w-4 h-4" />
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    onClick={() => setIsPreviewPlaying(!isPreviewPlaying)}
+                    disabled={isGenerating}
+                    className={isPreviewPlaying ? "bg-purple-600" : ""}
+                  >
+                    {isPreviewPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setCurrentTime(1)}>
+                    <SkipForward className="w-4 h-4" />
+                  </Button>
+
+                  <div className="ml-4 px-3 py-1 bg-gray-800 rounded-lg font-mono text-sm text-white">
+                    {(currentTime * config.duration).toFixed(2)}s / {config.duration}s
+                  </div>
                 </div>
 
-                <div className="p-4 bg-purple-500/10 border border-purple-500/30 rounded-lg">
-                  <h4 className="font-medium text-purple-400 mb-2 flex items-center gap-2">
-                    <Check className="w-4 h-4" />
-                    Resumo
-                  </h4>
-                  <ul className="text-sm text-gray-400 space-y-1">
-                    <li>• Formato: WebM (VP9)</li>
-                    <li>• Resolução: {currentPreset.width}x{currentPreset.height}</li>
-                    <li>• Duração: {config.duration}s</li>
-                    <li>• FPS: {config.fps}</li>
-                    <li>• Easing: {config.easing}</li>
-                  </ul>
+                <div className="flex items-center gap-3">
+                  <Select value={config.easing} onValueChange={(v) => setConfig(prev => ({ ...prev, easing: v }))}>
+                    <SelectTrigger className="w-28 h-8 bg-gray-800 border-gray-700 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.keys(EASING_FUNCTIONS).map(e => (
+                        <SelectItem key={e} value={e}>{e}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <div className="flex items-center gap-1 border-l border-gray-700 pl-3">
+                    <Button variant="ghost" size="sm" onClick={() => setTimelineZoom(z => Math.max(0.5, z - 0.25))}>
+                      <ZoomOut className="w-4 h-4" />
+                    </Button>
+                    <span className="text-xs text-gray-400 w-10 text-center">{(timelineZoom * 100).toFixed(0)}%</span>
+                    <Button variant="ghost" size="sm" onClick={() => setTimelineZoom(z => Math.min(3, z + 0.25))}>
+                      <ZoomIn className="w-4 h-4" />
+                    </Button>
+                  </div>
+
+                  {!isGenerating ? (
+                    <Button onClick={generateVideo} className="gap-2 bg-gradient-to-r from-purple-600 to-blue-600">
+                      <Video className="w-4 h-4" />
+                      Renderizar
+                    </Button>
+                  ) : (
+                    <Button onClick={stopGeneration} variant="destructive" className="gap-2">
+                      <Square className="w-4 h-4" />
+                      Parar
+                    </Button>
+                  )}
                 </div>
-              </TabsContent>
-            </Tabs>
+              </div>
+
+              {/* Timeline */}
+              <div className="flex-1 overflow-hidden flex">
+                {/* Property list */}
+                <div className="w-56 flex-shrink-0 border-r border-gray-800 overflow-y-auto">
+                  {PROPERTY_CATEGORIES.map(category => (
+                    <div key={category.id}>
+                      <button
+                        onClick={() => toggleCategory(category.id)}
+                        className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-gray-800/50 transition-colors border-b border-gray-800/50"
+                      >
+                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: category.color }} />
+                        <span className="text-sm font-medium text-gray-200 flex-1">{category.label}</span>
+                        <span className={cn("text-xs text-gray-500 transition-transform", expandedCategories.includes(category.id) && "rotate-90")}>▶</span>
+                      </button>
+
+                      {expandedCategories.includes(category.id) && (
+                        <div className="bg-gray-900/30">
+                          {category.properties.map(prop => {
+                            const propKfs = getPropertyKeyframes(prop.id);
+                            return (
+                              <div key={prop.id} className="flex items-center gap-2 px-3 py-2 border-b border-gray-800/30 hover:bg-gray-800/30">
+                                <button
+                                  onClick={() => addKeyframe(prop.id)}
+                                  className="w-5 h-5 flex items-center justify-center rounded hover:bg-gray-700 transition-colors"
+                                  title="Adicionar keyframe"
+                                >
+                                  <Diamond className="w-3 h-3 text-gray-400" />
+                                </button>
+                                <span className="text-xs text-gray-400 flex-1">{prop.label}</span>
+                                <span className="text-[10px] font-mono text-gray-500">
+                                  {getValueAtTime(prop.id, currentTime).toFixed(1)}{prop.unit}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Timeline tracks */}
+                <div className="flex-1 overflow-x-auto overflow-y-auto">
+                  <div style={{ width: `${100 * timelineZoom}%`, minWidth: '100%' }}>
+                    {/* Time ruler */}
+                    <div 
+                      ref={timelineRef}
+                      className="h-8 border-b border-gray-800 relative cursor-pointer bg-gray-900/50"
+                      onClick={handleTimelineClick}
+                    >
+                      {Array.from({ length: Math.ceil(config.duration) + 1 }).map((_, i) => (
+                        <div
+                          key={i}
+                          className="absolute top-0 h-full flex flex-col items-center"
+                          style={{ left: `${(i / config.duration) * 100}%` }}
+                        >
+                          <div className="w-px h-3 bg-gray-600" />
+                          <span className="text-[10px] text-gray-500 mt-0.5">{i}s</span>
+                        </div>
+                      ))}
+                      
+                      {/* Playhead */}
+                      <div 
+                        className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-10"
+                        style={{ left: `${currentTime * 100}%` }}
+                      >
+                        <div className="absolute -top-0 left-1/2 -translate-x-1/2 w-3 h-3 bg-red-500 rounded-full" />
+                      </div>
+                    </div>
+
+                    {/* Tracks */}
+                    {PROPERTY_CATEGORIES.map(category => (
+                      <div key={category.id}>
+                        {/* Category header track */}
+                        <div className="h-10 border-b border-gray-800/50 bg-gray-900/20" />
+
+                        {/* Property tracks */}
+                        {expandedCategories.includes(category.id) && category.properties.map(prop => {
+                          const propKfs = getPropertyKeyframes(prop.id);
+                          return (
+                            <div 
+                              key={prop.id}
+                              className="h-8 border-b border-gray-800/30 relative group cursor-pointer"
+                              onClick={(e) => {
+                                // Add keyframe on double click
+                                if (e.detail === 2) {
+                                  addKeyframe(prop.id);
+                                }
+                              }}
+                            >
+                              {/* Keyframe diamonds */}
+                              {propKfs.map((kf, i) => {
+                                const isSelected = selectedKeyframe?.property === prop.id && Math.abs(selectedKeyframe.time - kf.time) < 0.01;
+                                return (
+                                  <div
+                                    key={i}
+                                    className={cn(
+                                      "absolute top-1/2 -translate-y-1/2 w-3 h-3 cursor-pointer transform rotate-45 transition-all hover:scale-125",
+                                      isSelected ? "ring-2 ring-white scale-125" : ""
+                                    )}
+                                    style={{ 
+                                      left: `${kf.time * 100}%`, 
+                                      transform: 'translateX(-50%) translateY(-50%) rotate(45deg)',
+                                      backgroundColor: category.color,
+                                    }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedKeyframe({ property: prop.id, time: kf.time, value: kf.value, ...prop });
+                                    }}
+                                  />
+                                );
+                              })}
+
+                              {/* Hover indicator */}
+                              <div 
+                                className="absolute top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-gray-500 rounded-full opacity-0 group-hover:opacity-50 pointer-events-none"
+                                style={{ left: `${currentTime * 100}%`, transform: 'translateX(-50%) translateY(-50%)' }}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Keyframe editor panel */}
+              {selectedKeyframe && (
+                <div className="h-32 border-t border-gray-800 bg-gray-900/50 p-4 flex gap-6">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-3">
+                      <Diamond className="w-4 h-4" style={{ color: PROPERTY_CATEGORIES.find(c => c.properties.some(p => p.id === selectedKeyframe.property))?.color }} />
+                      <span className="font-medium text-white">{selectedKeyframe.label}</span>
+                      <span className="text-xs text-gray-500">@ {(selectedKeyframe.time * config.duration).toFixed(2)}s</span>
+                    </div>
+                    
+                    <div className="flex items-center gap-4">
+                      <div className="flex-1">
+                        <Slider
+                          value={[selectedKeyframe.value]}
+                          onValueChange={([v]) => {
+                            updateKeyframeValue(selectedKeyframe.property, selectedKeyframe.time, v);
+                            setSelectedKeyframe(prev => ({ ...prev, value: v }));
+                          }}
+                          min={selectedKeyframe.min}
+                          max={selectedKeyframe.max}
+                          step={selectedKeyframe.step || 1}
+                        />
+                      </div>
+                      <Input
+                        type="number"
+                        value={selectedKeyframe.value}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          updateKeyframeValue(selectedKeyframe.property, selectedKeyframe.time, v);
+                          setSelectedKeyframe(prev => ({ ...prev, value: v }));
+                        }}
+                        className="w-20 h-8 bg-gray-800 border-gray-700 text-center"
+                      />
+                      <span className="text-xs text-gray-500 w-8">{selectedKeyframe.unit}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => removeKeyframe(selectedKeyframe.property, selectedKeyframe.time)}
+                      className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                    >
+                      <Trash2 className="w-4 h-4 mr-1" />
+                      Remover
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedKeyframe(null)}
+                    >
+                      Fechar
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Background settings */}
+              <div className="h-14 border-t border-gray-800 bg-gray-900/30 px-4 flex items-center gap-6">
+                <div className="flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-gray-400" />
+                  <Label className="text-xs text-gray-400">Fundo:</Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={config.gradientStart}
+                    onChange={(e) => setConfig(prev => ({ ...prev, gradientStart: e.target.value }))}
+                    className="w-8 h-6 rounded border border-gray-700 bg-transparent cursor-pointer"
+                  />
+                  <span className="text-xs text-gray-500">→</span>
+                  <input
+                    type="color"
+                    value={config.gradientEnd}
+                    onChange={(e) => setConfig(prev => ({ ...prev, gradientEnd: e.target.value }))}
+                    className="w-8 h-6 rounded border border-gray-700 bg-transparent cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Label className="text-xs text-gray-400">Ângulo:</Label>
+                  <Slider
+                    value={[config.gradientAngle]}
+                    onValueChange={([v]) => setConfig(prev => ({ ...prev, gradientAngle: v }))}
+                    max={360}
+                    className="w-24"
+                  />
+                  <span className="text-xs text-gray-500 w-8">{config.gradientAngle}°</span>
+                </div>
+
+                <div className="flex items-center gap-2 ml-auto">
+                  <Label className="text-xs text-gray-400">FPS:</Label>
+                  <Select value={String(config.fps)} onValueChange={(v) => setConfig(prev => ({ ...prev, fps: parseInt(v) }))}>
+                    <SelectTrigger className="w-16 h-7 bg-gray-800 border-gray-700 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="24">24</SelectItem>
+                      <SelectItem value="30">30</SelectItem>
+                      <SelectItem value="60">60</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="text-xs text-gray-500">
+                  {currentPreset.width}x{currentPreset.height}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </DialogContent>
