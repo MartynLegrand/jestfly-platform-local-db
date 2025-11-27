@@ -196,6 +196,7 @@ const ArtistDashboard = () => {
                     <Area type="monotone" dataKey="earnings" stroke="#22c55e" fillOpacity={1} fill="url(#colorEarnings)" />
                   </AreaChart>
                 </ResponsiveContainer>
+              </div>
               </GlassCard>
             </SlideUp>
 
@@ -249,10 +250,9 @@ const ArtistDashboard = () => {
               ))}
             </div>
           </div>
-        </div>
 
-        {/* Sidebar */}
-        <div className="space-y-6">
+          {/* Sidebar */}
+          <div className="space-y-6">
           {/* Recent Activity */}
           <SlideUp delay={0.1}>
             <JCard>
@@ -341,7 +341,7 @@ const ArtistDashboard = () => {
               </div>
             </JCard>
           </SlideUp>
-          </div>
+        </div>
         </div>
       </div>
     </div>
