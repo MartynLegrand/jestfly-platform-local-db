@@ -116,25 +116,32 @@ const getNavItems = (persona, isOfficialArtist = false) => {
         { id: "dashboard", label: "Dashboard", icon: "Home", path: "AdminDashboard" },
         { id: "analytics", label: "Analytics", icon: "BarChart3", path: "AdminAnalytics" },
       ]},
-      { group: "Dev Lock", items: [
+      { group: "Dev Tools", items: [
         { id: "changelog", label: "Changelog", icon: "FileText", path: "AdminChangelog" },
         { id: "brain", label: "JestBrain AI", icon: "Sparkles", path: "AdminBrain" },
+        { id: "planner", label: "Planner", icon: "Layers", path: "ArtistPlanner" },
       ]},
       { group: "Platform Config", items: [
         { id: "modules", label: "Modules", icon: "LayoutGrid", path: "AdminModules" },
         { id: "navigation", label: "Navigation", icon: "Navigation", path: "AdminNavigation" },
-        { id: "theme", label: "Theme", icon: "Palette", path: "AdminTheme" },
+        { id: "theme", label: "Theme & Brand", icon: "Palette", path: "AdminTheme" },
       ]},
-      { group: "Content", items: [
+      { group: "Users & Content", items: [
         { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
-        { id: "media", label: "Media", icon: "Image", path: "AdminMedia" },
+        { id: "media", label: "Media Library", icon: "Image", path: "AdminMedia" },
         { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" },
+      ]},
+      { group: "Economy", items: [
+        { id: "store", label: "Store", icon: "Store", path: "ArtistStore" },
+        { id: "airdrop", label: "Airdrops", icon: "Gift", path: "ArtistAirdrop" },
+        { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
+        { id: "bookings", label: "Bookings", icon: "Calendar", path: "ArtistBookings" },
       ]},
       { group: "Gamification", items: [
         { id: "challenges", label: "Challenges", icon: "Target", path: "AdminChallenges" },
         { id: "achievements", label: "Achievements", icon: "Trophy", path: "AdminAchievements" },
       ]},
-      { group: "Media", items: [
+      { group: "Media & Radio", items: [
         { id: "radio", label: "Jestfly Radio", icon: "Radio", path: "AdminRadio" },
       ]},
       { group: "System", items: [
