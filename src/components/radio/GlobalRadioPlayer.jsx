@@ -159,7 +159,7 @@ export default function GlobalRadioPlayer() {
               className={cn(
                 "relative bg-gradient-to-r from-[#0a0a14]/98 via-[#080810]/98 to-[#0a0a14]/98",
                 "backdrop-blur-2xl",
-shadow-[0_-8px_40px_rgba(0,0,0,0.6),0_-4px_30px_-10px_rgba(79,70,229,0.3)]
+                "shadow-[0_-8px_40px_rgba(0,0,0,0.6),0_-4px_30px_-10px_rgba(79,70,229,0.3)]"
               )}
             >
               {/* Ambient top glow - subtle */}
