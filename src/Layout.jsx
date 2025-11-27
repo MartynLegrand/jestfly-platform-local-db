@@ -9,8 +9,11 @@ import InstallPrompt from "@/components/pwa/InstallPrompt";
 import { RadioProvider } from "@/components/radio/RadioContext";
 import GlobalRadioPlayer from "@/components/radio/GlobalRadioPlayer";
 
-// Public pages that use the marketing header
-const publicPages = ["Landing", "About", "PressKit"];
+// Public pages that use the marketing header (no app shell)
+const publicPages = [
+  "Landing", "About", "PressKit",
+  "PublicStore", "PublicCommunity", "PublicBookings", "PublicAirdrop", "PublicPressKit"
+];
 
 // Page title mapping
 const pageTitles = {
@@ -44,7 +47,7 @@ const pageTitles = {
   AdminTheme: "Tema & Marca",
   AdminChallenges: "Gamificação",
   AdminChangelog: "Changelog & Roadmap",
-  AdminBrain: "Jestfly Brain",
+  AdminBrain: "JestBrain AI",
 };
 
 // Determine persona from page name
