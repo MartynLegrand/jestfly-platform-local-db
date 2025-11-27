@@ -1,153 +1,310 @@
-import React, { useRef, useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { cn } from "@/lib/utils";
 
-/**
- * TraditionalCard - Card estilo baralho clássico com naipes
- */
 const TraditionalCard = ({
-  name = "Cosmic Explorer #4721",
-  collection = "Space Odyssey Collection",
-  rarity = "Legendary",
-  price = "2.5 ETH",
-  suit = "spades",
-  number = "A",
+  name = "Ace of Spades",
+  collection = "Royal Deck",
+  rarity = "Rare",
+  price = "1.5 ETH",
   imageUrl = "",
   videoUrl = "",
+  edition = "1/52",
+  attributes = [],
   holoSticker = true,
+  suit = "spades", // spades, hearts, diamonds, clubs
+  number = "A",
+  // Advanced controls
+  cardStock = "linen", // linen, plastic, vintage, foil
+  cornerStyle = "classic", // classic, rounded, square
+  suitSize = 60,
+  borderWidth = 12,
+  patternDensity = 50,
+  backDesign = "geometric", // geometric, floral, minimal
+  edgeWear = 0,
 }) => {
   const cardRef = useRef(null);
   const [rotateX, setRotateX] = useState(0);
   const [rotateY, setRotateY] = useState(0);
-  const [glareX, setGlareX] = useState(50);
-  const [glareY, setGlareY] = useState(50);
+  const [mouseX, setMouseX] = useState(50);
+  const [mouseY, setMouseY] = useState(50);
+  const [isHovered, setIsHovered] = useState(false);
 
-  const suitSymbols = {
-    spades: '♠',
-    hearts: '♥',
-    diamonds: '♦',
-    clubs: '♣',
+  const suitConfig = {
+    spades: { symbol: '♠', color: '#1a1a2e', accent: '#2d2d44' },
+    hearts: { symbol: '♥', color: '#dc2626', accent: '#ef4444' },
+    diamonds: { symbol: '♦', color: '#dc2626', accent: '#ef4444' },
+    clubs: { symbol: '♣', color: '#1a1a2e', accent: '#2d2d44' },
   };
 
-  const suitColors = {
-    spades: 'text-white',
-    hearts: 'text-red-500',
-    diamonds: 'text-red-500',
-    clubs: 'text-white',
+  const stockStyles = {
+    linen: 'linear-gradient(180deg, #fefefe 0%, #f5f5f0 100%)',
+    plastic: 'linear-gradient(135deg, #ffffff 0%, #f0f0f5 50%, #ffffff 100%)',
+    vintage: 'linear-gradient(180deg, #f5f0e6 0%, #ebe5d5 100%)',
+    foil: `linear-gradient(${135 + mouseX * 0.5}deg, #ffffff 0%, #e8e8f0 25%, #ffffff 50%, #e8e8f0 75%, #ffffff 100%)`,
   };
+
+  const currentSuit = suitConfig[suit];
+  const borderRadius = cornerStyle === 'rounded' ? 24 : cornerStyle === 'square' ? 8 : 16;
 
   const handleMouseMove = (e) => {
     if (!cardRef.current) return;
     const rect = cardRef.current.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    const mouseX = e.clientX - centerX;
-    const mouseY = e.clientY - centerY;
-
-    setRotateY((mouseX / rect.width) * 20);
-    setRotateX(-(mouseY / rect.height) * 20);
-    setGlareX(((e.clientX - rect.left) / rect.width) * 100);
-    setGlareY(((e.clientY - rect.top) / rect.height) * 100);
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    
+    setRotateX((y - 0.5) * -18);
+    setRotateY((x - 0.5) * 18);
+    setMouseX(x * 100);
+    setMouseY(y * 100);
   };
 
   const handleMouseLeave = () => {
     setRotateX(0);
     setRotateY(0);
-    setGlareX(50);
-    setGlareY(50);
+    setMouseX(50);
+    setMouseY(50);
+    setIsHovered(false);
   };
 
   return (
     <div
       ref={cardRef}
-      className="w-[340px] h-[500px] cursor-pointer"
       onMouseMove={handleMouseMove}
+      onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={handleMouseLeave}
-      style={{ perspective: '1000px' }}
+      className="relative w-[340px] h-[480px] cursor-pointer group"
+      style={{ perspective: '1500px' }}
     >
+      {/* Soft shadow */}
       <div
-        className="w-full h-full transition-transform duration-300 ease-out"
+        className="absolute inset-4 rounded-2xl blur-2xl transition-opacity duration-500"
         style={{
-          transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateZ(15px)`,
+          background: `radial-gradient(circle at ${mouseX}% ${mouseY}%, 
+            rgba(0,0,0,0.4), 
+            rgba(0,0,0,0.2) 70%)`,
+          opacity: isHovered ? 0.8 : 0.4,
+          transform: `translateY(${isHovered ? 15 : 10}px)`,
+        }}
+      />
+
+      {/* Card */}
+      <div
+        className="relative w-full h-full transition-transform duration-200 ease-out"
+        style={{
+          transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
           transformStyle: 'preserve-3d',
         }}
       >
-        {/* Sombra */}
-        <div className="absolute inset-0 rounded-2xl bg-black blur-lg opacity-70" style={{ transform: 'translateZ(-15px)' }} />
+        {/* Card base */}
+        <div
+          className="absolute inset-0 overflow-hidden"
+          style={{
+            borderRadius: `${borderRadius}px`,
+            background: stockStyles[cardStock],
+            boxShadow: `
+              0 0 0 1px rgba(0,0,0,0.1),
+              0 2px 4px rgba(0,0,0,0.1),
+              0 8px 16px rgba(0,0,0,0.1),
+              inset 0 0 0 ${borderWidth}px #fff,
+              inset 0 0 0 ${borderWidth + 1}px rgba(0,0,0,0.05)
+            `,
+          }}
+        >
+          {/* Card texture */}
+          <div
+            className="absolute inset-0 pointer-events-none opacity-30"
+            style={{
+              backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='${patternDensity / 100}' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`,
+            }}
+          />
 
-        {/* Card Principal */}
-        <div className="relative w-full h-full backdrop-blur-2xl bg-gradient-to-br from-white/15 via-white/10 to-white/5 border-2 border-white/30 rounded-2xl overflow-hidden shadow-2xl">
-          
-          {/* Camada de vidro interna */}
-          <div className="absolute inset-[2px] rounded-xl bg-gradient-to-br from-white/10 to-transparent border border-white/20" />
-
-          {/* Selo holográfico */}
-          {holoSticker && (
-            <div className="absolute top-4 right-4 z-20">
-              <div className="relative w-16 h-16">
-                <div
-                  className="absolute inset-0 rounded-full transition-transform duration-300"
-                  style={{
-                    background: `conic-gradient(from ${glareX * 3.6}deg,
-                      #ff0080, #ff8c00, #40e0d0, #ff0080, #00ff00,
-                      #ff1493, #00bfff, #ffd700, #ff69b4, #ff0080)`,
-                    transform: `rotate(${glareX}deg)`,
-                  }}
-                />
-                <div className="absolute inset-[2px] rounded-full bg-black/50 backdrop-blur-md flex items-center justify-center border border-white/30">
-                  <span className={cn('text-3xl', suitColors[suit])}>{suitSymbols[suit]}</span>
-                </div>
-              </div>
-            </div>
+          {/* Edge wear effect */}
+          {edgeWear > 0 && (
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: `
+                  radial-gradient(ellipse at 0% 0%, rgba(139,119,101,${edgeWear / 200}) 0%, transparent 20%),
+                  radial-gradient(ellipse at 100% 0%, rgba(139,119,101,${edgeWear / 200}) 0%, transparent 20%),
+                  radial-gradient(ellipse at 0% 100%, rgba(139,119,101,${edgeWear / 200}) 0%, transparent 20%),
+                  radial-gradient(ellipse at 100% 100%, rgba(139,119,101,${edgeWear / 200}) 0%, transparent 20%)
+                `,
+                borderRadius: `${borderRadius}px`,
+              }}
+            />
           )}
 
-          {/* Card Corner Numbers - Top Left */}
-          <div className="absolute top-4 left-4 flex flex-col items-center gap-1 backdrop-blur-xl bg-white/15 p-3 rounded-xl border border-white/30 shadow-lg">
-            <span className={cn('text-3xl font-bold drop-shadow-lg', suitColors[suit])}>{number}</span>
-            <span className={cn('text-4xl leading-none drop-shadow-lg', suitColors[suit])}>{suitSymbols[suit]}</span>
-          </div>
+          {/* Glare effect */}
+          <div
+            className="absolute inset-0 pointer-events-none transition-opacity duration-200"
+            style={{
+              background: `linear-gradient(
+                ${mouseX * 1.8 + 90}deg,
+                transparent 0%,
+                rgba(255,255,255,0.4) 45%,
+                rgba(255,255,255,0.8) 50%,
+                rgba(255,255,255,0.4) 55%,
+                transparent 100%
+              )`,
+              opacity: isHovered ? 0.3 : 0,
+            }}
+          />
 
-          {/* Card Corner Numbers - Bottom Right (rotated) */}
-          <div className="absolute bottom-4 right-4 flex flex-col items-center gap-1 rotate-180 backdrop-blur-xl bg-white/15 p-3 rounded-xl border border-white/30 shadow-lg">
-            <span className={cn('text-3xl font-bold drop-shadow-lg', suitColors[suit])}>{number}</span>
-            <span className={cn('text-4xl leading-none drop-shadow-lg', suitColors[suit])}>{suitSymbols[suit]}</span>
-          </div>
+          {/* Content */}
+          <div 
+            className="relative h-full flex flex-col p-5"
+            style={{ margin: `${borderWidth}px` }}
+          >
+            {/* Top left corner */}
+            <div className="absolute top-2 left-3 text-center">
+              <div 
+                className="text-2xl font-bold leading-none"
+                style={{ color: currentSuit.color }}
+              >
+                {number}
+              </div>
+              <div 
+                className="text-xl leading-none mt-0.5"
+                style={{ color: currentSuit.color }}
+              >
+                {currentSuit.symbol}
+              </div>
+            </div>
 
-          {/* Center Media */}
-          <div className="absolute inset-0 flex items-center justify-center p-16">
-            <div className="relative w-full h-full rounded-xl overflow-hidden border-2 border-white/40 backdrop-blur-sm bg-white/10 shadow-inner">
-              {videoUrl ? (
-                <video src={videoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
-              ) : imageUrl ? (
-                <img src={imageUrl} alt={name} className="w-full h-full object-cover" />
+            {/* Top right corner (inverted) */}
+            <div className="absolute top-2 right-3 text-center rotate-180">
+              <div 
+                className="text-2xl font-bold leading-none"
+                style={{ color: currentSuit.color }}
+              >
+                {number}
+              </div>
+              <div 
+                className="text-xl leading-none mt-0.5"
+                style={{ color: currentSuit.color }}
+              >
+                {currentSuit.symbol}
+              </div>
+            </div>
+
+            {/* Center content */}
+            <div className="flex-1 flex items-center justify-center py-12">
+              {videoUrl || imageUrl ? (
+                <div 
+                  className="w-full h-full rounded-lg overflow-hidden"
+                  style={{
+                    boxShadow: 'inset 0 2px 10px rgba(0,0,0,0.1)',
+                  }}
+                >
+                  {videoUrl ? (
+                    <video src={videoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
+                  ) : (
+                    <img src={imageUrl} alt={name} className="w-full h-full object-cover" />
+                  )}
+                </div>
               ) : (
-                <div className="w-full h-full bg-gradient-to-br from-white/15 to-transparent flex items-center justify-center">
-                  <span className={cn('text-9xl drop-shadow-2xl', suitColors[suit])}>{suitSymbols[suit]}</span>
+                <div 
+                  className="relative"
+                  style={{ 
+                    fontSize: `${suitSize * 1.5}px`,
+                    color: currentSuit.color,
+                    textShadow: `0 4px 20px ${currentSuit.color}30`,
+                  }}
+                >
+                  {currentSuit.symbol}
+                  
+                  {/* Decorative pattern around suit */}
+                  <div 
+                    className="absolute inset-0 flex items-center justify-center opacity-10"
+                    style={{ fontSize: `${suitSize * 3}px` }}
+                  >
+                    {currentSuit.symbol}
+                  </div>
                 </div>
               )}
             </div>
-          </div>
 
-          {/* Card Info Bar */}
-          <div className="absolute bottom-0 left-0 right-0 bg-black/50 backdrop-blur-xl p-4 border-t border-white/30">
-            <h3 className="text-lg font-bold text-white drop-shadow-lg truncate">{name}</h3>
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-sm text-white/90">{collection}</span>
-              <span className="text-sm font-bold text-yellow-300 drop-shadow-lg">{price}</span>
+            {/* Bottom left corner */}
+            <div className="absolute bottom-2 left-3 text-center rotate-180">
+              <div 
+                className="text-2xl font-bold leading-none"
+                style={{ color: currentSuit.color }}
+              >
+                {number}
+              </div>
+              <div 
+                className="text-xl leading-none mt-0.5"
+                style={{ color: currentSuit.color }}
+              >
+                {currentSuit.symbol}
+              </div>
             </div>
-          </div>
 
-          {/* Rarity Badge */}
-          <div className="absolute top-4 right-24 px-3 py-1.5 bg-purple-500/30 backdrop-blur-xl rounded-full border border-purple-400/50 shadow-lg">
-            <span className="text-xs font-bold text-purple-200">{rarity}</span>
-          </div>
+            {/* Bottom right corner */}
+            <div className="absolute bottom-2 right-3 text-center">
+              <div 
+                className="text-2xl font-bold leading-none"
+                style={{ color: currentSuit.color }}
+              >
+                {number}
+              </div>
+              <div 
+                className="text-xl leading-none mt-0.5"
+                style={{ color: currentSuit.color }}
+              >
+                {currentSuit.symbol}
+              </div>
+            </div>
 
-          {/* Glare Effect */}
-          <div
-            className="absolute inset-0 pointer-events-none opacity-40 transition-opacity duration-300 mix-blend-overlay"
-            style={{
-              background: `radial-gradient(circle at ${glareX}% ${glareY}%, rgba(255,255,255,0.6) 0%, transparent 50%)`,
-            }}
-          />
+            {/* Info overlay at bottom */}
+            <div 
+              className="absolute bottom-0 left-0 right-0 p-4"
+              style={{
+                background: 'linear-gradient(0deg, rgba(255,255,255,0.95) 0%, transparent 100%)',
+                margin: `${borderWidth}px`,
+                marginBottom: 0,
+                borderRadius: `0 0 ${borderRadius - borderWidth}px ${borderRadius - borderWidth}px`,
+              }}
+            >
+              <div className="flex items-end justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-gray-800 truncate">{name}</h3>
+                  <p className="text-xs text-gray-500">{collection}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-gray-400">{edition}</p>
+                  <p 
+                    className="text-sm font-bold"
+                    style={{ color: currentSuit.color }}
+                  >
+                    {price}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Holo sticker */}
+            {holoSticker && (
+              <div 
+                className="absolute top-16 right-4"
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  background: `conic-gradient(from ${mouseX * 3.6}deg, 
+                    #ff6b6b, #feca57, #48dbfb, #ff9ff3, #54a0ff, #ff6b6b)`,
+                  borderRadius: '50%',
+                  boxShadow: '0 2px 10px rgba(0,0,0,0.2)',
+                }}
+              >
+                <div 
+                  className="absolute inset-1 rounded-full flex items-center justify-center"
+                  style={{ background: 'white' }}
+                >
+                  <span className="text-[8px] font-bold text-gray-600">AUTH</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

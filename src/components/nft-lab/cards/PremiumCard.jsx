@@ -1,283 +1,366 @@
-import React, { useRef, useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { cn } from "@/lib/utils";
-import { Crown, Shield } from 'lucide-react';
 
-/**
- * PremiumCard - Card NFT premium Black & Gold com moldura dourada realista
- */
 const PremiumCard = ({
-  name = "Cosmic Explorer #4721",
-  collection = "Space Odyssey Collection",
+  name = "Royal Crown #001",
+  collection = "Premium Vault",
   rarity = "Legendary",
-  price = "2.5 ETH",
-  attributes = [],
+  price = "10 ETH",
   imageUrl = "",
   videoUrl = "",
-  edition = "1/100",
-  primaryColor = "#FFD700",
-  secondaryColor = "#000000",
+  edition = "1/10",
+  attributes = [],
   holoSticker = true,
+  // Advanced controls
+  frameColor = "#FFD700", // Gold
+  frameStyle = "ornate", // ornate, minimal, classic
+  innerGlow = 60,
+  metalType = "gold", // gold, silver, bronze, platinum
+  embossDepth = 70,
+  textureType = "leather", // leather, velvet, carbon, marble
+  luxuryLevel = 80,
 }) => {
   const cardRef = useRef(null);
   const [rotateX, setRotateX] = useState(0);
   const [rotateY, setRotateY] = useState(0);
-  const [shineX, setShineX] = useState(50);
-  const [shineY, setShineY] = useState(50);
+  const [mouseX, setMouseX] = useState(50);
+  const [mouseY, setMouseY] = useState(50);
+  const [isHovered, setIsHovered] = useState(false);
+
+  const metalColors = {
+    gold: { primary: '#FFD700', secondary: '#B8860B', highlight: '#FFF8DC', shadow: '#8B7500' },
+    silver: { primary: '#C0C0C0', secondary: '#808080', highlight: '#F5F5F5', shadow: '#505050' },
+    bronze: { primary: '#CD7F32', secondary: '#8B4513', highlight: '#DEB887', shadow: '#5C3317' },
+    platinum: { primary: '#E5E4E2', secondary: '#A9A9A9', highlight: '#FFFFFF', shadow: '#696969' },
+  };
+
+  const textures = {
+    leather: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 100 100\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noise\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.8\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noise)\' opacity=\'0.08\'/%3E%3C/svg%3E")',
+    velvet: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.05) 100%)',
+    carbon: `repeating-linear-gradient(
+      45deg,
+      rgba(0,0,0,0.1) 0px,
+      rgba(0,0,0,0.1) 1px,
+      transparent 1px,
+      transparent 3px
+    )`,
+    marble: `radial-gradient(ellipse at ${mouseX}% ${mouseY}%, rgba(255,255,255,0.05) 0%, transparent 60%)`,
+  };
+
+  const currentMetal = metalColors[metalType];
 
   const handleMouseMove = (e) => {
     if (!cardRef.current) return;
     const rect = cardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-
-    setShineX((x / rect.width) * 100);
-    setShineY((y / rect.height) * 100);
-    setRotateY(((x - centerX) / centerX) * 15);
-    setRotateX(((centerY - y) / centerY) * 15);
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    
+    setRotateX((y - 0.5) * -15);
+    setRotateY((x - 0.5) * 15);
+    setMouseX(x * 100);
+    setMouseY(y * 100);
   };
 
   const handleMouseLeave = () => {
     setRotateX(0);
     setRotateY(0);
+    setMouseX(50);
+    setMouseY(50);
+    setIsHovered(false);
   };
 
   return (
     <div
       ref={cardRef}
       onMouseMove={handleMouseMove}
+      onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={handleMouseLeave}
-      className="relative w-[360px] h-[520px] cursor-pointer"
-      style={{ perspective: '1000px' }}
+      className="relative w-[340px] h-[480px] cursor-pointer group"
+      style={{ perspective: '1500px' }}
     >
+      {/* Luxury glow */}
+      <div
+        className="absolute -inset-8 rounded-3xl blur-3xl transition-opacity duration-700"
+        style={{
+          background: `radial-gradient(circle at ${mouseX}% ${mouseY}%, 
+            ${currentMetal.primary}40, 
+            ${currentMetal.secondary}20, 
+            transparent 70%)`,
+          opacity: isHovered ? luxuryLevel / 100 : 0.2,
+        }}
+      />
+
+      {/* Card */}
       <div
         className="relative w-full h-full transition-transform duration-200 ease-out"
         style={{
-          transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateZ(50px)`,
+          transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
           transformStyle: 'preserve-3d',
         }}
       >
-        {/* Profundidade do card */}
+        {/* Outer frame */}
         <div
           className="absolute inset-0 rounded-2xl"
           style={{
-            background: `linear-gradient(135deg, ${primaryColor}dd, ${primaryColor}99)`,
-            transform: 'translateZ(-30px)',
-            boxShadow: `0 30px 80px ${primaryColor}40`,
-          }}
-        />
-
-        {/* Moldura dourada externa */}
-        <div
-          className="absolute inset-0 rounded-2xl p-[6px] shadow-2xl"
-          style={{
-            background: `linear-gradient(135deg, ${primaryColor}, ${primaryColor}dd, ${primaryColor}bb)`,
-            boxShadow: `0 0 40px ${primaryColor}66`,
+            background: `linear-gradient(
+              ${135 + mouseX * 0.5}deg,
+              ${currentMetal.highlight} 0%,
+              ${currentMetal.primary} 20%,
+              ${currentMetal.secondary} 40%,
+              ${currentMetal.primary} 60%,
+              ${currentMetal.highlight} 80%,
+              ${currentMetal.primary} 100%
+            )`,
+            padding: '8px',
+            boxShadow: `
+              0 0 0 1px ${currentMetal.shadow}80,
+              0 4px 20px ${currentMetal.shadow}60,
+              inset 0 1px 2px ${currentMetal.highlight}80,
+              inset 0 -1px 2px ${currentMetal.shadow}60
+            `,
           }}
         >
-          {/* Brilho na moldura */}
-          <div
-            className="absolute inset-0 rounded-2xl opacity-40 pointer-events-none"
-            style={{
-              background: `linear-gradient(${shineX * 3.6}deg, transparent 30%, rgba(255,255,255,0.8) 50%, transparent 70%)`,
-            }}
-          />
+          {/* Frame emboss lines */}
+          {frameStyle === 'ornate' && (
+            <>
+              <div 
+                className="absolute inset-3 rounded-xl pointer-events-none"
+                style={{
+                  border: `1px solid ${currentMetal.highlight}40`,
+                  boxShadow: `inset 0 0 0 1px ${currentMetal.shadow}30`,
+                }}
+              />
+              <div 
+                className="absolute top-1 left-1/2 -translate-x-1/2 w-20 h-1"
+                style={{
+                  background: `linear-gradient(90deg, transparent, ${currentMetal.highlight}60, transparent)`,
+                }}
+              />
+              <div 
+                className="absolute bottom-1 left-1/2 -translate-x-1/2 w-20 h-1"
+                style={{
+                  background: `linear-gradient(90deg, transparent, ${currentMetal.highlight}60, transparent)`,
+                }}
+              />
+            </>
+          )}
 
-          {/* Fundo preto interno */}
+          {/* Inner card */}
           <div
             className="relative w-full h-full rounded-xl overflow-hidden"
             style={{
-              background: `linear-gradient(135deg, ${secondaryColor}, ${secondaryColor}ee, ${secondaryColor})`,
+              background: `linear-gradient(150deg, #0c0c14 0%, #0a0a12 50%, #080810 100%)`,
+              boxShadow: `
+                inset 0 2px 10px rgba(0,0,0,0.8),
+                inset 0 0 ${innerGlow}px ${currentMetal.primary}10
+              `,
             }}
           >
-            {/* Glassmorphism layer */}
-            <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none" />
+            {/* Texture overlay */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{ background: textures[textureType] }}
+            />
 
-            {/* Badge Premium no topo */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20">
-              <div
-                className="px-6 py-2 rounded-full border-2 shadow-lg"
-                style={{
-                  background: `linear-gradient(90deg, ${primaryColor}, ${primaryColor}ee, ${primaryColor})`,
-                  borderColor: secondaryColor,
-                  boxShadow: `0 4px 20px ${primaryColor}80`,
-                }}
-              >
-                <div className="flex items-center gap-2">
-                  <Crown className="h-4 w-4" style={{ color: secondaryColor }} />
-                  <span className="text-xs font-black tracking-wider" style={{ color: secondaryColor }}>PREMIUM</span>
-                </div>
-              </div>
-            </div>
+            {/* Light reflection */}
+            <div
+              className="absolute inset-0 pointer-events-none transition-opacity duration-200"
+              style={{
+                background: `radial-gradient(
+                  ellipse 50% 30% at ${mouseX}% ${mouseY}%,
+                  rgba(255,255,255,0.08) 0%,
+                  transparent 70%
+                )`,
+                opacity: isHovered ? 1 : 0,
+              }}
+            />
 
-            {/* Selo Holo */}
-            {holoSticker && (
-              <div className="absolute top-4 right-4 z-10">
-                <div className="relative w-16 h-16">
-                  <div
-                    className="absolute inset-0 rounded-full"
-                    style={{
-                      background: `conic-gradient(from ${shineX * 3.6}deg,
-                        #ff0080, #ff8c00, #40e0d0, #00ff00, #ff1493,
-                        #00bfff, #ffd700, #ff69b4, #ff0080)`,
-                      animation: 'spin 4s linear infinite',
-                    }}
-                  />
-                  <div
-                    className="absolute inset-[2px] rounded-full backdrop-blur-sm flex items-center justify-center border border-white/30"
-                    style={{ backgroundColor: `${secondaryColor}b3` }}
-                  >
-                    <Shield className="h-8 w-8 drop-shadow-[0_0_8px_rgba(250,204,21,0.8)]" style={{ color: primaryColor }} />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Conteúdo */}
-            <div className="absolute inset-0 p-6 flex flex-col">
-              {/* Header */}
-              <div className="mt-4 mb-4">
-                <div className="flex items-start justify-between mb-2">
-                  <div className="flex-1 pr-20">
-                    <h3
-                      className="text-2xl font-black leading-tight"
-                      style={{
-                        color: 'transparent',
-                        backgroundImage: `linear-gradient(135deg, ${primaryColor}, ${primaryColor}dd)`,
-                        backgroundClip: 'text',
-                        WebkitBackgroundClip: 'text',
-                        filter: `drop-shadow(0 2px 10px ${primaryColor}99)`,
-                      }}
-                    >
-                      {name}
-                    </h3>
-                    <p className="text-sm text-gray-300 mt-1">{collection}</p>
-                  </div>
-                  <div
-                    className="px-3 py-1 backdrop-blur-md rounded-lg border"
-                    style={{
-                      backgroundColor: `${primaryColor}33`,
-                      borderColor: `${primaryColor}66`,
-                    }}
-                  >
-                    <span className="text-xs font-bold" style={{ color: primaryColor }}>{rarity}</span>
-                  </div>
-                </div>
+            {/* Content */}
+            <div className="relative z-10 h-full flex flex-col p-5">
+              {/* Premium badge */}
+              <div className="flex items-center justify-between mb-4">
                 <div
-                  className="inline-flex items-center gap-2 px-4 py-1 backdrop-blur-md rounded-full border"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded"
                   style={{
-                    background: `linear-gradient(90deg, ${primaryColor}1a, ${primaryColor}33, ${primaryColor}1a)`,
-                    borderColor: `${primaryColor}4d`,
+                    background: `linear-gradient(135deg, ${currentMetal.primary}30, ${currentMetal.secondary}20)`,
+                    border: `1px solid ${currentMetal.primary}50`,
+                    boxShadow: `0 0 15px ${currentMetal.primary}20`,
                   }}
                 >
-                  <span className="text-xs font-mono font-bold" style={{ color: primaryColor }}>#{edition}</span>
+                  <span style={{ color: currentMetal.primary }}>♛</span>
+                  <span 
+                    className="text-xs font-bold uppercase tracking-wider"
+                    style={{ color: currentMetal.primary }}
+                  >
+                    Premium
+                  </span>
                 </div>
+                <span 
+                  className="text-sm font-mono"
+                  style={{ color: currentMetal.primary }}
+                >
+                  {edition}
+                </span>
               </div>
 
-              {/* Área da Imagem */}
-              <div
-                className="flex-1 rounded-xl overflow-hidden relative shadow-inner"
+              {/* Image */}
+              <div 
+                className="relative flex-1 rounded-lg overflow-hidden mb-4"
                 style={{
-                  borderWidth: '3px',
-                  borderStyle: 'solid',
-                  borderColor: `${primaryColor}99`,
+                  border: `2px solid ${currentMetal.secondary}40`,
+                  boxShadow: `
+                    inset 0 0 30px rgba(0,0,0,0.6),
+                    0 0 20px ${currentMetal.primary}15
+                  `,
                 }}
               >
                 {videoUrl ? (
-                  <video
-                    src={videoUrl}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
+                  <video src={videoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
                 ) : imageUrl ? (
-                  <img
-                    src={imageUrl}
-                    alt={name}
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
+                  <img src={imageUrl} alt={name} className="w-full h-full object-cover" />
                 ) : (
-                  <div
-                    className="absolute inset-0 w-full h-full"
+                  <div 
+                    className="w-full h-full flex items-center justify-center"
                     style={{
-                      background: `linear-gradient(135deg, ${primaryColor}33, ${secondaryColor})`,
+                      background: `radial-gradient(circle at 50% 50%, 
+                        ${currentMetal.secondary}30, 
+                        transparent 70%)`,
                     }}
-                  />
+                  >
+                    <div 
+                      className="text-6xl"
+                      style={{ 
+                        color: currentMetal.primary,
+                        textShadow: `0 0 30px ${currentMetal.primary}60`,
+                      }}
+                    >
+                      ♛
+                    </div>
+                  </div>
                 )}
 
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-4/5 h-4/5 backdrop-blur-md bg-white/10 border-2 border-white/30 rounded-lg shadow-2xl flex items-center justify-center">
-                    {!imageUrl && !videoUrl && (
-                      <Crown className="h-24 w-24 opacity-30" style={{ color: primaryColor }} />
-                    )}
-                  </div>
-                </div>
-
-                {/* Shine Effect */}
-                <div
-                  className="absolute inset-0 opacity-40 mix-blend-overlay pointer-events-none transition-opacity duration-300"
+                {/* Image vignette */}
+                <div 
+                  className="absolute inset-0"
                   style={{
-                    background: `radial-gradient(circle at ${shineX}% ${shineY}%, ${primaryColor}ff 0%, transparent 60%)`,
+                    background: 'radial-gradient(circle at 50% 50%, transparent 50%, rgba(0,0,0,0.4) 100%)',
                   }}
                 />
+
+                {/* Holo seal */}
+                {holoSticker && (
+                  <div 
+                    className="absolute bottom-3 right-3"
+                    style={{
+                      width: '50px',
+                      height: '50px',
+                      background: `conic-gradient(from ${mouseX * 3.6}deg, 
+                        ${currentMetal.primary}, 
+                        ${currentMetal.highlight}, 
+                        ${currentMetal.secondary}, 
+                        ${currentMetal.primary})`,
+                      borderRadius: '50%',
+                      boxShadow: `0 0 20px ${currentMetal.primary}60`,
+                    }}
+                  >
+                    <div 
+                      className="absolute inset-1 rounded-full flex items-center justify-center"
+                      style={{ 
+                        background: '#0a0a12',
+                        border: `1px solid ${currentMetal.primary}60`,
+                      }}
+                    >
+                      <span 
+                        className="text-xs font-bold"
+                        style={{ color: currentMetal.primary }}
+                      >
+                        VIP
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Footer */}
-              <div className="mt-4 space-y-2">
-                {/* Atributos */}
+              {/* Info */}
+              <div className="space-y-3">
+                <div>
+                  <h3 
+                    className="text-xl font-bold"
+                    style={{
+                      background: `linear-gradient(90deg, ${currentMetal.highlight}, ${currentMetal.primary})`,
+                      WebkitBackgroundClip: 'text',
+                      WebkitTextFillColor: 'transparent',
+                    }}
+                  >
+                    {name}
+                  </h3>
+                  <p className="text-sm text-gray-500">{collection}</p>
+                </div>
+
+                {/* Attributes */}
                 {attributes.length > 0 && (
-                  <div className="flex gap-2 flex-wrap mb-3">
-                    {attributes.slice(0, 3).map((attr, i) => (
+                  <div className="flex gap-2">
+                    {attributes.slice(0, 2).map((attr, i) => (
                       <div
                         key={i}
-                        className="px-3 py-1 rounded-lg backdrop-blur-md border"
+                        className="flex-1 p-2 rounded text-center"
                         style={{
-                          backgroundColor: `${primaryColor}1a`,
-                          borderColor: `${primaryColor}4d`,
+                          background: `${currentMetal.primary}08`,
+                          border: `1px solid ${currentMetal.primary}20`,
                         }}
                       >
-                        <div className="text-xs text-gray-400">{attr.trait}</div>
-                        <div className="text-sm font-bold" style={{ color: primaryColor }}>{attr.value}</div>
+                        <p className="text-[10px] uppercase" style={{ color: currentMetal.secondary }}>{attr.trait}</p>
+                        <p className="text-sm font-bold text-white">{attr.value}</p>
                       </div>
                     ))}
                   </div>
                 )}
 
-                {/* Preço */}
-                <div
-                  className="flex items-center justify-between px-5 py-3 backdrop-blur-xl rounded-xl border"
+                {/* Price */}
+                <div 
+                  className="flex items-center justify-between p-4 rounded-lg"
                   style={{
-                    background: `linear-gradient(90deg, ${primaryColor}1a, ${primaryColor}33, ${primaryColor}1a)`,
-                    borderColor: `${primaryColor}66`,
+                    background: `linear-gradient(135deg, ${currentMetal.primary}15, ${currentMetal.secondary}10)`,
+                    border: `1px solid ${currentMetal.primary}30`,
+                    boxShadow: `inset 0 1px 0 ${currentMetal.highlight}20`,
                   }}
                 >
-                  <span className="text-sm text-gray-300">Valor</span>
-                  <span
-                    className="text-xl font-black"
-                    style={{
-                      color: 'transparent',
-                      backgroundImage: `linear-gradient(135deg, ${primaryColor}, ${primaryColor}dd)`,
-                      backgroundClip: 'text',
-                      WebkitBackgroundClip: 'text',
-                    }}
+                  <div>
+                    <p className="text-xs text-gray-500">Valor Exclusivo</p>
+                    <p 
+                      className="text-2xl font-bold"
+                      style={{ color: currentMetal.primary }}
+                    >
+                      {price}
+                    </p>
+                  </div>
+                  <div 
+                    className="text-3xl"
+                    style={{ color: currentMetal.primary }}
                   >
-                    {price}
-                  </span>
+                    ◆
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <style>{`
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
+        {/* Corner ornaments for ornate style */}
+        {frameStyle === 'ornate' && (
+          <>
+            {['top-1 left-1', 'top-1 right-1', 'bottom-1 left-1', 'bottom-1 right-1'].map((pos, i) => (
+              <div
+                key={i}
+                className={`absolute ${pos} w-4 h-4`}
+                style={{
+                  background: `radial-gradient(circle, ${currentMetal.highlight} 0%, ${currentMetal.primary} 50%, transparent 70%)`,
+                }}
+              />
+            ))}
+          </>
+        )}
+      </div>
     </div>
   );
 };
