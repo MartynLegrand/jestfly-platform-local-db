@@ -165,8 +165,8 @@ const ArtistFanbase = () => {
             {/* Growth Chart */}
             <SlideUp delay={0.1}>
               <GlassCard padding="lg">
-                <h3 className="font-semibold text-white mb-4">Crescimento de Fãs</h3>
-              <div className="h-64">
+                  <h3 className="font-semibold text-white mb-4">Crescimento de Fãs</h3>
+                <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={growthData}>
                     <defs>
@@ -188,6 +188,7 @@ const ArtistFanbase = () => {
                     <Area type="monotone" dataKey="fans" stroke="#4F46E5" strokeWidth={2} fillOpacity={1} fill="url(#colorFansGrowth)" />
                   </AreaChart>
                 </ResponsiveContainer>
+                </div>
               </GlassCard>
             </SlideUp>
 
@@ -255,10 +256,9 @@ const ArtistFanbase = () => {
                 </SlideUp>
               ))}
             </div>
-          </SectionBlock>
-        </div>
+          </div>
 
-        {/* Sidebar */}
+          {/* Sidebar */}
         <div className="space-y-6">
               {/* Tier Breakdown */}
               <SlideUp delay={0.1}>
@@ -309,6 +309,7 @@ const ArtistFanbase = () => {
           </div>
         </div>
       </div>
+    </div>
   );
 };
 

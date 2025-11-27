@@ -169,7 +169,6 @@ const ArtistDashboard = () => {
                     </JButton>
                   </Link>
                 </div>
-              </JCardHeader>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={chartData}>
@@ -249,7 +248,7 @@ const ArtistDashboard = () => {
                 </SlideUp>
               ))}
             </div>
-          </SectionBlock>
+          </div>
         </div>
 
         {/* Sidebar */}
