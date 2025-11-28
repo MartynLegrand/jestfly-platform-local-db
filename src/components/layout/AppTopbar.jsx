@@ -7,6 +7,7 @@ import { Menu, LogOut, User, Settings, Wallet } from "lucide-react";
 import JAvatar from "@/components/ui/JAvatar";
 import { useQuery } from "@tanstack/react-query";
 import { formatJC, getOrCreateWallet } from "@/components/wallet/WalletService";
+import NotificationBell from "@/components/notifications/NotificationBell";
 import GlobalSearch from "@/components/layout/GlobalSearch";
 import NotificationDropdown from "@/components/notifications/NotificationDropdown";
 import ViewModeSelector from "@/components/admin/ViewModeSelector";
