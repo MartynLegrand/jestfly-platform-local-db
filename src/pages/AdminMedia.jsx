@@ -278,10 +278,13 @@ const AdminMedia = () => {
                 </Tabs>
                 
                 <div className="flex items-center bg-white/5 border border-white/10 rounded-lg overflow-hidden">
-                  <button onClick={() => setView("grid")} className={cn("p-2", view === "grid" ? "bg-purple-500 text-white" : "text-gray-400")}>
+                  <button onClick={() => { setView("grid"); setUseDragDrop(false); }} className={cn("p-2", view === "grid" && !useDragDrop ? "bg-purple-500 text-white" : "text-gray-400")} title="Grid">
                     <Grid3X3 className="h-4 w-4" />
                   </button>
-                  <button onClick={() => setView("list")} className={cn("p-2", view === "list" ? "bg-purple-500 text-white" : "text-gray-400")}>
+                  <button onClick={() => { setView("grid"); setUseDragDrop(true); }} className={cn("p-2", useDragDrop ? "bg-purple-500 text-white" : "text-gray-400")} title="Drag & Drop">
+                    <Settings2 className="h-4 w-4" />
+                  </button>
+                  <button onClick={() => { setView("list"); setUseDragDrop(false); }} className={cn("p-2", view === "list" ? "bg-purple-500 text-white" : "text-gray-400")} title="Lista">
                     <LayoutList className="h-4 w-4" />
                   </button>
                 </div>
