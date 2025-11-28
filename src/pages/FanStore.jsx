@@ -26,6 +26,7 @@ import { XPService } from "@/components/services/XPService";
 import ProductDetailModal from "@/components/store/ProductDetailModal";
 import { CartService } from "@/components/store/CartService";
 import NFTMediaRenderer from "@/components/media/NFTMediaRenderer";
+import NFTStoreCard from "@/components/store/NFTStoreCard";
 
 
 
@@ -232,11 +233,13 @@ const FanStore = () => {
 
         {/* Items Grid */}
       <div className={view === "grid" 
-        ? "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
+        ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
         : "space-y-4"
       }>
         {displayItems.map((item, idx) => {
           const rarity = getRarity(item.tags);
+          const isNFTWithDesign = item.type === 'nft' && (item.metadata?.linked_nft_id || item.metadata?.card_data);
+          const hasPhysical = item.metadata?.has_physical;
           
           if (view === "list") {
             return (
@@ -272,9 +275,22 @@ const FanStore = () => {
             );
           }
 
-          const isNFTWithDesign = item.type === 'nft' && item.metadata?.linked_nft_id;
-          const hasPhysical = item.metadata?.has_physical;
+          // NFT with 3D card design - use special component
+          if (isNFTWithDesign) {
+            return (
+              <SlideUp key={item.id} delay={idx * 0.03}>
+                <NFTStoreCard
+                  item={item}
+                  cardDesign={item.metadata?.card_data ? { card_data: item.metadata.card_data, template_id: item.metadata.card_template } : null}
+                  onPurchase={handlePurchase}
+                  onOpenDetail={handleOpenProductDetail}
+                  isPurchasing={purchasingId === item.id}
+                />
+              </SlideUp>
+            );
+          }
 
+          // Regular product card
           return (
             <SlideUp key={item.id} delay={idx * 0.03}>
               <motion.div
@@ -283,22 +299,11 @@ const FanStore = () => {
                 onClick={() => handleOpenProductDetail(item)}
               >
                 <div className="aspect-square overflow-hidden relative">
-                  {isNFTWithDesign ? (
-                    <NFTMediaRenderer
-                      nftId={item.metadata.linked_nft_id}
-                      size="full"
-                      interactive={true}
-                      showEffects={true}
-                      showBadge={false}
-                      className="w-full h-full"
-                    />
-                  ) : (
-                    <img 
-                      src={item.image_url}
-                      alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  )}
+                  <img 
+                    src={item.image_url}
+                    alt={item.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
                   <div className="absolute top-2 right-2 flex gap-1">
                     {item.type === "nft" && (
                       <JBadge variant="info" size="sm">
