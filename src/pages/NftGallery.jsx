@@ -46,6 +46,7 @@ const NftGallery = () => {
   const [viewMode, setViewMode] = useState('grid');
   const [selectedCard, setSelectedCard] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [importingId, setImportingId] = useState(null);
 
   const { data: user } = useQuery({
     queryKey: ['current-user'],
