@@ -19,6 +19,7 @@ import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
+import NFTEditCard from "@/components/store/NFTEditCard";
 
 const ArtistStore = () => {
   const [filter, setFilter] = useState("all");
@@ -304,50 +305,78 @@ const ArtistStore = () => {
           </TabsList>
         </Tabs>
 
-        {/* Products Grid */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {displayProducts.map((product) => (
-            <GlassCard key={product.id} padding="none" hover className="overflow-hidden group">
-              <div className="aspect-video overflow-hidden relative">
-                <img src={product.image_url || "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80"} alt={product.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                {product.type === 'nft' && (
-                  <div className="absolute top-2 right-2">
-                    <JBadge variant="info" size="sm"><Sparkles className="h-3 w-3 mr-1" />NFT</JBadge>
-                  </div>
-                )}
-              </div>
-              <div className="p-4">
-                <div className="flex items-start justify-between mb-2">
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-white truncate">{product.title}</h3>
-                    <p className="text-sm text-gray-400 line-clamp-1">{product.description}</p>
-                  </div>
-                  <JButton variant="ghost" size="sm"><MoreHorizontal className="h-4 w-4" /></JButton>
+        {/* Products Grid - Large Cards */}
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-10">
+          {displayProducts.map((product) => {
+            const isNFT = product.type === 'nft' && product.metadata?.linked_nft_id;
+            const linkedCard = isNFT ? nftCards.find(c => c.id === product.metadata.linked_nft_id) : null;
+            
+            if (isNFT && linkedCard) {
+              return (
+                <NFTEditCard
+                  key={product.id}
+                  item={product}
+                  cardDesign={linkedCard}
+                  onEdit={(p) => { 
+                    setNewProduct({ 
+                      ...p, 
+                      has_physical: p.metadata?.has_physical, 
+                      physical_images: p.metadata?.physical_images || [], 
+                      download_url: p.metadata?.download_url || '', 
+                      linked_nft_id: p.metadata?.linked_nft_id || '' 
+                    }); 
+                    setEditingId(p.id); 
+                    setShowNewProduct(true); 
+                  }}
+                  onDelete={(p) => deleteProduct.mutate(p.id)}
+                  onPreview={(p) => {}}
+                />
+              );
+            }
+            
+            // Fallback para produtos não-NFT
+            return (
+              <GlassCard key={product.id} padding="none" hover className="overflow-hidden group">
+                <div className="aspect-video overflow-hidden relative">
+                  <img src={product.image_url || "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80"} alt={product.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  {product.type === 'nft' && (
+                    <div className="absolute top-2 right-2">
+                      <JBadge variant="info" size="sm"><Sparkles className="h-3 w-3 mr-1" />NFT</JBadge>
+                    </div>
+                  )}
                 </div>
-                
-                <div className="flex items-center gap-2 mb-3">
-                  <JBadge variant="outline" size="sm">{product.type}</JBadge>
-                  <JBadge variant={product.status === 'active' ? 'success' : 'secondary'} size="sm">{product.status}</JBadge>
-                  {product.metadata?.has_physical && <JBadge variant="warning" size="sm">Físico</JBadge>}
-                </div>
+                <div className="p-4">
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold text-white truncate">{product.title}</h3>
+                      <p className="text-sm text-gray-400 line-clamp-1">{product.description}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center gap-2 mb-3">
+                    <JBadge variant="outline" size="sm">{product.type}</JBadge>
+                    <JBadge variant={product.status === 'active' ? 'success' : 'secondary'} size="sm">{product.status}</JBadge>
+                    {product.metadata?.has_physical && <JBadge variant="warning" size="sm">Físico</JBadge>}
+                  </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-white/10">
-                  <div>
-                    <p className="text-lg font-bold text-emerald-400">{product.price} JC</p>
-                    <p className="text-xs text-gray-500">{product.sold || 0} vendidos</p>
-                  </div>
-                  <div className="flex gap-1">
-                    <JButton variant="ghost" size="sm" onClick={() => { setNewProduct({ ...product, has_physical: product.metadata?.has_physical, physical_images: product.metadata?.physical_images || [], download_url: product.metadata?.download_url || '', linked_nft_id: product.metadata?.linked_nft_id || '' }); setEditingId(product.id); setShowNewProduct(true); }}>
-                      <Edit className="h-4 w-4" />
-                    </JButton>
-                    <JButton variant="ghost" size="sm" className="text-red-400" onClick={() => deleteProduct.mutate(product.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </JButton>
+                  <div className="flex items-center justify-between pt-3 border-t border-white/10">
+                    <div>
+                      <p className="text-lg font-bold text-emerald-400">{product.price} JC</p>
+                      <p className="text-xs text-gray-500">{product.sold || 0} vendidos</p>
+                    </div>
+                    <div className="flex gap-1">
+                      <JButton variant="ghost" size="sm" onClick={() => { setNewProduct({ ...product, has_physical: product.metadata?.has_physical, physical_images: product.metadata?.physical_images || [], download_url: product.metadata?.download_url || '', linked_nft_id: product.metadata?.linked_nft_id || '' }); setEditingId(product.id); setShowNewProduct(true); }}>
+                        <Edit className="h-4 w-4" />
+                      </JButton>
+                      <JButton variant="ghost" size="sm" className="text-red-400" onClick={() => deleteProduct.mutate(product.id)}>
+                        <Trash2 className="h-4 w-4" />
+                      </JButton>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </GlassCard>
-          ))}
+              </GlassCard>
+            );
+          })}
         </div>
 
         {displayProducts.length === 0 && (
