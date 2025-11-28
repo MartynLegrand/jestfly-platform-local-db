@@ -123,8 +123,9 @@ export default function NFTMediaRenderer({
     );
   }
 
-  const rarity = finalNft?.rarity || nftConfig?.rarity || "common";
-  const colors = RARITY_COLORS[rarity];
+  const rawRarity = finalNft?.rarity || nftConfig?.rarity || "common";
+  const rarity = typeof rawRarity === 'string' ? rawRarity.toLowerCase() : 'common';
+  const colors = RARITY_COLORS[rarity] || RARITY_COLORS.common;
 
   // Mouse tracking para efeito 3D
   const handleMouseMove = (e) => {
