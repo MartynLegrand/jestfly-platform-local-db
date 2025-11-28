@@ -1,337 +1,299 @@
 import React, { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
 import { 
-  Play, Users, Heart, MessageCircle, Share2, 
-  Calendar, Clock, Bell, ChevronRight, Radio,
-  Sparkles, Eye, Volume2, Loader2
+  Radio, Calendar, Play, Users, Flame, Clock, Filter
 } from 'lucide-react';
-import { format, formatDistanceToNow, isPast, isFuture } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { createPageUrl } from '@/utils';
-import { Link } from 'react-router-dom';
 
 import GlassBanner from '@/components/ui/GlassBanner';
 import GlassCard from '@/components/ui/GlassCard';
 import JButton from '@/components/ui/JButton';
 import JBadge from '@/components/ui/JBadge';
-import JAvatar from '@/components/ui/JAvatar';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import LoadingState from '@/components/ui/LoadingState';
-import EmptyState from '@/components/ui/EmptyState';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
-const CATEGORY_CONFIG = {
-  performance: { label: 'Performance', color: 'text-purple-400', bg: 'bg-purple-500/20' },
-  talk: { label: 'Talk Show', color: 'text-blue-400', bg: 'bg-blue-500/20' },
-  tutorial: { label: 'Tutorial', color: 'text-emerald-400', bg: 'bg-emerald-500/20' },
-  qa: { label: 'Q&A', color: 'text-amber-400', bg: 'bg-amber-500/20' },
-  listening_party: { label: 'Listening Party', color: 'text-pink-400', bg: 'bg-pink-500/20' },
-  behind_scenes: { label: 'Bastidores', color: 'text-cyan-400', bg: 'bg-cyan-500/20' },
-  premiere: { label: 'Estreia', color: 'text-red-400', bg: 'bg-red-500/20' },
-  other: { label: 'Outro', color: 'text-gray-400', bg: 'bg-gray-500/20' },
-};
-
-const LiveCard = ({ stream, isLive = false }) => {
-  const category = CATEGORY_CONFIG[stream.category] || CATEGORY_CONFIG.other;
-  const scheduledDate = stream.scheduled_start ? new Date(stream.scheduled_start) : null;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={{ y: -4, scale: 1.01 }}
-      className="group"
-    >
-      <GlassCard hover className="overflow-hidden">
-        {/* Thumbnail */}
-        <div className="relative aspect-video">
-          {stream.thumbnail_url ? (
-            <img 
-              src={stream.thumbnail_url} 
-              alt={stream.title}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-purple-500/20 to-blue-500/20 flex items-center justify-center">
-              <Radio className="h-12 w-12 text-purple-400/50" />
-            </div>
-          )}
-
-          {/* Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-
-          {/* Live Badge */}
-          {isLive && (
-            <div className="absolute top-3 left-3">
-              <JBadge variant="danger" className="animate-pulse">
-                <span className="w-2 h-2 bg-red-400 rounded-full mr-1.5 animate-ping" />
-                AO VIVO
-              </JBadge>
-            </div>
-          )}
-
-          {/* Viewer Count */}
-          {isLive && stream.viewer_count > 0 && (
-            <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-1 rounded-md bg-black/50 backdrop-blur-sm">
-              <Eye className="h-3 w-3 text-white" />
-              <span className="text-xs text-white font-medium">{stream.viewer_count}</span>
-            </div>
-          )}
-
-          {/* Category */}
-          <div className="absolute bottom-3 left-3">
-            <JBadge variant="outline" className={cn(category.bg, "border-0")}>
-              <span className={category.color}>{category.label}</span>
-            </JBadge>
-          </div>
-
-          {/* Play overlay */}
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-            <motion.div
-              whileHover={{ scale: 1.1 }}
-              className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center"
-            >
-              <Play className="h-8 w-8 text-white ml-1" />
-            </motion.div>
-          </div>
-        </div>
-
-        {/* Info */}
-        <div className="p-4">
-          <div className="flex items-start gap-3">
-            <JAvatar 
-              src={stream.artist_avatar} 
-              fallback={stream.artist_name}
-              size="default"
-            />
-            <div className="flex-1 min-w-0">
-              <h3 className="font-semibold text-white truncate">{stream.title}</h3>
-              <p className="text-sm text-gray-400">{stream.artist_name}</p>
-              
-              {scheduledDate && !isLive && (
-                <div className="flex items-center gap-2 mt-2 text-xs text-gray-500">
-                  <Calendar className="h-3 w-3" />
-                  <span>
-                    {isFuture(scheduledDate) 
-                      ? `Em ${formatDistanceToNow(scheduledDate, { locale: ptBR })}`
-                      : format(scheduledDate, "dd/MM 'às' HH:mm", { locale: ptBR })
-                    }
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Stats */}
-          {isLive && (
-            <div className="flex items-center gap-4 mt-4 pt-4 border-t border-white/5">
-              <div className="flex items-center gap-1 text-gray-500">
-                <Heart className="h-4 w-4" />
-                <span className="text-xs">{stream.likes_count || 0}</span>
-              </div>
-              <div className="flex items-center gap-1 text-gray-500">
-                <MessageCircle className="h-4 w-4" />
-                <span className="text-xs">Chat</span>
-              </div>
-              <JButton variant="ghost" size="sm" className="ml-auto">
-                Assistir
-                <ChevronRight className="h-4 w-4 ml-1" />
-              </JButton>
-            </div>
-          )}
-        </div>
-      </GlassCard>
-    </motion.div>
-  );
-};
+import LiveStreamCard from '@/components/live/LiveStreamCard';
+import LivePlayer from '@/components/live/LivePlayer';
+import LiveChat from '@/components/live/LiveChat';
+import { liveService } from '@/components/live/LiveService';
 
 export default function FanLive() {
+  const [user, setUser] = useState(null);
+  const [selectedStream, setSelectedStream] = useState(null);
   const [tab, setTab] = useState('live');
+  const [category, setCategory] = useState('all');
 
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+
+    // Check URL params for specific stream
+    const params = new URLSearchParams(window.location.search);
+    const streamId = params.get('stream');
+    if (streamId) {
+      liveService.getLiveStreams().then(streams => {
+        const stream = streams.find(s => s.id === streamId);
+        if (stream) setSelectedStream(stream);
+      });
+    }
+  }, []);
+
+  // Get live streams
   const { data: liveStreams = [], isLoading: loadingLive } = useQuery({
     queryKey: ['live-streams'],
-    queryFn: () => base44.entities.LiveStream.filter({ status: 'live' }),
-    refetchInterval: 30000, // Refresh every 30s
+    queryFn: () => liveService.getLiveStreams(),
+    refetchInterval: 30000,
   });
 
+  // Get scheduled streams
   const { data: scheduledStreams = [], isLoading: loadingScheduled } = useQuery({
     queryKey: ['scheduled-streams'],
-    queryFn: () => base44.entities.LiveStream.filter({ status: 'scheduled' }, 'scheduled_start'),
+    queryFn: () => liveService.getScheduledStreams(),
   });
 
-  const { data: pastStreams = [], isLoading: loadingPast } = useQuery({
+  // Get past streams (ended)
+  const { data: pastStreams = [] } = useQuery({
     queryKey: ['past-streams'],
-    queryFn: () => base44.entities.LiveStream.filter({ status: 'ended' }, '-ended_at', 20),
+    queryFn: async () => {
+      return base44.entities.LiveStream.filter({ status: 'ended' }, '-ended_at', 20);
+    },
   });
 
-  const isLoading = loadingLive || loadingScheduled || loadingPast;
+  const handleWatch = (stream) => {
+    setSelectedStream(stream);
+  };
+
+  const handleClosePlayer = () => {
+    setSelectedStream(null);
+    // Clear URL param
+    window.history.replaceState({}, '', window.location.pathname);
+  };
+
+  // Filter by category
+  const filterByCategory = (streams) => {
+    if (category === 'all') return streams;
+    return streams.filter(s => s.category === category);
+  };
+
+  const CATEGORIES = [
+    { value: 'all', label: 'Todos' },
+    { value: 'performance', label: 'Performance' },
+    { value: 'talk', label: 'Talk Show' },
+    { value: 'tutorial', label: 'Tutorial' },
+    { value: 'qa', label: 'Q&A' },
+    { value: 'listening_party', label: 'Listening Party' },
+    { value: 'premiere', label: 'Première' },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen w-full px-4 md:px-6 lg:px-8 py-6">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Full Screen Player */}
+        <AnimatePresence>
+          {selectedStream && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 bg-black/95 p-4 lg:p-8"
+            >
+              <div className="h-full flex flex-col lg:flex-row gap-4">
+                {/* Player */}
+                <div className="flex-1 flex flex-col">
+                  <LivePlayer 
+                    stream={selectedStream}
+                    onClose={handleClosePlayer}
+                    className="flex-1"
+                  />
+                </div>
+
+                {/* Chat */}
+                <div className="w-full lg:w-80 h-64 lg:h-full">
+                  <LiveChat 
+                    streamId={selectedStream.id}
+                    currentUser={user}
+                    chatMode={selectedStream.chat_mode}
+                    className="h-full"
+                  />
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Header */}
         <GlassBanner
           icon={Radio}
           title="Lives"
-          subtitle="Assista transmissões ao vivo dos seus artistas favoritos"
+          subtitle="Assista performances ao vivo, Q&As, e conteúdo exclusivo dos artistas Jestfly"
           gradient="from-red-500/20 via-pink-500/10 to-transparent"
           iconColor="text-red-400"
           iconBg="bg-red-500/20"
         />
 
-        {/* Featured Live */}
-        {liveStreams.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            <div className="relative rounded-2xl overflow-hidden">
-              {/* Background */}
-              <div className="absolute inset-0">
-                {liveStreams[0].thumbnail_url ? (
-                  <img 
-                    src={liveStreams[0].thumbnail_url}
-                    alt=""
-                    className="w-full h-full object-cover blur-xl opacity-30"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-red-500/20 to-purple-500/20" />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent" />
-              </div>
-
-              {/* Content */}
-              <div className="relative p-6 md:p-8 flex flex-col md:flex-row gap-6 items-center">
-                <div className="relative w-full md:w-80 aspect-video rounded-xl overflow-hidden shrink-0">
-                  {liveStreams[0].thumbnail_url ? (
-                    <img 
-                      src={liveStreams[0].thumbnail_url}
-                      alt={liveStreams[0].title}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-purple-500/30 to-blue-500/30 flex items-center justify-center">
-                      <Radio className="h-16 w-16 text-purple-400/50" />
-                    </div>
+        {/* Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[
+            { icon: Radio, label: 'Ao Vivo Agora', value: liveStreams.length, color: 'text-red-400', bg: 'bg-red-500/20', pulse: liveStreams.length > 0 },
+            { icon: Users, label: 'Assistindo', value: liveStreams.reduce((sum, s) => sum + (s.viewer_count || 0), 0), color: 'text-green-400', bg: 'bg-green-500/20' },
+            { icon: Calendar, label: 'Agendadas', value: scheduledStreams.length, color: 'text-blue-400', bg: 'bg-blue-500/20' },
+            { icon: Play, label: 'Gravações', value: pastStreams.length, color: 'text-purple-400', bg: 'bg-purple-500/20' },
+          ].map((stat, idx) => (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.05 }}
+            >
+              <GlassCard className="text-center">
+                <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2 relative", stat.bg)}>
+                  <stat.icon className={cn("h-5 w-5", stat.color)} />
+                  {stat.pulse && (
+                    <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 animate-pulse" />
                   )}
-                  <div className="absolute top-3 left-3">
-                    <JBadge variant="danger" className="animate-pulse">
-                      <span className="w-2 h-2 bg-red-400 rounded-full mr-1.5" />
-                      AO VIVO
-                    </JBadge>
-                  </div>
                 </div>
+                <p className="text-xs text-gray-500">{stat.label}</p>
+                <p className={cn("text-lg font-bold", stat.color)}>{stat.value}</p>
+              </GlassCard>
+            </motion.div>
+          ))}
+        </div>
 
-                <div className="flex-1 text-center md:text-left">
-                  <JBadge variant="outline" className="mb-3">
-                    <Sparkles className="h-3 w-3 mr-1" />
-                    Em Destaque
-                  </JBadge>
-                  <h2 className="text-2xl md:text-3xl font-bold text-white mb-2">
-                    {liveStreams[0].title}
-                  </h2>
-                  <div className="flex items-center justify-center md:justify-start gap-3 mb-4">
-                    <JAvatar 
-                      src={liveStreams[0].artist_avatar}
-                      fallback={liveStreams[0].artist_name}
-                      size="sm"
-                    />
-                    <span className="text-gray-400">{liveStreams[0].artist_name}</span>
-                  </div>
-                  <div className="flex items-center justify-center md:justify-start gap-4 text-sm text-gray-500 mb-6">
-                    <div className="flex items-center gap-1">
-                      <Eye className="h-4 w-4" />
-                      <span>{liveStreams[0].viewer_count || 0} assistindo</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Heart className="h-4 w-4" />
-                      <span>{liveStreams[0].likes_count || 0}</span>
-                    </div>
-                  </div>
-                  <JButton glow size="lg">
-                    <Play className="h-5 w-5 mr-2" />
-                    Assistir Agora
-                  </JButton>
-                </div>
-              </div>
+        {/* Live Now - Featured */}
+        {liveStreams.length > 0 && (
+          <div>
+            <div className="flex items-center gap-2 mb-4">
+              <Flame className="h-5 w-5 text-red-400 animate-pulse" />
+              <h3 className="font-semibold text-white">Ao Vivo Agora</h3>
+              <JBadge className="bg-red-500/20 text-red-400">{liveStreams.length}</JBadge>
             </div>
-          </motion.div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {liveStreams.map((stream, idx) => (
+                <motion.div
+                  key={stream.id}
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: idx * 0.05 }}
+                >
+                  <LiveStreamCard 
+                    stream={stream} 
+                    onWatch={handleWatch}
+                  />
+                </motion.div>
+              ))}
+            </div>
+          </div>
         )}
 
-        {/* Tabs */}
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="bg-white/5 border border-white/10">
-            <TabsTrigger value="live" className="data-[state=active]:bg-red-500 data-[state=active]:text-white">
-              <span className="w-2 h-2 bg-red-400 rounded-full mr-2 animate-pulse" />
-              Ao Vivo ({liveStreams.length})
-            </TabsTrigger>
-            <TabsTrigger value="scheduled" className="data-[state=active]:bg-purple-500 data-[state=active]:text-white">
-              <Calendar className="h-4 w-4 mr-2" />
-              Agenda ({scheduledStreams.length})
-            </TabsTrigger>
-            <TabsTrigger value="past" className="data-[state=active]:bg-gray-500 data-[state=active]:text-white">
-              <Clock className="h-4 w-4 mr-2" />
-              Anteriores
-            </TabsTrigger>
-          </TabsList>
+        {/* Tabs & Filters */}
+        <GlassCard>
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <Tabs value={tab} onValueChange={setTab}>
+              <TabsList className="bg-white/5">
+                <TabsTrigger value="live" className="gap-1.5">
+                  <Radio className="h-4 w-4" />
+                  Ao Vivo
+                </TabsTrigger>
+                <TabsTrigger value="scheduled" className="gap-1.5">
+                  <Calendar className="h-4 w-4" />
+                  Agendadas
+                </TabsTrigger>
+                <TabsTrigger value="past" className="gap-1.5">
+                  <Clock className="h-4 w-4" />
+                  Gravações
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
 
-          <div className="mt-6">
-            {isLoading ? (
-              <LoadingState message="Carregando lives..." />
-            ) : (
-              <>
-                <TabsContent value="live">
-                  {liveStreams.length === 0 ? (
-                    <EmptyState
-                      icon={Radio}
-                      title="Nenhuma live no momento"
-                      description="Confira a agenda para ver as próximas transmissões"
-                    />
-                  ) : (
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {liveStreams.slice(1).map(stream => (
-                        <LiveCard key={stream.id} stream={stream} isLive />
-                      ))}
-                    </div>
+            {/* Category filter */}
+            <div className="flex gap-2 flex-wrap">
+              {CATEGORIES.map(cat => (
+                <button
+                  key={cat.value}
+                  onClick={() => setCategory(cat.value)}
+                  className={cn(
+                    "px-3 py-1.5 text-xs rounded-full transition-colors",
+                    category === cat.value
+                      ? "bg-purple-500 text-white"
+                      : "bg-white/5 text-gray-400 hover:bg-white/10"
                   )}
-                </TabsContent>
-
-                <TabsContent value="scheduled">
-                  {scheduledStreams.length === 0 ? (
-                    <EmptyState
-                      icon={Calendar}
-                      title="Nenhuma live agendada"
-                      description="Os artistas ainda não agendaram novas transmissões"
-                    />
-                  ) : (
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {scheduledStreams.map(stream => (
-                        <LiveCard key={stream.id} stream={stream} />
-                      ))}
-                    </div>
-                  )}
-                </TabsContent>
-
-                <TabsContent value="past">
-                  {pastStreams.length === 0 ? (
-                    <EmptyState
-                      icon={Clock}
-                      title="Nenhuma gravação disponível"
-                      description="As lives anteriores aparecerão aqui"
-                    />
-                  ) : (
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {pastStreams.map(stream => (
-                        <LiveCard key={stream.id} stream={stream} />
-                      ))}
-                    </div>
-                  )}
-                </TabsContent>
-              </>
-            )}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </Tabs>
+        </GlassCard>
+
+        {/* Content based on tab */}
+        {tab === 'live' && (
+          liveStreams.length === 0 ? (
+            <GlassCard className="text-center py-16">
+              <Radio className="h-16 w-16 text-gray-700 mx-auto mb-4" />
+              <h4 className="text-lg font-medium text-white mb-2">Nenhuma live no momento</h4>
+              <p className="text-gray-500">Volte mais tarde ou confira as lives agendadas</p>
+            </GlassCard>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filterByCategory(liveStreams).map((stream, idx) => (
+                <motion.div
+                  key={stream.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.03 }}
+                >
+                  <LiveStreamCard stream={stream} onWatch={handleWatch} />
+                </motion.div>
+              ))}
+            </div>
+          )
+        )}
+
+        {tab === 'scheduled' && (
+          scheduledStreams.length === 0 ? (
+            <GlassCard className="text-center py-16">
+              <Calendar className="h-16 w-16 text-gray-700 mx-auto mb-4" />
+              <h4 className="text-lg font-medium text-white mb-2">Nenhuma live agendada</h4>
+              <p className="text-gray-500">Siga seus artistas favoritos para ser notificado</p>
+            </GlassCard>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filterByCategory(scheduledStreams).map((stream, idx) => (
+                <motion.div
+                  key={stream.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.03 }}
+                >
+                  <LiveStreamCard stream={stream} onWatch={handleWatch} />
+                </motion.div>
+              ))}
+            </div>
+          )
+        )}
+
+        {tab === 'past' && (
+          pastStreams.length === 0 ? (
+            <GlassCard className="text-center py-16">
+              <Play className="h-16 w-16 text-gray-700 mx-auto mb-4" />
+              <h4 className="text-lg font-medium text-white mb-2">Nenhuma gravação disponível</h4>
+              <p className="text-gray-500">As lives gravadas aparecerão aqui</p>
+            </GlassCard>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filterByCategory(pastStreams).map((stream, idx) => (
+                <motion.div
+                  key={stream.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.03 }}
+                >
+                  <LiveStreamCard stream={stream} onWatch={handleWatch} />
+                </motion.div>
+              ))}
+            </div>
+          )
+        )}
       </div>
     </div>
   );
