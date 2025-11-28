@@ -18,6 +18,11 @@ import { SlideUp } from "@/components/ui/FadeIn";
 import ActivityCard from "@/components/community/ActivityCard";
 import FeaturedBanner from "@/components/community/FeaturedBanner";
 import TrendingSidebar from "@/components/community/TrendingSidebar";
+import PostCard from "@/components/community/PostCard";
+import CreatePostForm from "@/components/community/CreatePostForm";
+import TrendingTags from "@/components/community/TrendingTags";
+import { CommunityService } from "@/components/community/CommunityService";
+import SuggestionsWidget from "@/components/social/SuggestionsWidget";
 import DailyMissions from "@/components/gamification/DailyMissions";
 import { XPService } from "@/components/services/XPService";
 import { toast } from "sonner";
@@ -540,6 +545,17 @@ const FanCommunity = () => {
 
           {/* Trending Sidebar */}
           <TrendingSidebar user={user} following={following} />
+
+          {/* Trending Tags */}
+          <TrendingTags 
+            onTagClick={(tag) => setFilter(tag)} 
+            limit={6} 
+          />
+
+          {/* Follow Suggestions */}
+          {user && (
+            <SuggestionsWidget userId={user.email} type="artists" limit={4} />
+          )}
           </div>
         </div>
       </div>
