@@ -3,11 +3,13 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Calendar, Clock, User, Check, X, Mail, 
-  Video, MessageCircle, Filter, Coins
+  Video, MessageCircle, Filter, Coins, Plus, Settings
 } from "lucide-react";
 import { NotificationService } from "@/components/services/NotificationService";
 import { AuditService } from "@/components/services/AuditService";
+import { bookingService } from "@/components/services/BookingService";
 import { toast } from "sonner";
+import { format, addDays } from "date-fns";
 import StatCard from "@/components/ui/StatCard";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -17,6 +19,11 @@ import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SlideUp } from "@/components/ui/FadeIn";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import BookingCard from "@/components/booking/BookingCard";
 
 
 
@@ -37,7 +44,24 @@ const statusConfig = {
 
 const ArtistBookings = () => {
   const [filter, setFilter] = useState("pending");
+  const [showSlotsModal, setShowSlotsModal] = useState(false);
+  const [slotsConfig, setSlotsConfig] = useState({
+    startDate: format(new Date(), 'yyyy-MM-dd'),
+    endDate: format(addDays(new Date(), 30), 'yyyy-MM-dd'),
+    startTime: '09:00',
+    endTime: '18:00',
+    slotDuration: 60,
+    breakDuration: 15,
+    slotType: 'consultation',
+    price: 100,
+  });
   const queryClient = useQueryClient();
+
+  // Fetch current user
+  const { data: currentUser } = useQuery({
+    queryKey: ['current-user'],
+    queryFn: () => base44.auth.me(),
+  });
 
   const { data: bookings = [] } = useQuery({
     queryKey: ['artist-bookings'],
@@ -76,6 +100,29 @@ const ArtistBookings = () => {
   const handleAccept = (booking) => updateBooking.mutate({ id: booking.id, status: 'accepted', booking });
   const handleReject = (booking) => updateBooking.mutate({ id: booking.id, status: 'rejected', booking });
 
+  // Generate slots mutation
+  const generateSlots = useMutation({
+    mutationFn: async () => {
+      if (!currentUser) throw new Error('Usuário não autenticado');
+      return bookingService.generateSlots(currentUser.email, {
+        startDate: slotsConfig.startDate,
+        endDate: slotsConfig.endDate,
+        workingHours: { start: slotsConfig.startTime, end: slotsConfig.endTime },
+        slotDuration: slotsConfig.slotDuration,
+        breakDuration: slotsConfig.breakDuration,
+        slotType: slotsConfig.slotType,
+        price: slotsConfig.price,
+      });
+    },
+    onSuccess: (slots) => {
+      setShowSlotsModal(false);
+      toast.success(`${slots.length} horários criados!`);
+    },
+    onError: (error) => {
+      toast.error(error.message);
+    },
+  });
+
   return (
     <div className="min-h-screen bg-[#050509] p-4 md:p-6">
       <div className="max-w-5xl mx-auto space-y-6">
@@ -86,6 +133,12 @@ const ArtistBookings = () => {
           gradient="from-blue-500/20 via-cyan-500/10 to-transparent"
           iconColor="text-blue-400"
           iconBg="bg-blue-500/20"
+          action={
+            <JButton onClick={() => setShowSlotsModal(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Criar Horários
+            </JButton>
+          }
         />
 
         {/* Stats */}
@@ -242,6 +295,144 @@ const ArtistBookings = () => {
           )}
         </div>
       </Tabs>
+
+      {/* Slots Generation Modal */}
+      <Dialog open={showSlotsModal} onOpenChange={setShowSlotsModal}>
+        <DialogContent className="bg-[#0a0a12] border-white/10 text-white max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Settings className="h-5 w-5 text-purple-400" />
+              Configurar Disponibilidade
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Data Início</Label>
+                <Input
+                  type="date"
+                  value={slotsConfig.startDate}
+                  onChange={(e) => setSlotsConfig({ ...slotsConfig, startDate: e.target.value })}
+                  className="bg-white/5 border-white/10"
+                />
+              </div>
+              <div>
+                <Label>Data Fim</Label>
+                <Input
+                  type="date"
+                  value={slotsConfig.endDate}
+                  onChange={(e) => setSlotsConfig({ ...slotsConfig, endDate: e.target.value })}
+                  className="bg-white/5 border-white/10"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Horário Início</Label>
+                <Input
+                  type="time"
+                  value={slotsConfig.startTime}
+                  onChange={(e) => setSlotsConfig({ ...slotsConfig, startTime: e.target.value })}
+                  className="bg-white/5 border-white/10"
+                />
+              </div>
+              <div>
+                <Label>Horário Fim</Label>
+                <Input
+                  type="time"
+                  value={slotsConfig.endTime}
+                  onChange={(e) => setSlotsConfig({ ...slotsConfig, endTime: e.target.value })}
+                  className="bg-white/5 border-white/10"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Duração (min)</Label>
+                <Select 
+                  value={String(slotsConfig.slotDuration)} 
+                  onValueChange={(v) => setSlotsConfig({ ...slotsConfig, slotDuration: parseInt(v) })}
+                >
+                  <SelectTrigger className="bg-white/5 border-white/10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="30">30 min</SelectItem>
+                    <SelectItem value="45">45 min</SelectItem>
+                    <SelectItem value="60">1 hora</SelectItem>
+                    <SelectItem value="90">1h30</SelectItem>
+                    <SelectItem value="120">2 horas</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Intervalo (min)</Label>
+                <Select 
+                  value={String(slotsConfig.breakDuration)} 
+                  onValueChange={(v) => setSlotsConfig({ ...slotsConfig, breakDuration: parseInt(v) })}
+                >
+                  <SelectTrigger className="bg-white/5 border-white/10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">Sem intervalo</SelectItem>
+                    <SelectItem value="10">10 min</SelectItem>
+                    <SelectItem value="15">15 min</SelectItem>
+                    <SelectItem value="30">30 min</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Tipo de Sessão</Label>
+                <Select 
+                  value={slotsConfig.slotType} 
+                  onValueChange={(v) => setSlotsConfig({ ...slotsConfig, slotType: v })}
+                >
+                  <SelectTrigger className="bg-white/5 border-white/10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="consultation">Consultoria</SelectItem>
+                    <SelectItem value="collaboration">Colaboração</SelectItem>
+                    <SelectItem value="performance">Performance</SelectItem>
+                    <SelectItem value="interview">Entrevista</SelectItem>
+                    <SelectItem value="custom">Outro</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Preço (JC)</Label>
+                <Input
+                  type="number"
+                  value={slotsConfig.price}
+                  onChange={(e) => setSlotsConfig({ ...slotsConfig, price: parseInt(e.target.value) || 0 })}
+                  className="bg-white/5 border-white/10"
+                  min={0}
+                />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <JButton variant="ghost" onClick={() => setShowSlotsModal(false)}>
+              Cancelar
+            </JButton>
+            <JButton 
+              glow 
+              onClick={() => generateSlots.mutate()}
+              disabled={generateSlots.isPending}
+            >
+              {generateSlots.isPending ? 'Criando...' : 'Criar Horários'}
+            </JButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       </div>
     </div>
   );
