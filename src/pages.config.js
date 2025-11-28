@@ -55,6 +55,8 @@ import NftGallery from './pages/NftGallery';
 import AdminLive from './pages/AdminLive';
 import PublicLabs from './pages/PublicLabs';
 import AdminBots from './pages/AdminBots';
+import FanLive from './pages/FanLive';
+import FanRadio from './pages/FanRadio';
 import __Layout from './Layout.jsx';
 
 
@@ -116,6 +118,8 @@ export const PAGES = {
     "AdminLive": AdminLive,
     "PublicLabs": PublicLabs,
     "AdminBots": AdminBots,
+    "FanLive": FanLive,
+    "FanRadio": FanRadio,
 }
 
 export const pagesConfig = {

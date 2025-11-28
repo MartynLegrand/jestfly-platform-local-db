@@ -1,69 +1,61 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
-import { base44 } from "@/api/base44Client";
 
 const RadioContext = createContext(null);
 
 export function RadioProvider({ children }) {
   const audioRef = useRef(null);
-  const [tracks, setTracks] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentTrack, setCurrentTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.7);
   const [isMuted, setIsMuted] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [playlist, setPlaylist] = useState([]);
+  const [currentIndex, setCurrentIndex] = useState(-1);
+  const [isMinimized, setIsMinimized] = useState(true);
 
-  // Load tracks on mount
+  // Initialize audio element
   useEffect(() => {
-    loadTracks();
-  }, []);
-
-  const loadTracks = async () => {
-    try {
-      const data = await base44.entities.RadioTrack.filter({ is_active: true }, 'order');
-      setTracks(data);
-      setIsLoading(false);
-    } catch (err) {
-      console.error('Error loading radio tracks:', err);
-      setIsLoading(false);
+    if (!audioRef.current) {
+      audioRef.current = new Audio();
+      audioRef.current.volume = volume;
     }
-  };
 
-  const currentTrack = tracks[currentIndex] || null;
-
-  // Audio event handlers
-  useEffect(() => {
     const audio = audioRef.current;
-    if (!audio) return;
 
     const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
-    const handleDurationChange = () => setDuration(audio.duration || 0);
-    const handleEnded = () => playNext();
+    const handleDurationChange = () => setDuration(audio.duration);
+    const handleEnded = () => {
+      if (currentIndex < playlist.length - 1) {
+        next();
+      } else {
+        setIsPlaying(false);
+      }
+    };
+    const handleLoadStart = () => setIsLoading(true);
+    const handleCanPlay = () => setIsLoading(false);
     const handlePlay = () => setIsPlaying(true);
     const handlePause = () => setIsPlaying(false);
-    const handleCanPlay = () => setIsLoading(false);
-    const handleWaiting = () => setIsLoading(true);
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('durationchange', handleDurationChange);
     audio.addEventListener('ended', handleEnded);
+    audio.addEventListener('loadstart', handleLoadStart);
+    audio.addEventListener('canplay', handleCanPlay);
     audio.addEventListener('play', handlePlay);
     audio.addEventListener('pause', handlePause);
-    audio.addEventListener('canplay', handleCanPlay);
-    audio.addEventListener('waiting', handleWaiting);
 
     return () => {
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('durationchange', handleDurationChange);
       audio.removeEventListener('ended', handleEnded);
+      audio.removeEventListener('loadstart', handleLoadStart);
+      audio.removeEventListener('canplay', handleCanPlay);
       audio.removeEventListener('play', handlePlay);
       audio.removeEventListener('pause', handlePause);
-      audio.removeEventListener('canplay', handleCanPlay);
-      audio.removeEventListener('waiting', handleWaiting);
     };
-  }, [currentIndex, tracks]);
+  }, [currentIndex, playlist.length]);
 
   // Update volume
   useEffect(() => {
@@ -72,56 +64,53 @@ export function RadioProvider({ children }) {
     }
   }, [volume, isMuted]);
 
-  const play = useCallback(() => {
-    if (audioRef.current && currentTrack) {
-      audioRef.current.play().catch(console.error);
+  const play = useCallback((track, trackList = null) => {
+    if (!track?.audio_url) return;
+
+    if (trackList) {
+      setPlaylist(trackList);
+      const idx = trackList.findIndex(t => t.id === track.id);
+      setCurrentIndex(idx >= 0 ? idx : 0);
     }
+
+    if (currentTrack?.id !== track.id) {
+      setCurrentTrack(track);
+      audioRef.current.src = track.audio_url;
+    }
+
+    audioRef.current.play().catch(console.error);
+    setIsMinimized(false);
   }, [currentTrack]);
 
   const pause = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
+    audioRef.current?.pause();
   }, []);
 
-  const togglePlay = useCallback(() => {
+  const toggle = useCallback(() => {
     if (isPlaying) {
       pause();
-    } else {
-      play();
+    } else if (currentTrack) {
+      audioRef.current.play().catch(console.error);
     }
-  }, [isPlaying, play, pause]);
+  }, [isPlaying, currentTrack, pause]);
 
-  const playNext = useCallback(() => {
-    if (tracks.length === 0) return;
-    const nextIndex = (currentIndex + 1) % tracks.length;
+  const next = useCallback(() => {
+    if (playlist.length === 0) return;
+    const nextIndex = (currentIndex + 1) % playlist.length;
     setCurrentIndex(nextIndex);
-    setTimeout(() => {
-      if (audioRef.current) {
-        audioRef.current.play().catch(console.error);
-      }
-    }, 100);
-  }, [currentIndex, tracks.length]);
+    play(playlist[nextIndex]);
+  }, [playlist, currentIndex, play]);
 
-  const playPrevious = useCallback(() => {
-    if (tracks.length === 0) return;
-    const prevIndex = currentIndex === 0 ? tracks.length - 1 : currentIndex - 1;
-    setCurrentIndex(prevIndex);
-    setTimeout(() => {
-      if (audioRef.current) {
-        audioRef.current.play().catch(console.error);
-      }
-    }, 100);
-  }, [currentIndex, tracks.length]);
-
-  const playTrack = useCallback((index) => {
-    setCurrentIndex(index);
-    setTimeout(() => {
-      if (audioRef.current) {
-        audioRef.current.play().catch(console.error);
-      }
-    }, 100);
-  }, []);
+  const previous = useCallback(() => {
+    if (playlist.length === 0) return;
+    if (currentTime > 3) {
+      seek(0);
+    } else {
+      const prevIndex = (currentIndex - 1 + playlist.length) % playlist.length;
+      setCurrentIndex(prevIndex);
+      play(playlist[prevIndex]);
+    }
+  }, [playlist, currentIndex, currentTime, play]);
 
   const seek = useCallback((time) => {
     if (audioRef.current) {
@@ -129,45 +118,62 @@ export function RadioProvider({ children }) {
     }
   }, []);
 
+  const seekPercent = useCallback((percent) => {
+    if (audioRef.current && duration) {
+      audioRef.current.currentTime = (percent / 100) * duration;
+    }
+  }, [duration]);
+
+  const adjustVolume = useCallback((newVolume) => {
+    setVolume(Math.max(0, Math.min(1, newVolume)));
+    setIsMuted(false);
+  }, []);
+
   const toggleMute = useCallback(() => {
     setIsMuted(prev => !prev);
   }, []);
 
+  const stop = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    setCurrentTrack(null);
+    setIsPlaying(false);
+    setCurrentTime(0);
+  }, []);
+
   const value = {
     // State
-    tracks,
     currentTrack,
-    currentIndex,
     isPlaying,
-    isLoading,
-    currentTime,
-    duration,
     volume,
     isMuted,
-    isExpanded,
+    currentTime,
+    duration,
+    isLoading,
+    playlist,
+    currentIndex,
+    isMinimized,
+
     // Actions
     play,
     pause,
-    togglePlay,
-    playNext,
-    playPrevious,
-    playTrack,
+    toggle,
+    next,
+    previous,
     seek,
-    setVolume,
+    seekPercent,
+    adjustVolume,
     toggleMute,
-    setIsExpanded,
-    loadTracks,
+    stop,
+    setPlaylist,
+    setIsMinimized,
   };
 
   return (
     <RadioContext.Provider value={value}>
       {children}
-      {/* Hidden audio element */}
-      <audio
-        ref={audioRef}
-        src={currentTrack?.audio_url}
-        preload="metadata"
-      />
     </RadioContext.Provider>
   );
 }
@@ -179,3 +185,5 @@ export function useRadio() {
   }
   return context;
 }
+
+export default RadioContext;
