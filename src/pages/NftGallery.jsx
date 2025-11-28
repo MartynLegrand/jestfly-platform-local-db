@@ -156,6 +156,8 @@ const NftGallery = () => {
   const CardPreview = ({ design, onClick }) => {
     const data = design.card_data || {};
     const CardComponent = CARD_COMPONENTS[design.template_id] || BasicCard;
+    const isImported = importedDesignIds.has(design.id);
+    const isImporting = importingId === design.id;
     
     return (
       <div 
@@ -163,6 +165,26 @@ const NftGallery = () => {
         className="group relative bg-[#111118] border border-gray-800 rounded-xl p-4 cursor-pointer hover:border-purple-500/50 transition-all hover:shadow-lg hover:shadow-purple-500/10"
       >
         <div className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+          {isImported ? (
+            <div className="h-8 px-2 bg-emerald-500/20 border border-emerald-500/30 rounded-md flex items-center gap-1">
+              <Check className="w-3 h-3 text-emerald-400" />
+              <span className="text-[10px] text-emerald-400">Na Biblioteca</span>
+            </div>
+          ) : (
+            <Button 
+              size="icon" 
+              variant="ghost" 
+              className="h-8 w-8 bg-black/50 text-amber-400 hover:bg-amber-500/20" 
+              onClick={(e) => { e.stopPropagation(); handleImportToLibrary(design); }}
+              disabled={isImporting}
+            >
+              {isImporting ? (
+                <Sparkles className="w-4 h-4 animate-spin" />
+              ) : (
+                <Library className="w-4 h-4" />
+              )}
+            </Button>
+          )}
           <Button size="icon" variant="ghost" className="h-8 w-8 bg-black/50" onClick={(e) => { e.stopPropagation(); handleDuplicate(design); }}>
             <Copy className="w-4 h-4" />
           </Button>
