@@ -89,7 +89,8 @@ const getNavItems = (persona, isOfficialArtist = false) => {
     },
     { group: "Media", items: [
       { id: "live", label: "Lives", icon: "Activity", path: "FanLive" },
-      { id: "radio", label: "Rádio", icon: "Radio", path: "FanRadio" }]
+      { id: "radio", label: "Rádio", icon: "Radio", path: "FanRadio" },
+      { id: "bookings", label: "Reservas", icon: "Calendar", path: "FanBookings" }]
     },
     { group: "NFTs", items: [
       { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
