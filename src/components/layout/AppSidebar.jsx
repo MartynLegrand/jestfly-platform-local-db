@@ -92,6 +92,10 @@ const getNavItems = (persona, isOfficialArtist = false) => {
       { id: "radio", label: "Rádio", icon: "Radio", path: "FanRadio" },
       { id: "bookings", label: "Reservas", icon: "Calendar", path: "FanBookings" }]
     },
+    { group: "Recursos", items: [
+      { id: "resources", label: "Biblioteca", icon: "BookOpen", path: "FanResources" },
+      { id: "demo", label: "Enviar Demo", icon: "Music", path: "FanDemoSubmission" }]
+    },
     { group: "NFTs", items: [
       { id: "marketplace", label: "Marketplace", icon: "ShoppingBag", path: "NFTMarketplace" },
       { id: "staking", label: "Staking", icon: "Lock", path: "NFTStaking" }]
@@ -152,6 +156,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
     { group: "Media", items: [
       { id: "radio", label: "Jestfly Radio", icon: "Radio", path: "AdminRadio" },
       { id: "live", label: "Live Streaming", icon: "Activity", path: "AdminLive" },
+      { id: "demos", label: "Demos A&R", icon: "Music", path: "AdminDemos" },
       { id: "bots", label: "Community Bots", icon: "Bot", path: "AdminBots" }]
     },
     { group: "System", items: [
