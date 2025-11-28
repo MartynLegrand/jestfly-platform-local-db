@@ -7,6 +7,21 @@ import JBadge from "@/components/ui/JBadge";
 import { cn } from "@/lib/utils";
 import { mediaLibraryQueryKeys } from "./MediaLibraryService";
 
+// Cards para renderização interativa
+import BasicCard from "@/components/nft-lab/cards/BasicCard";
+import HolographicCard from "@/components/nft-lab/cards/HolographicCard";
+import PremiumCard from "@/components/nft-lab/cards/PremiumCard";
+import TraditionalCard from "@/components/nft-lab/cards/TraditionalCard";
+import PassTicket from "@/components/nft-lab/cards/PassTicket";
+
+const CARD_COMPONENTS = {
+  basic: BasicCard,
+  holographic: HolographicCard,
+  premium: PremiumCard,
+  traditional: TraditionalCard,
+  pass: PassTicket,
+};
+
 // Renderiza um NFT como componente de mídia reutilizável
 // Pode ser usado em banners, cards, loja, etc.
 
@@ -30,17 +45,19 @@ const SIZE_CLASSES = {
 export default function NFTMediaRenderer({
   // Pode receber diretamente um nft object ou um ID para buscar
   nft,
-  nftId,
+  nftId, // Agora também pode ser CardDesign ID
   mediaFileId,
+  cardDesign: propCardDesign, // Pode receber CardDesign diretamente
   
   // Configurações de exibição
   size = "md",
-  variant = "card", // card, banner, thumbnail, full
+  variant = "card", // card, banner, thumbnail, full, interactive
   interactive = true,
   showEffects = true,
   showPrice = false,
   showBadge = true,
   showCertificate = false,
+  renderAsCard = false, // Renderizar como card interativo do Lab
   
   // Callbacks
   onClick,
@@ -52,7 +69,19 @@ export default function NFTMediaRenderer({
   const [isHovered, setIsHovered] = useState(false);
   const [rotation, setRotation] = useState({ x: 0, y: 0 });
 
-  // Buscar NFT se apenas ID foi fornecido
+  // Buscar CardDesign se ID foi fornecido
+  const { data: fetchedCardDesign, isLoading: loadingCardDesign } = useQuery({
+    queryKey: ['card-design-renderer', nftId],
+    queryFn: async () => {
+      if (!nftId) return null;
+      const designs = await base44.entities.CardDesign.filter({ id: nftId });
+      return designs[0] || null;
+    },
+    enabled: !propCardDesign && !!nftId,
+    staleTime: 60000,
+  });
+
+  // Buscar NFT se apenas ID foi fornecido (fallback)
   const { data: fetchedNft, isLoading: loadingNft } = useQuery({
     queryKey: mediaLibraryQueryKeys.nft(nftId),
     queryFn: async () => {
@@ -60,9 +89,11 @@ export default function NFTMediaRenderer({
       const tokens = await base44.entities.JestToken.filter({ id: nftId });
       return tokens[0] || null;
     },
-    enabled: !nft && !!nftId,
+    enabled: !nft && !!nftId && !fetchedCardDesign,
     staleTime: 60000,
   });
+
+  const cardDesign = propCardDesign || fetchedCardDesign;
 
   // Buscar MediaFile se foi fornecido
   const { data: mediaFile, isLoading: loadingMedia } = useQuery({
@@ -91,7 +122,7 @@ export default function NFTMediaRenderer({
     staleTime: 60000,
   });
 
-  const isLoading = loadingNft || loadingMedia || loadingLinked;
+  const isLoading = loadingNft || loadingMedia || loadingLinked || loadingCardDesign;
 
   const finalNft = displayNft || linkedNft;
   const nftConfig = mediaFile?.nft_config || {};
@@ -109,8 +140,30 @@ export default function NFTMediaRenderer({
     );
   }
 
+  // Se temos um CardDesign, renderizar como card interativo
+  if (cardDesign && (interactive || renderAsCard || variant === 'interactive')) {
+    const CardComponent = CARD_COMPONENTS[cardDesign.template_id] || BasicCard;
+    const cardData = cardDesign.card_data || {};
+    
+    return (
+      <div 
+        className={cn(
+          "flex items-center justify-center",
+          SIZE_CLASSES[size],
+          className
+        )}
+        onClick={onClick}
+        style={style}
+      >
+        <div className="transform scale-[0.55] md:scale-[0.65] origin-center">
+          <CardComponent {...cardData} />
+        </div>
+      </div>
+    );
+  }
+
   // Estado vazio
-  if (!finalNft && !mediaFile) {
+  if (!finalNft && !mediaFile && !cardDesign) {
     return (
       <div className={cn(
         SIZE_CLASSES[size],
@@ -123,9 +176,12 @@ export default function NFTMediaRenderer({
     );
   }
 
-  const rawRarity = finalNft?.rarity || nftConfig?.rarity || "common";
+  const rawRarity = cardDesign?.card_data?.rarity || finalNft?.rarity || nftConfig?.rarity || "common";
   const rarity = typeof rawRarity === 'string' ? rawRarity.toLowerCase() : 'common';
   const colors = RARITY_COLORS[rarity] || RARITY_COLORS.common;
+  
+  // Use image from cardDesign if available
+  const imageUrl = cardDesign?.card_data?.imageUrl || cardDesign?.thumbnail_url || finalNft?.image_url || mediaFile?.url;
 
   // Mouse tracking para efeito 3D
   const handleMouseMove = (e) => {
@@ -161,8 +217,8 @@ export default function NFTMediaRenderer({
         
         {/* Imagem */}
         <img
-          src={finalNft?.image_url || mediaFile?.url}
-          alt={finalNft?.name || mediaFile?.name}
+          src={imageUrl}
+          alt={cardDesign?.card_data?.name || finalNft?.name || mediaFile?.name}
           className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
         />
         
@@ -178,7 +234,7 @@ export default function NFTMediaRenderer({
                   {rarity.charAt(0).toUpperCase() + rarity.slice(1)}
                 </JBadge>
               )}
-              <h3 className="text-xl font-bold text-white">{finalNft?.name || mediaFile?.name}</h3>
+              <h3 className="text-xl font-bold text-white">{cardDesign?.card_data?.name || finalNft?.name || mediaFile?.name}</h3>
               {finalNft?.artist_name && (
                 <p className="text-sm text-white/70">por {finalNft.artist_name}</p>
               )}
@@ -233,8 +289,8 @@ export default function NFTMediaRenderer({
       {/* Imagem principal */}
       <div className="absolute inset-2 rounded-lg overflow-hidden">
         <img
-          src={finalNft?.image_url || mediaFile?.url}
-          alt={finalNft?.name || mediaFile?.name}
+          src={imageUrl}
+          alt={cardDesign?.card_data?.name || finalNft?.name || mediaFile?.name}
           className="w-full h-full object-cover"
         />
       </div>
@@ -242,9 +298,9 @@ export default function NFTMediaRenderer({
       {/* Overlay de info */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent opacity-0 hover:opacity-100 transition-opacity">
         <div className="absolute bottom-0 left-0 right-0 p-3">
-          <p className="text-sm font-semibold text-white truncate">{finalNft?.name || mediaFile?.name}</p>
-          {showPrice && finalNft?.price && (
-            <p className="text-xs text-amber-400">{finalNft.price} JC</p>
+          <p className="text-sm font-semibold text-white truncate">{cardDesign?.card_data?.name || finalNft?.name || mediaFile?.name}</p>
+          {showPrice && (cardDesign?.card_data?.price || finalNft?.price) && (
+            <p className="text-xs text-amber-400">{cardDesign?.card_data?.price || finalNft?.price}</p>
           )}
         </div>
       </div>
