@@ -305,11 +305,11 @@ const AdminMedia = () => {
                     Excluir
                   </JButton>
                 </div>
-              </GlassCard>
-            )}
+                  </GlassCard>
+                )}
 
-            {/* Media Grid */}
-            {useDragDrop ? (
+                {/* Media Grid */}
+                {useDragDrop ? (
               <DraggableMediaGrid
                 files={filteredMedia}
                 folders={allFolders}
