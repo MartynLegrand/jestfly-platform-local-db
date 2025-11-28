@@ -300,10 +300,10 @@ const AdminMedia = () => {
                 <div className="flex items-center gap-3 flex-wrap">
                   <span className="text-sm text-purple-400 font-medium">{selectedItems.length} selecionados</span>
                   <JButton variant="ghost" size="sm" onClick={() => setSelectedItems([])}>Limpar</JButton>
-                  <div className="flex items-center gap-1">
-                    <Input placeholder="Tag..." value={tagInput} onChange={(e) => setTagInput(e.target.value)} className="h-8 w-24 bg-white/5 border-white/10 text-white text-xs" />
-                    <JButton variant="outline" size="sm"><Tag className="h-3 w-3" /></JButton>
-                  </div>
+                  <JButton variant="outline" size="sm" onClick={() => setShowBulkTagEditor(true)}>
+                    <Tag className="h-3 w-3 mr-1" />
+                    Editar Tags
+                  </JButton>
                   <JButton variant="danger" size="sm" onClick={() => handleDelete(selectedItems)} disabled={isDeleting}>
                     {isDeleting ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Trash2 className="h-4 w-4 mr-1" />}
                     Excluir
