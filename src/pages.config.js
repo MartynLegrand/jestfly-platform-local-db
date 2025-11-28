@@ -57,6 +57,7 @@ import PublicLabs from './pages/PublicLabs';
 import AdminBots from './pages/AdminBots';
 import FanLive from './pages/FanLive';
 import FanRadio from './pages/FanRadio';
+import Referral from './pages/Referral';
 import __Layout from './Layout.jsx';
 
 
@@ -120,6 +121,7 @@ export const PAGES = {
     "AdminBots": AdminBots,
     "FanLive": FanLive,
     "FanRadio": FanRadio,
+    "Referral": Referral,
 }
 
 export const pagesConfig = {

@@ -37,7 +37,8 @@ const getArtistUnofficialNav = () => [
 { group: "Gamificação", items: [
   { id: "seal", label: "Meu Selo", icon: "Award", path: "SealProgress" },
   { id: "achievements", label: "Conquistas", icon: "Trophy", path: "Achievements" },
-  { id: "leaderboard", label: "Ranking", icon: "Crown", path: "Leaderboard" }]
+  { id: "leaderboard", label: "Ranking", icon: "Crown", path: "Leaderboard" },
+  { id: "referral", label: "Indicações", icon: "Users", path: "Referral" }]
 },
 { group: "Account", items: [
   { id: "myprofile", label: "Meu Perfil", icon: "User", path: "UserProfile" },
