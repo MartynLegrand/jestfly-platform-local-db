@@ -432,8 +432,27 @@ const NftGallery = () => {
                   </div>
                 </div>
 
-                <div className="flex gap-3">
-                  <Button className="flex-1" onClick={() => handleDuplicate(selectedCard)}>
+                <div className="flex gap-3 flex-wrap">
+                  {!importedDesignIds.has(selectedCard.id) ? (
+                    <Button 
+                      className="flex-1 bg-amber-600 hover:bg-amber-700" 
+                      onClick={() => handleImportToLibrary(selectedCard)}
+                      disabled={importingId === selectedCard.id}
+                    >
+                      {importingId === selectedCard.id ? (
+                        <Sparkles className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <Library className="w-4 h-4 mr-2" />
+                      )}
+                      Importar para Biblioteca
+                    </Button>
+                  ) : (
+                    <div className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-emerald-500/20 border border-emerald-500/30 rounded-md">
+                      <Check className="w-4 h-4 text-emerald-400" />
+                      <span className="text-emerald-400">Já está na Biblioteca</span>
+                    </div>
+                  )}
+                  <Button variant="outline" onClick={() => handleDuplicate(selectedCard)}>
                     <Copy className="w-4 h-4 mr-2" />
                     Duplicar
                   </Button>
