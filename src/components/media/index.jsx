@@ -15,6 +15,11 @@
 export { default as NFTMediaRenderer, NFTMediaGrid } from "./NFTMediaRenderer";
 export { default as MediaPicker, useMediaPicker } from "./MediaPicker";
 export { default as ConfigurableUIComponent } from "./ConfigurableUIComponent";
+export { default as FolderManager } from "./FolderManager";
+export { default as DraggableMediaGrid } from "./DraggableMediaGrid";
+export { default as BulkTagEditor } from "./BulkTagEditor";
+export { default as EnhancedMediaPreview } from "./EnhancedMediaPreview";
+export { default as NFTImportByContract } from "./NFTImportByContract";
 
 // Serviços
 export { MediaLibraryService, mediaLibraryQueryKeys } from "./MediaLibraryService";
