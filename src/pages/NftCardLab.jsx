@@ -119,6 +119,7 @@ const NftCardLab = () => {
     },
     hasPhysicalProduct: false,
     productImages: [],
+    productDescription: '',
   });
 
   const { data: user } = useQuery({
@@ -144,7 +145,8 @@ const NftCardLab = () => {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       if (file.type.startsWith('video/')) {
         updateField('videoUrl', file_url);
-        updateField('imageUrl', '');
+        // Gerar thumbnail do vídeo
+        generateVideoThumbnail(file, file_url);
       } else {
         updateField('imageUrl', file_url);
         updateField('videoUrl', '');
@@ -154,6 +156,73 @@ const NftCardLab = () => {
       toast.error("Erro ao enviar");
     }
     setUploading(false);
+  };
+
+  // Gerar thumbnail a partir do vídeo
+  const generateVideoThumbnail = async (videoFile, videoUrl) => {
+    try {
+      const video = document.createElement('video');
+      video.src = URL.createObjectURL(videoFile);
+      video.crossOrigin = 'anonymous';
+      video.muted = true;
+      
+      video.onloadeddata = async () => {
+        video.currentTime = 1; // Captura frame em 1 segundo
+      };
+      
+      video.onseeked = async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        canvas.toBlob(async (blob) => {
+          if (blob) {
+            const thumbnailFile = new File([blob], 'video-thumbnail.jpg', { type: 'image/jpeg' });
+            const { file_url } = await base44.integrations.Core.UploadFile({ file: thumbnailFile });
+            updateField('imageUrl', file_url);
+            toast.success("Thumbnail do vídeo gerada!");
+          }
+          URL.revokeObjectURL(video.src);
+        }, 'image/jpeg', 0.8);
+      };
+    } catch (err) {
+      console.error('Erro ao gerar thumbnail:', err);
+    }
+  };
+
+  // Upload de imagens do produto físico
+  const [uploadingProduct, setUploadingProduct] = useState(false);
+  
+  const handleProductImageUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setUploadingProduct(true);
+    
+    try {
+      const uploadPromises = files.map(file => 
+        base44.integrations.Core.UploadFile({ file })
+      );
+      const results = await Promise.all(uploadPromises);
+      const newUrls = results.map(r => r.file_url);
+      
+      setCardData(prev => ({
+        ...prev,
+        productImages: [...prev.productImages, ...newUrls]
+      }));
+      toast.success(`${files.length} imagem(ns) adicionada(s)!`);
+    } catch (err) {
+      toast.error("Erro ao enviar imagens");
+    }
+    setUploadingProduct(false);
+  };
+
+  const removeProductImage = (index) => {
+    setCardData(prev => ({
+      ...prev,
+      productImages: prev.productImages.filter((_, i) => i !== index)
+    }));
   };
 
   const handleSave = async () => {
@@ -228,6 +297,7 @@ const NftCardLab = () => {
       certificate: cardData.certificate,
       hasPhysicalProduct: cardData.hasPhysicalProduct,
       productImages: cardData.productImages,
+      productDescription: cardData.productDescription,
     };
 
     switch (activeStyle) {
@@ -672,6 +742,72 @@ const NftCardLab = () => {
                         checked={cardData.holoSticker}
                         onCheckedChange={(v) => updateField('holoSticker', v)}
                       />
+                    </div>
+
+                    {/* Physical Product Section */}
+                    <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-white">Produto Físico Incluído</Label>
+                          <p className="text-xs text-gray-500">NFT acompanha produto físico</p>
+                        </div>
+                        <Switch
+                          checked={cardData.hasPhysicalProduct}
+                          onCheckedChange={(v) => updateField('hasPhysicalProduct', v)}
+                        />
+                      </div>
+
+                      {cardData.hasPhysicalProduct && (
+                        <div className="space-y-4 pt-4 border-t border-gray-700">
+                          <div className="space-y-2">
+                            <Label className="text-xs">Descrição do Produto</Label>
+                            <Input
+                              value={cardData.productDescription}
+                              onChange={(e) => updateField('productDescription', e.target.value)}
+                              placeholder="Ex: Camiseta exclusiva tamanho M"
+                              className="bg-[#111118] border-gray-700"
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label className="text-xs">Fotos do Produto ({cardData.productImages.length})</Label>
+                            <label className="flex flex-col items-center gap-2 p-4 border-2 border-dashed border-gray-700 rounded-xl cursor-pointer hover:border-purple-500/50 transition-colors">
+                              <Upload className="w-6 h-6 text-gray-500" />
+                              <span className="text-xs text-gray-400">
+                                {uploadingProduct ? "Enviando..." : "Clique para adicionar fotos"}
+                              </span>
+                              <input 
+                                type="file" 
+                                accept="image/*" 
+                                multiple 
+                                className="hidden" 
+                                onChange={handleProductImageUpload} 
+                                disabled={uploadingProduct}
+                              />
+                            </label>
+                          </div>
+
+                          {cardData.productImages.length > 0 && (
+                            <div className="grid grid-cols-3 gap-2">
+                              {cardData.productImages.map((url, index) => (
+                                <div key={index} className="relative group">
+                                  <img 
+                                    src={url} 
+                                    alt={`Produto ${index + 1}`} 
+                                    className="w-full h-20 object-cover rounded-lg border border-gray-700"
+                                  />
+                                  <button
+                                    onClick={() => removeProductImage(index)}
+                                    className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                                  >
+                                    <Trash2 className="w-3 h-3 text-white" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </TabsContent>
 
