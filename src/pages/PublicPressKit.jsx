@@ -15,6 +15,12 @@ import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 import BackgroundRippleEffect from "@/components/ui/BackgroundRippleEffect";
 
+// 3D Press Kit Components
+import PressKitHero3D from "@/components/presskit/PressKitHero3D";
+import PhotoGallery3D from "@/components/presskit/PhotoGallery3D";
+import TrackPreview3D from "@/components/presskit/TrackPreview3D";
+import ContactSection3D from "@/components/presskit/ContactSection3D";
+
 // Mock data - In production, this would come from PressKit entity
 const artistData = {
   name: "Jestfly",
@@ -61,148 +67,59 @@ Known for energetic live performances and innovative production techniques, Jest
 };
 
 const PublicPressKit = () => {
+  // Contact and social data for new components
+  const contacts = [
+    { label: 'Booking', value: artistData.contact.booking, icon: Mail, href: `mailto:${artistData.contact.booking}` },
+    { label: 'Press', value: artistData.contact.press, icon: Mail, href: `mailto:${artistData.contact.press}` },
+    { label: 'Management', value: artistData.contact.management, icon: Mail, href: `mailto:${artistData.contact.management}` },
+  ];
+
+  const socials = [
+    { label: 'Instagram', handle: '@jestfly', icon: Instagram, href: artistData.socials.instagram, color: '#E4405F' },
+    { label: 'Twitter', handle: '@jestfly', icon: Twitter, href: artistData.socials.twitter, color: '#1DA1F2' },
+    { label: 'YouTube', handle: 'Jestfly', icon: Youtube, href: artistData.socials.youtube, color: '#FF0000' },
+    { label: 'Website', handle: 'jestfly.com', icon: Globe, href: artistData.socials.website, color: '#8B5CF6' },
+  ];
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[#030306]">
       <PublicHeader currentPage="presskit" />
       
-      {/* Hero */}
-      <section className="relative py-24 overflow-hidden">
-        <BackgroundRippleEffect color="rgba(79, 70, 229, 0.08)" count={3} />
-        
-        <div className="relative z-10 max-w-5xl mx-auto px-6">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <SlideUp>
-              <JBadge variant="info" className="mb-4">
-                <FileText className="h-3 w-3 mr-1" />
-                Press Kit
-              </JBadge>
-              <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold text-textPrimary mb-4">
-                {artistData.name}
-              </h1>
-              <p className="text-xl text-primary mb-6">
-                {artistData.tagline}
-              </p>
-              <p className="text-textSecondary mb-8">
-                {artistData.bioShort}
-              </p>
-              
-              <div className="flex flex-wrap gap-2 mb-8">
-                {artistData.genres.map((genre) => (
-                  <JBadge key={genre} variant="outline">
-                    {genre}
-                  </JBadge>
-                ))}
-              </div>
+      {/* 3D Hero */}
+      <PressKitHero3D
+        artist={artistData}
+        onDownload={() => console.log('Download press kit')}
+        onBook={() => window.location.href = createPageUrl("PublicBookings")}
+      />
 
-              <div className="flex flex-col sm:flex-row gap-3">
-                <JButton glow className="w-full sm:w-auto">
-                  <Download className="h-4 w-4 mr-2" />
-                  Download Press Kit
-                </JButton>
-                <Link to={createPageUrl("PublicBookings")} className="w-full sm:w-auto">
-                  <JButton variant="outline" className="w-full">
-                    <Calendar className="h-4 w-4 mr-2" />
-                    Book Now
-                  </JButton>
-                </Link>
-              </div>
-            </SlideUp>
-
-            <SlideUp delay={0.2}>
-              <div className="relative">
-                <div className="absolute inset-0 bg-primary/20 rounded-3xl blur-3xl" />
-                <img 
-                  src={artistData.photos[0]}
-                  alt={artistData.name}
-                  className="relative w-full rounded-3xl border border-borderSubtle shadow-card"
-                />
-              </div>
-            </SlideUp>
-          </div>
-        </div>
-      </section>
-
-      {/* Stats */}
-      <section className="py-12 bg-backgroundAlt">
-        <div className="max-w-5xl mx-auto px-6">
-          <div className="grid grid-cols-3 gap-6">
-            {[
-              { label: 'Followers', value: artistData.stats.followers, icon: Users },
-              { label: 'Monthly Listeners', value: artistData.stats.monthlyListeners, icon: Music },
-              { label: 'Releases', value: artistData.stats.releases, icon: Sparkles },
-            ].map((stat, idx) => {
-              const Icon = stat.icon;
-              return (
-                <SlideUp key={stat.label} delay={idx * 0.1}>
-                  <div className="text-center">
-                    <Icon className="h-6 w-6 text-primary mx-auto mb-2" />
-                    <p className="text-2xl md:text-3xl font-bold text-textPrimary">
-                      {stat.value}
-                    </p>
-                    <p className="text-sm text-textSecondary">
-                      {stat.label}
-                    </p>
-                  </div>
-                </SlideUp>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Track Previews */}
-      <section className="py-16">
-        <div className="max-w-5xl mx-auto px-6">
-          <SlideUp>
-            <h2 className="text-2xl font-bold text-textPrimary mb-8">
-              Track Previews
-            </h2>
-          </SlideUp>
-          
-          <div className="space-y-4">
-            {artistData.tracks.map((track, idx) => (
-              <SlideUp key={track.title} delay={idx * 0.1}>
-                <JCard className="p-4">
-                  <div className="flex items-center gap-4">
-                    <button className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center hover:bg-primary/30 transition-colors">
-                      <Play className="h-5 w-5 text-primary ml-1" />
-                    </button>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-textPrimary">{track.title}</h3>
-                      <p className="text-sm text-textSecondary">{track.duration}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm text-textSecondary">{track.plays} plays</p>
-                    </div>
-                  </div>
-                </JCard>
-              </SlideUp>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Bio */}
-      <section className="py-16 bg-backgroundAlt">
+      {/* Bio Section */}
+      <section className="py-24 bg-[#050509]">
         <div className="max-w-5xl mx-auto px-6">
           <div className="grid lg:grid-cols-2 gap-12">
             <SlideUp>
-              <h2 className="text-2xl font-bold text-textPrimary mb-6">Biography</h2>
+              <h2 className="text-2xl md:text-3xl font-bold text-white mb-6">Biography</h2>
               <div className="prose prose-invert max-w-none">
-                <p className="text-textSecondary whitespace-pre-line">
+                <p className="text-gray-400 whitespace-pre-line leading-relaxed">
                   {artistData.bioLong}
                 </p>
               </div>
             </SlideUp>
 
             <SlideUp delay={0.1}>
-              <h2 className="text-2xl font-bold text-textPrimary mb-6">Achievements</h2>
+              <h2 className="text-2xl md:text-3xl font-bold text-white mb-6">Achievements</h2>
               <div className="space-y-3">
                 {artistData.achievements.map((achievement, idx) => (
-                  <div key={idx} className="flex items-center gap-3 p-3 bg-surface rounded-lg">
+                  <motion.div 
+                    key={idx} 
+                    initial={{ opacity: 0, x: 20 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    transition={{ delay: idx * 0.1 }}
+                    viewport={{ once: true }}
+                    className="flex items-center gap-3 p-4 bg-white/[0.02] border border-white/5 rounded-xl hover:bg-white/[0.05] transition-colors"
+                  >
                     <Award className="h-5 w-5 text-amber-400" />
-                    <span className="text-textPrimary">{achievement}</span>
-                  </div>
+                    <span className="text-white">{achievement}</span>
+                  </motion.div>
                 ))}
               </div>
             </SlideUp>
@@ -210,127 +127,21 @@ const PublicPressKit = () => {
         </div>
       </section>
 
-      {/* Photo Gallery */}
-      <section className="py-16">
-        <div className="max-w-5xl mx-auto px-6">
-          <SlideUp>
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-2xl font-bold text-textPrimary">Press Photos</h2>
-              <JButton variant="outline" size="sm">
-                <Download className="h-4 w-4 mr-2" />
-                Download All
-              </JButton>
-            </div>
-          </SlideUp>
-          
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {artistData.photos.map((photo, idx) => (
-              <SlideUp key={idx} delay={idx * 0.1}>
-                <motion.div 
-                  whileHover={{ scale: 1.02 }}
-                  className="aspect-square rounded-xl overflow-hidden cursor-pointer group relative"
-                >
-                  <img 
-                    src={photo}
-                    alt={`Press photo ${idx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <Download className="h-6 w-6 text-white" />
-                  </div>
-                </motion.div>
-              </SlideUp>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* 3D Track Previews */}
+      <TrackPreview3D tracks={artistData.tracks} />
 
-      {/* Contact */}
-      <section className="py-16 bg-backgroundAlt">
-        <div className="max-w-5xl mx-auto px-6">
-          <div className="grid lg:grid-cols-2 gap-12">
-            <SlideUp>
-              <h2 className="text-2xl font-bold text-textPrimary mb-6">Contact</h2>
-              <div className="space-y-4">
-                <div className="flex items-center gap-4 p-4 bg-surface rounded-lg">
-                  <Mail className="h-5 w-5 text-primary" />
-                  <div>
-                    <p className="text-sm text-textSecondary">Booking</p>
-                    <a href={`mailto:${artistData.contact.booking}`} className="text-textPrimary hover:text-primary">
-                      {artistData.contact.booking}
-                    </a>
-                  </div>
-                </div>
-                <div className="flex items-center gap-4 p-4 bg-surface rounded-lg">
-                  <Mail className="h-5 w-5 text-primary" />
-                  <div>
-                    <p className="text-sm text-textSecondary">Press</p>
-                    <a href={`mailto:${artistData.contact.press}`} className="text-textPrimary hover:text-primary">
-                      {artistData.contact.press}
-                    </a>
-                  </div>
-                </div>
-                <div className="flex items-center gap-4 p-4 bg-surface rounded-lg">
-                  <Mail className="h-5 w-5 text-primary" />
-                  <div>
-                    <p className="text-sm text-textSecondary">Management</p>
-                    <a href={`mailto:${artistData.contact.management}`} className="text-textPrimary hover:text-primary">
-                      {artistData.contact.management}
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </SlideUp>
+      {/* 3D Photo Gallery */}
+      <PhotoGallery3D 
+        photos={artistData.photos}
+        onDownloadAll={() => console.log('Download all photos')}
+      />
 
-            <SlideUp delay={0.1}>
-              <h2 className="text-2xl font-bold text-textPrimary mb-6">Social Media</h2>
-              <div className="grid grid-cols-2 gap-4">
-                {[
-                  { icon: Instagram, label: 'Instagram', href: artistData.socials.instagram },
-                  { icon: Twitter, label: 'Twitter', href: artistData.socials.twitter },
-                  { icon: Music, label: 'Spotify', href: artistData.socials.spotify },
-                  { icon: Youtube, label: 'YouTube', href: artistData.socials.youtube },
-                ].map((social) => {
-                  const Icon = social.icon;
-                  return (
-                    <a
-                      key={social.label}
-                      href={social.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 p-4 bg-surface rounded-lg hover:bg-surface/80 transition-colors group"
-                    >
-                      <Icon className="h-5 w-5 text-textSecondary group-hover:text-primary transition-colors" />
-                      <span className="text-textPrimary">{social.label}</span>
-                      <ArrowRight className="h-4 w-4 text-textSecondary ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </a>
-                  );
-                })}
-              </div>
-            </SlideUp>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="py-16">
-        <div className="max-w-3xl mx-auto px-6 text-center">
-          <SlideUp>
-            <h2 className="text-2xl font-bold text-textPrimary mb-4">
-              Ready to Book Jestfly?
-            </h2>
-            <p className="text-textSecondary mb-8">
-              For booking inquiries, collaborations, or press requests.
-            </p>
-            <Link to={createPageUrl("PublicBookings")}>
-              <JButton glow size="lg">
-                <Calendar className="h-5 w-5 mr-2" />
-                Submit Booking Request
-              </JButton>
-            </Link>
-          </SlideUp>
-        </div>
-      </section>
+      {/* 3D Contact Section */}
+      <ContactSection3D
+        contacts={contacts}
+        socials={socials}
+        artistName={artistData.name}
+      />
 
       <PublicFooter />
     </div>
