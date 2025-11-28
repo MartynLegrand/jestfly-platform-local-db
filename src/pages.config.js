@@ -60,6 +60,7 @@ import FanRadio from './pages/FanRadio';
 import Referral from './pages/Referral';
 import Messages from './pages/Messages';
 import FanBookings from './pages/FanBookings';
+import AdminDemos from './pages/AdminDemos';
 import __Layout from './Layout.jsx';
 
 
@@ -126,6 +127,7 @@ export const PAGES = {
     "Referral": Referral,
     "Messages": Messages,
     "FanBookings": FanBookings,
+    "AdminDemos": AdminDemos,
 }
 
 export const pagesConfig = {
