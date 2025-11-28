@@ -59,6 +59,38 @@ const NftGallery = () => {
     enabled: !!user?.email,
   });
 
+  // Buscar quais designs já foram importados para a biblioteca
+  const { data: mediaFiles = [], refetch: refetchMedia } = useQuery({
+    queryKey: ['media-files-linked'],
+    queryFn: () => MediaLibraryService.getMediaFiles(true),
+  });
+
+  const importedDesignIds = new Set(
+    mediaFiles
+      .filter(m => m.linked_card_design_id)
+      .map(m => m.linked_card_design_id)
+  );
+
+  const handleImportToLibrary = async (design) => {
+    setImportingId(design.id);
+    try {
+      await MediaLibraryService.importNFTToLibrary({
+        id: design.id,
+        name: design.card_data?.name || design.name,
+        image_url: design.thumbnail_url,
+        rarity: design.card_data?.rarity || 'Common',
+        template_id: design.template_id,
+        card_data: design.card_data,
+      });
+      toast.success("Card importado para a biblioteca de mídia!");
+      refetchMedia();
+    } catch (err) {
+      toast.error("Erro ao importar para biblioteca");
+    } finally {
+      setImportingId(null);
+    }
+  };
+
   // Filter and sort
   const filteredDesigns = designs
     .filter(d => {
