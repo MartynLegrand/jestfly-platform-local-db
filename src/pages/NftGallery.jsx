@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Search, Filter, Grid, List, Sparkles, Eye, Copy, Download, 
   Trash2, X, ChevronDown, SlidersHorizontal, Library, Check,
-  RotateCw, Award, Package, ChevronLeft, ChevronRight
+  RotateCw, Award, Package, ChevronLeft, ChevronRight, Store
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { MediaLibraryService } from "@/components/media";
 import JBadge from "@/components/ui/JBadge";
+import SendToStoreModal from "@/components/store/SendToStoreModal";
 
 // Cards
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
@@ -52,6 +53,8 @@ const NftGallery = () => {
   const [importingId, setImportingId] = useState(null);
   const [isFlipped, setIsFlipped] = useState(false);
   const [currentProductImage, setCurrentProductImage] = useState(0);
+  const [sendToStoreCard, setSendToStoreCard] = useState(null);
+  const queryClient = useQueryClient();
 
   const { data: user } = useQuery({
     queryKey: ['current-user'],
@@ -175,6 +178,16 @@ const NftGallery = () => {
         className="group relative bg-[#111118] border border-gray-800 rounded-xl p-4 cursor-pointer hover:border-purple-500/50 transition-all hover:shadow-lg hover:shadow-purple-500/10"
       >
         <div className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+          {/* Send to Store Button */}
+          <Button 
+            size="icon" 
+            variant="ghost" 
+            className="h-8 w-8 bg-black/50 text-emerald-400 hover:bg-emerald-500/20" 
+            onClick={(e) => { e.stopPropagation(); setSendToStoreCard(design); }}
+            title="Enviar para Loja"
+          >
+            <Store className="w-4 h-4" />
+          </Button>
           {isImported ? (
             <div className="h-8 px-2 bg-emerald-500/20 border border-emerald-500/30 rounded-md flex items-center gap-1">
               <Check className="w-3 h-3 text-emerald-400" />
@@ -256,12 +269,14 @@ const NftGallery = () => {
             <p className="text-gray-400 mt-1">{filteredDesigns.length} cards salvos</p>
           </div>
 
-          <Link to={createPageUrl("NftCardLab")}>
-            <Button className="bg-purple-600 hover:bg-purple-700">
-              <Sparkles className="w-4 h-4 mr-2" />
-              Criar Novo Card
-            </Button>
-          </Link>
+          <div className="flex gap-2">
+            <Link to={createPageUrl("NftCardLab")}>
+              <Button className="bg-purple-600 hover:bg-purple-700">
+                <Sparkles className="w-4 h-4 mr-2" />
+                Criar Novo Card
+              </Button>
+            </Link>
+          </div>
         </div>
 
         {/* Search & Filters */}
@@ -609,9 +624,20 @@ const NftGallery = () => {
 
                   {/* Actions */}
                   <div className="flex gap-3 flex-wrap">
+                    {/* Send to Store - Primary Action */}
+                    <Button 
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-700" 
+                      onClick={() => { setSelectedCard(null); setSendToStoreCard(selectedCard); }}
+                    >
+                      <Store className="w-4 h-4 mr-2" />
+                      Enviar para Loja
+                    </Button>
+                  </div>
+                  <div className="flex gap-3 flex-wrap">
                     {!importedDesignIds.has(selectedCard.id) ? (
                       <Button 
-                        className="flex-1 bg-amber-600 hover:bg-amber-700" 
+                        variant="outline"
+                        className="flex-1" 
                         onClick={() => handleImportToLibrary(selectedCard)}
                         disabled={importingId === selectedCard.id}
                       >
@@ -641,6 +667,17 @@ const NftGallery = () => {
           })()}
         </DialogContent>
       </Dialog>
+
+      {/* Send to Store Modal */}
+      <SendToStoreModal
+        cardDesign={sendToStoreCard}
+        isOpen={!!sendToStoreCard}
+        onClose={() => setSendToStoreCard(null)}
+        onSuccess={() => {
+          refetch();
+          queryClient.invalidateQueries(['artist-products']);
+        }}
+      />
     </div>
   );
 };
