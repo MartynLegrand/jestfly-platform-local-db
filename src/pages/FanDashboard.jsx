@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   Coins, Sparkles, Users, Gift, TrendingUp, ArrowRight,
-  Music, Calendar, Star, Clock, Trophy, Zap
+  Music, Calendar, Star, Clock, Trophy, Zap, Flame
 } from "lucide-react";
 import { XPService } from "@/components/services/XPService";
 import StatCard from "@/components/ui/StatCard";
@@ -20,6 +20,9 @@ import TransactionList from "@/components/economy/TransactionList";
 import ArtistBadge from "@/components/ui/ArtistBadge";
 import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
+import DailyMissionsCard from "@/components/gamification/DailyMissionsCard";
+import LevelProgressCard from "@/components/gamification/LevelProgressCard";
+import StreakCard from "@/components/gamification/StreakCard";
 
 const FanDashboard = () => {
   const [user, setUser] = useState(null);
@@ -259,8 +262,23 @@ const FanDashboard = () => {
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* JestCoin Balance Card */}
+          {/* Level Progress */}
           <SlideUp delay={0.05}>
+            <LevelProgressCard userId={user?.email} />
+          </SlideUp>
+
+          {/* Streak Card */}
+          <SlideUp delay={0.1}>
+            <StreakCard userId={user?.email} />
+          </SlideUp>
+
+          {/* Daily Missions */}
+          <SlideUp delay={0.15}>
+            <DailyMissionsCard userId={user?.email} />
+          </SlideUp>
+
+          {/* JestCoin Balance Card */}
+          <SlideUp delay={0.2}>
             <CoinBalanceCard 
               balance={stats.jestcoin}
               change={120}
@@ -269,44 +287,11 @@ const FanDashboard = () => {
           </SlideUp>
 
           {/* Transaction History */}
-          <SlideUp delay={0.1}>
+          <SlideUp delay={0.25}>
             <TransactionList 
               transactions={transactions}
               limit={5}
             />
-          </SlideUp>
-
-          {/* Top Artists */}
-          <SlideUp delay={0.15}>
-            <GlassCard padding="lg">
-              <h4 className="font-semibold text-white mb-4 flex items-center gap-2">
-                <Star className="h-4 w-4 text-amber-400" />
-                Top Artistas
-              </h4>
-              <div className="space-y-3">
-                {[
-                  { name: "Luna Star", followers: "12.5K", img: "photo-1494790108377-be9c29b29330" },
-                  { name: "DJ Blaze", followers: "8.2K", img: "photo-1507003211169-0a1dd7228f2d" },
-                  { name: "Echo", followers: "6.8K", img: "photo-1438761681033-6461ffad8d80" },
-                ].map((artist, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-2 rounded-lg hover:bg-white/[0.03] transition-colors group">
-                    <div className="flex items-center gap-3">
-                      <JAvatar3D 
-                        src={`https://images.unsplash.com/${artist.img}?w=100&q=80`} 
-                        fallback={artist.name} 
-                        size="sm"
-                        showGlow={false}
-                      />
-                      <div>
-                        <p className="text-sm font-medium text-white group-hover:text-primary transition-colors">{artist.name}</p>
-                        <p className="text-xs text-gray-500">{artist.followers} seguidores</p>
-                      </div>
-                    </div>
-                    <JButton variant="outline" size="sm">Seguir</JButton>
-                  </div>
-                ))}
-              </div>
-            </GlassCard>
           </SlideUp>
         </div>
       </div>
