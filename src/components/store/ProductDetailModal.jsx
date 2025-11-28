@@ -98,9 +98,9 @@ export default function ProductDetailModal({
           <X className="w-5 h-5 text-white" />
         </button>
 
-        <div className="grid lg:grid-cols-[1fr_400px] gap-0 max-h-[90vh] overflow-y-auto">
-          {/* Left Side - NFT Card Large */}
-          <div className="relative bg-gradient-to-br from-purple-900/20 via-black to-blue-900/20 p-8 flex flex-col items-center justify-center min-h-[500px]">
+        <div className="grid lg:grid-cols-[420px_1fr] gap-0 max-h-[90vh]">
+          {/* Left Side - NFT Card floating outside */}
+          <div className="relative bg-gradient-to-br from-purple-900/20 via-black to-blue-900/20 flex flex-col items-center justify-center min-h-[500px] overflow-visible">
             {/* Ambient glow */}
             <div 
               className="absolute inset-0 pointer-events-none"
@@ -110,7 +110,7 @@ export default function ProductDetailModal({
             />
 
             {isNFT && cardDesign ? (
-              <div className="relative flex flex-col items-center" style={{ perspective: '1200px' }}>
+              <div className="relative flex flex-col items-center lg:-mr-16" style={{ perspective: '1200px' }}>
                 <AnimatePresence mode="wait">
                   {!isFlipped ? (
                     <motion.div
@@ -126,7 +126,7 @@ export default function ProductDetailModal({
                           <Sparkles className="w-10 h-10 text-purple-500 animate-pulse" />
                         </div>
                       ) : (
-                        <div className="transform scale-100">
+                        <div className="transform scale-[0.88] lg:scale-95 origin-center">
                           <CardComponent {...(cardDesign.card_data || {})} />
                         </div>
                       )}
@@ -218,7 +218,7 @@ export default function ProductDetailModal({
           </div>
 
           {/* Right Side - Details */}
-          <div className="p-6 space-y-5 bg-[#111118] overflow-y-auto max-h-[90vh]">
+          <div className="p-8 space-y-5 bg-[#111118] overflow-y-auto max-h-[90vh]">
             {/* Header */}
             <div>
               <div className="flex items-center gap-2 mb-2 flex-wrap">

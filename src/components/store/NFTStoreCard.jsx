@@ -36,9 +36,7 @@ export default function NFTStoreCard({
   isPurchasing,
 }) {
   const cardRef = useRef(null);
-  const [rotateX, setRotateX] = useState(0);
-  const [rotateY, setRotateY] = useState(0);
-  const [isHovered, setIsHovered] = useState(false);
+  const [transform, setTransform] = useState({ rotateX: 0, rotateY: 0, isHovered: false });
 
   const cardData = cardDesign?.card_data || item.metadata?.card_data || {};
   const templateId = cardDesign?.template_id || item.metadata?.card_template || 'basic';
@@ -53,100 +51,72 @@ export default function NFTStoreCard({
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
     
-    setRotateX((y - 0.5) * -20);
-    setRotateY((x - 0.5) * 20);
+    setTransform(prev => ({
+      ...prev,
+      rotateX: (y - 0.5) * -15,
+      rotateY: (x - 0.5) * 15,
+    }));
   };
 
   const handleMouseLeave = () => {
-    setRotateX(0);
-    setRotateY(0);
-    setIsHovered(false);
+    setTransform({ rotateX: 0, rotateY: 0, isHovered: false });
+  };
+  
+  const handleMouseEnter = () => {
+    setTransform(prev => ({ ...prev, isHovered: true }));
   };
 
+  const { rotateX, rotateY, isHovered } = transform;
+
   return (
-    <motion.div
+    <div
       ref={cardRef}
-      initial={{ opacity: 0, y: 30 }}
-      animate={{ opacity: 1, y: 0 }}
       onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsHovered(true)}
+      onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className="relative group"
       style={{ perspective: '1200px' }}
     >
       {/* Ambient glow */}
       <div 
-        className="absolute -inset-8 rounded-[40px] blur-3xl transition-all duration-700 -z-10"
+        className="absolute -inset-8 rounded-[40px] blur-3xl -z-10 transition-opacity duration-500"
         style={{
           background: `radial-gradient(ellipse at 50% 30%, ${rarityStyle.glow}, transparent 70%)`,
           opacity: isHovered ? 1 : 0.4,
-          transform: `scale(${isHovered ? 1.1 : 1})`,
         }}
       />
 
-      {/* Main container - minimal, let the NFT be the star */}
+      {/* Main container */}
       <div className="relative">
         
         {/* 3D NFT Card - Large and floating */}
         <div 
           className="relative flex items-center justify-center cursor-pointer"
           onClick={() => onOpenDetail?.(item)}
-          style={{ minHeight: '420px' }}
+          style={{ minHeight: '380px' }}
         >
           {/* Ground reflection */}
           <div 
-            className="absolute bottom-0 left-1/2 w-48 h-12 rounded-full blur-2xl transition-all duration-500"
+            className="absolute bottom-0 left-1/2 -translate-x-1/2 w-48 h-12 rounded-full blur-2xl transition-opacity duration-500"
             style={{
               background: `radial-gradient(ellipse, ${rarityStyle.glow}, transparent)`,
               opacity: isHovered ? 0.8 : 0.4,
-              transform: `translateX(-50%) scaleX(${isHovered ? 1.3 : 1})`,
             }}
           />
 
-          {/* Floating NFT Card with 3D tilt */}
-          <motion.div
-            animate={{
-              rotateX,
-              rotateY,
-              y: isHovered ? -25 : 0,
-              scale: isHovered ? 1.05 : 1,
+          {/* Floating NFT Card with 3D tilt - CSS transitions instead of framer-motion */}
+          <div
+            className="transform-gpu relative z-10 transition-transform duration-200 ease-out"
+            style={{ 
+              transformStyle: 'preserve-3d',
+              transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(${isHovered ? -20 : 0}px) scale(${isHovered ? 1.03 : 1})`,
             }}
-            transition={{ type: "spring", stiffness: 200, damping: 15 }}
-            className="transform-gpu relative z-10"
-            style={{ transformStyle: 'preserve-3d' }}
           >
             {/* Card at larger scale */}
-            <div className="transform scale-[0.72] sm:scale-[0.78] lg:scale-[0.82] origin-center">
+            <div className="transform scale-[0.68] sm:scale-[0.72] lg:scale-[0.75] origin-center">
               <CardComponent {...cardData} />
             </div>
-
-            {/* Floating particles effect on hover */}
-            {isHovered && (
-              <div className="absolute inset-0 pointer-events-none overflow-visible">
-                {[...Array(6)].map((_, i) => (
-                  <motion.div
-                    key={i}
-                    className="absolute w-1 h-1 rounded-full"
-                    style={{ 
-                      background: rarityStyle.glow,
-                      left: `${20 + Math.random() * 60}%`,
-                      bottom: '10%',
-                    }}
-                    animate={{
-                      y: [-10, -80 - Math.random() * 40],
-                      opacity: [0, 1, 0],
-                      scale: [0, 1.5, 0],
-                    }}
-                    transition={{
-                      duration: 1.5 + Math.random(),
-                      repeat: Infinity,
-                      delay: i * 0.2,
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </motion.div>
+          </div>
 
           {/* Badges overlay - top corners */}
           <div className="absolute top-2 left-2 z-20">
@@ -173,16 +143,18 @@ export default function NFTStoreCard({
           </div>
 
           {/* View details hint */}
-          <motion.div 
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: isHovered ? 1 : 0, y: isHovered ? 0 : 10 }}
+          <div 
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 transition-all duration-300"
+            style={{ 
+              opacity: isHovered ? 1 : 0, 
+              transform: `translateX(-50%) translateY(${isHovered ? 0 : 10}px)` 
+            }}
           >
             <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-white text-sm">
               <Eye className="h-4 w-4" />
               Ver detalhes
             </div>
-          </motion.div>
+          </div>
         </div>
 
         {/* Minimal info bar at bottom */}
@@ -248,19 +220,6 @@ export default function NFTStoreCard({
         </div>
       </div>
 
-      {/* Shimmer effect on hover */}
-      <motion.div 
-        className="absolute inset-0 rounded-3xl pointer-events-none -z-5"
-        style={{
-          background: `linear-gradient(135deg, transparent 40%, ${rarityStyle.glow} 50%, transparent 60%)`,
-          backgroundSize: '200% 200%',
-        }}
-        animate={{
-          backgroundPosition: isHovered ? ['-100% -100%', '200% 200%'] : '0% 0%',
-          opacity: isHovered ? 0.3 : 0,
-        }}
-        transition={{ duration: 1.5, ease: "easeInOut" }}
-      />
-    </motion.div>
+    </div>
   );
 }
