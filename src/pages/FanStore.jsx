@@ -67,6 +67,26 @@ const FanStore = () => {
     queryFn: () => base44.entities.StoreItem.filter({ status: 'active' }, '-created_date', 50),
   });
 
+  // Buscar CardDesigns para NFTs
+  const nftItemIds = items
+    .filter(item => item.type === 'nft' && item.metadata?.linked_card_design_id)
+    .map(item => item.metadata.linked_card_design_id);
+
+  const { data: cardDesigns = [] } = useQuery({
+    queryKey: ['store-card-designs', nftItemIds],
+    queryFn: async () => {
+      if (nftItemIds.length === 0) return [];
+      const designs = await base44.entities.CardDesign.filter({});
+      return designs.filter(d => nftItemIds.includes(d.id));
+    },
+    enabled: nftItemIds.length > 0,
+  });
+
+  const getCardDesignForItem = (item) => {
+    if (!item.metadata?.linked_card_design_id) return null;
+    return cardDesigns.find(d => d.id === item.metadata.linked_card_design_id) || null;
+  };
+
   // Purchase mutation using TransactionService
   const purchaseMutation = useMutation({
     mutationFn: async (item) => {
@@ -277,11 +297,14 @@ const FanStore = () => {
 
           // NFT with 3D card design - use special component
           if (isNFTWithDesign) {
+            const linkedDesign = getCardDesignForItem(item);
+            const designToUse = linkedDesign || (item.metadata?.card_data ? { card_data: item.metadata.card_data, template_id: item.metadata.card_template } : null);
+            
             return (
               <SlideUp key={item.id} delay={idx * 0.03}>
                 <NFTStoreCard
                   item={item}
-                  cardDesign={item.metadata?.card_data ? { card_data: item.metadata.card_data, template_id: item.metadata.card_template } : null}
+                  cardDesign={designToUse}
                   onPurchase={handlePurchase}
                   onOpenDetail={handleOpenProductDetail}
                   isPurchasing={purchasingId === item.id}
