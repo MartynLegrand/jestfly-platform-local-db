@@ -363,4 +363,5 @@ class WalletService {
 }
 
 export const walletService = new WalletService();
+export { WalletService };
 export default walletService;
