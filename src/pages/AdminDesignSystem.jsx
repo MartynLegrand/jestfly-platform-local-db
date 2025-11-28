@@ -1,1113 +1,401 @@
-import React, { useState, useEffect } from 'react';
-import { base44 } from "@/api/base44Client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import React, { useState, useMemo } from 'react';
+import { motion } from 'framer-motion';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
 import { 
-  Palette, Type, Box, Sparkles, MousePointer, Layers, Circle, Square, Zap, Save,
-  Check, RefreshCw, Eye, EyeOff, Copy, Download, Upload, Settings, Layout,
-  Minus, Plus, RotateCcw, Wand2, Grid3X3, AlignLeft, ArrowRight, Bell,
-  User, Heart, Star, Calendar, Mail, Search, Filter, MoreHorizontal, Menu,
-  ChevronDown, ChevronRight, X, AlertCircle, Info, CheckCircle, XCircle,
-  FileText, Image, Trash2, Edit3, ExternalLink, Link2
-} from "lucide-react";
-import PageShell, { SectionBlock } from "@/components/ui/PageShell";
-import JCard, { JCardHeader, JCardTitle, JCardDescription, JCardContent, JCardFooter } from "@/components/ui/JCard";
-import JButton from "@/components/ui/JButton";
-import JInput from "@/components/ui/JInput";
-import JBadge from "@/components/ui/JBadge";
-import JAvatar from "@/components/ui/JAvatar";
-import StatCard from "@/components/ui/StatCard";
-import GlassCard from "@/components/ui/GlassCard";
-import GlassBanner from "@/components/ui/GlassBanner";
-import DottedGlowBackground from "@/components/ui/DottedGlowBackground";
-import EmptyState from "@/components/ui/EmptyState";
-import { SlideUp, SlideInLeft, FloatLoop, GlowPulse } from "@/components/ui/FadeIn";
-import RoleGuard from "@/components/auth/RoleGuard";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Switch } from "@/components/ui/switch";
-import { Slider } from "@/components/ui/slider";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Progress } from "@/components/ui/progress";
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
-import { defaultTokens, useDesignTokens } from "@/components/design/DesignTokensProvider";
-import { AuditService } from "@/components/services/AuditService";
-import NFTMediaRenderer from "@/components/media/NFTMediaRenderer";
+  Palette, Layers, Search, Filter, RotateCcw, Download, Upload,
+  Box, Sparkles, Users, Coins, MessageCircle, AlertCircle, 
+  LayoutGrid, List, Eye, EyeOff, Check
+} from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
-// Lista de páginas disponíveis para configuração
-const AVAILABLE_PAGES = [
-  { id: 'Landing', label: 'Landing Page', sections: ['hero', 'features', 'artists', 'nfts', 'cta'] },
-  { id: 'FanStore', label: 'Loja (Fan)', sections: ['header', 'featured', 'grid', 'cta'] },
-  { id: 'FanDashboard', label: 'Dashboard (Fan)', sections: ['welcome', 'stats', 'featured', 'activity'] },
-  { id: 'ArtistDashboard', label: 'Dashboard (Artist)', sections: ['stats', 'quick_actions', 'recent'] },
-  { id: 'NFTMarketplace', label: 'Marketplace NFT', sections: ['hero', 'featured', 'grid'] },
-  { id: 'FanCommunity', label: 'Comunidade', sections: ['header', 'featured_post', 'sidebar'] },
-  { id: 'PublicStore', label: 'Loja Pública', sections: ['hero', 'featured', 'cta'] },
-];
+import GlassBanner from '@/components/ui/GlassBanner';
+import GlassCard from '@/components/ui/GlassCard';
+import JButton from '@/components/ui/JButton';
+import JBadge from '@/components/ui/JBadge';
+import { 
+  DesignSystemProvider, 
+  useDesignSystem, 
+  DEFAULT_COMPONENT_CONFIGS,
+  DEFAULT_TOKENS 
+} from '@/components/design/DesignSystemProvider';
+import ComponentPreview, { ComponentPreview as Preview } from '@/components/design/ComponentPreview';
+import ComponentConfigEditor from '@/components/design/ComponentConfigEditor';
 
-const COMPONENT_TYPES = [
-  { id: 'banner', label: 'Banner', icon: Layout },
-  { id: 'hero', label: 'Hero Section', icon: Image },
-  { id: 'card', label: 'Card', icon: Square },
-  { id: 'nft_display', label: 'NFT Display', icon: Sparkles },
-  { id: 'stat_card', label: 'Stat Card', icon: Zap },
-  { id: 'cta', label: 'Call to Action', icon: ArrowRight },
-  { id: 'button', label: 'Botão', icon: MousePointer },
-  { id: 'badge', label: 'Badge', icon: Star },
-];
-
-// Color picker component
-const ColorPicker = ({ label, value, onChange, description }) => {
-  const [inputValue, setInputValue] = useState(value);
-  
-  useEffect(() => setInputValue(value), [value]);
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <label className="text-sm font-medium text-textPrimary">{label}</label>
-        <div className="flex items-center gap-2">
-          <input
-            type="color"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-8 h-8 rounded cursor-pointer border-0 bg-transparent"
-          />
-          <input
-            type="text"
-            value={inputValue}
-            onChange={(e) => {
-              setInputValue(e.target.value);
-              if (/^#[0-9A-Fa-f]{6}$/.test(e.target.value)) {
-                onChange(e.target.value);
-              }
-            }}
-            className="w-24 px-2 py-1 text-xs rounded bg-surface border border-borderSubtle text-textPrimary font-mono"
-          />
-        </div>
-      </div>
-      {description && <p className="text-xs text-textSecondary">{description}</p>}
-    </div>
-  );
+const CATEGORY_INFO = {
+  primitives: { 
+    label: 'Primitivos', 
+    icon: Box, 
+    description: 'Componentes base: botões, badges, inputs',
+    color: 'text-purple-400',
+    bg: 'bg-purple-500/20'
+  },
+  layout: { 
+    label: 'Layout', 
+    icon: LayoutGrid, 
+    description: 'Containers, cards, banners',
+    color: 'text-blue-400',
+    bg: 'bg-blue-500/20'
+  },
+  nft: { 
+    label: 'NFT', 
+    icon: Sparkles, 
+    description: 'Cards e templates de NFT',
+    color: 'text-amber-400',
+    bg: 'bg-amber-500/20'
+  },
+  gamification: { 
+    label: 'Gamificação', 
+    icon: Users, 
+    description: 'Badges, desafios, leaderboards',
+    color: 'text-emerald-400',
+    bg: 'bg-emerald-500/20'
+  },
+  economy: { 
+    label: 'Economia', 
+    icon: Coins, 
+    description: 'Saldo, transações, wallet',
+    color: 'text-green-400',
+    bg: 'bg-green-500/20'
+  },
+  community: { 
+    label: 'Comunidade', 
+    icon: MessageCircle, 
+    description: 'Posts, atividades, feed',
+    color: 'text-pink-400',
+    bg: 'bg-pink-500/20'
+  },
+  forms: { 
+    label: 'Formulários', 
+    icon: Box, 
+    description: 'Inputs, selects, toggles',
+    color: 'text-cyan-400',
+    bg: 'bg-cyan-500/20'
+  },
+  feedback: { 
+    label: 'Feedback', 
+    icon: AlertCircle, 
+    description: 'Loading, empty, error states',
+    color: 'text-orange-400',
+    bg: 'bg-orange-500/20'
+  },
 };
 
-// Token input component
-const TokenInput = ({ label, value, onChange, suffix, type = "text" }) => (
-  <div className="space-y-1">
-    <label className="text-sm font-medium text-textPrimary">{label}</label>
-    <div className="flex items-center gap-2">
-      <input
-        type={type}
-        value={value?.replace(suffix || '', '') || ''}
-        onChange={(e) => onChange(suffix ? `${e.target.value}${suffix}` : e.target.value)}
-        className="flex-1 px-3 py-2 text-sm rounded-lg bg-surface border border-borderSubtle text-textPrimary"
-      />
-      {suffix && <span className="text-xs text-textSecondary">{suffix}</span>}
-    </div>
-  </div>
-);
-
-const AdminDesignSystem = () => {
-  const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("pages");
-  const [previewMode, setPreviewMode] = useState(true);
-  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
-  const [selectedPage, setSelectedPage] = useState(null);
-  const [selectedSection, setSelectedSection] = useState(null);
-  const [showComponentEditor, setShowComponentEditor] = useState(false);
-  const [editingComponent, setEditingComponent] = useState(null);
+function AdminDesignSystemContent() {
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState('grid'); // grid, list
+  const [showPreview, setShowPreview] = useState(true);
+  const [savingComponent, setSavingComponent] = useState(null);
   
-  // Local state for editing tokens
-  const [localTokens, setLocalTokens] = useState(defaultTokens);
-  const [hasChanges, setHasChanges] = useState(false);
+  const queryClient = useQueryClient();
+  const { componentConfigs, updateComponentConfig, resetToDefaults, isLoading } = useDesignSystem();
 
-  // Fetch saved tokens
-  const { data: savedTokensData = [], isLoading: loadingTokens } = useQuery({
-    queryKey: ['design-tokens-admin'],
-    queryFn: () => base44.entities.DesignTokens.filter({ config_key: 'main' }),
-  });
-
-  // Fetch UI configs
-  const { data: uiConfigs = [], isLoading: loadingConfigs } = useQuery({
-    queryKey: ['ui-configs-admin'],
-    queryFn: () => base44.entities.UIComponentConfig.list('-updated_date', 200),
-  });
-
-  // Fetch media files for selection
-  const { data: mediaFiles = [] } = useQuery({
-    queryKey: ['media-files-select'],
-    queryFn: () => base44.entities.MediaFile.list('-created_date', 100),
-  });
-
-  // Fetch NFTs for selection
-  const { data: nftTokens = [] } = useQuery({
-    queryKey: ['nft-tokens-select'],
-    queryFn: () => base44.entities.JestToken.list('-created_date', 50),
-  });
-
-  const savedTokens = savedTokensData[0];
-
-  useEffect(() => {
-    if (savedTokens) {
-      const merged = {
-        colors: { ...defaultTokens.colors, ...savedTokens.colors },
-        typography: { ...defaultTokens.typography, ...savedTokens.typography },
-        spacing: { ...defaultTokens.spacing, ...savedTokens.spacing },
-        effects: { ...defaultTokens.effects, ...savedTokens.effects },
-        components: { ...defaultTokens.components, ...savedTokens.components }
-      };
-      setLocalTokens(merged);
-    }
-  }, [savedTokens]);
-
-  // Apply preview
-  useEffect(() => {
-    if (previewMode) {
-      applyPreview(localTokens);
-    }
-  }, [localTokens, previewMode]);
-
-  const applyPreview = (tokens) => {
-    const root = document.documentElement;
-    Object.entries(tokens.colors || {}).forEach(([key, value]) => {
-      root.style.setProperty(`--${key}`, value);
+  // Agrupar componentes por categoria
+  const groupedComponents = useMemo(() => {
+    const groups = {};
+    
+    Object.entries(componentConfigs).forEach(([id, comp]) => {
+      const category = comp.category || 'primitives';
+      if (!groups[category]) groups[category] = [];
+      
+      // Filtrar por busca
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        if (!id.toLowerCase().includes(query) && 
+            !comp.display_name?.toLowerCase().includes(query) &&
+            !comp.description?.toLowerCase().includes(query)) {
+          return;
+        }
+      }
+      
+      groups[category].push({ id, ...comp });
     });
+    
+    return groups;
+  }, [componentConfigs, searchQuery]);
+
+  // Categorias a exibir
+  const categoriesToShow = activeCategory === 'all' 
+    ? Object.keys(groupedComponents) 
+    : [activeCategory];
+
+  const handleSave = async (componentId, config) => {
+    setSavingComponent(componentId);
+    await updateComponentConfig(componentId, config);
+    setSavingComponent(null);
   };
 
-  // Save tokens mutation
-  const saveTokensMutation = useMutation({
-    mutationFn: async (tokens) => {
-      let result;
-      if (savedTokens?.id) {
-        result = await base44.entities.DesignTokens.update(savedTokens.id, {
-          ...tokens,
-          config_key: 'main',
-          is_active: true
-        });
-        await AuditService.logEntityUpdate('DesignTokens', savedTokens.id, tokens);
-      } else {
-        result = await base44.entities.DesignTokens.create({
-          ...tokens,
-          config_key: 'main',
-          is_active: true
-        });
-        await AuditService.logEntityCreate('DesignTokens', result.id, tokens);
-      }
-      return result;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['design-tokens']);
-      queryClient.invalidateQueries(['design-tokens-admin']);
-      setHasChanges(false);
-      toast.success('Design system atualizado em toda a plataforma!');
-    },
-    onError: () => {
-      toast.error('Erro ao salvar');
+  const handleResetAll = async () => {
+    if (confirm('Resetar TODOS os componentes para os valores padrão?')) {
+      await resetToDefaults();
+      toast.success('Todos os componentes foram resetados');
     }
-  });
-
-  // Save component config mutation
-  const saveComponentMutation = useMutation({
-    mutationFn: async (componentData) => {
-      let result;
-      if (componentData.id) {
-        result = await base44.entities.UIComponentConfig.update(componentData.id, componentData);
-        await AuditService.logEntityUpdate('UIComponentConfig', componentData.id, componentData);
-      } else {
-        result = await base44.entities.UIComponentConfig.create(componentData);
-        await AuditService.logEntityCreate('UIComponentConfig', result.id, componentData);
-      }
-      return result;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['ui-configs-admin']);
-      setShowComponentEditor(false);
-      setEditingComponent(null);
-      toast.success('Componente salvo!');
-    },
-  });
-
-  // Delete component mutation
-  const deleteComponentMutation = useMutation({
-    mutationFn: async (id) => {
-      await base44.entities.UIComponentConfig.delete(id);
-      await AuditService.logEntityDelete('UIComponentConfig', id);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['ui-configs-admin']);
-      toast.success('Componente removido');
-    },
-  });
-
-  const handleColorChange = (category, key, value) => {
-    setLocalTokens(prev => ({
-      ...prev,
-      [category]: { ...prev[category], [key]: value }
-    }));
-    setHasChanges(true);
   };
 
-  const handleReset = () => {
-    setLocalTokens(defaultTokens);
-    applyPreview(defaultTokens);
-    setHasChanges(true);
-    toast.info('Tokens resetados para o padrão');
-  };
-
-  const handleSaveTokens = () => {
-    setShowConfirmDialog(true);
-  };
-
-  const confirmSaveTokens = () => {
-    saveTokensMutation.mutate(localTokens);
-    setShowConfirmDialog(false);
-  };
-
-  // Get configs for selected page/section
-  const getPageConfigs = (pageName) => uiConfigs.filter(c => c.page_name === pageName);
-  const getSectionConfigs = (pageName, sectionName) => uiConfigs.filter(c => c.page_name === pageName && c.section_name === sectionName);
-
-  // Component Editor
-  const openComponentEditor = (config = null, pageName = null, sectionName = null) => {
-    if (config) {
-      setEditingComponent(config);
-    } else {
-      setEditingComponent({
-        page_name: pageName || selectedPage?.id || '',
-        section_name: sectionName || selectedSection || '',
-        component_type: 'banner',
-        title: '',
-        subtitle: '',
-        media_source: 'url',
-        media_url: '',
-        style_config: { glow: false },
-        action_config: { action_type: 'none' },
-        visibility: { is_active: true, show_on_mobile: true, show_on_desktop: true },
-        order: 0,
-      });
-    }
-    setShowComponentEditor(true);
+  const handleExportConfig = () => {
+    const exportData = {
+      tokens: DEFAULT_TOKENS,
+      components: componentConfigs,
+      exportedAt: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `jestfly-design-system-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Design System exportado!');
   };
 
   return (
-    <RoleGuard allowedRoles={["admin"]}>
-      <PageShell
-        title="Design System"
-        subtitle="Configure componentes por página e seção - Alterações aplicadas em tempo real"
-        maxWidth="full"
-        actions={
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-surface rounded-lg px-3 py-1.5 border border-borderSubtle">
-              <Eye className={cn("h-4 w-4", previewMode ? "text-primary" : "text-textSecondary")} />
-              <span className="text-sm text-textSecondary">Preview</span>
-              <Switch checked={previewMode} onCheckedChange={setPreviewMode} />
+    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header */}
+        <GlassBanner
+          icon={Palette}
+          title="Design System"
+          subtitle="Configure a aparência de todos os componentes da plataforma"
+          gradient="from-purple-500/20 via-pink-500/10 to-transparent"
+          iconColor="text-purple-400"
+          iconBg="bg-purple-500/20"
+          action={
+            <div className="flex items-center gap-2">
+              <JButton variant="ghost" size="sm" onClick={handleExportConfig}>
+                <Download className="h-4 w-4 mr-1" />
+                Exportar
+              </JButton>
+              <JButton variant="ghost" size="sm" onClick={handleResetAll}>
+                <RotateCcw className="h-4 w-4 mr-1" />
+                Resetar Tudo
+              </JButton>
             </div>
-            <JButton variant="ghost" onClick={handleReset}>
-              <RotateCcw className="h-4 w-4 mr-2" />
-              Reset
-            </JButton>
-            <JButton 
-              glow 
-              onClick={handleSaveTokens}
-              disabled={!hasChanges || saveTokensMutation.isPending}
-            >
-              <Save className="h-4 w-4 mr-2" />
-              {saveTokensMutation.isPending ? 'Salvando...' : 'Salvar Tokens'}
-            </JButton>
+          }
+        />
+
+        {/* Toolbar */}
+        <div className="flex flex-col lg:flex-row gap-4">
+          {/* Search */}
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar componentes..."
+              className="pl-10 bg-white/5 border-white/10 text-white"
+            />
           </div>
-        }
-      >
-        {/* Status Banner */}
-        {hasChanges && (
-          <GlassBanner
-            icon={AlertCircle}
-            title="Alterações não salvas nos tokens"
-            subtitle="Clique em 'Salvar Tokens' para aplicar as mudanças em toda a plataforma"
-            gradient="from-amber-500/20 via-orange-500/10 to-transparent"
-            iconColor="text-amber-400"
-            iconBg="bg-amber-500/20"
-            compact
-            className="mb-6"
-          />
-        )}
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="bg-surface border border-borderSubtle mb-6">
-            <TabsTrigger value="pages">
-              <Layout className="h-4 w-4 mr-2" />
-              Páginas & Seções
-            </TabsTrigger>
-            <TabsTrigger value="components">
-              <Layers className="h-4 w-4 mr-2" />
-              Todos Componentes
-            </TabsTrigger>
-            <TabsTrigger value="colors">
-              <Palette className="h-4 w-4 mr-2" />
-              Cores
-            </TabsTrigger>
-            <TabsTrigger value="typography">
-              <Type className="h-4 w-4 mr-2" />
-              Tipografia
-            </TabsTrigger>
-            <TabsTrigger value="effects">
-              <Sparkles className="h-4 w-4 mr-2" />
-              Efeitos
-            </TabsTrigger>
-            <TabsTrigger value="preview">
-              <Eye className="h-4 w-4 mr-2" />
+          {/* View toggles */}
+          <div className="flex items-center gap-2">
+            <JButton
+              variant={showPreview ? 'default' : 'ghost'}
+              size="sm"
+              onClick={() => setShowPreview(!showPreview)}
+            >
+              {showPreview ? <Eye className="h-4 w-4 mr-1" /> : <EyeOff className="h-4 w-4 mr-1" />}
               Preview
+            </JButton>
+            <div className="flex rounded-lg bg-white/5 p-1">
+              <button
+                onClick={() => setViewMode('grid')}
+                className={cn(
+                  "p-1.5 rounded transition-colors",
+                  viewMode === 'grid' ? 'bg-purple-500 text-white' : 'text-gray-400 hover:text-white'
+                )}
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => setViewMode('list')}
+                className={cn(
+                  "p-1.5 rounded transition-colors",
+                  viewMode === 'list' ? 'bg-purple-500 text-white' : 'text-gray-400 hover:text-white'
+                )}
+              >
+                <List className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Category Tabs */}
+        <Tabs value={activeCategory} onValueChange={setActiveCategory}>
+          <TabsList className="bg-white/5 border border-white/10 p-1 flex-wrap h-auto gap-1">
+            <TabsTrigger 
+              value="all" 
+              className="data-[state=active]:bg-purple-500 data-[state=active]:text-white rounded-lg"
+            >
+              Todos
             </TabsTrigger>
+            {Object.entries(CATEGORY_INFO).map(([key, info]) => (
+              <TabsTrigger 
+                key={key}
+                value={key}
+                className="data-[state=active]:bg-purple-500 data-[state=active]:text-white rounded-lg"
+              >
+                <info.icon className="h-3.5 w-3.5 mr-1" />
+                {info.label}
+              </TabsTrigger>
+            ))}
           </TabsList>
-
-          {/* PAGES & SECTIONS TAB */}
-          <TabsContent value="pages">
-            <div className="grid lg:grid-cols-4 gap-6">
-              {/* Page List */}
-              <div className="space-y-3">
-                <h3 className="text-sm font-medium text-textSecondary mb-4">Páginas</h3>
-                {AVAILABLE_PAGES.map((page) => {
-                  const pageConfigs = getPageConfigs(page.id);
-                  return (
-                    <GlassCard
-                      key={page.id}
-                      padding="sm"
-                      hover
-                      className={cn(
-                        "cursor-pointer",
-                        selectedPage?.id === page.id && "ring-2 ring-primary"
-                      )}
-                      onClick={() => { setSelectedPage(page); setSelectedSection(null); }}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium text-textPrimary">{page.label}</p>
-                          <p className="text-xs text-textSecondary">{page.sections.length} seções</p>
-                        </div>
-                        <JBadge variant={pageConfigs.length > 0 ? 'success' : 'secondary'} size="sm">
-                          {pageConfigs.length}
-                        </JBadge>
-                      </div>
-                    </GlassCard>
-                  );
-                })}
-              </div>
-
-              {/* Section List */}
-              <div className="space-y-3">
-                <h3 className="text-sm font-medium text-textSecondary mb-4">
-                  {selectedPage ? `Seções - ${selectedPage.label}` : 'Selecione uma página'}
-                </h3>
-                {selectedPage?.sections.map((section) => {
-                  const sectionConfigs = getSectionConfigs(selectedPage.id, section);
-                  return (
-                    <GlassCard
-                      key={section}
-                      padding="sm"
-                      hover
-                      className={cn(
-                        "cursor-pointer",
-                        selectedSection === section && "ring-2 ring-primary"
-                      )}
-                      onClick={() => setSelectedSection(section)}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className={cn(
-                            "w-2 h-2 rounded-full",
-                            sectionConfigs.length > 0 ? "bg-emerald-400" : "bg-gray-500"
-                          )} />
-                          <p className="font-medium text-textPrimary capitalize">{section.replace('_', ' ')}</p>
-                        </div>
-                        <JBadge variant="outline" size="sm">{sectionConfigs.length}</JBadge>
-                      </div>
-                    </GlassCard>
-                  );
-                })}
-                {!selectedPage && (
-                  <div className="text-center py-8 text-textSecondary">
-                    <Layout className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                    <p className="text-sm">Selecione uma página</p>
-                  </div>
-                )}
-              </div>
-
-              {/* Section Components */}
-              <div className="lg:col-span-2 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-medium text-textSecondary">
-                    {selectedSection ? `Componentes - ${selectedSection}` : 'Componentes da Seção'}
-                  </h3>
-                  {selectedPage && selectedSection && (
-                    <JButton size="sm" onClick={() => openComponentEditor(null, selectedPage.id, selectedSection)}>
-                      <Plus className="h-4 w-4 mr-1" />
-                      Novo
-                    </JButton>
-                  )}
-                </div>
-
-                {selectedPage && selectedSection ? (
-                  <div className="space-y-3">
-                    {getSectionConfigs(selectedPage.id, selectedSection).length === 0 ? (
-                      <GlassCard padding="lg" className="text-center">
-                        <Layers className="h-10 w-10 text-textSecondary mx-auto mb-3 opacity-50" />
-                        <p className="text-textSecondary mb-4">Nenhum componente configurado</p>
-                        <JButton size="sm" onClick={() => openComponentEditor(null, selectedPage.id, selectedSection)}>
-                          <Plus className="h-4 w-4 mr-1" />
-                          Criar Primeiro Componente
-                        </JButton>
-                      </GlassCard>
-                    ) : (
-                      getSectionConfigs(selectedPage.id, selectedSection)
-                        .sort((a, b) => (a.order || 0) - (b.order || 0))
-                        .map((config) => {
-                          const TypeIcon = COMPONENT_TYPES.find(t => t.id === config.component_type)?.icon || Square;
-                          return (
-                            <GlassCard key={config.id} padding="default" hover>
-                              <div className="flex items-start gap-4">
-                                {/* Preview */}
-                                <div className="w-20 h-20 rounded-lg bg-white/5 overflow-hidden flex items-center justify-center shrink-0">
-                                  {config.component_type === 'nft_display' && config.nft_token_id ? (
-                                    <NFTMediaRenderer
-                                      nftId={config.nft_token_id}
-                                      size="sm"
-                                      interactive={false}
-                                      showEffects={false}
-                                      showBadge={false}
-                                    />
-                                  ) : config.media_url ? (
-                                    <img src={config.media_url} alt="" className="w-full h-full object-cover" />
-                                  ) : (
-                                    <TypeIcon className="h-8 w-8 text-textSecondary" />
-                                  )}
-                                </div>
-                                
-                                {/* Info */}
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-2 mb-1">
-                                    <p className="font-medium text-textPrimary truncate">{config.title || 'Sem título'}</p>
-                                    <JBadge variant="outline" size="sm">{config.component_type}</JBadge>
-                                    {!config.visibility?.is_active && (
-                                      <JBadge variant="secondary" size="sm">Inativo</JBadge>
-                                    )}
-                                  </div>
-                                  <p className="text-sm text-textSecondary line-clamp-1">{config.subtitle || 'Sem descrição'}</p>
-                                  <div className="flex items-center gap-3 mt-2 text-xs text-textSecondary">
-                                    <span>Ordem: {config.order || 0}</span>
-                                    {config.media_source !== 'url' && (
-                                      <span className="flex items-center gap-1">
-                                        <Link2 className="h-3 w-3" />
-                                        {config.media_source}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {/* Actions */}
-                                <div className="flex gap-1">
-                                  <JButton 
-                                    variant="ghost" 
-                                    size="sm"
-                                    onClick={() => openComponentEditor(config)}
-                                  >
-                                    <Edit3 className="h-4 w-4" />
-                                  </JButton>
-                                  <JButton 
-                                    variant="ghost" 
-                                    size="sm"
-                                    onClick={() => {
-                                      if (confirm('Remover este componente?')) {
-                                        deleteComponentMutation.mutate(config.id);
-                                      }
-                                    }}
-                                  >
-                                    <Trash2 className="h-4 w-4 text-red-400" />
-                                  </JButton>
-                                </div>
-                              </div>
-                            </GlassCard>
-                          );
-                        })
-                    )}
-                  </div>
-                ) : (
-                  <div className="text-center py-12 text-textSecondary">
-                    <Layers className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                    <p>Selecione uma página e seção para ver os componentes</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </TabsContent>
-
-          {/* ALL COMPONENTS TAB */}
-          <TabsContent value="components">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <p className="text-textSecondary">{uiConfigs.length} componentes configurados</p>
-                <JButton onClick={() => openComponentEditor()}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Novo Componente
-                </JButton>
-              </div>
-
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {uiConfigs.map((config) => {
-                  const TypeIcon = COMPONENT_TYPES.find(t => t.id === config.component_type)?.icon || Square;
-                  return (
-                    <GlassCard key={config.id} padding="default" hover>
-                      <div className="flex items-start gap-3">
-                        <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                          <TypeIcon className="h-5 w-5 text-primary" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-textPrimary truncate">{config.title || 'Sem título'}</p>
-                          <p className="text-xs text-textSecondary">
-                            {config.page_name} → {config.section_name}
-                          </p>
-                          <div className="flex gap-1 mt-2">
-                            <JBadge variant="outline" size="sm">{config.component_type}</JBadge>
-                            {!config.visibility?.is_active && (
-                              <JBadge variant="secondary" size="sm">Off</JBadge>
-                            )}
-                          </div>
-                        </div>
-                        <JButton variant="ghost" size="sm" onClick={() => openComponentEditor(config)}>
-                          <Edit3 className="h-4 w-4" />
-                        </JButton>
-                      </div>
-                    </GlassCard>
-                  );
-                })}
-              </div>
-            </div>
-          </TabsContent>
-
-          {/* COLORS TAB */}
-          <TabsContent value="colors">
-            <div className="grid md:grid-cols-2 gap-6">
-              <JCard className="p-6">
-                <h3 className="font-semibold text-textPrimary mb-4">Cores Principais</h3>
-                <div className="space-y-4">
-                  <ColorPicker 
-                    label="Primary" 
-                    value={localTokens.colors?.primary || defaultTokens.colors.primary}
-                    onChange={(v) => handleColorChange('colors', 'primary', v)}
-                    description="Cor principal da marca"
-                  />
-                  <ColorPicker 
-                    label="Primary Hover" 
-                    value={localTokens.colors?.primaryHover || defaultTokens.colors.primaryHover}
-                    onChange={(v) => handleColorChange('colors', 'primaryHover', v)}
-                  />
-                </div>
-              </JCard>
-
-              <JCard className="p-6">
-                <h3 className="font-semibold text-textPrimary mb-4">Background</h3>
-                <div className="space-y-4">
-                  <ColorPicker 
-                    label="Background" 
-                    value={localTokens.colors?.background || defaultTokens.colors.background}
-                    onChange={(v) => handleColorChange('colors', 'background', v)}
-                  />
-                  <ColorPicker 
-                    label="Surface" 
-                    value={localTokens.colors?.surface || defaultTokens.colors.surface}
-                    onChange={(v) => handleColorChange('colors', 'surface', v)}
-                  />
-                </div>
-              </JCard>
-
-              <JCard className="p-6">
-                <h3 className="font-semibold text-textPrimary mb-4">Texto</h3>
-                <div className="space-y-4">
-                  <ColorPicker 
-                    label="Text Primary" 
-                    value={localTokens.colors?.textPrimary || defaultTokens.colors.textPrimary}
-                    onChange={(v) => handleColorChange('colors', 'textPrimary', v)}
-                  />
-                  <ColorPicker 
-                    label="Text Secondary" 
-                    value={localTokens.colors?.textSecondary || defaultTokens.colors.textSecondary}
-                    onChange={(v) => handleColorChange('colors', 'textSecondary', v)}
-                  />
-                </div>
-              </JCard>
-
-              <JCard className="p-6">
-                <h3 className="font-semibold text-textPrimary mb-4">Status</h3>
-                <div className="space-y-4">
-                  <ColorPicker 
-                    label="Success" 
-                    value={localTokens.colors?.accentSuccess || defaultTokens.colors.accentSuccess}
-                    onChange={(v) => handleColorChange('colors', 'accentSuccess', v)}
-                  />
-                  <ColorPicker 
-                    label="Warning" 
-                    value={localTokens.colors?.accentWarning || defaultTokens.colors.accentWarning}
-                    onChange={(v) => handleColorChange('colors', 'accentWarning', v)}
-                  />
-                  <ColorPicker 
-                    label="Danger" 
-                    value={localTokens.colors?.accentDanger || defaultTokens.colors.accentDanger}
-                    onChange={(v) => handleColorChange('colors', 'accentDanger', v)}
-                  />
-                </div>
-              </JCard>
-            </div>
-          </TabsContent>
-
-          {/* TYPOGRAPHY TAB */}
-          <TabsContent value="typography">
-            <div className="grid md:grid-cols-2 gap-6">
-              <JCard className="p-6">
-                <h3 className="font-semibold text-textPrimary mb-4">Font Family</h3>
-                <TokenInput
-                  label="Fonte Principal"
-                  value={localTokens.typography?.fontFamily}
-                  onChange={(v) => handleColorChange('typography', 'fontFamily', v)}
-                />
-              </JCard>
-
-              <JCard className="p-6">
-                <h3 className="font-semibold text-textPrimary mb-4">Tamanhos de Fonte</h3>
-                <div className="space-y-3">
-                  {['fontSizeXs', 'fontSizeSm', 'fontSizeBase', 'fontSizeLg', 'fontSizeXl', 'fontSize2xl'].map(key => (
-                    <TokenInput
-                      key={key}
-                      label={key.replace('fontSize', '').replace(/([A-Z])/g, ' $1').trim()}
-                      value={localTokens.typography?.[key]}
-                      onChange={(v) => handleColorChange('typography', key, v)}
-                    />
-                  ))}
-                </div>
-              </JCard>
-            </div>
-          </TabsContent>
-
-          {/* EFFECTS TAB */}
-          <TabsContent value="effects">
-            <div className="grid md:grid-cols-2 gap-6">
-              <JCard className="p-6">
-                <h3 className="font-semibold text-textPrimary mb-4">Glass Effects</h3>
-                <div className="space-y-4">
-                  <TokenInput
-                    label="Glass Blur"
-                    value={localTokens.effects?.glassBlur}
-                    onChange={(v) => handleColorChange('effects', 'glassBlur', v)}
-                  />
-                  <div>
-                    <label className="text-sm font-medium text-textPrimary mb-2 block">
-                      Glow Intensity: {(localTokens.effects?.glowIntensity || 0.3) * 100}%
-                    </label>
-                    <Slider
-                      value={[(localTokens.effects?.glowIntensity || 0.3) * 100]}
-                      onValueChange={([v]) => handleColorChange('effects', 'glowIntensity', v / 100)}
-                      max={100}
-                      step={5}
-                    />
-                  </div>
-                </div>
-              </JCard>
-
-              <JCard className="p-6">
-                <h3 className="font-semibold text-textPrimary mb-4">Transitions</h3>
-                <div className="space-y-3">
-                  <TokenInput
-                    label="Fast"
-                    value={localTokens.effects?.transitionFast}
-                    onChange={(v) => handleColorChange('effects', 'transitionFast', v)}
-                  />
-                  <TokenInput
-                    label="Normal"
-                    value={localTokens.effects?.transitionNormal}
-                    onChange={(v) => handleColorChange('effects', 'transitionNormal', v)}
-                  />
-                </div>
-              </JCard>
-            </div>
-          </TabsContent>
-
-          {/* PREVIEW TAB */}
-          <TabsContent value="preview">
-            <div className="space-y-8">
-              <SectionBlock title="Botões">
-                <JCard className="p-6">
-                  <div className="flex flex-wrap gap-3">
-                    <JButton>Default</JButton>
-                    <JButton glow>Com Glow</JButton>
-                    <JButton variant="secondary">Secondary</JButton>
-                    <JButton variant="outline">Outline</JButton>
-                    <JButton variant="ghost">Ghost</JButton>
-                    <JButton variant="success">Success</JButton>
-                    <JButton variant="danger">Danger</JButton>
-                  </div>
-                </JCard>
-              </SectionBlock>
-
-              <SectionBlock title="Badges">
-                <JCard className="p-6">
-                  <div className="flex flex-wrap gap-3">
-                    <JBadge>Default</JBadge>
-                    <JBadge variant="success">Success</JBadge>
-                    <JBadge variant="warning">Warning</JBadge>
-                    <JBadge variant="danger">Danger</JBadge>
-                    <JBadge variant="info">Info</JBadge>
-                  </div>
-                </JCard>
-              </SectionBlock>
-
-              <SectionBlock title="Cards">
-                <div className="grid md:grid-cols-3 gap-4">
-                  <JCard>
-                    <JCardHeader>
-                      <JCardTitle>Card Padrão</JCardTitle>
-                    </JCardHeader>
-                    <JCardContent>
-                      <p className="text-sm text-textSecondary">Conteúdo do card.</p>
-                    </JCardContent>
-                  </JCard>
-                  <GlassCard>
-                    <h3 className="font-semibold text-textPrimary">Glass Card</h3>
-                    <p className="text-sm text-textSecondary mt-1">Com efeito de vidro.</p>
-                  </GlassCard>
-                  <GlassCard glow glowColor="purple">
-                    <h3 className="font-semibold text-textPrimary">Com Glow</h3>
-                    <p className="text-sm text-textSecondary mt-1">Efeito de brilho.</p>
-                  </GlassCard>
-                </div>
-              </SectionBlock>
-
-              <SectionBlock title="Banners">
-                <GlassBanner
-                  icon={Sparkles}
-                  title="Banner de Exemplo"
-                  subtitle="Configure banners como este em qualquer página"
-                  action={<JButton size="sm">Ação</JButton>}
-                />
-              </SectionBlock>
-            </div>
-          </TabsContent>
         </Tabs>
 
-        {/* Component Editor Dialog */}
-        <Dialog open={showComponentEditor} onOpenChange={setShowComponentEditor}>
-          <DialogContent className="max-w-2xl bg-surface border-borderSubtle max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="text-textPrimary">
-                {editingComponent?.id ? 'Editar Componente' : 'Novo Componente'}
-              </DialogTitle>
-            </DialogHeader>
-            
-            {editingComponent && (
-              <div className="space-y-6 mt-4">
-                {/* Basic Info */}
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <Label>Página</Label>
-                    <Select
-                      value={editingComponent.page_name}
-                      onValueChange={(v) => setEditingComponent({...editingComponent, page_name: v})}
-                    >
-                      <SelectTrigger className="mt-1">
-                        <SelectValue placeholder="Selecione" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {AVAILABLE_PAGES.map(p => (
-                          <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>Seção</Label>
-                    <Input
-                      value={editingComponent.section_name}
-                      onChange={(e) => setEditingComponent({...editingComponent, section_name: e.target.value})}
-                      placeholder="hero, features, cta..."
-                      className="mt-1"
-                    />
-                  </div>
+        {/* Components by Category */}
+        {categoriesToShow.map(category => {
+          const categoryInfo = CATEGORY_INFO[category];
+          const components = groupedComponents[category] || [];
+          
+          if (components.length === 0) return null;
+          
+          return (
+            <motion.section
+              key={category}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-4"
+            >
+              {/* Category Header */}
+              <div className="flex items-center gap-3">
+                <div className={cn("p-2 rounded-lg", categoryInfo?.bg)}>
+                  {categoryInfo?.icon && <categoryInfo.icon className={cn("h-5 w-5", categoryInfo.color)} />}
                 </div>
-
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <Label>Tipo de Componente</Label>
-                    <Select
-                      value={editingComponent.component_type}
-                      onValueChange={(v) => setEditingComponent({...editingComponent, component_type: v})}
-                    >
-                      <SelectTrigger className="mt-1">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {COMPONENT_TYPES.map(t => (
-                          <SelectItem key={t.id} value={t.id}>
-                            <div className="flex items-center gap-2">
-                              <t.icon className="h-4 w-4" />
-                              {t.label}
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>Ordem</Label>
-                    <Input
-                      type="number"
-                      value={editingComponent.order || 0}
-                      onChange={(e) => setEditingComponent({...editingComponent, order: parseInt(e.target.value) || 0})}
-                      className="mt-1"
-                    />
-                  </div>
-                </div>
-
                 <div>
-                  <Label>Título</Label>
-                  <Input
-                    value={editingComponent.title || ''}
-                    onChange={(e) => setEditingComponent({...editingComponent, title: e.target.value})}
-                    className="mt-1"
-                  />
+                  <h2 className="text-lg font-bold text-white">{categoryInfo?.label || category}</h2>
+                  <p className="text-sm text-gray-500">{categoryInfo?.description}</p>
                 </div>
-
-                <div>
-                  <Label>Subtítulo/Descrição</Label>
-                  <Textarea
-                    value={editingComponent.subtitle || ''}
-                    onChange={(e) => setEditingComponent({...editingComponent, subtitle: e.target.value})}
-                    className="mt-1"
-                    rows={2}
-                  />
-                </div>
-
-                {/* Media Source */}
-                <div className="space-y-4 p-4 rounded-lg bg-backgroundAlt border border-borderSubtle">
-                  <h4 className="font-medium text-textPrimary">Mídia</h4>
-                  
-                  <div>
-                    <Label>Fonte da Mídia</Label>
-                    <Select
-                      value={editingComponent.media_source || 'url'}
-                      onValueChange={(v) => setEditingComponent({...editingComponent, media_source: v})}
-                    >
-                      <SelectTrigger className="mt-1">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="url">URL Direta</SelectItem>
-                        <SelectItem value="media_library">Biblioteca de Mídia</SelectItem>
-                        <SelectItem value="nft_card">NFT Card</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {editingComponent.media_source === 'url' && (
-                    <div>
-                      <Label>URL da Mídia</Label>
-                      <Input
-                        value={editingComponent.media_url || ''}
-                        onChange={(e) => setEditingComponent({...editingComponent, media_url: e.target.value})}
-                        placeholder="https://..."
-                        className="mt-1"
-                      />
-                    </div>
-                  )}
-
-                  {editingComponent.media_source === 'media_library' && (
-                    <div>
-                      <Label>Arquivo da Biblioteca</Label>
-                      <Select
-                        value={editingComponent.media_file_id || ''}
-                        onValueChange={(v) => setEditingComponent({...editingComponent, media_file_id: v})}
-                      >
-                        <SelectTrigger className="mt-1">
-                          <SelectValue placeholder="Selecione um arquivo" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {mediaFiles.map(f => (
-                            <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  {editingComponent.media_source === 'nft_card' && (
-                    <>
-                      <div>
-                        <Label>NFT Token</Label>
-                        <Select
-                          value={editingComponent.nft_token_id || ''}
-                          onValueChange={(v) => setEditingComponent({...editingComponent, nft_token_id: v})}
-                        >
-                          <SelectTrigger className="mt-1">
-                            <SelectValue placeholder="Selecione um NFT" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {nftTokens.map(t => (
-                              <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="flex items-center justify-between">
-                          <Label>Efeitos</Label>
-                          <Switch
-                            checked={editingComponent.nft_display_config?.show_effects !== false}
-                            onCheckedChange={(v) => setEditingComponent({
-                              ...editingComponent,
-                              nft_display_config: {...editingComponent.nft_display_config, show_effects: v}
-                            })}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <Label>Interativo</Label>
-                          <Switch
-                            checked={editingComponent.nft_display_config?.interactive !== false}
-                            onCheckedChange={(v) => setEditingComponent({
-                              ...editingComponent,
-                              nft_display_config: {...editingComponent.nft_display_config, interactive: v}
-                            })}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <Label>Preço</Label>
-                          <Switch
-                            checked={editingComponent.nft_display_config?.show_price === true}
-                            onCheckedChange={(v) => setEditingComponent({
-                              ...editingComponent,
-                              nft_display_config: {...editingComponent.nft_display_config, show_price: v}
-                            })}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <Label>Certificado</Label>
-                          <Switch
-                            checked={editingComponent.nft_display_config?.show_certificate === true}
-                            onCheckedChange={(v) => setEditingComponent({
-                              ...editingComponent,
-                              nft_display_config: {...editingComponent.nft_display_config, show_certificate: v}
-                            })}
-                          />
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {/* Style */}
-                <div className="space-y-4 p-4 rounded-lg bg-backgroundAlt border border-borderSubtle">
-                  <h4 className="font-medium text-textPrimary">Estilo</h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="flex items-center justify-between">
-                      <Label>Glow</Label>
-                      <Switch
-                        checked={editingComponent.style_config?.glow === true}
-                        onCheckedChange={(v) => setEditingComponent({
-                          ...editingComponent,
-                          style_config: {...editingComponent.style_config, glow: v}
-                        })}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <Label>Classe CSS Customizada</Label>
-                    <Input
-                      value={editingComponent.style_config?.custom_class || ''}
-                      onChange={(e) => setEditingComponent({
-                        ...editingComponent,
-                        style_config: {...editingComponent.style_config, custom_class: e.target.value}
-                      })}
-                      placeholder="my-custom-class"
-                      className="mt-1"
-                    />
-                  </div>
-                </div>
-
-                {/* Visibility */}
-                <div className="space-y-4 p-4 rounded-lg bg-backgroundAlt border border-borderSubtle">
-                  <h4 className="font-medium text-textPrimary">Visibilidade</h4>
-                  <div className="grid grid-cols-3 gap-4">
-                    <div className="flex items-center justify-between">
-                      <Label>Ativo</Label>
-                      <Switch
-                        checked={editingComponent.visibility?.is_active !== false}
-                        onCheckedChange={(v) => setEditingComponent({
-                          ...editingComponent,
-                          visibility: {...editingComponent.visibility, is_active: v}
-                        })}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <Label>Mobile</Label>
-                      <Switch
-                        checked={editingComponent.visibility?.show_on_mobile !== false}
-                        onCheckedChange={(v) => setEditingComponent({
-                          ...editingComponent,
-                          visibility: {...editingComponent.visibility, show_on_mobile: v}
-                        })}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <Label>Desktop</Label>
-                      <Switch
-                        checked={editingComponent.visibility?.show_on_desktop !== false}
-                        onCheckedChange={(v) => setEditingComponent({
-                          ...editingComponent,
-                          visibility: {...editingComponent.visibility, show_on_desktop: v}
-                        })}
-                      />
-                    </div>
-                  </div>
-                </div>
+                <JBadge variant="secondary" size="sm" className="ml-auto">
+                  {components.length} componentes
+                </JBadge>
               </div>
-            )}
 
-            <DialogFooter className="mt-6">
-              <JButton variant="ghost" onClick={() => setShowComponentEditor(false)}>
-                Cancelar
-              </JButton>
-              <JButton 
-                glow 
-                onClick={() => saveComponentMutation.mutate(editingComponent)}
-                disabled={saveComponentMutation.isPending}
-              >
-                {saveComponentMutation.isPending ? 'Salvando...' : 'Salvar Componente'}
-              </JButton>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+              {/* Components Grid/List */}
+              <div className={cn(
+                viewMode === 'grid' 
+                  ? "grid md:grid-cols-2 gap-6"
+                  : "space-y-4"
+              )}>
+                {components.map(comp => (
+                  <div key={comp.id} className={cn(
+                    viewMode === 'grid' ? '' : 'flex gap-6'
+                  )}>
+                    {/* Preview */}
+                    {showPreview && (
+                      <div className={cn(
+                        "mb-4 p-6 rounded-xl bg-[#0a0a12] border border-white/5",
+                        viewMode === 'list' && 'w-1/2 mb-0'
+                      )}>
+                        <p className="text-xs text-gray-600 mb-3">Preview ao vivo</p>
+                        <Preview componentId={comp.id} config={comp.config} />
+                      </div>
+                    )}
 
-        {/* Confirmation Dialog */}
-        <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
-          <DialogContent className="bg-surface border-borderSubtle">
-            <DialogHeader>
-              <DialogTitle className="text-textPrimary">Implementar Design System</DialogTitle>
-            </DialogHeader>
-            <p className="text-textSecondary">
-              Isso irá aplicar todas as alterações de design em <strong>toda a plataforma</strong> imediatamente. 
-              Todos os usuários verão as mudanças.
-            </p>
-            <DialogFooter className="mt-4">
-              <JButton variant="ghost" onClick={() => setShowConfirmDialog(false)}>
-                Cancelar
-              </JButton>
-              <JButton glow onClick={confirmSaveTokens} disabled={saveTokensMutation.isPending}>
-                <Check className="h-4 w-4 mr-2" />
-                Confirmar Implementação
-              </JButton>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </PageShell>
-    </RoleGuard>
+                    {/* Editor */}
+                    <div className={cn(viewMode === 'list' && showPreview && 'flex-1')}>
+                      <ComponentConfigEditor
+                        componentId={comp.id}
+                        displayName={comp.display_name}
+                        description={comp.description}
+                        config={comp.config}
+                        onSave={(config) => handleSave(comp.id, config)}
+                        onReset={() => resetToDefaults(comp.id)}
+                        isSaving={savingComponent === comp.id}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.section>
+          );
+        })}
+
+        {/* Empty State */}
+        {Object.keys(groupedComponents).length === 0 && (
+          <GlassCard padding="lg" className="text-center">
+            <Layers className="h-12 w-12 text-gray-600 mx-auto mb-4" />
+            <h3 className="text-lg font-semibold text-white mb-2">Nenhum componente encontrado</h3>
+            <p className="text-gray-500">Tente uma busca diferente</p>
+          </GlassCard>
+        )}
+
+        {/* Design Tokens Section */}
+        <GlassCard>
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500/20 to-pink-500/20">
+              <Palette className="h-5 w-5 text-purple-400" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-white">Design Tokens</h2>
+              <p className="text-sm text-gray-500">Variáveis globais do tema</p>
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            {/* Colors */}
+            <div>
+              <h3 className="text-sm font-semibold text-white mb-3">Cores Principais</h3>
+              <div className="space-y-2">
+                {Object.entries(DEFAULT_TOKENS.colors).slice(0, 8).map(([key, value]) => (
+                  <div key={key} className="flex items-center gap-2">
+                    <div 
+                      className="w-6 h-6 rounded border border-white/20"
+                      style={{ background: value }}
+                    />
+                    <span className="text-xs text-gray-400 flex-1">{key}</span>
+                    <span className="text-xs font-mono text-gray-600">{value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Spacing */}
+            <div>
+              <h3 className="text-sm font-semibold text-white mb-3">Espaçamento</h3>
+              <div className="space-y-2">
+                {Object.entries(DEFAULT_TOKENS.spacing).map(([key, value]) => (
+                  <div key={key} className="flex items-center gap-2">
+                    <div 
+                      className="h-4 bg-purple-500/30 rounded"
+                      style={{ width: value }}
+                    />
+                    <span className="text-xs text-gray-400">{key}</span>
+                    <span className="text-xs font-mono text-gray-600">{value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Border Radius */}
+            <div>
+              <h3 className="text-sm font-semibold text-white mb-3">Border Radius</h3>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(DEFAULT_TOKENS.borders).map(([key, value]) => (
+                  <div 
+                    key={key}
+                    className="w-12 h-12 bg-purple-500/20 border border-purple-500/30 flex items-center justify-center"
+                    style={{ borderRadius: value }}
+                    title={`${key}: ${value}`}
+                  >
+                    <span className="text-[10px] text-purple-400">{key.replace('radius', '')}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </GlassCard>
+      </div>
+    </div>
   );
-};
+}
 
-export default AdminDesignSystem;
+export default function AdminDesignSystem() {
+  return (
+    <DesignSystemProvider>
+      <AdminDesignSystemContent />
+    </DesignSystemProvider>
+  );
+}
