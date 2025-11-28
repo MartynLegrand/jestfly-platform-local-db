@@ -4,7 +4,6 @@ import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import { cn } from "@/lib/utils";
 
-// Cards para renderização
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
 import HolographicCard from "@/components/nft-lab/cards/HolographicCard";
 import PremiumCard from "@/components/nft-lab/cards/PremiumCard";
@@ -20,11 +19,11 @@ const CARD_COMPONENTS = {
 };
 
 const RARITY_CONFIG = {
-  common: { text: "text-gray-400", bg: "bg-gray-500/20", glow: "rgba(107,114,128,0.5)" },
-  uncommon: { text: "text-emerald-400", bg: "bg-emerald-500/20", glow: "rgba(16,185,129,0.5)" },
-  rare: { text: "text-blue-400", bg: "bg-blue-500/20", glow: "rgba(59,130,246,0.6)" },
-  epic: { text: "text-purple-400", bg: "bg-purple-500/20", glow: "rgba(139,92,246,0.6)" },
-  legendary: { text: "text-amber-400", bg: "bg-amber-500/20", glow: "rgba(245,158,11,0.7)" },
+  common: { text: "text-gray-400", bg: "bg-gray-500/20", glow: "rgba(107,114,128,0.6)", color: "#6B7280" },
+  uncommon: { text: "text-emerald-400", bg: "bg-emerald-500/20", glow: "rgba(16,185,129,0.6)", color: "#10B981" },
+  rare: { text: "text-blue-400", bg: "bg-blue-500/20", glow: "rgba(59,130,246,0.7)", color: "#3B82F6" },
+  epic: { text: "text-purple-400", bg: "bg-purple-500/20", glow: "rgba(139,92,246,0.7)", color: "#8B5CF6" },
+  legendary: { text: "text-amber-400", bg: "bg-amber-500/20", glow: "rgba(245,158,11,0.8)", color: "#F59E0B" },
 };
 
 export default function NFTStoreCard({
@@ -51,8 +50,8 @@ export default function NFTStoreCard({
     const rect = cardRef.current.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
-    setRotateX((y - 0.5) * -12);
-    setRotateY((x - 0.5) * 12);
+    setRotateX((y - 0.5) * -8);
+    setRotateY((x - 0.5) * 8);
   };
 
   const handleMouseLeave = () => {
@@ -67,95 +66,95 @@ export default function NFTStoreCard({
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={handleMouseLeave}
-      className="relative pt-[200px]" // Espaço para o card flutuar
+      className="relative group cursor-pointer"
+      onClick={() => onOpenDetail?.(item)}
       style={{ perspective: '1000px' }}
     >
-      {/* NFT Card flutuando ACIMA do container de compra */}
+      {/* Container principal com borda de rarity */}
       <div 
-        className="absolute top-0 left-1/2 z-20 cursor-pointer"
-        onClick={() => onOpenDetail?.(item)}
+        className="relative rounded-2xl overflow-visible transition-all duration-300"
         style={{
-          transform: `translateX(-50%) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(${isHovered ? -10 : 0}px) scale(${isHovered ? 1.02 : 1})`,
-          transition: 'transform 0.15s ease-out',
-          transformStyle: 'preserve-3d',
+          background: 'linear-gradient(180deg, #12121a 0%, #0a0a0f 100%)',
+          border: `1px solid ${isHovered ? rarityStyle.color + '60' : 'rgba(255,255,255,0.08)'}`,
+          boxShadow: isHovered 
+            ? `0 20px 60px -20px ${rarityStyle.glow}, 0 0 0 1px ${rarityStyle.color}30`
+            : '0 8px 32px -8px rgba(0,0,0,0.5)',
         }}
       >
-        {/* Glow atrás do card */}
+        {/* Glow de fundo */}
         <div 
-          className="absolute inset-0 -z-10 blur-3xl rounded-3xl transition-opacity duration-300"
+          className="absolute -inset-4 rounded-3xl blur-2xl transition-opacity duration-500 -z-10"
           style={{
-            background: `radial-gradient(ellipse, ${rarityStyle.glow}, transparent 70%)`,
-            opacity: isHovered ? 1 : 0.5,
-            transform: 'scale(1.3) translateY(20px)',
+            background: `radial-gradient(ellipse at 50% 20%, ${rarityStyle.glow}, transparent 70%)`,
+            opacity: isHovered ? 0.8 : 0.3,
           }}
         />
-        
-        {/* Card NFT */}
-        <div className="transform scale-[0.52] origin-top">
-          <CardComponent {...cardData} />
-        </div>
-      </div>
 
-      {/* Sombra/reflexo no chão */}
-      <div 
-        className="absolute top-[195px] left-1/2 -translate-x-1/2 w-32 h-6 rounded-full blur-xl z-10 transition-all duration-300"
-        style={{
-          background: `radial-gradient(ellipse, ${rarityStyle.glow}, transparent)`,
-          opacity: isHovered ? 0.7 : 0.4,
-          transform: `translateX(-50%) scaleX(${isHovered ? 1.2 : 1})`,
-        }}
-      />
-
-      {/* Container de compra */}
-      <div 
-        className="relative bg-[#0c0c14] border border-gray-800/60 rounded-2xl overflow-hidden"
-        style={{
-          boxShadow: isHovered ? `0 0 40px ${rarityStyle.glow}` : 'none',
-          transition: 'box-shadow 0.3s ease',
-        }}
-      >
-        {/* Badges no topo do container */}
-        <div className="absolute top-3 left-3 z-10 flex gap-2">
-          <div className={cn(
-            "flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold backdrop-blur-md border border-white/10",
-            rarityStyle.bg, rarityStyle.text
-          )}>
-            <Star className="h-3 w-3 fill-current" />
-            {rarity.toUpperCase()}
-          </div>
-        </div>
-
-        <div className="absolute top-3 right-3 z-10 flex gap-1.5">
-          <JBadge variant="default" size="sm" className="text-[10px] backdrop-blur-md">
-            <Sparkles className="h-2.5 w-2.5 mr-0.5" />
-            NFT
-          </JBadge>
-          {hasPhysical && (
-            <JBadge variant="success" size="sm" className="text-[10px] backdrop-blur-md">
-              <Package className="h-2.5 w-2.5" />
-            </JBadge>
-          )}
-        </div>
-
-        {/* Área vazia onde o card "encaixa" visualmente */}
-        <div 
-          className="h-[60px] cursor-pointer relative"
-          onClick={() => onOpenDetail?.(item)}
-        >
-          {/* Hint de clique */}
+        {/* Área do NFT - card sobressaindo para cima */}
+        <div className="relative pt-4 px-4 pb-2">
+          {/* NFT Card com efeito 3D */}
           <div 
-            className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 backdrop-blur text-white/60 text-xs transition-opacity duration-200"
-            style={{ opacity: isHovered ? 1 : 0 }}
+            className="relative mx-auto transition-all duration-200 ease-out"
+            style={{
+              transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(${isHovered ? -12 : 0}px) translateZ(${isHovered ? 30 : 0}px)`,
+              transformStyle: 'preserve-3d',
+              marginTop: '-60px', // Faz o card "sair" do container
+            }}
           >
-            <Eye className="h-3 w-3" />
-            Ver detalhes
+            {/* Reflexo/sombra embaixo */}
+            <div 
+              className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-3/4 h-8 rounded-full blur-xl transition-all duration-300"
+              style={{
+                background: `radial-gradient(ellipse, ${rarityStyle.glow}, transparent)`,
+                opacity: isHovered ? 0.9 : 0.5,
+              }}
+            />
+
+            {/* Card NFT em escala menor */}
+            <div className="transform scale-[0.48] origin-center">
+              <CardComponent {...cardData} />
+            </div>
+          </div>
+
+          {/* Badges flutuantes sobre o card */}
+          <div className="absolute top-0 left-3 z-20 flex flex-col gap-1.5">
+            <div className={cn(
+              "flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold border",
+              rarityStyle.bg, rarityStyle.text, "border-white/10 backdrop-blur-sm"
+            )}>
+              <Star className="h-2.5 w-2.5 fill-current" />
+              {rarity.toUpperCase()}
+            </div>
+          </div>
+
+          <div className="absolute top-0 right-3 z-20 flex flex-col gap-1">
+            <JBadge variant="default" size="sm" className="text-[9px] backdrop-blur-sm border border-white/10">
+              <Sparkles className="h-2.5 w-2.5 mr-0.5" />
+              NFT
+            </JBadge>
+            {hasPhysical && (
+              <JBadge variant="success" size="sm" className="text-[9px] backdrop-blur-sm border border-white/10">
+                <Package className="h-2.5 w-2.5 mr-0.5" />
+                +Físico
+              </JBadge>
+            )}
           </div>
         </div>
+
+        {/* Linha divisória com gradiente */}
+        <div 
+          className="h-px mx-4 transition-all duration-300"
+          style={{
+            background: isHovered 
+              ? `linear-gradient(90deg, transparent, ${rarityStyle.color}50, transparent)`
+              : 'linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent)',
+          }}
+        />
 
         {/* Info e ação */}
-        <div className="p-4 pt-2 space-y-3">
+        <div className="p-4 space-y-3">
           <div>
-            <h3 className="font-bold text-white text-base truncate">
+            <h3 className="font-bold text-white text-sm truncate">
               {item.title || cardData.name}
             </h3>
             <p className="text-xs text-gray-500 truncate">
@@ -163,11 +162,12 @@ export default function NFTStoreCard({
             </p>
           </div>
 
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[10px] text-gray-600 uppercase">Preço</p>
-              <p className="text-lg font-bold text-emerald-400">
-                {item.price} <span className="text-xs text-gray-500">JC</span>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="text-[9px] text-gray-600 uppercase tracking-wide">Preço</p>
+              <p className="text-lg font-bold text-white flex items-baseline gap-1">
+                <span style={{ color: rarityStyle.color }}>{item.price}</span>
+                <span className="text-[10px] text-gray-500 font-normal">JC</span>
               </p>
             </div>
             
@@ -175,6 +175,7 @@ export default function NFTStoreCard({
               onClick={(e) => { e.stopPropagation(); onPurchase?.(item); }}
               disabled={isPurchasing}
               size="sm"
+              className="flex-shrink-0"
               glow
             >
               {isPurchasing ? (
@@ -188,15 +189,26 @@ export default function NFTStoreCard({
             </JButton>
           </div>
 
-          {/* Stock */}
+          {/* Stock indicator */}
           {item.stock > 0 && item.stock < 50 && (
-            <div className="pt-2 border-t border-gray-800/50">
+            <div className="pt-2 border-t border-white/5">
               <div className="flex items-center justify-between text-[10px]">
                 <span className="text-gray-600">Edição limitada</span>
                 <span className={cn("font-bold", rarityStyle.text)}>{item.stock} restantes</span>
               </div>
             </div>
           )}
+        </div>
+
+        {/* Hover overlay com hint */}
+        <div 
+          className="absolute inset-0 rounded-2xl flex items-center justify-center bg-black/40 backdrop-blur-[2px] transition-opacity duration-200 pointer-events-none"
+          style={{ opacity: isHovered ? 1 : 0 }}
+        >
+          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-md text-white text-sm font-medium">
+            <Eye className="h-4 w-4" />
+            Ver detalhes
+          </div>
         </div>
       </div>
     </div>
