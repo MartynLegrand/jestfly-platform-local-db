@@ -1,5 +1,16 @@
 import { base44 } from '@/api/base44Client';
 
+// Helper functions (exported for backwards compatibility)
+export const formatJC = (amount) => `${(amount || 0).toLocaleString()} JC`;
+export const jcToBRL = (amount) => `R$ ${((amount || 0) * 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+export const jcToUSD = (amount) => `$ ${((amount || 0) * 181.82).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+export const JESTCOIN_TO_BRL = 1000;
+
+// Legacy export for backwards compatibility
+export const getOrCreateWallet = async (userId) => {
+  return walletService.getOrCreateWallet(userId);
+};
+
 class WalletService {
   // ============== WALLET MANAGEMENT ==============
 

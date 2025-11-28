@@ -23,12 +23,9 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import WalletCard from "@/components/wallet/WalletCard";
 import NFTCardRenderer from "@/components/nft/NFTCardRenderer";
-import { walletService } from "@/components/wallet/WalletService";
-
-// Helpers
-const formatJC = (amount) => `${(amount || 0).toLocaleString()} JC`;
-const jcToBRL = (amount) => `R$ ${((amount || 0) * 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
-const jcToUSD = (amount) => `$ ${((amount || 0) * 181.82).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+import { 
+  walletService, getOrCreateWallet, formatJC, jcToBRL, jcToUSD, JESTCOIN_TO_BRL 
+} from "@/components/wallet/WalletService";
 import { TransactionService } from "@/components/services/TransactionService";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
