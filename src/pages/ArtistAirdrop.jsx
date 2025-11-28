@@ -19,13 +19,15 @@ import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
+import { NFTCardSelector } from "@/components/nft/NFTCardPicker";
 
 const ArtistAirdrop = () => {
   const [filter, setFilter] = useState("all");
   const [showNewCampaign, setShowNewCampaign] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [newCampaign, setNewCampaign] = useState({
-    title: "", description: "", reward_type: "jestcoin", reward_amount: "", max_claims: "", end_date: ""
+    title: "", description: "", reward_type: "jestcoin", reward_amount: "", max_claims: "", end_date: "",
+    nft_card: null, // NFT Card selecionado
   });
 
   const queryClient = useQueryClient();
@@ -56,7 +58,7 @@ const ArtistAirdrop = () => {
   const resetForm = () => {
     setShowNewCampaign(false);
     setEditingId(null);
-    setNewCampaign({ title: "", description: "", reward_type: "jestcoin", reward_amount: "", max_claims: "", end_date: "" });
+    setNewCampaign({ title: "", description: "", reward_type: "jestcoin", reward_amount: "", max_claims: "", end_date: "", nft_card: null });
   };
 
   const displayCampaigns = campaigns.filter(c => filter === "all" || c.status === filter);
@@ -73,12 +75,18 @@ const ArtistAirdrop = () => {
 
   const handleCreateCampaign = () => {
     const campaignData = {
-      ...newCampaign,
-      reward_amount: parseFloat(newCampaign.reward_amount),
+      title: newCampaign.title,
+      description: newCampaign.description,
+      reward_type: newCampaign.reward_type,
+      reward_amount: parseFloat(newCampaign.reward_amount) || 1,
       max_claims: parseInt(newCampaign.max_claims),
+      end_date: newCampaign.end_date,
       status: "active",
       claimed_count: editingId ? undefined : 0,
-      total_budget: parseFloat(newCampaign.reward_amount) * parseInt(newCampaign.max_claims)
+      total_budget: (parseFloat(newCampaign.reward_amount) || 1) * parseInt(newCampaign.max_claims),
+      // NFT Card data
+      nft_collection_id: newCampaign.nft_card?.id || null,
+      image_url: newCampaign.nft_card?.thumbnail_url || null,
     };
     if (editingId) updateCampaign.mutate({ id: editingId, data: campaignData });
     else createCampaign.mutate(campaignData);
@@ -118,19 +126,31 @@ const ArtistAirdrop = () => {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label className="text-gray-400">Tipo de Recompensa</Label>
-                      <Select value={newCampaign.reward_type} onValueChange={(v) => setNewCampaign({ ...newCampaign, reward_type: v })}>
+                      <Select value={newCampaign.reward_type} onValueChange={(v) => setNewCampaign({ ...newCampaign, reward_type: v, nft_card: v !== 'nft' ? null : newCampaign.nft_card })}>
                         <SelectTrigger className="bg-white/5 border-white/10 text-white mt-1"><SelectValue /></SelectTrigger>
                         <SelectContent className="bg-gray-900 border-gray-800">
                           <SelectItem value="jestcoin">JestCoin</SelectItem>
-                          <SelectItem value="nft">NFT</SelectItem>
+                          <SelectItem value="nft">NFT Card</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div>
-                      <Label className="text-gray-400">Valor por Claim</Label>
-                      <Input type="number" value={newCampaign.reward_amount} onChange={(e) => setNewCampaign({ ...newCampaign, reward_amount: e.target.value })} placeholder="0" className="bg-white/5 border-white/10 text-white mt-1" />
+                      <Label className="text-gray-400">{newCampaign.reward_type === 'nft' ? 'Qtd por Claim' : 'Valor por Claim'}</Label>
+                      <Input type="number" value={newCampaign.reward_amount} onChange={(e) => setNewCampaign({ ...newCampaign, reward_amount: e.target.value })} placeholder={newCampaign.reward_type === 'nft' ? '1' : '0'} className="bg-white/5 border-white/10 text-white mt-1" />
                     </div>
                   </div>
+
+                  {/* NFT Card Selector */}
+                  {newCampaign.reward_type === 'nft' && (
+                    <div>
+                      <Label className="text-gray-400 mb-2 block">Selecionar NFT Card</Label>
+                      <NFTCardSelector
+                        value={newCampaign.nft_card}
+                        onChange={(card) => setNewCampaign({ ...newCampaign, nft_card: card })}
+                        placeholder="Escolher NFT Card da Galeria"
+                      />
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label className="text-gray-400">Máximo de Claims</Label>
@@ -251,6 +271,17 @@ const ArtistAirdrop = () => {
                     </span>
                   )}
                 </div>
+
+                {/* NFT Card Preview */}
+                {campaign.reward_type === 'nft' && campaign.image_url && (
+                  <div className="mb-4 flex items-center gap-3 p-3 bg-purple-500/10 rounded-lg border border-purple-500/20">
+                    <img src={campaign.image_url} alt="NFT" className="w-12 h-12 rounded-lg object-cover" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-white font-medium truncate">NFT Card Vinculado</p>
+                      <p className="text-xs text-purple-400">Da galeria NFT Card Lab</p>
+                    </div>
+                  </div>
+                )}
 
                 <div className="mb-4">
                   <div className="flex items-center justify-between text-sm mb-2">
