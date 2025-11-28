@@ -140,6 +140,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
     { group: "Users & Content", items: [
       { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
       { id: "media", label: "Media Library", icon: "Image", path: "AdminMedia" },
+      { id: "resources", label: "Recursos", icon: "BookOpen", path: "AdminResources" },
       { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" }]
     },
     { group: "Economy", items: [
