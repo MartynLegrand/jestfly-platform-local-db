@@ -321,135 +321,134 @@ const AdminMedia = () => {
                   />
                 ) : view === "grid" ? (
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-                {filteredMedia.map((file) => {
-                  const Icon = getIcon(file.type);
-                  const isSelected = selectedItems.includes(file.id);
-                  const isNft = file.type === 'nft_card' || file.linked_nft_id;
-                  
-                  return (
-                    <GlassCard
-                      key={file.id}
-                      padding="none"
-                      hover
-                      onClick={() => toggleSelect(file.id)}
-                      className={cn("cursor-pointer overflow-hidden group", isSelected && "ring-2 ring-purple-500")}
-                    >
-                      <div className="aspect-square relative bg-white/5">
-                        {isNft ? (
-                          <NFTMediaRenderer
-                            mediaFileId={file.id}
-                            nftId={file.linked_nft_id}
-                            size="full"
-                            variant="thumbnail"
-                            interactive={false}
-                            showEffects={false}
-                            showBadge={false}
-                            className="w-full h-full"
-                          />
-                        ) : file.type === "image" || file.type === "video" ? (
-                          <img src={file.url} alt={file.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <Icon className="h-10 w-10 text-gray-500" />
-                          </div>
-                        )}
-                        
-                        {file.type === "video" && !isNft && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                            <Video className="h-6 w-6 text-white" />
-                          </div>
-                        )}
-                        
-                        {/* NFT indicator */}
-                        {isNft && (
-                          <div className="absolute top-2 left-2">
-                            <JBadge variant="default" size="sm" className={cn("backdrop-blur-sm", RARITY_COLORS[file.nft_config?.rarity || 'common'])}>
-                              <Sparkles className="h-3 w-3" />
-                            </JBadge>
-                          </div>
-                        )}
-                        
-                        <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button onClick={(e) => { e.stopPropagation(); setShowPreview(file); }} className="p-1.5 bg-black/60 rounded-lg text-white hover:bg-black/80">
-                            <Eye className="h-3 w-3" />
-                          </button>
-                          <button onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(file.url); toast.success("URL copiada!"); }} className="p-1.5 bg-black/60 rounded-lg text-white hover:bg-black/80">
-                            <Copy className="h-3 w-3" />
-                          </button>
-                        </div>
-                      </div>
-                      <div className="p-2">
-                        <p className="text-xs font-medium text-white truncate">{file.name}</p>
-                        <div className="flex items-center justify-between">
-                          <p className="text-[10px] text-gray-500">{file.size || (isNft ? 'NFT Card' : '')}</p>
-                          {file.source && file.source !== 'upload' && (
-                            <JBadge variant="outline" size="sm" className="text-[9px]">
-                              {file.source === 'nft_generator' ? 'NFT' : file.source}
-                            </JBadge>
-                          )}
-                        </div>
-                      </div>
-                    </GlassCard>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {filteredMedia.map((file) => {
-                  const Icon = getIcon(file.type);
-                  const isSelected = selectedItems.includes(file.id);
-                  const isNft = file.type === 'nft_card' || file.linked_nft_id;
-                  
-                  return (
-                    <GlassCard key={file.id} padding="default" hover onClick={() => toggleSelect(file.id)} className={cn("cursor-pointer", isSelected && "ring-2 ring-purple-500")}>
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-white/5 rounded-lg overflow-hidden flex items-center justify-center shrink-0">
-                          {isNft ? (
-                            <Sparkles className={cn("h-5 w-5", RARITY_COLORS[file.nft_config?.rarity || 'common'])} />
-                          ) : file.type === "image" ? (
-                            <img src={file.url} alt={file.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <Icon className="h-5 w-5 text-gray-500" />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-white truncate">{file.name}</p>
-                          <p className="text-sm text-gray-500">
-                            {file.size} • {moment(file.created_date).format('D MMM YYYY')}
-                            {file.source && file.source !== 'upload' && ` • ${file.source}`}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <JBadge variant="outline" size="sm">{isNft ? 'NFT' : file.type}</JBadge>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                              <button className="p-2 hover:bg-white/10 rounded-lg">
-                                <MoreHorizontal className="h-4 w-4 text-gray-400" />
+                    {filteredMedia.map((file) => {
+                      const Icon = getIcon(file.type);
+                      const isSelected = selectedItems.includes(file.id);
+                      const isNft = file.type === 'nft_card' || file.linked_nft_id;
+                      
+                      return (
+                        <GlassCard
+                          key={file.id}
+                          padding="none"
+                          hover
+                          onClick={() => toggleSelect(file.id)}
+                          className={cn("cursor-pointer overflow-hidden group", isSelected && "ring-2 ring-purple-500")}
+                        >
+                          <div className="aspect-square relative bg-white/5">
+                            {isNft ? (
+                              <NFTMediaRenderer
+                                mediaFileId={file.id}
+                                nftId={file.linked_nft_id}
+                                size="full"
+                                variant="thumbnail"
+                                interactive={false}
+                                showEffects={false}
+                                showBadge={false}
+                                className="w-full h-full"
+                              />
+                            ) : file.type === "image" || file.type === "video" ? (
+                              <img src={file.url} alt={file.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <Icon className="h-10 w-10 text-gray-500" />
+                              </div>
+                            )}
+                            
+                            {file.type === "video" && !isNft && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                                <Video className="h-6 w-6 text-white" />
+                              </div>
+                            )}
+                            
+                            {isNft && (
+                              <div className="absolute top-2 left-2">
+                                <JBadge variant="default" size="sm" className={cn("backdrop-blur-sm", RARITY_COLORS[file.nft_config?.rarity || 'common'])}>
+                                  <Sparkles className="h-3 w-3" />
+                                </JBadge>
+                              </div>
+                            )}
+                            
+                            <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button onClick={(e) => { e.stopPropagation(); setShowPreview(file); }} className="p-1.5 bg-black/60 rounded-lg text-white hover:bg-black/80">
+                                <Eye className="h-3 w-3" />
                               </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="bg-gray-900 border-gray-800">
-                              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setShowPreview(file); }}>
-                                <Eye className="h-4 w-4 mr-2" />Visualizar
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(file.url); toast.success("URL copiada!"); }}>
-                                <Copy className="h-4 w-4 mr-2" />Copiar URL
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem 
-                                className="text-red-400"
-                                onClick={(e) => { e.stopPropagation(); handleDelete([file.id]); }}
-                              >
-                                <Trash2 className="h-4 w-4 mr-2" />Excluir
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </div>
-                    </GlassCard>
-                  );
-                })}
-              </div>
-            )}
+                              <button onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(file.url); toast.success("URL copiada!"); }} className="p-1.5 bg-black/60 rounded-lg text-white hover:bg-black/80">
+                                <Copy className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="p-2">
+                            <p className="text-xs font-medium text-white truncate">{file.name}</p>
+                            <div className="flex items-center justify-between">
+                              <p className="text-[10px] text-gray-500">{file.size || (isNft ? 'NFT Card' : '')}</p>
+                              {file.source && file.source !== 'upload' && (
+                                <JBadge variant="outline" size="sm" className="text-[9px]">
+                                  {file.source === 'nft_generator' ? 'NFT' : file.source}
+                                </JBadge>
+                              )}
+                            </div>
+                          </div>
+                        </GlassCard>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredMedia.map((file) => {
+                      const Icon = getIcon(file.type);
+                      const isSelected = selectedItems.includes(file.id);
+                      const isNft = file.type === 'nft_card' || file.linked_nft_id;
+                      
+                      return (
+                        <GlassCard key={file.id} padding="default" hover onClick={() => toggleSelect(file.id)} className={cn("cursor-pointer", isSelected && "ring-2 ring-purple-500")}>
+                          <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 bg-white/5 rounded-lg overflow-hidden flex items-center justify-center shrink-0">
+                              {isNft ? (
+                                <Sparkles className={cn("h-5 w-5", RARITY_COLORS[file.nft_config?.rarity || 'common'])} />
+                              ) : file.type === "image" ? (
+                                <img src={file.url} alt={file.name} className="w-full h-full object-cover" />
+                              ) : (
+                                <Icon className="h-5 w-5 text-gray-500" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-white truncate">{file.name}</p>
+                              <p className="text-sm text-gray-500">
+                                {file.size} • {moment(file.created_date).format('D MMM YYYY')}
+                                {file.source && file.source !== 'upload' && ` • ${file.source}`}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <JBadge variant="outline" size="sm">{isNft ? 'NFT' : file.type}</JBadge>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                  <button className="p-2 hover:bg-white/10 rounded-lg">
+                                    <MoreHorizontal className="h-4 w-4 text-gray-400" />
+                                  </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="bg-gray-900 border-gray-800">
+                                  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setShowPreview(file); }}>
+                                    <Eye className="h-4 w-4 mr-2" />Visualizar
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(file.url); toast.success("URL copiada!"); }}>
+                                    <Copy className="h-4 w-4 mr-2" />Copiar URL
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem 
+                                    className="text-red-400"
+                                    onClick={(e) => { e.stopPropagation(); handleDelete([file.id]); }}
+                                  >
+                                    <Trash2 className="h-4 w-4 mr-2" />Excluir
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          </div>
+                        </GlassCard>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {filteredMedia.length === 0 && (
                   <GlassCard padding="lg" className="text-center">
