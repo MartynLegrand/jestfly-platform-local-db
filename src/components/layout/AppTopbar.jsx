@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formatJC, getOrCreateWallet } from "@/components/wallet/WalletService";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import GlobalSearch from "@/components/layout/GlobalSearch";
-import NotificationDropdown from "@/components/notifications/NotificationDropdown";
+
 import ViewModeSelector from "@/components/admin/ViewModeSelector";
 import { LanguageSelector } from "@/components/i18n/LocaleContext";
 import {
@@ -92,7 +92,7 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton, isAdmin, viewMode, onVi
         )}
 
         {/* Notifications */}
-        <NotificationDropdown userId={user?.email} />
+        <NotificationBell userId={user?.email} />
 
         {/* User Menu */}
         <DropdownMenu>
