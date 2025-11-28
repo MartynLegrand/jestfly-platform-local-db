@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { MediaLibraryService } from "@/components/media";
 
 // Cards
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
