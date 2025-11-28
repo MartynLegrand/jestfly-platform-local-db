@@ -63,50 +63,37 @@ export default function NFTStoreCard({
         }}
       />
 
-      {/* Main Card Container */}
+      {/* Main Container - Transparent */}
       <div 
-        className="relative rounded-2xl overflow-hidden cursor-pointer"
+        className="relative cursor-pointer"
         onClick={() => onOpenDetail?.(item)}
-        style={{
-          background: `linear-gradient(180deg, rgba(20,20,30,0.95) 0%, rgba(10,10,18,0.98) 100%)`,
-        }}
       >
-        {/* Top border accent */}
-        <div 
-          className="absolute top-0 left-0 right-0 h-[2px]"
-          style={{
-            background: `linear-gradient(90deg, transparent, ${rarityStyle.accent}, transparent)`,
-            opacity: isHovered ? 1 : 0.5,
-            transition: 'opacity 0.3s',
-          }}
-        />
-
-        {/* NFT Card Display Area */}
-        <div className="relative pt-6 pb-4 px-4 flex items-center justify-center">
+        {/* NFT Card Display Area - Large */}
+        <div className="relative flex items-center justify-center pb-4">
           {/* Ground glow */}
           <div 
-            className="absolute bottom-0 left-1/2 w-40 h-16 rounded-full blur-2xl pointer-events-none transition-all duration-500"
+            className="absolute bottom-0 left-1/2 w-56 h-20 rounded-full blur-3xl pointer-events-none transition-all duration-500"
             style={{
               background: `radial-gradient(ellipse, ${rarityStyle.glow}, transparent)`,
-              opacity: isHovered ? 0.6 : 0.25,
-              transform: `translateX(-50%) scaleX(${isHovered ? 1.2 : 1})`,
+              opacity: isHovered ? 0.7 : 0.3,
+              transform: `translateX(-50%) scaleX(${isHovered ? 1.3 : 1})`,
             }}
           />
 
-          {/* NFT Card with smooth hover */}
+          {/* NFT Card - LARGE */}
           <div
             className="relative z-10 transition-transform duration-300 ease-out"
             style={{
-              transform: isHovered ? 'translateY(-12px) scale(1.02)' : 'translateY(0) scale(1)',
+              transform: isHovered ? 'translateY(-16px) scale(1.03)' : 'translateY(0) scale(1)',
             }}
           >
-            <div className="transform scale-[0.68] origin-center">
+            <div className="transform scale-[0.88] origin-center">
               <CardComponent {...cardData} />
             </div>
           </div>
 
           {/* Badges overlay */}
-          <div className="absolute top-4 left-4 z-20">
+          <div className="absolute top-2 left-0 z-20">
             <div className={cn(
               "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold backdrop-blur-sm",
               rarityStyle.bg, rarityStyle.text
@@ -118,7 +105,7 @@ export default function NFTStoreCard({
             </div>
           </div>
 
-          <div className="absolute top-4 right-4 z-20 flex flex-col gap-1.5">
+          <div className="absolute top-2 right-0 z-20 flex flex-col gap-1.5">
             <div className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-purple-500/20 text-purple-300 backdrop-blur-sm border border-purple-500/20">
               <Sparkles className="h-3 w-3" />
               NFT
@@ -133,87 +120,68 @@ export default function NFTStoreCard({
 
           {/* View hint on hover */}
           <div 
-            className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 transition-all duration-300"
+            className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 transition-all duration-300"
             style={{
               opacity: isHovered ? 1 : 0,
               transform: `translateX(-50%) translateY(${isHovered ? 0 : 8}px)`,
             }}
           >
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/90 text-xs font-medium">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md text-white/90 text-xs font-medium">
               <Eye className="h-3.5 w-3.5" />
               Ver detalhes
             </div>
           </div>
         </div>
 
-        {/* Info Section - Clean Design */}
-        <div 
-          className="relative px-5 pb-5 pt-3"
-          style={{
-            background: `linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.4) 100%)`,
-          }}
-        >
-          {/* Separator line */}
-          <div 
-            className="absolute top-0 left-5 right-5 h-px"
-            style={{
-              background: `linear-gradient(90deg, transparent, ${rarityStyle.accent}40, transparent)`,
-            }}
-          />
-
-          {/* Title & Collection */}
-          <div className="mb-4">
-            <h3 className="font-bold text-white text-lg leading-tight truncate">
-              {item.title || cardData.name}
-            </h3>
-            <p className="text-sm text-gray-500 truncate mt-0.5">
-              {cardData.collection || item.artist_name || 'Exclusive Collection'}
-            </p>
-          </div>
-
-          {/* Price & Action Row */}
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-[10px] uppercase tracking-wider text-gray-600 mb-0.5">Preço</p>
-              <div className="flex items-baseline gap-1">
+        {/* Minimal Info Bar - Floating */}
+        <div className="relative mt-2 mx-auto max-w-[300px]">
+          {/* Title & Price Row */}
+          <div className="flex items-center justify-between gap-3 px-1">
+            <div className="flex-1 min-w-0">
+              <h3 className="font-bold text-white text-base leading-tight truncate">
+                {item.title || cardData.name}
+              </h3>
+              <p className="text-xs text-gray-500 truncate">
+                {cardData.collection || item.artist_name || 'Exclusive'}
+              </p>
+            </div>
+            
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="text-right">
                 <span 
-                  className="text-2xl font-bold"
+                  className="text-xl font-bold"
                   style={{ color: rarityStyle.accent }}
                 >
                   {item.price}
                 </span>
-                <span className="text-sm font-medium text-gray-400">JC</span>
+                <span className="text-xs text-gray-500 ml-1">JC</span>
               </div>
+              
+              <JButton
+                onClick={(e) => { e.stopPropagation(); onPurchase?.(item); }}
+                disabled={isPurchasing}
+                glow
+                size="sm"
+              >
+                {isPurchasing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ShoppingCart className="h-4 w-4" />
+                )}
+              </JButton>
             </div>
-            
-            <JButton
-              onClick={(e) => { e.stopPropagation(); onPurchase?.(item); }}
-              disabled={isPurchasing}
-              glow
-              size="sm"
-              className="px-4"
-            >
-              {isPurchasing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <ShoppingCart className="h-4 w-4 mr-1.5" />
-                  Comprar
-                </>
-              )}
-            </JButton>
           </div>
 
           {/* Stock indicator */}
           {item.stock > 0 && item.stock < 50 && (
-            <div className="mt-4 pt-3 border-t border-white/5">
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="text-gray-600">Edição limitada</span>
+            <div className="mt-2 px-1">
+              <div className="flex items-center justify-between text-[10px] mb-1">
+                <span className="text-gray-600">Limitado</span>
                 <span className={cn("font-semibold", rarityStyle.text)}>{item.stock} restantes</span>
               </div>
-              <div className="h-1 bg-white/5 rounded-full overflow-hidden">
+              <div className="h-0.5 bg-white/10 rounded-full overflow-hidden">
                 <div 
-                  className="h-full rounded-full transition-all duration-1000"
+                  className="h-full rounded-full"
                   style={{
                     width: `${Math.min(100, item.stock * 2)}%`,
                     background: `linear-gradient(90deg, ${rarityStyle.accent}, transparent)`,

@@ -233,7 +233,7 @@ const FanStore = () => {
 
         {/* Items Grid */}
       <div className={view === "grid" 
-        ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8"
+        ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-12"
         : "space-y-4"
       }>
         {displayItems.map((item, idx) => {
