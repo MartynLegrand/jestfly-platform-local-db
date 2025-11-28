@@ -451,12 +451,12 @@ const AdminMedia = () => {
               </div>
             )}
 
-            {filteredMedia.length === 0 && (
-              <GlassCard padding="lg" className="text-center">
-                <HardDrive className="w-12 h-12 text-gray-600 mx-auto mb-4" />
-                <p className="text-gray-500">Nenhum arquivo encontrado</p>
-              </GlassCard>
-            )}
+                {filteredMedia.length === 0 && (
+                  <GlassCard padding="lg" className="text-center">
+                    <HardDrive className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+                    <p className="text-gray-500">Nenhum arquivo encontrado</p>
+                  </GlassCard>
+                )}
               </div>
             </div>
           </TabsContent>
