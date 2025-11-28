@@ -108,6 +108,40 @@ const AdminMedia = () => {
     toast.success("Arquivos removidos");
   };
 
+  const handleMoveToFolder = async (fileId, targetFolder) => {
+    if (!fileId) {
+      // Navigation to folder
+      setFolderFilter(targetFolder);
+      return;
+    }
+    await updateFile({ id: fileId, data: { folder: targetFolder } });
+    toast.success(`Arquivo movido para ${targetFolder === 'root' ? 'Raiz' : targetFolder}`);
+  };
+
+  const handleCreateFolder = (folderPath) => {
+    // Folders are implicit based on file locations
+    toast.success(`Pasta "${folderPath}" criada`);
+  };
+
+  const handleBulkTagApply = async ({ addTags, removeTags }) => {
+    for (const id of selectedItems) {
+      const file = mediaFiles.find(f => f.id === id);
+      if (!file) continue;
+      
+      let newTags = [...(file.tags || [])];
+      // Remove tags
+      newTags = newTags.filter(t => !removeTags.includes(t));
+      // Add tags
+      addTags.forEach(t => {
+        if (!newTags.includes(t)) newTags.push(t);
+      });
+      
+      await updateFile({ id, data: { tags: newTags } });
+    }
+    setSelectedItems([]);
+    toast.success("Tags atualizadas!");
+  };
+
   const allFolders = [...new Set(mediaFiles.map(m => m.folder || 'root').filter(Boolean))];
   
   const filteredMedia = mediaFiles
