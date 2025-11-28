@@ -555,8 +555,34 @@ const AdminMedia = () => {
           </TabsContent>
         </Tabs>
 
-        {/* Preview Dialog */}
-        <Dialog open={!!showPreview} onOpenChange={() => setShowPreview(null)}>
+        {/* Enhanced Preview */}
+        <EnhancedMediaPreview
+          open={!!showPreview}
+          onOpenChange={(file) => setShowPreview(file)}
+          file={showPreview}
+          files={filteredMedia}
+        />
+
+        {/* Bulk Tag Editor */}
+        <BulkTagEditor
+          open={showBulkTagEditor}
+          onOpenChange={setShowBulkTagEditor}
+          selectedFiles={mediaFiles.filter(f => selectedItems.includes(f.id))}
+          allTags={[...new Set(mediaFiles.flatMap(f => f.tags || []))]}
+          onApplyTags={handleBulkTagApply}
+        />
+
+        {/* NFT Import by Contract */}
+        <NFTImportByContract
+          open={showContractImport}
+          onOpenChange={setShowContractImport}
+          onImport={() => {
+            queryClient.invalidateQueries({ queryKey: mediaLibraryQueryKeys.all });
+          }}
+        />
+
+        {/* Legacy Preview Dialog - keeping for compatibility */}
+        <Dialog open={false} onOpenChange={() => setShowPreview(null)}>
           <DialogContent className="max-w-4xl bg-gray-900 border-gray-800">
             <DialogHeader>
               <DialogTitle className="text-white truncate">{showPreview?.name}</DialogTitle>
