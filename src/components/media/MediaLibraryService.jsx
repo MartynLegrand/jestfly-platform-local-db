@@ -182,7 +182,7 @@ class MediaLibraryServiceClass {
    */
   async getUnlinkedNFTs() {
     const [mediaFiles, cardDesigns] = await Promise.all([
-      this.getMediaFiles(),
+      this.getMediaFiles(true), // Força refresh para ter dados atualizados
       this.getCardDesigns(true),
     ]);
     
@@ -193,17 +193,19 @@ class MediaLibraryServiceClass {
     );
     
     // Retorna CardDesigns formatados como NFTs para compatibilidade
-    return cardDesigns
-      .filter(design => !linkedIds.has(design.id))
-      .map(design => ({
-        id: design.id,
-        name: design.name,
-        image_url: design.thumbnail_url || design.card_data?.imageUrl,
-        rarity: design.card_data?.rarity || 'Common',
-        token_type: design.template_id,
-        card_data: design.card_data,
-        template_id: design.template_id,
-      }));
+    // Filtra apenas os que ainda não foram importados
+    const unlinked = cardDesigns.filter(design => !linkedIds.has(design.id));
+    
+    return unlinked.map(design => ({
+      id: design.id,
+      name: design.name || 'Design sem nome',
+      image_url: design.thumbnail_url || design.card_data?.imageUrl || '',
+      rarity: design.card_data?.rarity || 'common',
+      token_type: design.template_id,
+      card_data: design.card_data,
+      template_id: design.template_id,
+      status: design.status,
+    }));
   }
 
   /**
