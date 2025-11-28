@@ -445,6 +445,8 @@ const AdminMedia = () => {
                 <p className="text-gray-500">Nenhum arquivo encontrado</p>
               </GlassCard>
             )}
+              </div>
+            </div>
           </TabsContent>
 
           {/* NFT CARDS TAB */}
