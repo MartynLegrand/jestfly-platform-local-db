@@ -308,9 +308,9 @@ const AdminMedia = () => {
                   </GlassCard>
                 )}
 
-                {/* Media Grid */}
+                    {/* Media Grid */}
                 {useDragDrop ? (
-              <DraggableMediaGrid
+                  <DraggableMediaGrid
                 files={filteredMedia}
                 folders={allFolders}
                 selectedItems={selectedItems}
