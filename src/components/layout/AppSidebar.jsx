@@ -8,7 +8,7 @@ import {
   Settings, BarChart3, Layers, FileText, Image, ChevronLeft,
   ChevronRight, Sparkles, Compass, Shield, Terminal, Radio,
   Palette, Navigation, LayoutGrid, Award, Zap, Wand2, Trophy, Target,
-  Activity, User, ShoppingBag, Lock, Crown, Coins, Wallet, Bot } from
+  Activity, User, ShoppingBag, Lock, Crown, Coins, Wallet, Bot, MessageCircle } from
 "lucide-react";
 
 const iconMap = {
@@ -16,7 +16,7 @@ const iconMap = {
   Settings, BarChart3, Layers, FileText, Image, Sparkles,
   Compass, Shield, Terminal, Radio, Palette, Navigation,
   LayoutGrid, Award, Zap, Wand2, Trophy, Target, Activity, User,
-  ShoppingBag, Lock, Crown, Coins, Wallet, Bot
+  ShoppingBag, Lock, Crown, Coins, Wallet, Bot, MessageCircle
 };
 
 // Navegação para artistas NÃO oficiais (mesma visão do fan, mas com opção de solicitar verificação)
@@ -24,6 +24,7 @@ const getArtistUnofficialNav = () => [
 { group: "Main", items: [
   { id: "dashboard", label: "Dashboard", icon: "Home", path: "FanDashboard" },
   { id: "community", label: "Comunidade", icon: "Users", path: "FanCommunity" },
+  { id: "messages", label: "Mensagens", icon: "MessageCircle", path: "Messages" },
   { id: "store", label: "Loja", icon: "Store", path: "FanStore" },
   { id: "airdrop", label: "Airdrops", icon: "Gift", path: "FanAirdrop" }]
 },
@@ -50,7 +51,8 @@ const getArtistUnofficialNav = () => [
 const getArtistOfficialNav = () => [
 { group: "Overview", items: [
   { id: "dashboard", label: "Dashboard", icon: "Home", path: "ArtistDashboard" },
-  { id: "fanbase", label: "Fanbase", icon: "Users", path: "ArtistFanbase" }]
+  { id: "fanbase", label: "Fanbase", icon: "Users", path: "ArtistFanbase" },
+  { id: "messages", label: "Mensagens", icon: "MessageCircle", path: "Messages" }]
 },
 { group: "Content", items: [
   { id: "community", label: "Comunidade", icon: "Users", path: "ArtistCommunity" },
@@ -81,6 +83,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
     { group: "Main", items: [
       { id: "dashboard", label: "Dashboard", icon: "Home", path: "FanDashboard" },
       { id: "community", label: "Comunidade", icon: "Users", path: "FanCommunity" },
+      { id: "messages", label: "Mensagens", icon: "MessageCircle", path: "Messages" },
       { id: "store", label: "Loja", icon: "Store", path: "FanStore" },
       { id: "airdrop", label: "Airdrops", icon: "Gift", path: "FanAirdrop" }]
     },
