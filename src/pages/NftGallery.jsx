@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { 
   Search, Filter, Grid, List, Sparkles, Eye, Copy, Download, 
-  Trash2, X, ChevronDown, SlidersHorizontal
+  Trash2, X, ChevronDown, SlidersHorizontal, Library, Check
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
