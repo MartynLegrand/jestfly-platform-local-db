@@ -1,514 +1,325 @@
-import React, { useState } from 'react';
-import { base44 } from "@/api/base44Client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import React, { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { 
-  Search, Filter, Grid3X3, List, Sparkles, Clock, Tag,
-  TrendingUp, Gavel, ShoppingCart, Heart, ExternalLink, Coins, Share2
-} from "lucide-react";
-import ShareButton from "@/components/social/ShareButton";
-import { NFTService } from "@/components/services/NFTService";
-import { XPService } from "@/components/services/XPService";
-import PageShell, { SectionBlock } from "@/components/ui/PageShell";
-import JCard from "@/components/ui/JCard";
-import JButton from "@/components/ui/JButton";
-import JBadge from "@/components/ui/JBadge";
-import JInput from "@/components/ui/JInput";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SlideUp } from "@/components/ui/FadeIn";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
-import moment from 'moment';
+  ShoppingBag, Plus, Search, Filter, LayoutGrid, List,
+  TrendingUp, Coins, Tag, Sparkles, Flame, Clock
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
-const RARITY_COLORS = {
-  common: "bg-gray-500/20 text-gray-400 border-gray-500/30",
-  uncommon: "bg-green-500/20 text-green-400 border-green-500/30",
-  rare: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-  epic: "bg-purple-500/20 text-purple-400 border-purple-500/30",
-  legendary: "bg-amber-500/20 text-amber-400 border-amber-500/30",
-};
+import GlassBanner from '@/components/ui/GlassBanner';
+import GlassCard from '@/components/ui/GlassCard';
+import JButton from '@/components/ui/JButton';
+import JBadge from '@/components/ui/JBadge';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+import NFTListingCard from '@/components/marketplace/NFTListingCard';
+import ListNFTModal from '@/components/marketplace/ListNFTModal';
+import BuyNFTModal from '@/components/marketplace/BuyNFTModal';
+import { MarketplaceService } from '@/components/marketplace/MarketplaceService';
+
+const RARITIES = [
+  { value: 'all', label: 'Todas Raridades' },
+  { value: 'common', label: 'Comum' },
+  { value: 'uncommon', label: 'Incomum' },
+  { value: 'rare', label: 'Raro' },
+  { value: 'epic', label: 'Épico' },
+  { value: 'legendary', label: 'Lendário' },
+  { value: 'mythic', label: 'Mítico' },
+];
+
+const SORT_OPTIONS = [
+  { value: '-created_date', label: 'Mais Recentes' },
+  { value: 'price', label: 'Menor Preço' },
+  { value: '-price', label: 'Maior Preço' },
+  { value: '-views_count', label: 'Mais Vistos' },
+];
 
 export default function NFTMarketplace() {
   const [user, setUser] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [view, setView] = useState('grid');
-  const [tab, setTab] = useState('listings');
-  const [sortBy, setSortBy] = useState('recent');
-  const [rarityFilter, setRarityFilter] = useState('all');
+  const [showListModal, setShowListModal] = useState(false);
+  const [showBuyModal, setShowBuyModal] = useState(false);
   const [selectedListing, setSelectedListing] = useState(null);
-  const [offerAmount, setOfferAmount] = useState('');
+  const [viewMode, setViewMode] = useState('grid');
+  const [tab, setTab] = useState('all');
+  const [search, setSearch] = useState('');
+  const [rarity, setRarity] = useState('all');
+  const [sortBy, setSortBy] = useState('-created_date');
   const queryClient = useQueryClient();
 
-  React.useEffect(() => {
+  useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  // Fetch user profile
-  const { data: profiles = [] } = useQuery({
-    queryKey: ['user-profile', user?.email],
-    queryFn: () => base44.entities.Profile.filter({ created_by: user?.email }),
-    enabled: !!user?.email,
-  });
-  const profile = profiles[0];
-
-  // Fetch listings
+  // Get listings
   const { data: listings = [], isLoading } = useQuery({
-    queryKey: ['nft-listings'],
-    queryFn: () => base44.entities.NFTListing.filter({ status: 'active' }, '-created_date', 50),
+    queryKey: ['marketplace-listings', tab, rarity, sortBy],
+    queryFn: () => MarketplaceService.getActiveListings({
+      rarity: rarity !== 'all' ? rarity : undefined,
+      listingType: tab === 'auctions' ? 'auction' : (tab === 'fixed' ? 'fixed' : undefined),
+      sortBy,
+    }),
   });
 
-  // Fetch collections
-  const { data: collections = [] } = useQuery({
-    queryKey: ['nft-collections'],
-    queryFn: () => base44.entities.NFTCollection.filter({ status: 'active' }),
+  // Get stats
+  const { data: stats } = useQuery({
+    queryKey: ['marketplace-stats'],
+    queryFn: () => MarketplaceService.getMarketplaceStats(),
   });
 
-  // Fetch auctions (listings with type=auction)
-  const auctions = listings.filter(l => l.listing_type === 'auction');
-  const fixedListings = listings.filter(l => l.listing_type === 'fixed');
-
-  // Buy mutation using NFTService
-  const buyMutation = useMutation({
-    mutationFn: async (listing) => {
-      // Use NFTService for atomic purchase
-      const result = await NFTService.purchase(listing.id, user.email);
-      
-      // Post to activity feed
-      await base44.entities.ActivityFeed.create({
-        activity_type: 'nft_purchase',
-        user_id: user.email,
-        user_name: profile?.display_name || user.full_name,
-        user_avatar: profile?.avatar_url,
-        user_persona: profile?.persona_type || 'fan',
-        title: listing.token_name,
-        content: `Adquiriu o NFT "${listing.token_name}"`,
-        media_url: listing.token_image,
-        media_type: 'image',
-        reference_id: listing.token_id,
-        reference_type: 'JestToken',
-        metadata: {
-          name: listing.token_name,
-          image: listing.token_image,
-          rarity: listing.token_rarity,
-          price: listing.price
-        }
-      });
-
-      return result;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['nft-listings']);
-      queryClient.invalidateQueries(['user-profile']);
-      queryClient.invalidateQueries(['activity-feed']);
-      setSelectedListing(null);
-      toast.success('NFT comprado com sucesso!');
-    },
-    onError: (err) => {
-      toast.error(err.message || 'Erro ao comprar NFT');
-    }
+  // Get hot listings
+  const { data: hotListings = [] } = useQuery({
+    queryKey: ['hot-listings'],
+    queryFn: () => MarketplaceService.getHotListings(4),
   });
 
-  // Place bid mutation
-  const bidMutation = useMutation({
-    mutationFn: async ({ listing, amount }) => {
-      if (amount <= (listing.highest_bid || listing.price)) {
-        throw new Error('Lance deve ser maior que o atual');
-      }
-      if ((profile?.jestcoin_balance || 0) < amount) {
-        throw new Error('Saldo insuficiente');
-      }
+  // Filter by search
+  const filteredListings = listings.filter(l => 
+    !search || 
+    l.token_name?.toLowerCase().includes(search.toLowerCase()) ||
+    l.collection_name?.toLowerCase().includes(search.toLowerCase())
+  );
 
-      await base44.entities.NFTListing.update(listing.id, {
-        highest_bid: amount,
-        highest_bidder: user.email
-      });
+  const handleBuy = (listing) => {
+    setSelectedListing(listing);
+    setShowBuyModal(true);
+  };
 
-      await base44.entities.NFTOffer.create({
-        token_id: listing.token_id,
-        listing_id: listing.id,
-        buyer_id: user.email,
-        buyer_name: user.full_name,
-        amount,
-        status: 'pending'
-      });
-
-      await base44.entities.Notification.create({
-        user_id: listing.seller_id,
-        type: 'nft',
-        title: 'Novo lance!',
-        message: `${user.full_name} deu lance de ${amount} JC em ${listing.token_name}`,
-        icon: 'gavel'
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['nft-listings']);
-      setSelectedListing(null);
-      setOfferAmount('');
-      toast.success('Lance registrado!');
-    },
-    onError: (err) => {
-      toast.error(err.message || 'Erro ao dar lance');
-    }
-  });
-
-  // Filter and sort listings
-  const filteredListings = (tab === 'auctions' ? auctions : fixedListings)
-    .filter(l => {
-      const matchSearch = !searchQuery || 
-        l.token_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        l.seller_name?.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchRarity = rarityFilter === 'all' || l.token_rarity === rarityFilter;
-      return matchSearch && matchRarity;
-    })
-    .sort((a, b) => {
-      if (sortBy === 'price_low') return a.price - b.price;
-      if (sortBy === 'price_high') return b.price - a.price;
-      if (sortBy === 'recent') return new Date(b.created_date) - new Date(a.created_date);
-      return 0;
-    });
+  const handleBid = (listing) => {
+    // TODO: Implement bid modal
+    setSelectedListing(listing);
+    setShowBuyModal(true);
+  };
 
   return (
-    <PageShell
-      title="NFT Marketplace"
-      subtitle="Compre, venda e colecione NFTs únicos"
-      actions={
-        <div className="flex items-center gap-2">
-          <JBadge variant="success" size="lg">
-            <Coins className="h-4 w-4 mr-1" />
-            {(profile?.jestcoin_balance || 0).toLocaleString()} JC
-          </JBadge>
+    <div className="min-h-screen w-full px-4 md:px-6 lg:px-8 py-6">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header Banner */}
+        <GlassBanner
+          icon={ShoppingBag}
+          title="NFT Marketplace"
+          subtitle="Compre, venda e colecione NFTs exclusivos dos artistas Jestfly"
+          gradient="from-purple-500/20 via-pink-500/10 to-transparent"
+          iconColor="text-purple-400"
+          iconBg="bg-purple-500/20"
+          action={
+            user && (
+              <JButton onClick={() => setShowListModal(true)} glow className="gap-2">
+                <Plus className="h-4 w-4" />
+                Vender NFT
+              </JButton>
+            )
+          }
+        />
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[
+            { icon: Tag, label: 'Listados', value: stats?.totalListings || 0, color: 'text-purple-400', bg: 'bg-purple-500/20' },
+            { icon: TrendingUp, label: 'Vendidos', value: stats?.totalSales || 0, color: 'text-green-400', bg: 'bg-green-500/20' },
+            { icon: Coins, label: 'Volume Total', value: `${(stats?.totalVolume || 0).toLocaleString()} JC`, color: 'text-amber-400', bg: 'bg-amber-500/20' },
+            { icon: Sparkles, label: 'Floor Price', value: `${(stats?.floorPrice || 0).toLocaleString()} JC`, color: 'text-blue-400', bg: 'bg-blue-500/20' },
+          ].map((stat, idx) => (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.05 }}
+            >
+              <GlassCard className="text-center">
+                <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2", stat.bg)}>
+                  <stat.icon className={cn("h-5 w-5", stat.color)} />
+                </div>
+                <p className="text-xs text-gray-500">{stat.label}</p>
+                <p className={cn("text-lg font-bold", stat.color)}>{stat.value}</p>
+              </GlassCard>
+            </motion.div>
+          ))}
         </div>
-      }
-    >
-      {/* Collections Carousel */}
-      {collections.length > 0 && (
-        <SectionBlock title="Coleções em Destaque">
-          <div className="flex gap-4 overflow-x-auto pb-4 -mx-4 px-4">
-            {collections.slice(0, 5).map(col => (
-              <div 
-                key={col.id}
-                className="flex-shrink-0 w-64 rounded-xl overflow-hidden bg-surface border border-borderSubtle hover:border-primary/30 transition-all cursor-pointer"
-              >
-                <div className="h-24 bg-gradient-to-br from-primary/30 to-purple-500/30">
-                  {col.cover_image && (
-                    <img src={col.cover_image} alt="" className="w-full h-full object-cover" />
-                  )}
-                </div>
-                <div className="p-3">
-                  <h4 className="font-medium text-textPrimary">{col.name}</h4>
-                  <p className="text-xs text-textSecondary">por {col.artist_name}</p>
-                  <div className="flex items-center justify-between mt-2">
-                    <span className="text-xs text-textSecondary">{col.total_items} itens</span>
-                    {col.completion_bonus && (
-                      <JBadge variant="success" size="sm">
-                        +{col.completion_bonus} JC bônus
-                      </JBadge>
-                    )}
-                  </div>
-                </div>
+
+        {/* Hot Listings */}
+        {hotListings.length > 0 && (
+          <div>
+            <div className="flex items-center gap-2 mb-4">
+              <Flame className="h-5 w-5 text-orange-400" />
+              <h3 className="font-semibold text-white">Em Alta</h3>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {hotListings.map((listing, idx) => (
+                <motion.div
+                  key={listing.id}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: idx * 0.05 }}
+                >
+                  <NFTListingCard
+                    listing={listing}
+                    onBuy={handleBuy}
+                    onBid={handleBid}
+                    isOwner={listing.seller_id === user?.email}
+                  />
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Filters */}
+        <GlassCard>
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+            {/* Tabs */}
+            <Tabs value={tab} onValueChange={setTab}>
+              <TabsList className="bg-white/5">
+                <TabsTrigger value="all">Todos</TabsTrigger>
+                <TabsTrigger value="fixed">Preço Fixo</TabsTrigger>
+                <TabsTrigger value="auctions">Leilões</TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+              {/* Search */}
+              <div className="relative flex-1 lg:flex-none lg:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+                <Input
+                  placeholder="Buscar NFTs..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-10 bg-white/5 border-white/10"
+                />
               </div>
+
+              {/* Rarity Filter */}
+              <Select value={rarity} onValueChange={setRarity}>
+                <SelectTrigger className="w-40 bg-white/5 border-white/10">
+                  <SelectValue placeholder="Raridade" />
+                </SelectTrigger>
+                <SelectContent>
+                  {RARITIES.map(r => (
+                    <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Sort */}
+              <Select value={sortBy} onValueChange={setSortBy}>
+                <SelectTrigger className="w-40 bg-white/5 border-white/10">
+                  <SelectValue placeholder="Ordenar" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map(s => (
+                    <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* View Toggle */}
+              <div className="flex gap-1 p-1 rounded-lg bg-white/5">
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className={cn(
+                    "p-1.5 rounded",
+                    viewMode === 'grid' ? "bg-white/10" : "hover:bg-white/5"
+                  )}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setViewMode('list')}
+                  className={cn(
+                    "p-1.5 rounded",
+                    viewMode === 'list' ? "bg-white/10" : "hover:bg-white/5"
+                  )}
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* Listings Grid */}
+        {isLoading ? (
+          <div className={cn(
+            "gap-4",
+            viewMode === 'grid' ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" : "space-y-3"
+          )}>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
+              <div 
+                key={i} 
+                className={cn(
+                  "bg-white/5 rounded-xl animate-pulse",
+                  viewMode === 'grid' ? "aspect-[3/4]" : "h-20"
+                )} 
+              />
             ))}
           </div>
-        </SectionBlock>
-      )}
-
-      {/* Filters */}
-      <div className="flex flex-col md:flex-row gap-4 mb-6">
-        <div className="flex-1">
-          <JInput
-            icon={Search}
-            placeholder="Buscar NFTs..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
-        <div className="flex gap-2">
-          <Select value={rarityFilter} onValueChange={setRarityFilter}>
-            <SelectTrigger className="w-32 bg-surface border-borderSubtle">
-              <SelectValue placeholder="Raridade" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas</SelectItem>
-              <SelectItem value="common">Comum</SelectItem>
-              <SelectItem value="uncommon">Incomum</SelectItem>
-              <SelectItem value="rare">Raro</SelectItem>
-              <SelectItem value="epic">Épico</SelectItem>
-              <SelectItem value="legendary">Lendário</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={sortBy} onValueChange={setSortBy}>
-            <SelectTrigger className="w-32 bg-surface border-borderSubtle">
-              <SelectValue placeholder="Ordenar" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="recent">Recentes</SelectItem>
-              <SelectItem value="price_low">Menor Preço</SelectItem>
-              <SelectItem value="price_high">Maior Preço</SelectItem>
-            </SelectContent>
-          </Select>
-          <div className="flex bg-surface rounded-lg border border-borderSubtle">
-            <button 
-              onClick={() => setView('grid')}
-              className={cn("p-2 rounded-l-lg", view === 'grid' && "bg-primary text-white")}
-            >
-              <Grid3X3 className="h-4 w-4" />
-            </button>
-            <button 
-              onClick={() => setView('list')}
-              className={cn("p-2 rounded-r-lg", view === 'list' && "bg-primary text-white")}
-            >
-              <List className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <Tabs value={tab} onValueChange={setTab} className="mb-6">
-        <TabsList className="bg-surface border border-borderSubtle">
-          <TabsTrigger value="listings" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-            <Tag className="h-4 w-4 mr-2" />
-            Venda Direta ({fixedListings.length})
-          </TabsTrigger>
-          <TabsTrigger value="auctions" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-            <Gavel className="h-4 w-4 mr-2" />
-            Leilões ({auctions.length})
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {/* Listings Grid */}
-      <div className={cn(
-        view === 'grid' 
-          ? "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
-          : "space-y-3"
-      )}>
-        {filteredListings.map((listing, idx) => (
-          <SlideUp key={listing.id} delay={idx * 0.03}>
-            <JCard 
-              className={cn(
-                "overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary/30 transition-all group",
-                view === 'list' && "flex gap-4"
-              )}
-              onClick={() => setSelectedListing(listing)}
-            >
-              <div className={cn(
-                "aspect-square bg-surface overflow-hidden relative",
-                view === 'list' && "w-24 h-24 rounded-lg flex-shrink-0"
-              )}>
-                {listing.token_image ? (
-                  <img 
-                    src={listing.token_image} 
-                    alt={listing.token_name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Sparkles className="h-12 w-12 text-primary/30" />
-                  </div>
-                )}
-                <div 
-                  className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity"
-                  onClick={(e) => e.stopPropagation()}
+        ) : filteredListings.length === 0 ? (
+          <GlassCard className="text-center py-16">
+            <ShoppingBag className="h-16 w-16 text-gray-700 mx-auto mb-4" />
+            <h4 className="text-lg font-medium text-white mb-2">Nenhum NFT encontrado</h4>
+            <p className="text-gray-500 mb-6">
+              {search ? 'Tente uma busca diferente' : 'Seja o primeiro a listar um NFT!'}
+            </p>
+            {user && (
+              <JButton onClick={() => setShowListModal(true)} glow>
+                <Plus className="h-4 w-4 mr-2" />
+                Listar Meu NFT
+              </JButton>
+            )}
+          </GlassCard>
+        ) : (
+          <div className={cn(
+            viewMode === 'grid' 
+              ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" 
+              : "space-y-3"
+          )}>
+            <AnimatePresence>
+              {filteredListings.map((listing, idx) => (
+                <motion.div
+                  key={listing.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.02 }}
                 >
-                  <ShareButton
-                    title={listing.token_name}
-                    description={`NFT ${listing.token_rarity} por ${listing.price} JC`}
-                    url={`${window.location.origin}/NFTMarketplace?listing=${listing.id}`}
-                    image={listing.token_image}
-                    type="nft"
+                  <NFTListingCard
+                    listing={listing}
+                    compact={viewMode === 'list'}
+                    onBuy={handleBuy}
+                    onBid={handleBid}
+                    isOwner={listing.seller_id === user?.email}
                   />
-                </div>
-              </div>
-              
-              <div className={cn("p-3", view === 'list' && "flex-1 py-2")}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h4 className="font-medium text-textPrimary truncate">{listing.token_name}</h4>
-                    <p className="text-xs text-textSecondary">{listing.seller_name}</p>
-                  </div>
-                  <JBadge 
-                    variant="outline" 
-                    size="sm" 
-                    className={RARITY_COLORS[listing.token_rarity] || RARITY_COLORS.common}
-                  >
-                    {listing.token_rarity}
-                  </JBadge>
-                </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
 
-                <div className="flex items-center justify-between mt-3">
-                  {listing.listing_type === 'auction' ? (
-                    <div>
-                      <p className="text-xs text-textSecondary">Lance atual</p>
-                      <p className="font-bold text-amber-400">
-                        {listing.highest_bid || listing.price} JC
-                      </p>
-                    </div>
-                  ) : (
-                    <div>
-                      <p className="text-xs text-textSecondary">Preço</p>
-                      <p className="font-bold text-emerald-400">{listing.price} JC</p>
-                    </div>
-                  )}
-                  
-                  {listing.listing_type === 'auction' && listing.auction_end && (
-                    <div className="text-right">
-                      <p className="text-xs text-textSecondary">Encerra em</p>
-                      <p className="text-xs text-primary flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {moment(listing.auction_end).fromNow(true)}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </JCard>
-          </SlideUp>
-        ))}
+        {/* Modals */}
+        <ListNFTModal
+          isOpen={showListModal}
+          onClose={() => setShowListModal(false)}
+          userId={user?.email}
+        />
+
+        <BuyNFTModal
+          isOpen={showBuyModal}
+          onClose={() => {
+            setShowBuyModal(false);
+            setSelectedListing(null);
+          }}
+          listing={selectedListing}
+          userId={user?.email}
+        />
       </div>
-
-      {filteredListings.length === 0 && (
-        <JCard className="p-12 text-center">
-          <Sparkles className="h-16 w-16 mx-auto mb-4 text-textSecondary/30" />
-          <h3 className="text-lg font-medium text-textPrimary">Nenhum NFT encontrado</h3>
-          <p className="text-textSecondary mt-1">Tente ajustar os filtros ou volte mais tarde</p>
-        </JCard>
-      )}
-
-      {/* Detail Dialog */}
-      <Dialog open={!!selectedListing} onOpenChange={() => setSelectedListing(null)}>
-        <DialogContent className="bg-surface border-borderSubtle max-w-lg">
-          {selectedListing && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{selectedListing.token_name}</DialogTitle>
-              </DialogHeader>
-
-              <div className="aspect-square rounded-xl overflow-hidden bg-background mb-4">
-                {selectedListing.token_image ? (
-                  <img 
-                    src={selectedListing.token_image} 
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Sparkles className="h-20 w-20 text-primary/30" />
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-textSecondary">Vendedor</p>
-                    <p className="font-medium text-textPrimary">{selectedListing.seller_name}</p>
-                  </div>
-                  <JBadge 
-                    variant="outline"
-                    className={RARITY_COLORS[selectedListing.token_rarity]}
-                  >
-                    {selectedListing.token_rarity}
-                  </JBadge>
-                </div>
-
-                {selectedListing.listing_type === 'auction' ? (
-                  <>
-                    <div className="bg-background rounded-lg p-4">
-                      <div className="flex items-center justify-between mb-3">
-                        <div>
-                          <p className="text-sm text-textSecondary">Lance atual</p>
-                          <p className="text-2xl font-bold text-amber-400">
-                            {selectedListing.highest_bid || selectedListing.price} JC
-                          </p>
-                        </div>
-                        {selectedListing.auction_end && (
-                          <div className="text-right">
-                            <p className="text-sm text-textSecondary">Encerra em</p>
-                            <p className="text-primary flex items-center gap-1">
-                              <Clock className="h-4 w-4" />
-                              {moment(selectedListing.auction_end).fromNow(true)}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                      
-                      {selectedListing.seller_id !== user?.email && (
-                        <div className="flex gap-2">
-                          <Input
-                            type="number"
-                            placeholder={`Mínimo: ${(selectedListing.highest_bid || selectedListing.price) + 1}`}
-                            value={offerAmount}
-                            onChange={(e) => setOfferAmount(e.target.value)}
-                            className="bg-surface border-borderSubtle"
-                          />
-                          <JButton 
-                            onClick={() => bidMutation.mutate({ 
-                              listing: selectedListing, 
-                              amount: parseInt(offerAmount) 
-                            })}
-                            disabled={!offerAmount || bidMutation.isPending}
-                          >
-                            <Gavel className="h-4 w-4 mr-2" />
-                            Dar Lance
-                          </JButton>
-                        </div>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <div className="bg-background rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
-                        <p className="text-sm text-textSecondary">Preço</p>
-                        <p className="text-2xl font-bold text-emerald-400">
-                          {selectedListing.price} JC
-                        </p>
-                      </div>
-                      <p className="text-sm text-textSecondary">
-                        Seu saldo: {(profile?.jestcoin_balance || 0).toLocaleString()} JC
-                      </p>
-                    </div>
-                    
-                    {selectedListing.seller_id !== user?.email && (
-                      <JButton 
-                        className="w-full"
-                        glow
-                        onClick={() => buyMutation.mutate(selectedListing)}
-                        disabled={buyMutation.isPending || (profile?.jestcoin_balance || 0) < selectedListing.price}
-                      >
-                        <ShoppingCart className="h-4 w-4 mr-2" />
-                        Comprar Agora
-                      </JButton>
-                    )}
-                    
-                    {(profile?.jestcoin_balance || 0) < selectedListing.price && (
-                      <p className="text-xs text-red-400 text-center mt-2">
-                        Saldo insuficiente
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* Share Button */}
-                <div className="mt-4 pt-4 border-t border-borderSubtle">
-                  <ShareButton
-                    title={selectedListing.token_name}
-                    description={`NFT ${selectedListing.token_rarity} por ${selectedListing.price} JC na Jestfly`}
-                    url={`${window.location.origin}/NFTMarketplace?listing=${selectedListing.id}`}
-                    image={selectedListing.token_image}
-                    type="nft"
-                    variant="button"
-                    className="w-full justify-center"
-                  />
-                </div>
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-    </PageShell>
+    </div>
   );
 }
