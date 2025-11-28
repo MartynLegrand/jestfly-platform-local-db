@@ -1,306 +1,241 @@
 import React, { useState } from 'react';
-import { base44 } from "@/api/base44Client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from 'react-router-dom';
+import { createPageUrl } from '@/utils';
+import { formatDistanceToNow } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import { 
-  Heart, MessageCircle, Share2, MoreHorizontal, Sparkles,
-  Send, Bookmark, Flag, Trash2
-} from "lucide-react";
-import JCard from "@/components/ui/JCard";
-import JBadge from "@/components/ui/JBadge";
-import JAvatar from "@/components/ui/JAvatar";
-import JButton from "@/components/ui/JButton";
-import { Input } from "@/components/ui/input";
+  MessageCircle, Share2, Bookmark, MoreHorizontal,
+  Pin, Flag, Trash2, ChevronDown, ChevronUp
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+
+import GlassCard from '@/components/ui/GlassCard';
+import JBadge from '@/components/ui/JBadge';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
-import { toast } from "sonner";
-import { Link } from "react-router-dom";
-import { createPageUrl } from "@/utils";
-import moment from 'moment';
+} from '@/components/ui/dropdown-menu';
+import LikeButton from './LikeButton';
+import CommentSection from './CommentSection';
 
-export default function PostCard({ post, user, onDelete }) {
+const POST_TYPE_BADGES = {
+  general: null,
+  announcement: { label: 'Anúncio', variant: 'warning' },
+  feedback: { label: 'Feedback', variant: 'info' },
+  question: { label: 'Pergunta', variant: 'secondary' },
+  showcase: { label: 'Showcase', variant: 'success' },
+};
+
+export default function PostCard({ 
+  post, 
+  currentUserId, 
+  isAdmin = false,
+  onDelete,
+  onPin,
+  compact = false 
+}) {
   const [showComments, setShowComments] = useState(false);
-  const [newComment, setNewComment] = useState('');
-  const queryClient = useQueryClient();
 
-  // Check if user liked this post
-  const { data: userLike } = useQuery({
-    queryKey: ['post-like', post.id, user?.email],
-    queryFn: () => base44.entities.PostLike.filter({ post_id: post.id, user_id: user?.email }),
-    enabled: !!user?.email,
-  });
-
-  const isLiked = userLike?.length > 0;
-
-  // Fetch comments
-  const { data: comments = [] } = useQuery({
-    queryKey: ['post-comments', post.id],
-    queryFn: () => base44.entities.PostComment.filter({ post_id: post.id }, '-created_date', 20),
-    enabled: showComments,
-  });
-
-  // Like mutation
-  const likeMutation = useMutation({
-    mutationFn: async () => {
-      if (isLiked) {
-        // Unlike
-        await base44.entities.PostLike.delete(userLike[0].id);
-        await base44.entities.CommunityPost.update(post.id, {
-          likes_count: Math.max(0, (post.likes_count || 1) - 1)
-        });
-      } else {
-        // Like
-        await base44.entities.PostLike.create({
-          post_id: post.id,
-          user_id: user.email
-        });
-        await base44.entities.CommunityPost.update(post.id, {
-          likes_count: (post.likes_count || 0) + 1
-        });
-        
-        // Notify post author
-        if (post.author_id !== user.email) {
-          await base44.entities.Notification.create({
-            user_id: post.author_id,
-            type: 'community',
-            title: 'Nova curtida!',
-            message: `${user.full_name} curtiu seu post`,
-            icon: 'heart',
-          });
-        }
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['post-like', post.id]);
-      queryClient.invalidateQueries(['community-posts']);
-    }
-  });
-
-  // Comment mutation
-  const commentMutation = useMutation({
-    mutationFn: async (content) => {
-      await base44.entities.PostComment.create({
-        post_id: post.id,
-        author_id: user.email,
-        author_name: user.full_name,
-        content
-      });
-      await base44.entities.CommunityPost.update(post.id, {
-        comments_count: (post.comments_count || 0) + 1
-      });
-      
-      // Notify post author
-      if (post.author_id !== user.email) {
-        await base44.entities.Notification.create({
-          user_id: post.author_id,
-          type: 'community',
-          title: 'Novo comentário!',
-          message: `${user.full_name} comentou: "${content.substring(0, 50)}..."`,
-          icon: 'message-circle',
-        });
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['post-comments', post.id]);
-      queryClient.invalidateQueries(['community-posts']);
-      setNewComment('');
-      toast.success('Comentário adicionado!');
-    }
-  });
+  const typeBadge = POST_TYPE_BADGES[post.post_type];
+  const isOwner = post.author_id === currentUserId;
 
   const handleShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: `Post de ${post.author_name}`,
-          text: post.content.substring(0, 100),
-          url: window.location.href,
-        });
-      } catch (err) {
-        // User cancelled
-      }
-    } else {
-      navigator.clipboard.writeText(window.location.href);
-      toast.success('Link copiado!');
-    }
-  };
-
-  const formatTime = (date) => {
-    return moment(date).fromNow();
+    const url = `${window.location.origin}${createPageUrl('FanCommunity')}?post=${post.id}`;
+    await navigator.clipboard.writeText(url);
+    toast.success('Link copiado!');
   };
 
   return (
-    <JCard hover={false}>
-      <div className="flex items-start gap-3">
-        <Link to={`${createPageUrl('PublicProfile')}?id=${post.author_id}`}>
-          <JAvatar
-            src={post.author_avatar}
-            fallback={post.author_name}
-            size="default"
-            className="cursor-pointer hover:ring-2 hover:ring-primary transition-all"
-          />
-        </Link>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Link 
-                to={`${createPageUrl('PublicProfile')}?id=${post.author_id}`}
-                className="font-semibold text-textPrimary hover:text-primary transition-colors"
-              >
-                {post.author_name}
-              </Link>
-              {post.author_persona === "artist" && (
-                <JBadge variant="info" size="sm">
-                  <Sparkles className="h-3 w-3 mr-1" />
-                  Artista
-                </JBadge>
-              )}
-              <span className="text-sm text-textSecondary">
-                {formatTime(post.created_date)}
-              </span>
+    <GlassCard padding="none">
+      <div className={cn("p-4", compact && "p-3")}>
+        {/* Header */}
+        <div className="flex items-start justify-between mb-3">
+          <div className="flex items-center gap-3">
+            <Link to={createPageUrl(`PublicProfile?id=${post.author_id}`)}>
+              <img
+                src={post.author_avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.author_id}`}
+                alt={post.author_name}
+                className="w-10 h-10 rounded-full border border-white/10 hover:border-purple-500/50 transition-colors"
+              />
+            </Link>
+            <div>
+              <div className="flex items-center gap-2">
+                <Link 
+                  to={createPageUrl(`PublicProfile?id=${post.author_id}`)}
+                  className="font-medium text-white hover:text-purple-400 transition-colors"
+                >
+                  {post.author_name}
+                </Link>
+                {post.author_persona === 'artist' && (
+                  <JBadge variant="info" size="sm">Artista</JBadge>
+                )}
+                {typeBadge && (
+                  <JBadge variant={typeBadge.variant} size="sm">{typeBadge.label}</JBadge>
+                )}
+              </div>
+              <p className="text-xs text-gray-500">
+                {formatDistanceToNow(new Date(post.created_date), { 
+                  addSuffix: true, 
+                  locale: ptBR 
+                })}
+              </p>
             </div>
-            
+          </div>
+
+          <div className="flex items-center gap-2">
+            {post.is_pinned && (
+              <JBadge variant="warning" size="sm">
+                <Pin className="h-2.5 w-2.5 mr-1" />
+                Fixado
+              </JBadge>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="p-1 hover:bg-surface rounded-lg text-textSecondary">
-                  <MoreHorizontal className="h-5 w-5" />
+                <button className="p-1.5 rounded-lg hover:bg-white/10 transition-colors">
+                  <MoreHorizontal className="h-4 w-4 text-gray-500" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="bg-surface border-borderSubtle">
+                <DropdownMenuItem onClick={handleShare}>
+                  <Share2 className="h-4 w-4 mr-2" />
+                  Compartilhar
+                </DropdownMenuItem>
                 <DropdownMenuItem>
                   <Bookmark className="h-4 w-4 mr-2" />
                   Salvar
                 </DropdownMenuItem>
-                <DropdownMenuItem className="text-red-400">
-                  <Flag className="h-4 w-4 mr-2" />
-                  Denunciar
-                </DropdownMenuItem>
-                {post.author_id === user?.email && (
-                  <DropdownMenuItem 
-                    className="text-red-400"
-                    onClick={() => onDelete?.(post.id)}
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Excluir
-                  </DropdownMenuItem>
+                {(isOwner || isAdmin) && (
+                  <>
+                    <DropdownMenuSeparator className="bg-borderSubtle" />
+                    {isAdmin && (
+                      <DropdownMenuItem onClick={() => onPin?.(post.id, !post.is_pinned)}>
+                        <Pin className="h-4 w-4 mr-2" />
+                        {post.is_pinned ? 'Desafixar' : 'Fixar'}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem 
+                      onClick={() => onDelete?.(post.id)}
+                      className="text-red-400"
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Excluir
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {!isOwner && (
+                  <>
+                    <DropdownMenuSeparator className="bg-borderSubtle" />
+                    <DropdownMenuItem className="text-red-400">
+                      <Flag className="h-4 w-4 mr-2" />
+                      Denunciar
+                    </DropdownMenuItem>
+                  </>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          
-          <p className="text-textPrimary mt-2 whitespace-pre-wrap">{post.content}</p>
-          
-          {/* Media */}
-          {post.media_urls?.length > 0 && (
-            <div className={cn(
-              "mt-3 rounded-xl overflow-hidden",
-              post.media_urls.length > 1 && "grid grid-cols-2 gap-1"
-            )}>
-              {post.media_urls.slice(0, 4).map((url, i) => (
-                <img 
-                  key={i}
-                  src={url} 
-                  alt="Post media"
-                  className="w-full max-h-96 object-cover"
-                />
-              ))}
-            </div>
-          )}
+        </div>
 
-          {/* Actions */}
-          <div className="flex items-center gap-6 mt-4">
-            <button 
-              onClick={() => user && likeMutation.mutate()}
-              disabled={!user || likeMutation.isPending}
+        {/* Content */}
+        <div className="mb-4">
+          <p className="text-gray-200 whitespace-pre-wrap">{post.content}</p>
+        </div>
+
+        {/* Media */}
+        {post.media_urls && post.media_urls.length > 0 && (
+          <div className={cn(
+            "mb-4 grid gap-2",
+            post.media_urls.length === 1 && "grid-cols-1",
+            post.media_urls.length === 2 && "grid-cols-2",
+            post.media_urls.length >= 3 && "grid-cols-2"
+          )}>
+            {post.media_urls.slice(0, 4).map((url, idx) => (
+              <div 
+                key={idx} 
+                className={cn(
+                  "relative overflow-hidden rounded-xl",
+                  post.media_urls.length === 1 ? "aspect-video" : "aspect-square",
+                  post.media_urls.length === 3 && idx === 0 && "row-span-2"
+                )}
+              >
+                <img
+                  src={url}
+                  alt=""
+                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                />
+                {post.media_urls.length > 4 && idx === 3 && (
+                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                    <span className="text-2xl font-bold text-white">+{post.media_urls.length - 4}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Tags */}
+        {post.tags && post.tags.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-4">
+            {post.tags.map(tag => (
+              <JBadge key={tag} variant="outline" size="sm">#{tag}</JBadge>
+            ))}
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="flex items-center justify-between pt-3 border-t border-white/5">
+          <div className="flex items-center gap-4">
+            <LikeButton 
+              postId={post.id} 
+              userId={currentUserId}
+              initialCount={post.likes_count || 0}
+            />
+            
+            <button
+              onClick={() => setShowComments(!showComments)}
               className={cn(
-                "flex items-center gap-2 transition-colors group",
-                isLiked ? "text-red-500" : "text-textSecondary hover:text-red-500"
+                "flex items-center gap-1.5 text-sm transition-colors",
+                showComments ? "text-purple-400" : "text-gray-500 hover:text-purple-400"
               )}
             >
-              <Heart className={cn("h-5 w-5", isLiked && "fill-red-500")} />
-              <span className="text-sm">{post.likes_count || 0}</span>
-            </button>
-            
-            <button 
-              onClick={() => setShowComments(!showComments)}
-              className="flex items-center gap-2 text-textSecondary hover:text-primary transition-colors"
-            >
-              <MessageCircle className="h-5 w-5" />
-              <span className="text-sm">{post.comments_count || 0}</span>
-            </button>
-            
-            <button 
-              onClick={handleShare}
-              className="flex items-center gap-2 text-textSecondary hover:text-primary transition-colors"
-            >
-              <Share2 className="h-5 w-5" />
+              <MessageCircle className="h-4 w-4" />
+              {post.comments_count || 0}
             </button>
           </div>
 
-          {/* Comments Section */}
-          {showComments && (
-            <div className="mt-4 pt-4 border-t border-borderSubtle">
-              {/* Comment Input */}
-              {user && (
-                <div className="flex items-center gap-2 mb-4">
-                  <JAvatar src={null} fallback={user.full_name} size="sm" />
-                  <Input
-                    value={newComment}
-                    onChange={(e) => setNewComment(e.target.value)}
-                    placeholder="Escreva um comentário..."
-                    className="flex-1 bg-surface border-borderSubtle text-textPrimary"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && newComment.trim()) {
-                        commentMutation.mutate(newComment.trim());
-                      }
-                    }}
-                  />
-                  <JButton 
-                    size="icon"
-                    onClick={() => newComment.trim() && commentMutation.mutate(newComment.trim())}
-                    disabled={!newComment.trim() || commentMutation.isPending}
-                  >
-                    <Send className="h-4 w-4" />
-                  </JButton>
-                </div>
-              )}
-
-              {/* Comments List */}
-              <div className="space-y-3">
-                {comments.map(comment => (
-                  <div key={comment.id} className="flex items-start gap-2">
-                    <JAvatar 
-                      src={comment.author_avatar} 
-                      fallback={comment.author_name} 
-                      size="sm" 
-                    />
-                    <div className="flex-1 bg-surface rounded-lg p-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-textPrimary">
-                          {comment.author_name}
-                        </span>
-                        <span className="text-xs text-textSecondary">
-                          {formatTime(comment.created_date)}
-                        </span>
-                      </div>
-                      <p className="text-sm text-textPrimary mt-1">{comment.content}</p>
-                    </div>
-                  </div>
-                ))}
-                {comments.length === 0 && (
-                  <p className="text-center text-textSecondary text-sm py-2">
-                    Nenhum comentário ainda
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
+          <button
+            onClick={handleShare}
+            className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-purple-400 transition-colors"
+          >
+            <Share2 className="h-4 w-4" />
+          </button>
         </div>
       </div>
-    </JCard>
+
+      {/* Comments Section */}
+      <AnimatePresence>
+        {showComments && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="border-t border-white/5"
+          >
+            <div className="p-4">
+              <CommentSection 
+                postId={post.id} 
+                currentUserId={currentUserId}
+                isAdmin={isAdmin}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </GlassCard>
   );
 }
