@@ -163,6 +163,11 @@ const NftGallery = () => {
     const CardComponent = CARD_COMPONENTS[design.template_id] || BasicCard;
     const isImported = importedDesignIds.has(design.id);
     const isImporting = importingId === design.id;
+    const hasPhysical = data.hasPhysicalProduct;
+    const hasVideo = !!data.videoUrl;
+    
+    // Use thumbnail or image for preview
+    const thumbnailUrl = design.thumbnail_url || data.imageUrl;
     
     return (
       <div 
@@ -196,6 +201,20 @@ const NftGallery = () => {
           <Button size="icon" variant="ghost" className="h-8 w-8 bg-black/50 text-red-400" onClick={(e) => { e.stopPropagation(); handleDelete(design); }}>
             <Trash2 className="w-4 h-4" />
           </Button>
+        </div>
+
+        {/* Badges for physical/video */}
+        <div className="absolute top-2 left-2 z-10 flex gap-1">
+          {hasPhysical && (
+            <div className="h-6 px-2 bg-emerald-500/20 border border-emerald-500/30 rounded-md flex items-center">
+              <Package className="w-3 h-3 text-emerald-400" />
+            </div>
+          )}
+          {hasVideo && (
+            <div className="h-6 px-2 bg-blue-500/20 border border-blue-500/30 rounded-md flex items-center">
+              <Eye className="w-3 h-3 text-blue-400" />
+            </div>
+          )}
         </div>
 
         <div className="flex justify-center mb-4 transform scale-[0.6] origin-top -my-16">
