@@ -212,13 +212,18 @@ export default function BookingCard({
         {/* Actions */}
         <div className="flex gap-2">
           {booking.status === 'accepted' && booking.meeting_link && (
-            <JButton className="flex-1 gap-2" asChild>
-              <a href={booking.meeting_link} target="_blank" rel="noopener noreferrer">
+            <a 
+              href={booking.meeting_link} 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="flex-1"
+            >
+              <JButton className="w-full gap-2">
                 <Video className="h-4 w-4" />
                 Entrar na Reunião
                 <ExternalLink className="h-3 w-3" />
-              </a>
-            </JButton>
+              </JButton>
+            </a>
           )}
 
           {isArtistView && booking.status === 'pending' && (
