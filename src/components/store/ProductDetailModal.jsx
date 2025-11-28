@@ -1,24 +1,24 @@
-import React, { useState } from 'react';
-import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
-import { motion, AnimatePresence } from "framer-motion";
-import { 
-  X, ShoppingCart, Sparkles, RotateCw, Award, Package, 
-  ChevronLeft, ChevronRight, Loader2, Check, Plus, Star, BookOpen, Zap
-} from "lucide-react";
+import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import JButton from "@/components/ui/JButton";
-import JBadge from "@/components/ui/JBadge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { 
+  X, Star, Sparkles, Package, ShoppingCart, 
+  CreditCard, Award, ChevronDown, ChevronUp,
+  Info, BookOpen, FileText
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { base44 } from "@/api/base44Client";
+import JButton from "@/components/ui/JButton";
 
-// Cards
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
 import HolographicCard from "@/components/nft-lab/cards/HolographicCard";
 import PremiumCard from "@/components/nft-lab/cards/PremiumCard";
 import TraditionalCard from "@/components/nft-lab/cards/TraditionalCard";
 import PassTicket from "@/components/nft-lab/cards/PassTicket";
+
+const CardDesign = base44.entities.CardDesign;
 
 const CARD_COMPONENTS = {
   basic: BasicCard,
@@ -29,68 +29,94 @@ const CARD_COMPONENTS = {
 };
 
 const RARITY_COLORS = {
-  common: "text-gray-400 bg-gray-500/20",
-  uncommon: "text-emerald-400 bg-emerald-500/20",
-  rare: "text-blue-400 bg-blue-500/20",
-  epic: "text-purple-400 bg-purple-500/20",
-  legendary: "text-amber-400 bg-amber-500/20",
+  common: "text-gray-400",
+  uncommon: "text-emerald-400",
+  rare: "text-blue-400",
+  epic: "text-purple-400",
+  legendary: "text-amber-400",
 };
 
 export default function ProductDetailModal({ 
   product, 
   isOpen, 
   onClose, 
-  onPurchase, 
+  onPurchase,
   onAddToCart,
   userBalance = 0,
-  isPurchasing = false,
-  isAddingToCart = false,
+  isPurchasing = false 
 }) {
+  const [cardDesign, setCardDesign] = useState(null);
+  const [loadingCard, setLoadingCard] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [expandedSection, setExpandedSection] = useState('info');
 
-  // Buscar CardDesign se for NFT
-  const { data: cardDesign, isLoading: loadingCard } = useQuery({
-    queryKey: ['card-design', product?.metadata?.linked_nft_id],
-    queryFn: async () => {
-      if (!product?.metadata?.linked_nft_id) return null;
-      const designs = await base44.entities.CardDesign.filter({ id: product.metadata.linked_nft_id });
-      return designs[0] || null;
-    },
-    enabled: isOpen && !!product?.metadata?.linked_nft_id,
-  });
+  const isNFT = product?.type === 'nft' || product?.metadata?.linked_nft_id;
+  const linkedNftId = product?.metadata?.linked_nft_id;
+  const rarity = (cardDesign?.card_data?.rarity || product?.metadata?.rarity || 'common').toLowerCase();
+  const CardComponent = CARD_COMPONENTS[cardDesign?.template_id] || BasicCard;
+
+  useEffect(() => {
+    const fetchCardDesign = async () => {
+      if (!linkedNftId || !isOpen) return;
+      setLoadingCard(true);
+      try {
+        const designs = await CardDesign.filter({ id: linkedNftId });
+        if (designs.length > 0) {
+          setCardDesign(designs[0]);
+        }
+      } catch (error) {
+        console.error('Error fetching card design:', error);
+      } finally {
+        setLoadingCard(false);
+      }
+    };
+    fetchCardDesign();
+  }, [linkedNftId, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsFlipped(false);
+      setExpandedSection('info');
+    }
+  }, [isOpen]);
 
   if (!product) return null;
 
-  const isNFT = product.type === 'nft' && product.metadata?.linked_nft_id;
-  const hasPhysical = product.metadata?.has_physical || cardDesign?.card_data?.hasPhysicalProduct;
-  const physicalImages = product.metadata?.physical_images || cardDesign?.card_data?.productImages || [];
-  const physicalDescription = product.metadata?.physical_description || cardDesign?.card_data?.productDescription || '';
-  
   const canAfford = userBalance >= product.price;
-  const rarity = (cardDesign?.card_data?.rarity || 'common').toLowerCase();
-  const CardComponent = CARD_COMPONENTS[cardDesign?.template_id] || BasicCard;
-
-  const certificate = cardDesign?.card_data?.certificate || {
-    tokenId: '#00001',
-    blockchain: 'Polygon',
-    createdAt: new Date().getFullYear().toString(),
+  const certificate = {
+    tokenId: cardDesign?.certificate?.tokenId || `#${String(cardDesign?.id || '00001').slice(-5)}`,
+    blockchain: cardDesign?.certificate?.blockchain || 'Polygon',
+    createdAt: cardDesign?.created_date ? new Date(cardDesign.created_date).toLocaleDateString() : '2025',
   };
 
-  const nextImage = () => {
-    setCurrentImageIndex((prev) => (prev + 1) % physicalImages.length);
+  const toggleSection = (section) => {
+    setExpandedSection(expandedSection === section ? null : section);
   };
 
-  const prevImage = () => {
-    setCurrentImageIndex((prev) => (prev - 1 + physicalImages.length) % physicalImages.length);
-  };
-
-  const lore = cardDesign?.card_data?.lore || '';
-  const utility = cardDesign?.card_data?.utility || '';
+  const sections = [
+    { 
+      id: 'info', 
+      title: 'Informações', 
+      icon: Info,
+      content: product.description || cardDesign?.card_data?.description || 'Sem descrição disponível.'
+    },
+    { 
+      id: 'lore', 
+      title: 'Lore', 
+      icon: BookOpen,
+      content: cardDesign?.card_data?.lore || product.metadata?.lore || 'A história deste NFT ainda não foi revelada...'
+    },
+    { 
+      id: 'additional', 
+      title: 'Infos Adicionais', 
+      icon: FileText,
+      content: cardDesign?.card_data?.utility || product.metadata?.utility || 'Benefícios e utilidades serão revelados em breve.'
+    },
+  ];
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl bg-[#0a0a0f] border-gray-800/50 p-0 overflow-hidden">
+      <DialogContent className="max-w-5xl bg-[#0c0c14] border-gray-800 p-0 overflow-hidden max-h-[90vh]">
         <button 
           onClick={onClose}
           className="absolute top-4 right-4 z-50 p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors"
@@ -98,35 +124,43 @@ export default function ProductDetailModal({
           <X className="w-5 h-5 text-white" />
         </button>
 
-        <div className="flex flex-col lg:flex-row max-h-[90vh]">
-          {/* Left Side - NFT Card com glow */}
-          <div className="relative lg:w-[400px] flex-shrink-0 bg-gradient-to-br from-gray-900/50 via-[#0a0a0f] to-purple-900/20 flex items-center justify-center p-8 min-h-[400px]">
-            {/* Glow ambiente */}
+        <div className="flex flex-col lg:flex-row h-full">
+          {/* LEFT - Card 3D que vira ao clicar */}
+          <div 
+            className="relative lg:w-[420px] flex-shrink-0 bg-[#0a0a0f] flex items-center justify-center p-8 min-h-[450px] cursor-pointer"
+            onClick={() => setIsFlipped(!isFlipped)}
+            style={{ perspective: '1500px' }}
+          >
+            {/* Glow de fundo */}
             <div 
-              className="absolute inset-0 pointer-events-none opacity-60"
+              className="absolute inset-0 pointer-events-none"
               style={{
-                background: `radial-gradient(ellipse at 50% 50%, ${RARITY_COLORS[rarity]?.includes('amber') ? 'rgba(245,158,11,0.2)' : RARITY_COLORS[rarity]?.includes('purple') ? 'rgba(139,92,246,0.2)' : 'rgba(79,70,229,0.2)'}, transparent 70%)`,
+                background: `radial-gradient(ellipse at 50% 50%, ${
+                  rarity === 'legendary' ? 'rgba(245,158,11,0.15)' : 
+                  rarity === 'epic' ? 'rgba(139,92,246,0.15)' : 
+                  'rgba(79,70,229,0.15)'
+                }, transparent 70%)`,
               }}
             />
 
             {isNFT && cardDesign ? (
-              <div className="relative flex flex-col items-center" style={{ perspective: '1200px' }}>
+              <div className="relative">
                 <AnimatePresence mode="wait">
                   {!isFlipped ? (
                     <motion.div
                       key="front"
-                      initial={{ rotateY: 180, scale: 0.9 }}
-                      animate={{ rotateY: 0, scale: 1 }}
-                      exit={{ rotateY: -180, scale: 0.9 }}
-                      transition={{ duration: 0.6 }}
-                      className="relative"
+                      initial={{ rotateY: 180 }}
+                      animate={{ rotateY: 0 }}
+                      exit={{ rotateY: -90 }}
+                      transition={{ duration: 0.4 }}
+                      style={{ transformStyle: 'preserve-3d' }}
                     >
                       {loadingCard ? (
-                        <div className="w-72 h-[380px] bg-surface/50 rounded-xl flex items-center justify-center">
+                        <div className="w-72 h-96 bg-white/5 rounded-xl flex items-center justify-center">
                           <Sparkles className="w-10 h-10 text-purple-500 animate-pulse" />
                         </div>
                       ) : (
-                        <div className="transform scale-[0.75] origin-center">
+                        <div className="transform scale-[0.72] origin-center">
                           <CardComponent {...(cardDesign.card_data || {})} />
                         </div>
                       )}
@@ -134,54 +168,57 @@ export default function ProductDetailModal({
                   ) : (
                     <motion.div
                       key="back"
-                      initial={{ rotateY: -180, scale: 0.9 }}
-                      animate={{ rotateY: 0, scale: 1 }}
-                      exit={{ rotateY: 180, scale: 0.9 }}
-                      transition={{ duration: 0.6 }}
-                      className="w-[260px] h-[360px] bg-gradient-to-br from-gray-900 to-gray-800 rounded-xl p-4 border border-gray-700"
+                      initial={{ rotateY: -180 }}
+                      animate={{ rotateY: 0 }}
+                      exit={{ rotateY: 90 }}
+                      transition={{ duration: 0.4 }}
+                      className="w-[255px] h-[360px] bg-gradient-to-br from-gray-900 to-gray-800 rounded-xl p-5 border border-gray-700"
+                      style={{ transformStyle: 'preserve-3d' }}
                     >
+                      {/* Certificado */}
                       <div className="h-full flex flex-col">
-                        <div className="flex items-center gap-2 mb-3">
-                          <Award className="w-4 h-4 text-amber-400" />
-                          <h3 className="text-white font-bold text-sm">Certificado</h3>
+                        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-gray-700">
+                          <Award className="w-5 h-5 text-amber-400" />
+                          <h3 className="text-white font-bold text-sm">Certificado de Autenticidade</h3>
                         </div>
                         
-                        <div className="flex-1 space-y-2 text-xs">
+                        <div className="flex-1 space-y-3">
                           <div>
-                            <p className="text-[9px] text-gray-500 uppercase">Nome</p>
-                            <p className="text-white font-medium truncate">{cardDesign.card_data?.name || product.title}</p>
+                            <p className="text-[10px] text-gray-500 uppercase tracking-wide">Nome</p>
+                            <p className="text-white font-medium text-sm">{cardDesign.card_data?.name || product.title}</p>
                           </div>
                           <div>
-                            <p className="text-[9px] text-gray-500 uppercase">Coleção</p>
-                            <p className="text-white truncate">{cardDesign.card_data?.collection || 'Exclusive'}</p>
+                            <p className="text-[10px] text-gray-500 uppercase tracking-wide">Coleção</p>
+                            <p className="text-gray-300 text-sm">{cardDesign.card_data?.collection || 'Exclusive'}</p>
                           </div>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-2 gap-3">
                             <div>
-                              <p className="text-[9px] text-gray-500 uppercase">Raridade</p>
-                              <div className={cn("flex items-center gap-1 font-bold capitalize text-xs", RARITY_COLORS[rarity]?.split(' ')[0])}>
-                                <Star className="w-2.5 h-2.5 fill-current" />
+                              <p className="text-[10px] text-gray-500 uppercase tracking-wide">Raridade</p>
+                              <div className={cn("flex items-center gap-1 font-bold capitalize text-sm", RARITY_COLORS[rarity])}>
+                                <Star className="w-3 h-3 fill-current" />
                                 {rarity}
                               </div>
                             </div>
                             <div>
-                              <p className="text-[9px] text-gray-500 uppercase">Edição</p>
-                              <p className="text-white">{cardDesign.card_data?.edition || 'Única'}</p>
+                              <p className="text-[10px] text-gray-500 uppercase tracking-wide">Edição</p>
+                              <p className="text-white text-sm">{cardDesign.card_data?.edition || '1/1'}</p>
                             </div>
                           </div>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-2 gap-3">
                             <div>
-                              <p className="text-[9px] text-gray-500 uppercase">Blockchain</p>
-                              <p className="text-white">{certificate.blockchain}</p>
+                              <p className="text-[10px] text-gray-500 uppercase tracking-wide">Blockchain</p>
+                              <p className="text-gray-300 text-sm">{certificate.blockchain}</p>
                             </div>
                             <div>
-                              <p className="text-[9px] text-gray-500 uppercase">Criado</p>
-                              <p className="text-white">{certificate.createdAt}</p>
+                              <p className="text-[10px] text-gray-500 uppercase tracking-wide">Token ID</p>
+                              <p className="text-gray-300 text-sm font-mono">{certificate.tokenId}</p>
                             </div>
                           </div>
                         </div>
 
-                        <div className="mt-auto flex justify-center pt-2">
-                          <div className="w-14 h-14 bg-white rounded p-0.5">
+                        {/* QR Code */}
+                        <div className="mt-auto pt-3 flex justify-center border-t border-gray-700">
+                          <div className="w-14 h-14 bg-white rounded p-1">
                             <div 
                               className="w-full h-full"
                               style={{
@@ -197,13 +234,10 @@ export default function ProductDetailModal({
                   )}
                 </AnimatePresence>
 
-                <button
-                  onClick={() => setIsFlipped(!isFlipped)}
-                  className="mt-4 flex items-center gap-2 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-full text-white text-xs font-medium transition-colors"
-                >
-                  <RotateCw className="w-3 h-3" />
-                  {isFlipped ? 'Ver Card' : 'Certificado'}
-                </button>
+                {/* Hint para virar */}
+                <p className="absolute -bottom-8 left-1/2 -translate-x-1/2 text-xs text-gray-500 whitespace-nowrap">
+                  Clique para {isFlipped ? 'ver o card' : 'ver certificado'}
+                </p>
               </div>
             ) : (
               <img 
@@ -214,177 +248,136 @@ export default function ProductDetailModal({
             )}
           </div>
 
-          {/* Right Side - Details */}
-          <div className="flex-1 p-6 space-y-4 overflow-y-auto max-h-[90vh]">
-            {/* Header */}
-            <div>
-              <div className="flex items-center gap-2 mb-2 flex-wrap">
-                {isNFT && (
-                  <JBadge variant="info" size="sm">
-                    <Sparkles className="w-3 h-3 mr-1" />
-                    NFT
-                  </JBadge>
-                )}
-                {hasPhysical && (
-                  <JBadge variant="success" size="sm">
-                    <Package className="w-3 h-3 mr-1" />
-                    +Físico
-                  </JBadge>
-                )}
-                {rarity && isNFT && (
-                  <JBadge variant="outline" size="sm" className={RARITY_COLORS[rarity]}>
-                    <Star className="w-3 h-3 mr-1 fill-current" />
-                    {rarity}
-                  </JBadge>
-                )}
-              </div>
-              <h2 className="text-2xl font-bold text-white mb-1">{product.title}</h2>
-              {product.artist_name && (
-                <p className="text-gray-400 text-sm">por {product.artist_name}</p>
-              )}
-            </div>
-
-            {/* Lore Section */}
-            {lore && (
-              <div className="p-4 bg-gradient-to-br from-purple-900/20 to-transparent rounded-xl border border-purple-500/20">
-                <div className="flex items-center gap-2 mb-2">
-                  <BookOpen className="w-4 h-4 text-purple-400" />
-                  <h4 className="font-semibold text-white text-sm">História</h4>
-                </div>
-                <p className="text-gray-300 text-sm leading-relaxed">{lore}</p>
-              </div>
-            )}
-
-            {/* Utility Section */}
-            {utility && (
-              <div className="p-4 bg-gradient-to-br from-emerald-900/20 to-transparent rounded-xl border border-emerald-500/20">
-                <div className="flex items-center gap-2 mb-2">
-                  <Zap className="w-4 h-4 text-emerald-400" />
-                  <h4 className="font-semibold text-white text-sm">Utilidade</h4>
-                </div>
-                <p className="text-gray-300 text-sm leading-relaxed">{utility}</p>
-              </div>
-            )}
-
-            {/* Description */}
-            {product.description && (
-              <div>
-                <p className="text-gray-400 text-sm">{product.description}</p>
-              </div>
-            )}
-
-            {/* Physical Product Section */}
-            {hasPhysical && physicalImages.length > 0 && (
-              <div className="space-y-3 p-4 bg-black/30 rounded-xl border border-gray-800">
-                <div className="flex items-center gap-2">
-                  <Package className="w-4 h-4 text-emerald-400" />
-                  <h4 className="font-semibold text-white">Produto Físico Incluído</h4>
+          {/* RIGHT - Informações */}
+          <div className="flex-1 flex flex-col bg-[#111118] min-h-0">
+            {/* Header fixo - Título e Preço */}
+            <div className="p-6 pb-4 border-b border-gray-800">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    {isNFT && (
+                      <span className="px-2 py-0.5 bg-purple-500/20 text-purple-400 text-[10px] font-bold rounded">
+                        NFT
+                      </span>
+                    )}
+                    {product.metadata?.has_physical && (
+                      <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold rounded flex items-center gap-1">
+                        <Package className="w-3 h-3" />
+                        +Físico
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="text-2xl font-bold text-white">
+                    {product.title || cardDesign?.card_data?.name}
+                  </h2>
+                  <p className="text-gray-400 text-sm mt-1">
+                    {cardDesign?.card_data?.collection || product.artist_name || 'Exclusive Collection'}
+                  </p>
                 </div>
                 
-                {physicalDescription && (
-                  <p className="text-sm text-gray-400">{physicalDescription}</p>
-                )}
-
-                {/* Image Slider */}
-                <div className="relative">
-                  <div className="aspect-video rounded-lg overflow-hidden bg-black/50">
-                    <img 
-                      src={physicalImages[currentImageIndex]} 
-                      alt={`Produto ${currentImageIndex + 1}`}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  
-                  {physicalImages.length > 1 && (
-                    <>
-                      <button
-                        onClick={prevImage}
-                        className="absolute left-2 top-1/2 -translate-y-1/2 p-1 bg-black/60 hover:bg-black/80 rounded-full"
-                      >
-                        <ChevronLeft className="w-5 h-5 text-white" />
-                      </button>
-                      <button
-                        onClick={nextImage}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 bg-black/60 hover:bg-black/80 rounded-full"
-                      >
-                        <ChevronRight className="w-5 h-5 text-white" />
-                      </button>
-                      
-                      {/* Dots */}
-                      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
-                        {physicalImages.map((_, idx) => (
-                          <button
-                            key={idx}
-                            onClick={() => setCurrentImageIndex(idx)}
-                            className={cn(
-                              "w-2 h-2 rounded-full transition-colors",
-                              idx === currentImageIndex ? "bg-white" : "bg-white/40"
-                            )}
-                          />
-                        ))}
-                      </div>
-                    </>
-                  )}
+                <div className="text-right flex-shrink-0">
+                  <p className="text-[10px] text-gray-500 uppercase tracking-wide">Preço</p>
+                  <p className="text-3xl font-bold text-white">
+                    {product.price} <span className="text-sm text-gray-500">JC</span>
+                  </p>
                 </div>
               </div>
-            )}
+            </div>
 
-            {/* Price & Balance */}
-            <div className="flex items-center justify-between p-4 bg-gradient-to-r from-purple-900/30 to-blue-900/30 rounded-xl border border-purple-500/20">
-              <div>
-                <p className="text-sm text-gray-400">Preço</p>
-                <p className="text-3xl font-bold text-white">{product.price} <span className="text-lg text-purple-400">JC</span></p>
+            {/* Conteúdo rolável - Seções acordeão */}
+            <ScrollArea className="flex-1 p-6">
+              <div className="space-y-3">
+                {sections.map((section) => (
+                  <div 
+                    key={section.id}
+                    className="border border-gray-800 rounded-lg overflow-hidden"
+                  >
+                    <button
+                      onClick={() => toggleSection(section.id)}
+                      className="w-full flex items-center justify-between p-4 bg-white/5 hover:bg-white/8 transition-colors"
+                    >
+                      <div className="flex items-center gap-2">
+                        <section.icon className="w-4 h-4 text-gray-400" />
+                        <span className="font-medium text-white">{section.title}</span>
+                      </div>
+                      {expandedSection === section.id ? (
+                        <ChevronUp className="w-4 h-4 text-gray-400" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-gray-400" />
+                      )}
+                    </button>
+                    
+                    <AnimatePresence>
+                      {expandedSection === section.id && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.2 }}
+                        >
+                          <div className="p-4 pt-2 text-gray-300 text-sm leading-relaxed">
+                            {section.content}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                ))}
+
+                {/* Stock info */}
+                {product.stock > 0 && product.stock < 100 && (
+                  <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+                    <p className="text-amber-400 text-sm">
+                      <span className="font-bold">{product.stock}</span> unidades restantes
+                    </p>
+                  </div>
+                )}
               </div>
-              <div className="text-right">
-                <p className="text-sm text-gray-400">Seu saldo</p>
-                <p className={cn("text-xl font-semibold", canAfford ? "text-emerald-400" : "text-red-400")}>
+            </ScrollArea>
+
+            {/* Footer fixo - Botões de ação */}
+            <div className="p-6 pt-4 border-t border-gray-800 bg-[#0a0a0f]">
+              {/* Saldo do usuário */}
+              <div className="flex items-center justify-between mb-4 text-sm">
+                <span className="text-gray-500">Seu saldo:</span>
+                <span className={cn("font-bold", canAfford ? "text-emerald-400" : "text-red-400")}>
                   {userBalance} JC
-                </p>
+                </span>
               </div>
-            </div>
 
-            {/* Stock Info */}
-            {product.stock > 0 && product.stock < 100 && (
-              <p className="text-sm text-amber-400">
-                ⚡ Apenas {product.stock} unidades restantes!
-              </p>
-            )}
-
-            {/* Action Buttons */}
-            <div className="flex gap-3">
-              <JButton
-                className="flex-1"
-                glow={canAfford}
-                onClick={() => onPurchase?.(product)}
-                disabled={!canAfford || isPurchasing}
-              >
-                {isPurchasing ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                ) : (
+              <div className="flex gap-3">
+                <Button
+                  variant="outline"
+                  className="flex-1 border-gray-700 hover:bg-white/5"
+                  onClick={() => onAddToCart?.(product)}
+                >
                   <ShoppingCart className="w-4 h-4 mr-2" />
-                )}
-                {canAfford ? 'Comprar Agora' : 'Saldo Insuficiente'}
-              </JButton>
+                  Adicionar ao Carrinho
+                </Button>
+                
+                <JButton
+                  className="flex-1"
+                  disabled={!canAfford || isPurchasing}
+                  onClick={() => onPurchase?.(product)}
+                  glow
+                >
+                  {isPurchasing ? (
+                    <span className="animate-pulse">Processando...</span>
+                  ) : (
+                    <>
+                      <CreditCard className="w-4 h-4 mr-2" />
+                      Comprar Agora
+                    </>
+                  )}
+                </JButton>
+              </div>
 
-              <Button
-                variant="outline"
-                className="px-4 border-gray-700 hover:bg-gray-800"
-                onClick={() => onAddToCart?.(product)}
-                disabled={isAddingToCart}
-              >
-                {isAddingToCart ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Plus className="w-4 h-4" />
-                )}
-              </Button>
+              {!canAfford && (
+                <p className="text-red-400 text-xs text-center mt-3">
+                  Saldo insuficiente. Você precisa de mais {product.price - userBalance} JC.
+                </p>
+              )}
             </div>
-
-            {!canAfford && (
-              <p className="text-sm text-gray-500 text-center">
-                Você precisa de mais {product.price - userBalance} JC para comprar este item.
-              </p>
-            )}
           </div>
         </div>
       </DialogContent>
