@@ -54,6 +54,9 @@ const AdminMedia = () => {
   const [activeTab, setActiveTab] = useState("files");
   const [showLinkNftDialog, setShowLinkNftDialog] = useState(false);
   const [selectedNftToLink, setSelectedNftToLink] = useState(null);
+  const [showBulkTagEditor, setShowBulkTagEditor] = useState(false);
+  const [showContractImport, setShowContractImport] = useState(false);
+  const [useDragDrop, setUseDragDrop] = useState(false);
   const fileInputRef = useRef(null);
   const queryClient = useQueryClient();
 
