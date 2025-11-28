@@ -59,6 +59,7 @@ import FanLive from './pages/FanLive';
 import FanRadio from './pages/FanRadio';
 import Referral from './pages/Referral';
 import Messages from './pages/Messages';
+import FanBookings from './pages/FanBookings';
 import __Layout from './Layout.jsx';
 
 
@@ -124,6 +125,7 @@ export const PAGES = {
     "FanRadio": FanRadio,
     "Referral": Referral,
     "Messages": Messages,
+    "FanBookings": FanBookings,
 }
 
 export const pagesConfig = {

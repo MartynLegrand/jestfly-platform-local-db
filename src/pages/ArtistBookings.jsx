@@ -1,441 +1,441 @@
-import React, { useState } from 'react';
-import { base44 } from "@/api/base44Client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import React, { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
-  Calendar, Clock, User, Check, X, Mail, 
-  Video, MessageCircle, Filter, Coins, Plus, Settings
-} from "lucide-react";
-import { NotificationService } from "@/components/services/NotificationService";
-import { AuditService } from "@/components/services/AuditService";
-import { bookingService } from "@/components/services/BookingService";
-import { toast } from "sonner";
-import { format, addDays } from "date-fns";
-import StatCard from "@/components/ui/StatCard";
-import JCard from "@/components/ui/JCard";
-import JButton from "@/components/ui/JButton";
-import JBadge from "@/components/ui/JBadge";
-import JAvatar from "@/components/ui/JAvatar";
-import GlassBanner from "@/components/ui/GlassBanner";
-import GlassCard from "@/components/ui/GlassCard";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { SlideUp } from "@/components/ui/FadeIn";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import BookingCard from "@/components/booking/BookingCard";
+  Calendar, Clock, Users, CheckCircle, XCircle, Plus,
+  Settings, TrendingUp, Coins, MessageSquare
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { format, addDays } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { createPageUrl } from '@/utils';
 
+import GlassBanner from '@/components/ui/GlassBanner';
+import GlassCard from '@/components/ui/GlassCard';
+import JButton from '@/components/ui/JButton';
+import JBadge from '@/components/ui/JBadge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
+import BookingCalendar from '@/components/booking/BookingCalendar';
+import BookingCard from '@/components/booking/BookingCard';
+import { bookingService } from '@/components/services/BookingService';
 
-const bookingTypeConfig = {
-  consultation: { label: "Consultation", color: "text-blue-400", bg: "bg-blue-400/10" },
-  collaboration: { label: "Collaboration", color: "text-purple-400", bg: "bg-purple-400/10" },
-  performance: { label: "Performance", color: "text-emerald-400", bg: "bg-emerald-400/10" },
-  interview: { label: "Interview", color: "text-amber-400", bg: "bg-amber-400/10" },
-};
-
-const statusConfig = {
-  pending: { label: "Pending", variant: "warning" },
-  accepted: { label: "Accepted", variant: "success" },
-  rejected: { label: "Rejected", variant: "danger" },
-  completed: { label: "Completed", variant: "secondary" },
-  cancelled: { label: "Cancelled", variant: "secondary" },
-};
-
-const ArtistBookings = () => {
-  const [filter, setFilter] = useState("pending");
-  const [showSlotsModal, setShowSlotsModal] = useState(false);
-  const [slotsConfig, setSlotsConfig] = useState({
+export default function ArtistBookings() {
+  const [user, setUser] = useState(null);
+  const [tab, setTab] = useState('calendar');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [showGenerateModal, setShowGenerateModal] = useState(false);
+  const [generateConfig, setGenerateConfig] = useState({
     startDate: format(new Date(), 'yyyy-MM-dd'),
     endDate: format(addDays(new Date(), 30), 'yyyy-MM-dd'),
-    startTime: '09:00',
-    endTime: '18:00',
     slotDuration: 60,
     breakDuration: 15,
+    startTime: '09:00',
+    endTime: '18:00',
     slotType: 'consultation',
     price: 100,
   });
+
   const queryClient = useQueryClient();
 
-  // Fetch current user
-  const { data: currentUser } = useQuery({
-    queryKey: ['current-user'],
-    queryFn: () => base44.auth.me(),
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
+
+  // Get artist's slots
+  const { data: slots = [] } = useQuery({
+    queryKey: ['artist-slots', user?.email],
+    queryFn: () => base44.entities.BookingSlot.filter({ artist_id: user.email }),
+    enabled: !!user?.email,
   });
 
-  const { data: bookings = [] } = useQuery({
-    queryKey: ['artist-bookings'],
-    queryFn: () => base44.entities.Booking.list('-created_date', 50),
+  // Get artist's bookings
+  const { data: bookings = [], isLoading } = useQuery({
+    queryKey: ['artist-bookings', user?.email],
+    queryFn: () => bookingService.getArtistBookings(user.email),
+    enabled: !!user?.email,
   });
 
-  const updateBooking = useMutation({
-    mutationFn: async ({ id, status, booking }) => {
-      await base44.entities.Booking.update(id, { status });
-      await AuditService.logEntityUpdate('Booking', id, { status });
-      
-      // Notify requester about status change
-      if (booking?.requester_id) {
-        if (status === 'accepted') {
-          await NotificationService.notifyBookingAccepted(booking.requester_id, booking.title);
-        } else if (status === 'rejected') {
-          await NotificationService.notifyBookingRejected(booking.requester_id, booking.title);
-        }
-      }
-    },
-    onSuccess: (_, { status }) => {
-      queryClient.invalidateQueries(['artist-bookings']);
-      toast.success(status === 'accepted' ? 'Booking aceito!' : 'Booking recusado');
-    },
+  // Get stats
+  const { data: stats } = useQuery({
+    queryKey: ['artist-booking-stats', user?.email],
+    queryFn: () => bookingService.getArtistBookingStats(user.email),
+    enabled: !!user?.email,
   });
-
-  const displayBookings = bookings.filter(b => filter === "all" || b.status === filter);
-
-  const stats = {
-    pending: bookings.filter(b => b.status === 'pending').length,
-    accepted: bookings.filter(b => b.status === 'accepted').length,
-    completed: bookings.filter(b => b.status === 'completed').length,
-    totalEarnings: bookings.filter(b => b.status === 'completed').reduce((sum, b) => sum + (b.price || 0), 0)
-  };
-
-  const handleAccept = (booking) => updateBooking.mutate({ id: booking.id, status: 'accepted', booking });
-  const handleReject = (booking) => updateBooking.mutate({ id: booking.id, status: 'rejected', booking });
 
   // Generate slots mutation
-  const generateSlots = useMutation({
-    mutationFn: async () => {
-      if (!currentUser) throw new Error('Usuário não autenticado');
-      return bookingService.generateSlots(currentUser.email, {
-        startDate: slotsConfig.startDate,
-        endDate: slotsConfig.endDate,
-        workingHours: { start: slotsConfig.startTime, end: slotsConfig.endTime },
-        slotDuration: slotsConfig.slotDuration,
-        breakDuration: slotsConfig.breakDuration,
-        slotType: slotsConfig.slotType,
-        price: slotsConfig.price,
-      });
-    },
-    onSuccess: (slots) => {
-      setShowSlotsModal(false);
-      toast.success(`${slots.length} horários criados!`);
-    },
-    onError: (error) => {
-      toast.error(error.message);
+  const generateMutation = useMutation({
+    mutationFn: () => bookingService.generateSlots(user.email, {
+      startDate: generateConfig.startDate,
+      endDate: generateConfig.endDate,
+      workingHours: { start: generateConfig.startTime, end: generateConfig.endTime },
+      slotDuration: parseInt(generateConfig.slotDuration),
+      breakDuration: parseInt(generateConfig.breakDuration),
+      slotType: generateConfig.slotType,
+      price: parseInt(generateConfig.price),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['artist-slots'] });
+      setShowGenerateModal(false);
     },
   });
 
+  // Accept booking mutation
+  const acceptMutation = useMutation({
+    mutationFn: (booking) => bookingService.acceptBooking(booking.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['artist-bookings'] }),
+  });
+
+  // Reject booking mutation
+  const rejectMutation = useMutation({
+    mutationFn: (booking) => bookingService.rejectBooking(booking.id, 'Indisponível no momento'),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['artist-bookings'] }),
+  });
+
+  // Complete booking mutation
+  const completeMutation = useMutation({
+    mutationFn: (booking) => bookingService.completeBooking(booking.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['artist-bookings'] }),
+  });
+
+  // Cancel booking mutation
+  const cancelMutation = useMutation({
+    mutationFn: (booking) => bookingService.cancelBooking(booking.id, false),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['artist-bookings'] }),
+  });
+
+  // Block/Unblock slot
+  const blockMutation = useMutation({
+    mutationFn: (slot) => bookingService.blockSlot(slot.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['artist-slots'] }),
+  });
+
+  const unblockMutation = useMutation({
+    mutationFn: (slot) => bookingService.unblockSlot(slot.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['artist-slots'] }),
+  });
+
+  // Filter bookings
+  const filteredBookings = bookings.filter(b => 
+    statusFilter === 'all' || b.status === statusFilter
+  );
+
   return (
-    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
-      <div className="max-w-5xl mx-auto space-y-6">
+    <div className="min-h-screen w-full px-4 md:px-6 lg:px-8 py-6">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header */}
         <GlassBanner
           icon={Calendar}
-          title="Bookings"
-          subtitle="Gerencie solicitações de agendamento"
-          gradient="from-blue-500/20 via-cyan-500/10 to-transparent"
-          iconColor="text-blue-400"
-          iconBg="bg-blue-500/20"
+          title="Gerenciar Agenda"
+          subtitle="Configure seus horários disponíveis e gerencie reservas"
+          gradient="from-green-500/20 via-blue-500/10 to-transparent"
+          iconColor="text-green-400"
+          iconBg="bg-green-500/20"
           action={
-            <JButton onClick={() => setShowSlotsModal(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Criar Horários
+            <JButton onClick={() => setShowGenerateModal(true)} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Gerar Horários
             </JButton>
           }
         />
 
         {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Clock className="w-5 h-5 text-amber-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{stats.pending}</p>
-                <p className="text-xs text-gray-500">Pendentes</p>
-              </div>
-            </div>
-          </GlassCard>
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Calendar className="w-5 h-5 text-blue-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{stats.accepted}</p>
-                <p className="text-xs text-gray-500">Próximos</p>
-              </div>
-            </div>
-          </GlassCard>
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Check className="w-5 h-5 text-emerald-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{stats.completed}</p>
-                <p className="text-xs text-gray-500">Concluídos</p>
-              </div>
-            </div>
-          </GlassCard>
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Coins className="w-5 h-5 text-purple-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{stats.totalEarnings} JC</p>
-                <p className="text-xs text-gray-500">Receita Total</p>
-              </div>
-            </div>
-          </GlassCard>
-        </div>
-
-      {/* Tabs */}
-      <Tabs value={filter} onValueChange={setFilter}>
-        <TabsList className="bg-surface border border-borderSubtle mb-6">
-          <TabsTrigger value="pending" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-            Pending ({stats.pending})
-          </TabsTrigger>
-          <TabsTrigger value="accepted" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-            Upcoming
-          </TabsTrigger>
-          <TabsTrigger value="completed" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-            Completed
-          </TabsTrigger>
-          <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-            All
-          </TabsTrigger>
-        </TabsList>
-
-        <div className="space-y-4 mt-6">
-          {displayBookings.map((booking, idx) => {
-            const typeConfig = bookingTypeConfig[booking.booking_type] || bookingTypeConfig.consultation;
-            const status = statusConfig[booking.status];
-
-            return (
-              <SlideUp key={booking.id} delay={idx * 0.05}>
-                <GlassCard padding="lg" hover>
-                  <div className="flex flex-col md:flex-row md:items-center gap-4">
-                    {/* Info */}
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <JAvatar fallback={booking.requester_name} size="default" />
-                        <div>
-                          <h3 className="font-semibold text-white">{booking.title}</h3>
-                          <p className="text-sm text-gray-400">{booking.requester_name}</p>
-                        </div>
-                      </div>
-                      
-                      <div className="flex flex-wrap items-center gap-3 mt-3">
-                        <JBadge variant="outline" size="sm" className={typeConfig.bg}>
-                          <span className={typeConfig.color}>{typeConfig.label}</span>
-                        </JBadge>
-                        <JBadge variant={status.variant} size="sm">
-                          {status.label}
-                        </JBadge>
-                        <span className="text-sm text-textSecondary flex items-center gap-1">
-                          <Calendar className="h-4 w-4" />
-                          {booking.date}
-                        </span>
-                        <span className="text-sm text-textSecondary flex items-center gap-1">
-                          <Clock className="h-4 w-4" />
-                          {booking.time_slot} ({booking.duration_minutes}min)
-                        </span>
-                        {booking.price && (
-                          <span className="text-sm font-medium text-primary">
-                            {booking.price} JC
-                          </span>
-                        )}
-                      </div>
-
-                      {booking.notes && (
-                        <p className="text-sm text-gray-400 mt-3 italic">"{booking.notes}"</p>
-                      )}
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-2">
-                      {booking.status === 'pending' && (
-                        <>
-                          <JButton 
-                            variant="success" 
-                            size="sm"
-                            onClick={() => handleAccept(booking)}
-                          >
-                            <Check className="h-4 w-4 mr-1" />
-                            Accept
-                          </JButton>
-                          <JButton 
-                            variant="danger" 
-                            size="sm"
-                            onClick={() => handleReject(booking)}
-                          >
-                            <X className="h-4 w-4 mr-1" />
-                            Decline
-                          </JButton>
-                        </>
-                      )}
-                      {booking.status === 'accepted' && (
-                        <>
-                          <JButton variant="outline" size="sm">
-                            <Video className="h-4 w-4 mr-1" />
-                            Join
-                          </JButton>
-                          <JButton variant="ghost" size="sm">
-                            <MessageCircle className="h-4 w-4" />
-                          </JButton>
-                        </>
-                      )}
-                      <JButton variant="ghost" size="sm">
-                        <Mail className="h-4 w-4" />
-                      </JButton>
-                    </div>
-                  </div>
-                </GlassCard>
-              </SlideUp>
-            );
-          })}
-
-          {displayBookings.length === 0 && (
-            <GlassCard padding="lg" className="text-center">
-              <Calendar className="h-12 w-12 text-gray-600 mx-auto mb-4" />
-              <p className="text-gray-500">Nenhum booking encontrado</p>
-            </GlassCard>
-          )}
-        </div>
-      </Tabs>
-
-      {/* Slots Generation Modal */}
-      <Dialog open={showSlotsModal} onOpenChange={setShowSlotsModal}>
-        <DialogContent className="bg-[#0a0a12] border-white/10 text-white max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Settings className="h-5 w-5 text-purple-400" />
-              Configurar Disponibilidade
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label>Data Início</Label>
-                <Input
-                  type="date"
-                  value={slotsConfig.startDate}
-                  onChange={(e) => setSlotsConfig({ ...slotsConfig, startDate: e.target.value })}
-                  className="bg-white/5 border-white/10"
-                />
-              </div>
-              <div>
-                <Label>Data Fim</Label>
-                <Input
-                  type="date"
-                  value={slotsConfig.endDate}
-                  onChange={(e) => setSlotsConfig({ ...slotsConfig, endDate: e.target.value })}
-                  className="bg-white/5 border-white/10"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label>Horário Início</Label>
-                <Input
-                  type="time"
-                  value={slotsConfig.startTime}
-                  onChange={(e) => setSlotsConfig({ ...slotsConfig, startTime: e.target.value })}
-                  className="bg-white/5 border-white/10"
-                />
-              </div>
-              <div>
-                <Label>Horário Fim</Label>
-                <Input
-                  type="time"
-                  value={slotsConfig.endTime}
-                  onChange={(e) => setSlotsConfig({ ...slotsConfig, endTime: e.target.value })}
-                  className="bg-white/5 border-white/10"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label>Duração (min)</Label>
-                <Select 
-                  value={String(slotsConfig.slotDuration)} 
-                  onValueChange={(v) => setSlotsConfig({ ...slotsConfig, slotDuration: parseInt(v) })}
-                >
-                  <SelectTrigger className="bg-white/5 border-white/10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="30">30 min</SelectItem>
-                    <SelectItem value="45">45 min</SelectItem>
-                    <SelectItem value="60">1 hora</SelectItem>
-                    <SelectItem value="90">1h30</SelectItem>
-                    <SelectItem value="120">2 horas</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label>Intervalo (min)</Label>
-                <Select 
-                  value={String(slotsConfig.breakDuration)} 
-                  onValueChange={(v) => setSlotsConfig({ ...slotsConfig, breakDuration: parseInt(v) })}
-                >
-                  <SelectTrigger className="bg-white/5 border-white/10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="0">Sem intervalo</SelectItem>
-                    <SelectItem value="10">10 min</SelectItem>
-                    <SelectItem value="15">15 min</SelectItem>
-                    <SelectItem value="30">30 min</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label>Tipo de Sessão</Label>
-                <Select 
-                  value={slotsConfig.slotType} 
-                  onValueChange={(v) => setSlotsConfig({ ...slotsConfig, slotType: v })}
-                >
-                  <SelectTrigger className="bg-white/5 border-white/10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="consultation">Consultoria</SelectItem>
-                    <SelectItem value="collaboration">Colaboração</SelectItem>
-                    <SelectItem value="performance">Performance</SelectItem>
-                    <SelectItem value="interview">Entrevista</SelectItem>
-                    <SelectItem value="custom">Outro</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label>Preço (JC)</Label>
-                <Input
-                  type="number"
-                  value={slotsConfig.price}
-                  onChange={(e) => setSlotsConfig({ ...slotsConfig, price: parseInt(e.target.value) || 0 })}
-                  className="bg-white/5 border-white/10"
-                  min={0}
-                />
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <JButton variant="ghost" onClick={() => setShowSlotsModal(false)}>
-              Cancelar
-            </JButton>
-            <JButton 
-              glow 
-              onClick={() => generateSlots.mutate()}
-              disabled={generateSlots.isPending}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          {[
+            { label: 'Total', value: stats?.total || 0, icon: Calendar, color: 'text-purple-400', bg: 'bg-purple-500/20' },
+            { label: 'Pendentes', value: stats?.pending || 0, icon: Clock, color: 'text-amber-400', bg: 'bg-amber-500/20' },
+            { label: 'Confirmadas', value: stats?.accepted || 0, icon: CheckCircle, color: 'text-green-400', bg: 'bg-green-500/20' },
+            { label: 'Concluídas', value: stats?.completed || 0, icon: CheckCircle, color: 'text-blue-400', bg: 'bg-blue-500/20' },
+            { label: 'Faturamento', value: `${stats?.totalEarned || 0} JC`, icon: Coins, color: 'text-amber-400', bg: 'bg-amber-500/20' },
+          ].map((stat, idx) => (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.05 }}
             >
-              {generateSlots.isPending ? 'Criando...' : 'Criar Horários'}
-            </JButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              <GlassCard className="text-center">
+                <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2", stat.bg)}>
+                  <stat.icon className={cn("h-5 w-5", stat.color)} />
+                </div>
+                <p className="text-xs text-gray-500">{stat.label}</p>
+                <p className={cn("text-lg font-bold", stat.color)}>{stat.value}</p>
+              </GlassCard>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Tabs */}
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="bg-white/5">
+            <TabsTrigger value="calendar" className="gap-1.5">
+              <Calendar className="h-4 w-4" />
+              Calendário
+            </TabsTrigger>
+            <TabsTrigger value="bookings" className="gap-1.5">
+              <Users className="h-4 w-4" />
+              Reservas
+              {stats?.pending > 0 && (
+                <JBadge className="bg-red-500 text-white ml-1">{stats.pending}</JBadge>
+              )}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {/* Content */}
+        {tab === 'calendar' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2">
+              <BookingCalendar
+                slots={slots}
+                bookings={bookings}
+                selectedDate={selectedDate}
+                onDateSelect={setSelectedDate}
+                isArtistView
+                onBlockSlot={(slot) => blockMutation.mutate(slot)}
+                onUnblockSlot={(slot) => unblockMutation.mutate(slot)}
+              />
+            </div>
+
+            {/* Pending bookings sidebar */}
+            <GlassCard>
+              <h4 className="font-semibold text-white mb-4 flex items-center gap-2">
+                <Clock className="h-4 w-4 text-amber-400" />
+                Aguardando Resposta
+              </h4>
+              
+              {bookings.filter(b => b.status === 'pending').length === 0 ? (
+                <p className="text-sm text-gray-500 text-center py-8">
+                  Nenhuma reserva pendente
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {bookings.filter(b => b.status === 'pending').slice(0, 5).map(booking => (
+                    <BookingCard
+                      key={booking.id}
+                      booking={booking}
+                      isArtistView
+                      compact
+                      onAccept={(b) => acceptMutation.mutate(b)}
+                      onReject={(b) => rejectMutation.mutate(b)}
+                    />
+                  ))}
+                </div>
+              )}
+            </GlassCard>
+          </div>
+        )}
+
+        {tab === 'bookings' && (
+          <div className="space-y-4">
+            {/* Filter */}
+            <div className="flex gap-2 flex-wrap">
+              {['all', 'pending', 'accepted', 'completed', 'cancelled'].map(status => (
+                <button
+                  key={status}
+                  onClick={() => setStatusFilter(status)}
+                  className={cn(
+                    "px-4 py-2 rounded-full text-sm transition-colors",
+                    statusFilter === status
+                      ? "bg-purple-500 text-white"
+                      : "bg-white/5 text-gray-400 hover:bg-white/10"
+                  )}
+                >
+                  {status === 'all' && 'Todas'}
+                  {status === 'pending' && 'Pendentes'}
+                  {status === 'accepted' && 'Confirmadas'}
+                  {status === 'completed' && 'Concluídas'}
+                  {status === 'cancelled' && 'Canceladas'}
+                </button>
+              ))}
+            </div>
+
+            {/* Bookings grid */}
+            {filteredBookings.length === 0 ? (
+              <GlassCard className="text-center py-16">
+                <Calendar className="h-16 w-16 text-gray-700 mx-auto mb-4" />
+                <h4 className="text-lg font-medium text-white mb-2">Nenhuma reserva</h4>
+                <p className="text-gray-500">As reservas dos fãs aparecerão aqui</p>
+              </GlassCard>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredBookings.map((booking, idx) => (
+                  <motion.div
+                    key={booking.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.03 }}
+                  >
+                    <BookingCard
+                      booking={booking}
+                      isArtistView
+                      onAccept={(b) => acceptMutation.mutate(b)}
+                      onReject={(b) => rejectMutation.mutate(b)}
+                      onComplete={(b) => completeMutation.mutate(b)}
+                      onCancel={(b) => cancelMutation.mutate(b)}
+                    />
+                  </motion.div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Generate Slots Modal */}
+        <Dialog open={showGenerateModal} onOpenChange={setShowGenerateModal}>
+          <DialogContent className="bg-[#0a0a12] border-white/10 max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="text-white">Gerar Horários Disponíveis</DialogTitle>
+            </DialogHeader>
+
+            <div className="space-y-4 mt-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Data Início</Label>
+                  <Input
+                    type="date"
+                    value={generateConfig.startDate}
+                    onChange={(e) => setGenerateConfig({ ...generateConfig, startDate: e.target.value })}
+                    className="bg-white/5 border-white/10"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Data Fim</Label>
+                  <Input
+                    type="date"
+                    value={generateConfig.endDate}
+                    onChange={(e) => setGenerateConfig({ ...generateConfig, endDate: e.target.value })}
+                    className="bg-white/5 border-white/10"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Horário Início</Label>
+                  <Input
+                    type="time"
+                    value={generateConfig.startTime}
+                    onChange={(e) => setGenerateConfig({ ...generateConfig, startTime: e.target.value })}
+                    className="bg-white/5 border-white/10"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Horário Fim</Label>
+                  <Input
+                    type="time"
+                    value={generateConfig.endTime}
+                    onChange={(e) => setGenerateConfig({ ...generateConfig, endTime: e.target.value })}
+                    className="bg-white/5 border-white/10"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Duração (min)</Label>
+                  <Select
+                    value={generateConfig.slotDuration.toString()}
+                    onValueChange={(v) => setGenerateConfig({ ...generateConfig, slotDuration: v })}
+                  >
+                    <SelectTrigger className="bg-white/5 border-white/10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="30">30 minutos</SelectItem>
+                      <SelectItem value="45">45 minutos</SelectItem>
+                      <SelectItem value="60">60 minutos</SelectItem>
+                      <SelectItem value="90">90 minutos</SelectItem>
+                      <SelectItem value="120">120 minutos</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Intervalo (min)</Label>
+                  <Select
+                    value={generateConfig.breakDuration.toString()}
+                    onValueChange={(v) => setGenerateConfig({ ...generateConfig, breakDuration: v })}
+                  >
+                    <SelectTrigger className="bg-white/5 border-white/10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="0">Sem intervalo</SelectItem>
+                      <SelectItem value="10">10 minutos</SelectItem>
+                      <SelectItem value="15">15 minutos</SelectItem>
+                      <SelectItem value="30">30 minutos</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Tipo</Label>
+                  <Select
+                    value={generateConfig.slotType}
+                    onValueChange={(v) => setGenerateConfig({ ...generateConfig, slotType: v })}
+                  >
+                    <SelectTrigger className="bg-white/5 border-white/10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="consultation">Consultoria</SelectItem>
+                      <SelectItem value="performance">Performance</SelectItem>
+                      <SelectItem value="collaboration">Colaboração</SelectItem>
+                      <SelectItem value="interview">Entrevista</SelectItem>
+                      <SelectItem value="custom">Outro</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Preço (JestCoins)</Label>
+                  <Input
+                    type="number"
+                    value={generateConfig.price}
+                    onChange={(e) => setGenerateConfig({ ...generateConfig, price: e.target.value })}
+                    className="bg-white/5 border-white/10"
+                    min="0"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <JButton
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => setShowGenerateModal(false)}
+                >
+                  Cancelar
+                </JButton>
+                <JButton
+                  className="flex-1"
+                  onClick={() => generateMutation.mutate()}
+                  disabled={generateMutation.isPending}
+                >
+                  {generateMutation.isPending ? 'Gerando...' : 'Gerar Horários'}
+                </JButton>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
-};
-
-export default ArtistBookings;
+}

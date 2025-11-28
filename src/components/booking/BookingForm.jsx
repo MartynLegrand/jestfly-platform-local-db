@@ -1,26 +1,32 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { 
-  Calendar, Clock, User, Mail, FileText, 
-  CreditCard, AlertCircle, Check, Loader2
-} from 'lucide-react';
+import { Calendar, Clock, User, MessageSquare, Coins, Check } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { cn } from '@/lib/utils';
+
+import GlassCard from '@/components/ui/GlassCard';
+import JButton from '@/components/ui/JButton';
+import JBadge from '@/components/ui/JBadge';
+import JAvatar from '@/components/ui/JAvatar';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
-import JButton from '@/components/ui/JButton';
-import GlassCard from '@/components/ui/GlassCard';
-import JBadge from '@/components/ui/JBadge';
+
+const TYPE_LABELS = {
+  consultation: 'Consultoria',
+  performance: 'Performance',
+  collaboration: 'Colaboração',
+  interview: 'Entrevista',
+  custom: 'Outro',
+};
 
 export default function BookingForm({
+  slot,
   artist,
-  selectedSlot,
-  userBalance = 0,
   onSubmit,
   onCancel,
-  isSubmitting,
+  isLoading = false,
 }) {
   const [formData, setFormData] = useState({
     title: '',
@@ -28,151 +34,167 @@ export default function BookingForm({
     notes: '',
   });
 
-  const hasEnoughBalance = userBalance >= (selectedSlot?.price || 0);
-
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!selectedSlot || !hasEnoughBalance) return;
-    onSubmit({ ...formData, slot_id: selectedSlot.id });
+    onSubmit({
+      ...formData,
+      slot_id: slot.id,
+    });
   };
 
-  if (!selectedSlot) return null;
+  if (!slot) return null;
 
   return (
     <motion.div
-      initial={{ opacity: 0, x: 20 }}
-      animate={{ opacity: 1, x: 0 }}
-      className="space-y-4"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="space-y-6"
     >
-      {/* Summary */}
+      {/* Slot Summary */}
       <GlassCard>
-        <h4 className="font-semibold text-white mb-4">Resumo da Reserva</h4>
-
-        <div className="space-y-3">
-          {/* Artist */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
-              {artist?.avatar_url ? (
-                <img src={artist.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
-              ) : (
-                <User className="h-5 w-5 text-purple-400" />
-              )}
-            </div>
-            <div>
-              <p className="font-medium text-white">{artist?.display_name || 'Artista'}</p>
-              <p className="text-xs text-gray-500">Artista</p>
-            </div>
-          </div>
-
-          {/* Date & Time */}
-          <div className="flex items-center gap-3 p-3 rounded-lg bg-white/5">
-            <Calendar className="h-5 w-5 text-purple-400" />
-            <div>
-              <p className="text-sm text-white">
-                {format(new Date(selectedSlot.date), "EEEE, d 'de' MMMM", { locale: ptBR })}
-              </p>
-              <p className="text-xs text-gray-500">
-                {selectedSlot.start_time} - {selectedSlot.end_time} ({selectedSlot.duration_minutes}min)
-              </p>
-            </div>
-          </div>
-
-          {/* Type */}
-          <div className="flex items-center gap-3 p-3 rounded-lg bg-white/5">
-            <Clock className="h-5 w-5 text-blue-400" />
-            <div>
-              <p className="text-sm text-white capitalize">{selectedSlot.slot_type}</p>
-              <p className="text-xs text-gray-500">Tipo de sessão</p>
-            </div>
-          </div>
-
-          {/* Price */}
-          <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-500/20">
-            <div className="flex items-center gap-3">
-              <CreditCard className="h-5 w-5 text-purple-400" />
-              <span className="text-white">Total</span>
-            </div>
-            <span className="text-2xl font-bold text-purple-400">
-              {selectedSlot.price} JC
-            </span>
-          </div>
-
-          {/* Balance Warning */}
-          {!hasEnoughBalance && (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/20">
-              <AlertCircle className="h-5 w-5 text-red-400" />
+        <h3 className="font-semibold text-white mb-4">Resumo da Reserva</h3>
+        
+        <div className="space-y-4">
+          {/* Artist info */}
+          {artist && (
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+              <JAvatar src={artist.avatar_url} fallback={artist.display_name} />
               <div>
-                <p className="text-sm text-red-400">Saldo insuficiente</p>
-                <p className="text-xs text-gray-500">
-                  Você tem {userBalance} JC. Precisa de {selectedSlot.price} JC.
-                </p>
+                <p className="font-medium text-white">{artist.display_name}</p>
+                <p className="text-sm text-gray-400">Artista</p>
               </div>
             </div>
           )}
+
+          {/* Date & Time */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+              <div className="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
+                <Calendar className="h-5 w-5 text-purple-400" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">Data</p>
+                <p className="font-medium text-white">
+                  {format(new Date(slot.date), "dd 'de' MMMM", { locale: ptBR })}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+              <div className="w-10 h-10 rounded-lg bg-blue-500/20 flex items-center justify-center">
+                <Clock className="h-5 w-5 text-blue-400" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">Horário</p>
+                <p className="font-medium text-white">
+                  {slot.start_time} - {slot.end_time}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Type & Price */}
+          <div className="flex items-center justify-between p-3 rounded-xl bg-white/5">
+            <div className="flex items-center gap-2">
+              <JBadge variant="secondary">
+                {TYPE_LABELS[slot.slot_type] || slot.slot_type}
+              </JBadge>
+              <span className="text-sm text-gray-500">
+                {slot.duration_minutes} minutos
+              </span>
+            </div>
+            {slot.price > 0 && (
+              <div className="flex items-center gap-1 text-amber-400 font-semibold">
+                <Coins className="h-4 w-4" />
+                {slot.price} JC
+              </div>
+            )}
+          </div>
         </div>
       </GlassCard>
 
       {/* Form */}
       <GlassCard>
-        <h4 className="font-semibold text-white mb-4">Detalhes da Reserva</h4>
-
+        <h3 className="font-semibold text-white mb-4">Detalhes do Pedido</h3>
+        
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label>Título / Assunto</Label>
+          <div className="space-y-2">
+            <Label htmlFor="title">Título da Reserva *</Label>
             <Input
+              id="title"
+              placeholder="Ex: Consultoria de Carreira Musical"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              placeholder="Ex: Consultoria de carreira"
               className="bg-white/5 border-white/10"
               required
             />
           </div>
 
-          <div>
-            <Label>Descrição</Label>
+          <div className="space-y-2">
+            <Label htmlFor="description">Descrição</Label>
             <Textarea
+              id="description"
+              placeholder="Descreva o que você gostaria de discutir ou trabalhar..."
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Descreva o que você gostaria de discutir..."
+              className="bg-white/5 border-white/10 min-h-[100px]"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="notes">Notas adicionais</Label>
+            <Textarea
+              id="notes"
+              placeholder="Informações extras para o artista..."
+              value={formData.notes}
+              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               className="bg-white/5 border-white/10"
               rows={3}
             />
           </div>
 
-          <div>
-            <Label>Notas Adicionais (opcional)</Label>
-            <Textarea
-              value={formData.notes}
-              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              placeholder="Informações extras..."
-              className="bg-white/5 border-white/10"
-              rows={2}
-            />
-          </div>
+          {/* Price summary */}
+          {slot.price > 0 && (
+            <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20">
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400">Total a pagar</span>
+                <span className="text-xl font-bold text-amber-400 flex items-center gap-2">
+                  <Coins className="h-5 w-5" />
+                  {slot.price} JestCoins
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-2">
+                O valor será cobrado após a confirmação do artista
+              </p>
+            </div>
+          )}
 
+          {/* Actions */}
           <div className="flex gap-3 pt-4">
             <JButton
               type="button"
-              variant="ghost"
-              onClick={onCancel}
+              variant="secondary"
               className="flex-1"
+              onClick={onCancel}
+              disabled={isLoading}
             >
               Cancelar
             </JButton>
             <JButton
               type="submit"
+              className="flex-1 gap-2"
+              disabled={isLoading || !formData.title.trim()}
               glow
-              disabled={!hasEnoughBalance || isSubmitting || !formData.title}
-              className="flex-1"
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Reservando...
-                </>
+              {isLoading ? (
+                <motion.div
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                  className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full"
+                />
               ) : (
                 <>
-                  <Check className="h-4 w-4 mr-2" />
+                  <Check className="h-4 w-4" />
                   Confirmar Reserva
                 </>
               )}

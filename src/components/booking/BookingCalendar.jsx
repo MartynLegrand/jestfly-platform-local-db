@@ -1,83 +1,131 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  ChevronLeft, ChevronRight, Clock, Calendar as CalendarIcon,
-  Check, X, Loader2
+  ChevronLeft, ChevronRight, Clock, Check, X, Lock,
+  Calendar as CalendarIcon
 } from 'lucide-react';
 import { 
-  format, startOfMonth, endOfMonth, eachDayOfInterval, 
-  isSameMonth, isSameDay, isToday, isBefore, addMonths, subMonths 
+  format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
+  addDays, addMonths, subMonths, isSameDay, isSameMonth,
+  isToday, isBefore, parseISO
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import JButton from '@/components/ui/JButton';
+
 import GlassCard from '@/components/ui/GlassCard';
+import JButton from '@/components/ui/JButton';
 import JBadge from '@/components/ui/JBadge';
+
+const SLOT_STATUS_COLORS = {
+  available: 'bg-green-500/20 text-green-400 border-green-500/30 hover:bg-green-500/30',
+  booked: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
+  blocked: 'bg-red-500/20 text-red-400 border-red-500/30',
+  past: 'bg-gray-500/20 text-gray-500 border-gray-500/30',
+};
+
+const SLOT_TYPE_LABELS = {
+  consultation: 'Consultoria',
+  performance: 'Performance',
+  collaboration: 'Colaboração',
+  interview: 'Entrevista',
+  custom: 'Outro',
+};
 
 export default function BookingCalendar({
   slots = [],
-  selectedDate,
-  onDateSelect,
-  selectedSlot,
+  bookings = [],
   onSlotSelect,
-  isLoading,
-  minDate = new Date(),
+  onDateSelect,
+  selectedDate,
+  isArtistView = false,
+  onBlockSlot,
+  onUnblockSlot,
+  className,
 }) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [viewMode, setViewMode] = useState('month'); // month, week, day
 
-  const monthStart = startOfMonth(currentMonth);
-  const monthEnd = endOfMonth(currentMonth);
-  const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
+  // Group slots by date
+  const slotsByDate = useMemo(() => {
+    const grouped = {};
+    slots.forEach(slot => {
+      if (!grouped[slot.date]) grouped[slot.date] = [];
+      grouped[slot.date].push(slot);
+    });
+    return grouped;
+  }, [slots]);
 
-  // Agrupar slots por data
-  const slotsByDate = slots.reduce((acc, slot) => {
-    if (!acc[slot.date]) acc[slot.date] = [];
-    acc[slot.date].push(slot);
-    return acc;
-  }, {});
+  // Calendar days
+  const calendarDays = useMemo(() => {
+    const monthStart = startOfMonth(currentMonth);
+    const monthEnd = endOfMonth(currentMonth);
+    const startDate = startOfWeek(monthStart, { weekStartsOn: 0 });
+    const endDate = endOfWeek(monthEnd, { weekStartsOn: 0 });
 
-  // Slots do dia selecionado
-  const selectedDateStr = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null;
-  const daySlots = selectedDateStr ? (slotsByDate[selectedDateStr] || []) : [];
+    const days = [];
+    let day = startDate;
 
-  const prevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
-  const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
+    while (day <= endDate) {
+      days.push(day);
+      day = addDays(day, 1);
+    }
 
-  const getDayStatus = (day) => {
-    const dateStr = format(day, 'yyyy-MM-dd');
+    return days;
+  }, [currentMonth]);
+
+  // Selected date slots
+  const selectedDateSlots = useMemo(() => {
+    if (!selectedDate) return [];
+    const dateStr = format(selectedDate, 'yyyy-MM-dd');
+    return slotsByDate[dateStr] || [];
+  }, [selectedDate, slotsByDate]);
+
+  const getDayStatus = (date) => {
+    const dateStr = format(date, 'yyyy-MM-dd');
     const daySlots = slotsByDate[dateStr] || [];
-    const availableSlots = daySlots.filter(s => s.status === 'available');
+    
+    if (daySlots.length === 0) return null;
 
-    if (isBefore(day, new Date()) && !isToday(day)) return 'past';
-    if (availableSlots.length === 0) return 'unavailable';
-    if (availableSlots.length <= 2) return 'limited';
-    return 'available';
+    const hasAvailable = daySlots.some(s => s.status === 'available');
+    const hasBooked = daySlots.some(s => s.status === 'booked');
+    const allBlocked = daySlots.every(s => s.status === 'blocked');
+
+    if (allBlocked) return 'blocked';
+    if (hasAvailable) return 'available';
+    if (hasBooked) return 'booked';
+    return 'full';
   };
 
+  const handlePrevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
+  const handleNextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
+
   return (
-    <div className="space-y-6">
-      {/* Calendar */}
+    <div className={cn("space-y-4", className)}>
+      {/* Calendar Header */}
       <GlassCard>
-        {/* Month Navigation */}
-        <div className="flex items-center justify-between mb-6">
-          <button
-            onClick={prevMonth}
-            className="p-2 rounded-lg hover:bg-white/5 transition-colors"
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <JButton variant="ghost" size="icon" onClick={handlePrevMonth}>
+              <ChevronLeft className="h-5 w-5" />
+            </JButton>
+            <h3 className="text-lg font-semibold text-white min-w-[180px] text-center">
+              {format(currentMonth, 'MMMM yyyy', { locale: ptBR })}
+            </h3>
+            <JButton variant="ghost" size="icon" onClick={handleNextMonth}>
+              <ChevronRight className="h-5 w-5" />
+            </JButton>
+          </div>
+
+          <JButton 
+            variant="ghost" 
+            size="sm"
+            onClick={() => setCurrentMonth(new Date())}
           >
-            <ChevronLeft className="h-5 w-5 text-gray-400" />
-          </button>
-          <h3 className="text-lg font-semibold text-white">
-            {format(currentMonth, 'MMMM yyyy', { locale: ptBR })}
-          </h3>
-          <button
-            onClick={nextMonth}
-            className="p-2 rounded-lg hover:bg-white/5 transition-colors"
-          >
-            <ChevronRight className="h-5 w-5 text-gray-400" />
-          </button>
+            Hoje
+          </JButton>
         </div>
 
-        {/* Weekday Headers */}
+        {/* Week days header */}
         <div className="grid grid-cols-7 gap-1 mb-2">
           {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(day => (
             <div key={day} className="text-center text-xs text-gray-500 py-2">
@@ -86,50 +134,45 @@ export default function BookingCalendar({
           ))}
         </div>
 
-        {/* Days Grid */}
+        {/* Calendar Grid */}
         <div className="grid grid-cols-7 gap-1">
-          {/* Empty cells for days before month start */}
-          {[...Array(monthStart.getDay())].map((_, i) => (
-            <div key={`empty-${i}`} className="aspect-square" />
-          ))}
-
-          {days.map(day => {
-            const status = getDayStatus(day);
+          {calendarDays.map((day, idx) => {
+            const dayStatus = getDayStatus(day);
             const isSelected = selectedDate && isSameDay(day, selectedDate);
-            const dateStr = format(day, 'yyyy-MM-dd');
-            const slotsCount = (slotsByDate[dateStr] || []).filter(s => s.status === 'available').length;
+            const isCurrentMonth = isSameMonth(day, currentMonth);
+            const isPast = isBefore(day, new Date()) && !isToday(day);
 
             return (
               <motion.button
-                key={day.toISOString()}
-                whileHover={{ scale: status !== 'past' ? 1.05 : 1 }}
-                whileTap={{ scale: status !== 'past' ? 0.95 : 1 }}
-                onClick={() => status !== 'past' && status !== 'unavailable' && onDateSelect(day)}
-                disabled={status === 'past' || status === 'unavailable'}
+                key={idx}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => onDateSelect?.(day)}
+                disabled={isPast}
                 className={cn(
-                  "aspect-square rounded-lg flex flex-col items-center justify-center relative transition-all",
-                  isSelected && "ring-2 ring-purple-500 bg-purple-500/20",
-                  isToday(day) && !isSelected && "ring-1 ring-white/20",
-                  status === 'past' && "opacity-30 cursor-not-allowed",
-                  status === 'unavailable' && "opacity-50 cursor-not-allowed",
-                  status === 'available' && !isSelected && "hover:bg-white/5 cursor-pointer",
-                  status === 'limited' && !isSelected && "hover:bg-amber-500/10 cursor-pointer",
+                  "aspect-square p-1 rounded-lg flex flex-col items-center justify-center relative transition-all",
+                  isCurrentMonth ? "text-white" : "text-gray-600",
+                  isToday(day) && "ring-2 ring-purple-500",
+                  isSelected && "bg-purple-500 text-white",
+                  !isSelected && !isPast && "hover:bg-white/10",
+                  isPast && "opacity-50 cursor-not-allowed"
                 )}
               >
                 <span className={cn(
                   "text-sm font-medium",
-                  isSelected ? "text-white" : 
-                  isToday(day) ? "text-purple-400" : 
-                  "text-gray-300"
+                  isSelected && "text-white"
                 )}>
                   {format(day, 'd')}
                 </span>
 
-                {/* Slot indicator */}
-                {slotsCount > 0 && status !== 'past' && (
+                {/* Status indicator */}
+                {dayStatus && !isPast && (
                   <div className={cn(
                     "absolute bottom-1 w-1.5 h-1.5 rounded-full",
-                    status === 'limited' ? "bg-amber-400" : "bg-emerald-400"
+                    dayStatus === 'available' && "bg-green-400",
+                    dayStatus === 'booked' && "bg-blue-400",
+                    dayStatus === 'blocked' && "bg-red-400",
+                    dayStatus === 'full' && "bg-amber-400"
                   )} />
                 )}
               </motion.button>
@@ -138,93 +181,103 @@ export default function BookingCalendar({
         </div>
 
         {/* Legend */}
-        <div className="flex items-center justify-center gap-4 mt-4 pt-4 border-t border-white/5">
-          <div className="flex items-center gap-1.5">
-            <div className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span className="text-xs text-gray-500">Disponível</span>
+        <div className="flex items-center gap-4 mt-4 text-xs text-gray-500">
+          <div className="flex items-center gap-1">
+            <div className="w-2 h-2 rounded-full bg-green-400" />
+            Disponível
           </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-2 h-2 rounded-full bg-amber-400" />
-            <span className="text-xs text-gray-500">Poucos horários</span>
+          <div className="flex items-center gap-1">
+            <div className="w-2 h-2 rounded-full bg-blue-400" />
+            Reservado
+          </div>
+          <div className="flex items-center gap-1">
+            <div className="w-2 h-2 rounded-full bg-red-400" />
+            Bloqueado
           </div>
         </div>
       </GlassCard>
 
-      {/* Time Slots */}
+      {/* Selected Date Slots */}
       <AnimatePresence mode="wait">
         {selectedDate && (
           <motion.div
+            key={format(selectedDate, 'yyyy-MM-dd')}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
           >
             <GlassCard>
-              <div className="flex items-center gap-2 mb-4">
-                <CalendarIcon className="h-5 w-5 text-purple-400" />
-                <h4 className="font-semibold text-white">
+              <div className="flex items-center justify-between mb-4">
+                <h4 className="font-semibold text-white flex items-center gap-2">
+                  <CalendarIcon className="h-4 w-4 text-purple-400" />
                   {format(selectedDate, "EEEE, d 'de' MMMM", { locale: ptBR })}
                 </h4>
+                <JBadge>{selectedDateSlots.length} horários</JBadge>
               </div>
 
-              {isLoading ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="h-6 w-6 text-purple-400 animate-spin" />
-                </div>
-              ) : daySlots.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
+              {selectedDateSlots.length === 0 ? (
+                <p className="text-sm text-gray-500 text-center py-8">
                   Nenhum horário disponível nesta data
-                </div>
+                </p>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {daySlots
-                    .filter(slot => slot.status === 'available')
-                    .sort((a, b) => a.start_time.localeCompare(b.start_time))
-                    .map(slot => {
-                      const isSlotSelected = selectedSlot?.id === slot.id;
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                  {selectedDateSlots.map(slot => (
+                    <motion.button
+                      key={slot.id}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => slot.status === 'available' && onSlotSelect?.(slot)}
+                      disabled={slot.status !== 'available' && !isArtistView}
+                      className={cn(
+                        "p-3 rounded-xl border transition-all text-left",
+                        SLOT_STATUS_COLORS[slot.status],
+                        slot.status !== 'available' && !isArtistView && "cursor-not-allowed opacity-60"
+                      )}
+                    >
+                      <div className="flex items-center gap-2 mb-1">
+                        <Clock className="h-3 w-3" />
+                        <span className="text-sm font-medium">
+                          {slot.start_time}
+                        </span>
+                      </div>
+                      <p className="text-xs opacity-70">
+                        {slot.duration_minutes} min
+                      </p>
+                      {slot.price > 0 && (
+                        <p className="text-xs font-medium mt-1">
+                          {slot.price} JC
+                        </p>
+                      )}
 
-                      return (
-                        <motion.button
-                          key={slot.id}
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => onSlotSelect(slot)}
-                          className={cn(
-                            "p-3 rounded-lg border transition-all text-left",
-                            isSlotSelected 
-                              ? "bg-purple-500/20 border-purple-500" 
-                              : "bg-white/5 border-white/10 hover:border-white/20"
+                      {/* Artist actions */}
+                      {isArtistView && (
+                        <div className="flex gap-1 mt-2">
+                          {slot.status === 'available' && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onBlockSlot?.(slot);
+                              }}
+                              className="p-1 rounded bg-red-500/30 hover:bg-red-500/50"
+                            >
+                              <Lock className="h-3 w-3" />
+                            </button>
                           )}
-                        >
-                          <div className="flex items-center gap-2">
-                            <Clock className={cn(
-                              "h-4 w-4",
-                              isSlotSelected ? "text-purple-400" : "text-gray-500"
-                            )} />
-                            <span className={cn(
-                              "font-medium",
-                              isSlotSelected ? "text-white" : "text-gray-300"
-                            )}>
-                              {slot.start_time}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between mt-1">
-                            <span className="text-xs text-gray-500">
-                              {slot.duration_minutes}min
-                            </span>
-                            {slot.price > 0 && (
-                              <span className="text-xs text-purple-400 font-medium">
-                                {slot.price} JC
-                              </span>
-                            )}
-                          </div>
-                          {isSlotSelected && (
-                            <div className="absolute top-2 right-2">
-                              <Check className="h-4 w-4 text-purple-400" />
-                            </div>
+                          {slot.status === 'blocked' && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onUnblockSlot?.(slot);
+                              }}
+                              className="p-1 rounded bg-green-500/30 hover:bg-green-500/50"
+                            >
+                              <Check className="h-3 w-3" />
+                            </button>
                           )}
-                        </motion.button>
-                      );
-                    })}
+                        </div>
+                      )}
+                    </motion.button>
+                  ))}
                 </div>
               )}
             </GlassCard>
