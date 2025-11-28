@@ -23,6 +23,8 @@ import GlassCard from "@/components/ui/GlassCard";
 import DailyMissionsCard from "@/components/gamification/DailyMissionsCard";
 import LevelProgressCard from "@/components/gamification/LevelProgressCard";
 import StreakCard from "@/components/gamification/StreakCard";
+import ActivityFeedWidget from "@/components/activity/ActivityFeedWidget";
+import ReferralCard from "@/components/referral/ReferralCard";
 
 const FanDashboard = () => {
   const [user, setUser] = useState(null);
@@ -291,6 +293,21 @@ const FanDashboard = () => {
             <TransactionList 
               transactions={transactions}
               limit={5}
+            />
+          </SlideUp>
+
+          {/* Referral Card */}
+          <SlideUp delay={0.3}>
+            <ReferralCard userId={user?.email} compact />
+          </SlideUp>
+
+          {/* Activity Feed */}
+          <SlideUp delay={0.35}>
+            <ActivityFeedWidget 
+              userId={user?.email}
+              feedType="public"
+              limit={8}
+              compact
             />
           </SlideUp>
         </div>
