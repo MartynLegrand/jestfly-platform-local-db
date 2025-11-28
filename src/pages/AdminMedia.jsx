@@ -404,7 +404,7 @@ const AdminMedia = () => {
                           <div className="flex items-center gap-4">
                             <div className="w-12 h-12 bg-white/5 rounded-lg overflow-hidden flex items-center justify-center shrink-0">
                               {isNft ? (
-                                <Sparkles className={cn("h-5 w-5", RARITY_COLORS[file.nft_config?.rarity || 'common'])} />
+                                <Sparkles className={cn("h-5 w-5", RARITY_COLORS[(file.nft_config?.rarity || 'common').toLowerCase()])} />
                               ) : file.type === "image" ? (
                                 <img src={file.url} alt={file.name} className="w-full h-full object-cover" />
                               ) : (
