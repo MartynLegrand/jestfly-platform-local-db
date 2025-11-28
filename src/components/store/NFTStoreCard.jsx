@@ -50,8 +50,8 @@ export default function NFTStoreCard({
     const rect = cardRef.current.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
-    setRotateX((y - 0.5) * -10);
-    setRotateY((x - 0.5) * 10);
+    setRotateX((y - 0.5) * -12);
+    setRotateY((x - 0.5) * 12);
   };
 
   const handleMouseLeave = () => {
@@ -61,103 +61,96 @@ export default function NFTStoreCard({
   };
 
   return (
-    <div
-      ref={cardRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={handleMouseLeave}
-      className="relative group cursor-pointer"
-      onClick={() => onOpenDetail?.(item)}
-    >
-      {/* Título acima do card */}
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="font-bold text-white text-sm truncate flex-1 mr-2">
+    <div className="space-y-2">
+      {/* Título acima do container */}
+      <div className="flex items-center justify-between">
+        <h3 className="font-bold text-white text-base truncate flex-1 mr-2">
           {item.title || cardData.name}
         </h3>
-        <div className="flex gap-1">
-          <JBadge variant="default" size="sm" className="text-[9px]">
+        <div className="flex gap-1.5 flex-shrink-0">
+          <JBadge variant="default" size="sm" className="text-[10px]">
             <Sparkles className="h-2.5 w-2.5 mr-0.5" />
             NFT
           </JBadge>
           {hasPhysical && (
-            <JBadge variant="success" size="sm" className="text-[9px]">
+            <JBadge variant="success" size="sm" className="text-[10px]">
               <Package className="h-2.5 w-2.5" />
             </JBadge>
           )}
         </div>
       </div>
 
-      {/* Container principal */}
+      {/* Container principal - mais compacto */}
       <div 
-        className="relative rounded-2xl overflow-hidden transition-all duration-300"
+        ref={cardRef}
+        onMouseMove={handleMouseMove}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={handleMouseLeave}
+        onClick={() => onOpenDetail?.(item)}
+        className="relative rounded-xl overflow-hidden cursor-pointer transition-all duration-300"
         style={{
-          background: '#0a0a0f',
-          border: `1px solid ${isHovered ? rarityStyle.color + '50' : 'rgba(255,255,255,0.1)'}`,
-          boxShadow: isHovered 
-            ? `0 20px 50px -15px ${rarityStyle.glow}`
-            : '0 4px 20px -5px rgba(0,0,0,0.4)',
+          background: '#0c0c12',
+          border: `1px solid ${isHovered ? rarityStyle.color + '40' : 'rgba(255,255,255,0.08)'}`,
+          boxShadow: isHovered ? `0 8px 30px -10px ${rarityStyle.glow}` : 'none',
         }}
       >
-        {/* Área do NFT Card 3D com parallax */}
+        {/* Área do NFT - container cinza interno */}
         <div 
-          className="relative bg-gray-900/50 p-4 flex items-center justify-center"
-          style={{ perspective: '1000px' }}
+          className="relative mx-3 mt-3 rounded-lg overflow-hidden"
+          style={{ 
+            background: '#1a1a24',
+            height: '260px',
+            perspective: '1000px',
+          }}
         >
-          {/* Card NFT com efeito 3D */}
-          <div 
-            className="transition-transform duration-150 ease-out"
-            style={{
-              transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(${isHovered ? 1.02 : 1})`,
-              transformStyle: 'preserve-3d',
-            }}
-          >
-            <div className="transform scale-[0.42] origin-center">
-              <CardComponent {...cardData} />
-            </div>
-          </div>
-
           {/* Badge de raridade */}
-          <div className="absolute top-3 left-3">
+          <div className="absolute top-2 left-2 z-10">
             <div className={cn(
-              "flex items-center gap-1 px-2 py-1 rounded text-[9px] font-bold",
+              "flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-bold uppercase",
               rarityStyle.bg, rarityStyle.text
             )}>
               <Star className="h-2.5 w-2.5 fill-current" />
-              {rarity.toUpperCase()}
+              {rarity}
             </div>
           </div>
 
-          {/* Texto de ação */}
-          <div className="absolute bottom-2 left-0 right-0 text-center">
-            <p className="text-[10px] text-gray-500">
-              Clique para ver • Vira para certificado
-            </p>
+          {/* Card NFT 3D com parallax */}
+          <div 
+            className="absolute inset-0 flex items-center justify-center transition-transform duration-150 ease-out"
+            style={{
+              transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
+              transformStyle: 'preserve-3d',
+            }}
+          >
+            <div className="transform scale-[0.38] origin-center">
+              <CardComponent {...cardData} />
+            </div>
           </div>
         </div>
 
-        {/* Footer: Infos básicas + Preço */}
-        <div className="flex items-center justify-between p-3 bg-black/50 border-t border-white/5">
+        {/* Texto: clique para certificado */}
+        <div className="text-center py-2">
+          <p className="text-[10px] text-gray-600">
+            Clique para ver • Vira para certificado
+          </p>
+        </div>
+
+        {/* Footer: Info básica + Preço */}
+        <div className="flex items-center justify-between px-3 pb-3">
           <div className="flex-1 min-w-0">
-            <p className="text-[10px] text-gray-500 truncate">
+            <p className="text-xs text-gray-500 truncate">
               {cardData.collection || item.artist_name || 'Collection'}
             </p>
-            {item.stock > 0 && item.stock < 50 && (
-              <p className={cn("text-[9px] font-medium", rarityStyle.text)}>
-                {item.stock} restantes
-              </p>
-            )}
           </div>
           
-          <div className="flex items-center gap-2">
-            <div className="text-right">
-              <p className="text-lg font-bold text-white">
-                {item.price} <span className="text-xs text-gray-500">JC</span>
-              </p>
-            </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <span className="text-lg font-bold text-white">{item.price}</span>
+            <span className="text-xs text-gray-500">JC</span>
             <JButton
               onClick={(e) => { e.stopPropagation(); onPurchase?.(item); }}
               disabled={isPurchasing}
               size="sm"
+              className="ml-1"
               glow
             >
               {isPurchasing ? (
