@@ -163,7 +163,7 @@ class MediaLibraryServiceClass {
           template_id: nft.template_id,
           card_data: nft.card_data,
           interactive: true,
-          effects: true,
+          effects: { enabled: true },
         },
         thumbnail_url: nft.image_url,
         tags: ['nft', nft.rarity, nft.template_id].filter(Boolean),
@@ -192,19 +192,23 @@ class MediaLibraryServiceClass {
         .map(m => m.linked_card_design_id)
     );
     
-    // Retorna CardDesigns formatados como NFTs para compatibilidade
+    // Retorna CardDesigns formatados para compatibilidade
     // Filtra apenas os que ainda não foram importados
     const unlinked = cardDesigns.filter(design => !linkedIds.has(design.id));
     
     return unlinked.map(design => ({
       id: design.id,
       name: design.name || 'Design sem nome',
-      image_url: design.thumbnail_url || design.card_data?.imageUrl || '',
+      // CardDesigns não têm imagem própria - são renderizados como componentes
+      // Usar thumbnail_url se existir, senão null
+      image_url: design.thumbnail_url || null,
       rarity: design.card_data?.rarity || 'common',
       token_type: design.template_id,
       card_data: design.card_data,
       template_id: design.template_id,
       status: design.status,
+      // Flag para indicar que é um design renderizável
+      is_card_design: true,
     }));
   }
 
