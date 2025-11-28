@@ -463,10 +463,16 @@ const AdminMedia = () => {
                     Cards importados do NFT Card Lab que podem ser usados em banners, loja e qualquer lugar
                   </p>
                 </div>
-                <JButton onClick={() => setShowLinkNftDialog(true)} glow>
-                  <Sparkles className="h-4 w-4 mr-2" />
-                  Importar NFT
-                </JButton>
+                <div className="flex gap-2">
+                  <JButton variant="outline" onClick={() => setShowContractImport(true)}>
+                    <ExternalLink className="h-4 w-4 mr-1" />
+                    Via Blockchain
+                  </JButton>
+                  <JButton onClick={() => setShowLinkNftDialog(true)} glow>
+                    <Sparkles className="h-4 w-4 mr-2" />
+                    Importar NFT
+                  </JButton>
+                </div>
               </div>
             </GlassCard>
 
