@@ -1,206 +1,355 @@
-import { base44 } from "@/api/base44Client";
+import { base44 } from '@/api/base44Client';
 
-// Constantes de conversão
-export const JESTCOIN_TO_BRL = 1000; // 1 JC = 1000 BRL
-export const BRL_TO_USD = 5.5; // Taxa aproximada
+class WalletService {
+  // ============== WALLET MANAGEMENT ==============
 
-// Gerar endereço de carteira único
-export function generateWalletAddress() {
-  const chars = '0123456789abcdef';
-  let address = '0x';
-  for (let i = 0; i < 40; i++) {
-    address += chars[Math.floor(Math.random() * chars.length)];
+  // Get or create wallet for user
+  async getOrCreateWallet(userId) {
+    const wallets = await base44.entities.Wallet.filter({ user_id: userId });
+    
+    if (wallets.length > 0) {
+      return wallets[0];
+    }
+
+    // Create new wallet
+    const wallet = await base44.entities.Wallet.create({
+      user_id: userId,
+      wallet_type: 'internal',
+      jestcoin_balance: 0,
+      locked_balance: 0,
+      total_earned: 0,
+      total_spent: 0,
+      nfts_owned: [],
+      pending_rewards: 0,
+      staking_info: {
+        total_staked: 0,
+        staked_nfts: 0,
+        daily_yield: 0,
+      },
+    });
+
+    return wallet;
   }
-  return address;
-}
 
-// Formatar JestCoin
-export function formatJC(amount, showSymbol = true) {
-  if (amount === undefined || amount === null) return '0 JC';
-  
-  if (amount >= 1) {
-    const formatted = amount.toFixed(4).replace(/\.?0+$/, '');
-    return showSymbol ? `${formatted} JC` : formatted;
+  // Get wallet by user ID
+  async getWallet(userId) {
+    const wallets = await base44.entities.Wallet.filter({ user_id: userId });
+    return wallets[0] || null;
   }
-  
-  // Para frações menores, mostrar em miliJestCoin (mJC)
-  const mJC = amount * 1000;
-  if (mJC >= 1) {
-    const formatted = mJC.toFixed(2).replace(/\.?0+$/, '');
-    return showSymbol ? `${formatted} mJC` : formatted;
+
+  // ============== BALANCE OPERATIONS ==============
+
+  // Add JestCoins (earn)
+  async addBalance(userId, amount, source, description, referenceId = null) {
+    const wallet = await this.getOrCreateWallet(userId);
+    
+    const newBalance = (wallet.jestcoin_balance || 0) + amount;
+    const newTotalEarned = (wallet.total_earned || 0) + amount;
+
+    await base44.entities.Wallet.update(wallet.id, {
+      jestcoin_balance: newBalance,
+      total_earned: newTotalEarned,
+      last_activity: new Date().toISOString(),
+    });
+
+    // Create transaction record
+    await base44.entities.Transaction.create({
+      user_id: userId,
+      amount,
+      type: 'earn',
+      source,
+      description,
+      reference_id: referenceId,
+      balance_after: newBalance,
+      status: 'completed',
+    });
+
+    // Update profile balance too (for backwards compatibility)
+    const profiles = await base44.entities.Profile.filter({ created_by: userId });
+    if (profiles[0]) {
+      await base44.entities.Profile.update(profiles[0].id, {
+        jestcoin_balance: newBalance,
+      });
+    }
+
+    return { success: true, newBalance };
   }
-  
-  // Para frações ainda menores, usar notação científica ou microJC
-  const uJC = amount * 1000000;
-  const formatted = uJC.toFixed(2).replace(/\.?0+$/, '');
-  return showSymbol ? `${formatted} µJC` : formatted;
-}
 
-// Converter para BRL
-export function jcToBRL(amount) {
-  const brl = amount * JESTCOIN_TO_BRL;
-  return brl.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
+  // Deduct JestCoins (spend)
+  async deductBalance(userId, amount, source, description, referenceId = null) {
+    const wallet = await this.getOrCreateWallet(userId);
+    
+    if ((wallet.jestcoin_balance || 0) < amount) {
+      throw new Error('Saldo insuficiente');
+    }
 
-// Converter para USD
-export function jcToUSD(amount) {
-  const usd = (amount * JESTCOIN_TO_BRL) / BRL_TO_USD;
-  return usd.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
-}
+    const newBalance = wallet.jestcoin_balance - amount;
+    const newTotalSpent = (wallet.total_spent || 0) + amount;
 
-// Converter BRL para JC
-export function brlToJC(brlAmount) {
-  return brlAmount / JESTCOIN_TO_BRL;
-}
+    await base44.entities.Wallet.update(wallet.id, {
+      jestcoin_balance: newBalance,
+      total_spent: newTotalSpent,
+      last_activity: new Date().toISOString(),
+    });
 
-// Criar ou buscar carteira do usuário
-export async function getOrCreateWallet(userEmail) {
-  // Buscar carteira existente
-  const wallets = await base44.entities.Wallet.filter({ user_id: userEmail });
-  
-  if (wallets.length > 0) {
-    return wallets[0];
+    // Create transaction record
+    await base44.entities.Transaction.create({
+      user_id: userId,
+      amount,
+      type: 'spend',
+      source,
+      description,
+      reference_id: referenceId,
+      balance_after: newBalance,
+      status: 'completed',
+    });
+
+    // Update profile balance
+    const profiles = await base44.entities.Profile.filter({ created_by: userId });
+    if (profiles[0]) {
+      await base44.entities.Profile.update(profiles[0].id, {
+        jestcoin_balance: newBalance,
+      });
+    }
+
+    return { success: true, newBalance };
   }
-  
-  // Criar nova carteira com 1 JC inicial
-  const newWallet = await base44.entities.Wallet.create({
-    user_id: userEmail,
-    address: generateWalletAddress(),
-    jestcoin_balance: 1, // 1 JC = 1000 BRL inicial
-    locked_balance: 0,
-    total_earned: 1,
-    total_spent: 0,
-    nfts_owned: [],
-    nfts_created: [],
-    is_verified: false,
-    network: 'jestfly',
-  });
-  
-  // Registrar transação inicial
-  await base44.entities.Transaction.create({
-    user_id: userEmail,
-    amount: 1,
-    type: 'earn',
-    source: 'welcome_bonus',
-    description: 'Bônus de boas-vindas - 1 JestCoin',
-    status: 'completed',
-  });
-  
-  return newWallet;
-}
 
-// Adicionar JestCoins à carteira
-export async function addJestCoins(walletId, amount, source, description) {
-  const wallet = await base44.entities.Wallet.filter({ id: walletId });
-  if (!wallet.length) throw new Error('Carteira não encontrada');
-  
-  const currentWallet = wallet[0];
-  const newBalance = (currentWallet.jestcoin_balance || 0) + amount;
-  const newTotalEarned = (currentWallet.total_earned || 0) + amount;
-  
-  await base44.entities.Wallet.update(walletId, {
-    jestcoin_balance: newBalance,
-    total_earned: newTotalEarned,
-  });
-  
-  // Registrar transação
-  await base44.entities.Transaction.create({
-    user_id: currentWallet.user_id,
-    amount,
-    type: 'earn',
-    source,
-    description,
-    status: 'completed',
-  });
-  
-  return newBalance;
-}
+  // Transfer between users
+  async transfer(fromUserId, toUserId, amount, description = 'Transfer') {
+    const fromWallet = await this.getOrCreateWallet(fromUserId);
+    
+    if ((fromWallet.jestcoin_balance || 0) < amount) {
+      throw new Error('Saldo insuficiente');
+    }
 
-// Gastar JestCoins
-export async function spendJestCoins(walletId, amount, source, description) {
-  const wallet = await base44.entities.Wallet.filter({ id: walletId });
-  if (!wallet.length) throw new Error('Carteira não encontrada');
-  
-  const currentWallet = wallet[0];
-  if ((currentWallet.jestcoin_balance || 0) < amount) {
-    throw new Error('Saldo insuficiente');
+    // Deduct from sender
+    await this.deductBalance(fromUserId, amount, 'transfer', `Enviado: ${description}`);
+    
+    // Add to receiver
+    await this.addBalance(toUserId, amount, 'transfer', `Recebido: ${description}`);
+
+    return { success: true };
   }
-  
-  const newBalance = currentWallet.jestcoin_balance - amount;
-  const newTotalSpent = (currentWallet.total_spent || 0) + amount;
-  
-  await base44.entities.Wallet.update(walletId, {
-    jestcoin_balance: newBalance,
-    total_spent: newTotalSpent,
-  });
-  
-  // Registrar transação
-  await base44.entities.Transaction.create({
-    user_id: currentWallet.user_id,
-    amount,
-    type: 'spend',
-    source,
-    description,
-    status: 'completed',
-  });
-  
-  return newBalance;
-}
 
-// Transferir JestCoins entre carteiras
-export async function transferJestCoins(fromWalletId, toWalletId, amount, description) {
-  await spendJestCoins(fromWalletId, amount, 'transfer', description);
-  await addJestCoins(toWalletId, amount, 'transfer', description);
-}
+  // ============== STAKING ==============
 
-// Adicionar NFT à carteira
-export async function addNFTToWallet(walletId, nftId, isCreator = false) {
-  const wallet = await base44.entities.Wallet.filter({ id: walletId });
-  if (!wallet.length) throw new Error('Carteira não encontrada');
-  
-  const currentWallet = wallet[0];
-  const nftsOwned = [...(currentWallet.nfts_owned || [])];
-  const nftsCreated = [...(currentWallet.nfts_created || [])];
-  
-  if (!nftsOwned.includes(nftId)) {
-    nftsOwned.push(nftId);
+  // Lock balance for staking
+  async lockBalance(userId, amount) {
+    const wallet = await this.getOrCreateWallet(userId);
+    
+    if ((wallet.jestcoin_balance || 0) < amount) {
+      throw new Error('Saldo insuficiente para staking');
+    }
+
+    const newBalance = wallet.jestcoin_balance - amount;
+    const newLocked = (wallet.locked_balance || 0) + amount;
+
+    await base44.entities.Wallet.update(wallet.id, {
+      jestcoin_balance: newBalance,
+      locked_balance: newLocked,
+      staking_info: {
+        ...wallet.staking_info,
+        total_staked: newLocked,
+      },
+      last_activity: new Date().toISOString(),
+    });
+
+    await base44.entities.Transaction.create({
+      user_id: userId,
+      amount,
+      type: 'stake',
+      source: 'staking',
+      description: 'JestCoins em staking',
+      balance_after: newBalance,
+      status: 'completed',
+    });
+
+    return { success: true, newBalance, lockedBalance: newLocked };
   }
-  
-  if (isCreator && !nftsCreated.includes(nftId)) {
-    nftsCreated.push(nftId);
+
+  // Unlock staked balance
+  async unlockBalance(userId, amount) {
+    const wallet = await this.getOrCreateWallet(userId);
+    
+    if ((wallet.locked_balance || 0) < amount) {
+      throw new Error('Saldo bloqueado insuficiente');
+    }
+
+    const newLocked = wallet.locked_balance - amount;
+    const newBalance = (wallet.jestcoin_balance || 0) + amount;
+
+    await base44.entities.Wallet.update(wallet.id, {
+      jestcoin_balance: newBalance,
+      locked_balance: newLocked,
+      staking_info: {
+        ...wallet.staking_info,
+        total_staked: newLocked,
+      },
+      last_activity: new Date().toISOString(),
+    });
+
+    await base44.entities.Transaction.create({
+      user_id: userId,
+      amount,
+      type: 'unstake',
+      source: 'staking',
+      description: 'Resgate de staking',
+      balance_after: newBalance,
+      status: 'completed',
+    });
+
+    return { success: true, newBalance, lockedBalance: newLocked };
   }
-  
-  await base44.entities.Wallet.update(walletId, {
-    nfts_owned: nftsOwned,
-    nfts_created: nftsCreated,
-  });
+
+  // Claim staking rewards
+  async claimRewards(userId) {
+    const wallet = await this.getOrCreateWallet(userId);
+    const rewards = wallet.pending_rewards || 0;
+
+    if (rewards <= 0) {
+      throw new Error('Sem recompensas para resgatar');
+    }
+
+    await this.addBalance(userId, rewards, 'staking_rewards', 'Recompensas de staking');
+
+    await base44.entities.Wallet.update(wallet.id, {
+      pending_rewards: 0,
+      staking_info: {
+        ...wallet.staking_info,
+        last_claim: new Date().toISOString(),
+      },
+    });
+
+    return { success: true, claimed: rewards };
+  }
+
+  // ============== NFT OPERATIONS ==============
+
+  // Add NFT to wallet
+  async addNFT(userId, nftData) {
+    const wallet = await this.getOrCreateWallet(userId);
+    const nfts = wallet.nfts_owned || [];
+
+    nfts.push({
+      ...nftData,
+      acquired_at: new Date().toISOString(),
+      is_staked: false,
+    });
+
+    await base44.entities.Wallet.update(wallet.id, {
+      nfts_owned: nfts,
+      last_activity: new Date().toISOString(),
+    });
+
+    return { success: true };
+  }
+
+  // Remove NFT from wallet
+  async removeNFT(userId, nftId) {
+    const wallet = await this.getOrCreateWallet(userId);
+    const nfts = (wallet.nfts_owned || []).filter(n => n.nft_id !== nftId);
+
+    await base44.entities.Wallet.update(wallet.id, {
+      nfts_owned: nfts,
+      last_activity: new Date().toISOString(),
+    });
+
+    return { success: true };
+  }
+
+  // ============== TRANSACTIONS ==============
+
+  // Get user transactions
+  async getTransactions(userId, limit = 50, type = null) {
+    const filter = { user_id: userId };
+    if (type) filter.type = type;
+    
+    return base44.entities.Transaction.filter(filter, '-created_date', limit);
+  }
+
+  // Get transaction stats
+  async getStats(userId) {
+    const wallet = await this.getOrCreateWallet(userId);
+    const transactions = await this.getTransactions(userId, 100);
+
+    const last30Days = new Date();
+    last30Days.setDate(last30Days.getDate() - 30);
+
+    const recentTransactions = transactions.filter(t => 
+      new Date(t.created_date) >= last30Days
+    );
+
+    const earned30d = recentTransactions
+      .filter(t => t.type === 'earn')
+      .reduce((sum, t) => sum + t.amount, 0);
+
+    const spent30d = recentTransactions
+      .filter(t => t.type === 'spend')
+      .reduce((sum, t) => sum + t.amount, 0);
+
+    return {
+      balance: wallet.jestcoin_balance || 0,
+      lockedBalance: wallet.locked_balance || 0,
+      totalEarned: wallet.total_earned || 0,
+      totalSpent: wallet.total_spent || 0,
+      earned30d,
+      spent30d,
+      nftsOwned: (wallet.nfts_owned || []).length,
+      pendingRewards: wallet.pending_rewards || 0,
+      stakingInfo: wallet.staking_info || {},
+    };
+  }
+
+  // ============== WEB3 CONNECTION ==============
+
+  // Connect external wallet
+  async connectWallet(userId, address, walletType) {
+    const wallet = await this.getOrCreateWallet(userId);
+
+    await base44.entities.Wallet.update(wallet.id, {
+      wallet_address: address,
+      wallet_type: walletType,
+      is_verified: false,
+    });
+
+    // Update profile too
+    const profiles = await base44.entities.Profile.filter({ created_by: userId });
+    if (profiles[0]) {
+      await base44.entities.Profile.update(profiles[0].id, {
+        wallet_address: address,
+      });
+    }
+
+    return { success: true };
+  }
+
+  // Verify wallet (after signature)
+  async verifyWallet(userId) {
+    const wallet = await this.getWallet(userId);
+    if (!wallet) throw new Error('Wallet not found');
+
+    await base44.entities.Wallet.update(wallet.id, {
+      is_verified: true,
+    });
+
+    return { success: true };
+  }
+
+  // Disconnect wallet
+  async disconnectWallet(userId) {
+    const wallet = await this.getWallet(userId);
+    if (!wallet) return { success: true };
+
+    await base44.entities.Wallet.update(wallet.id, {
+      wallet_address: null,
+      wallet_type: 'internal',
+      is_verified: false,
+    });
+
+    return { success: true };
+  }
 }
 
-// Remover NFT da carteira
-export async function removeNFTFromWallet(walletId, nftId) {
-  const wallet = await base44.entities.Wallet.filter({ id: walletId });
-  if (!wallet.length) throw new Error('Carteira não encontrada');
-  
-  const currentWallet = wallet[0];
-  const nftsOwned = (currentWallet.nfts_owned || []).filter(id => id !== nftId);
-  
-  await base44.entities.Wallet.update(walletId, {
-    nfts_owned: nftsOwned,
-  });
-}
-
-export default {
-  JESTCOIN_TO_BRL,
-  BRL_TO_USD,
-  formatJC,
-  jcToBRL,
-  jcToUSD,
-  brlToJC,
-  generateWalletAddress,
-  getOrCreateWallet,
-  addJestCoins,
-  spendJestCoins,
-  transferJestCoins,
-  addNFTToWallet,
-  removeNFTFromWallet,
-};
+export const walletService = new WalletService();
+export default walletService;
