@@ -77,7 +77,7 @@ class MediaLibraryServiceClass {
   }
 
   /**
-   * Busca todos os CardDesigns publicados
+   * Busca todos os CardDesigns (publicados e rascunhos)
    */
   async getCardDesigns(forceRefresh = false) {
     if (!forceRefresh && this._isCacheValid() && this._cache.cardDesigns) {
@@ -85,7 +85,8 @@ class MediaLibraryServiceClass {
     }
     
     try {
-      const designs = await base44.entities.CardDesign.filter({ status: 'published' }, '-created_date', 100);
+      // Busca todos os designs (draft e published) para importação
+      const designs = await base44.entities.CardDesign.list('-created_date', 100);
       this._cache.cardDesigns = designs;
       this._cache.lastFetch = Date.now();
       return designs;
