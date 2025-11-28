@@ -89,14 +89,23 @@ const ArtistStore = () => {
   };
 
   const handleCreateProduct = () => {
+    // Se NFT vinculado, buscar dados do card
+    const linkedCard = newProduct.linked_nft_id ? nftCards.find(c => c.id === newProduct.linked_nft_id) : null;
+    const cardData = linkedCard?.card_data || {};
+    
     const productData = {
-      title: newProduct.title, description: newProduct.description,
-      price: parseFloat(newProduct.price), type: newProduct.type,
-      stock: newProduct.stock, image_url: newProduct.image_url, status: "active",
+      title: newProduct.title, 
+      description: newProduct.description,
+      price: parseFloat(newProduct.price), 
+      type: newProduct.type,
+      stock: newProduct.stock, 
+      image_url: newProduct.image_url || linkedCard?.thumbnail_url || cardData.imageUrl || '', 
+      status: "active",
       metadata: {
-        has_physical: newProduct.has_physical,
+        has_physical: newProduct.has_physical || cardData.hasPhysicalProduct,
         download_url: newProduct.download_url,
-        physical_images: newProduct.physical_images,
+        physical_images: newProduct.physical_images?.length ? newProduct.physical_images : cardData.productImages || [],
+        physical_description: cardData.productDescription || '',
         linked_nft_id: newProduct.linked_nft_id,
       }
     };
@@ -185,14 +194,35 @@ const ArtistStore = () => {
                   {newProduct.type === 'nft' && (
                     <div>
                       <Label className="text-gray-400 flex items-center gap-2"><Link2 className="w-4 h-4" />Vincular Card NFT</Label>
-                      <Select value={newProduct.linked_nft_id} onValueChange={(v) => setNewProduct({ ...newProduct, linked_nft_id: v })}>
+                      <Select value={newProduct.linked_nft_id} onValueChange={(v) => {
+                        const selected = nftCards.find(c => c.id === v);
+                        setNewProduct({ 
+                          ...newProduct, 
+                          linked_nft_id: v,
+                          // Auto-fill with NFT data if selected
+                          image_url: newProduct.image_url || selected?.thumbnail_url || selected?.card_data?.imageUrl || '',
+                          has_physical: selected?.card_data?.hasPhysicalProduct || newProduct.has_physical,
+                          physical_images: selected?.card_data?.productImages || newProduct.physical_images,
+                        });
+                      }}>
                         <SelectTrigger className="bg-white/5 border-white/10 text-white mt-1"><SelectValue placeholder="Selecionar card da galeria" /></SelectTrigger>
                         <SelectContent className="bg-gray-900 border-gray-800">
                           {nftCards.map(card => (
-                            <SelectItem key={card.id} value={card.id}>{card.name}</SelectItem>
+                            <SelectItem key={card.id} value={card.id}>
+                              <div className="flex items-center gap-2">
+                                {card.thumbnail_url && <img src={card.thumbnail_url} className="w-6 h-6 rounded object-cover" />}
+                                <span>{card.card_data?.name || card.name}</span>
+                                {card.card_data?.hasPhysicalProduct && <Package className="w-3 h-3 text-emerald-400" />}
+                              </div>
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
+                      {newProduct.linked_nft_id && (
+                        <p className="text-xs text-emerald-400 mt-1">
+                          ✓ Card vinculado - dados físicos serão sincronizados automaticamente
+                        </p>
+                      )}
                     </div>
                   )}
 
