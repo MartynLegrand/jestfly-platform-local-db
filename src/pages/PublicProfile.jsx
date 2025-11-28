@@ -8,6 +8,7 @@ import {
 import { XPService } from "@/components/services/XPService";
 import { NotificationService } from "@/components/services/NotificationService";
 import ShareButton from "@/components/social/ShareButton";
+import MessageButton from "@/components/messaging/MessageButton";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle } from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -253,24 +254,32 @@ export default function PublicProfile() {
 
               <div className="flex items-center gap-2">
                 {!isOwnProfile && currentUser && (
-                  <JButton 
-                    variant={isFollowing ? "outline" : "default"}
-                    glow={!isFollowing}
-                    onClick={() => followMutation.mutate()}
-                    disabled={followMutation.isPending}
-                  >
-                    {isFollowing ? (
-                      <>
-                        <UserMinus className="h-4 w-4 mr-2" />
-                        Seguindo
-                      </>
-                    ) : (
-                      <>
-                        <UserPlus className="h-4 w-4 mr-2" />
-                        Seguir
-                      </>
-                    )}
-                  </JButton>
+                  <>
+                    <JButton 
+                      variant={isFollowing ? "outline" : "default"}
+                      glow={!isFollowing}
+                      onClick={() => followMutation.mutate()}
+                      disabled={followMutation.isPending}
+                    >
+                      {isFollowing ? (
+                        <>
+                          <UserMinus className="h-4 w-4 mr-2" />
+                          Seguindo
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="h-4 w-4 mr-2" />
+                          Seguir
+                        </>
+                      )}
+                    </JButton>
+                    <MessageButton
+                      targetUserId={profileUserId}
+                      targetUserProfile={profile}
+                      currentUserId={currentUser?.email}
+                      variant="outline"
+                    />
+                  </>
                 )}
                 <ShareButton
                   title={`${profile.display_name} na Jestfly`}
