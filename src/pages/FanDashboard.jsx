@@ -25,6 +25,7 @@ import LevelProgressCard from "@/components/gamification/LevelProgressCard";
 import StreakCard from "@/components/gamification/StreakCard";
 import ActivityFeedWidget from "@/components/activity/ActivityFeedWidget";
 import ReferralCard from "@/components/referral/ReferralCard";
+import SuggestionsWidget from "@/components/social/SuggestionsWidget";
 
 const FanDashboard = () => {
   const [user, setUser] = useState(null);
@@ -296,8 +297,13 @@ const FanDashboard = () => {
             />
           </SlideUp>
 
-          {/* Referral Card */}
+          {/* Artist Suggestions */}
           <SlideUp delay={0.3}>
+            <SuggestionsWidget userId={user?.email} type="artists" limit={4} />
+          </SlideUp>
+
+          {/* Referral Card */}
+          <SlideUp delay={0.35}>
             <ReferralCard userId={user?.email} compact />
           </SlideUp>
 
