@@ -26,7 +26,12 @@ import {
   useMediaLibrary, 
   useCardDesigns, 
   useUnlinkedNFTs,
-  mediaLibraryQueryKeys 
+  mediaLibraryQueryKeys,
+  FolderManager,
+  DraggableMediaGrid,
+  BulkTagEditor,
+  EnhancedMediaPreview,
+  NFTImportByContract,
 } from "@/components/media";
 
 const RARITY_COLORS = {
