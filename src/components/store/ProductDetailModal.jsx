@@ -1,17 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   X, ShoppingCart, Sparkles, RotateCw, Award, Package, 
-  ChevronLeft, ChevronRight, Loader2, Check, Plus, Star, BookOpen, Zap
+  ChevronLeft, ChevronRight, Loader2, Plus, Star, BookOpen, Zap, Info
 } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 
 // Cards
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
@@ -29,11 +28,11 @@ const CARD_COMPONENTS = {
 };
 
 const RARITY_COLORS = {
-  common: "text-gray-400 bg-gray-500/20",
-  uncommon: "text-emerald-400 bg-emerald-500/20",
-  rare: "text-blue-400 bg-blue-500/20",
-  epic: "text-purple-400 bg-purple-500/20",
-  legendary: "text-amber-400 bg-amber-500/20",
+  common: { text: "text-gray-400", bg: "bg-gray-500/20", glow: "rgba(107,114,128,0.4)" },
+  uncommon: { text: "text-emerald-400", bg: "bg-emerald-500/20", glow: "rgba(16,185,129,0.4)" },
+  rare: { text: "text-blue-400", bg: "bg-blue-500/20", glow: "rgba(59,130,246,0.5)" },
+  epic: { text: "text-purple-400", bg: "bg-purple-500/20", glow: "rgba(139,92,246,0.5)" },
+  legendary: { text: "text-amber-400", bg: "bg-amber-500/20", glow: "rgba(245,158,11,0.6)" },
 };
 
 export default function ProductDetailModal({ 
@@ -48,6 +47,9 @@ export default function ProductDetailModal({
 }) {
   const [isFlipped, setIsFlipped] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const cardRef = useRef(null);
+  const [rotateX, setRotateX] = useState(0);
+  const [rotateY, setRotateY] = useState(0);
 
   // Buscar CardDesign se for NFT
   const { data: cardDesign, isLoading: loadingCard } = useQuery({
@@ -69,6 +71,7 @@ export default function ProductDetailModal({
   
   const canAfford = userBalance >= product.price;
   const rarity = (cardDesign?.card_data?.rarity || 'common').toLowerCase();
+  const rarityStyle = RARITY_COLORS[rarity] || RARITY_COLORS.common;
   const CardComponent = CARD_COMPONENTS[cardDesign?.template_id] || BasicCard;
 
   const certificate = cardDesign?.card_data?.certificate || {
@@ -77,56 +80,77 @@ export default function ProductDetailModal({
     createdAt: new Date().getFullYear().toString(),
   };
 
-  const nextImage = () => {
-    setCurrentImageIndex((prev) => (prev + 1) % physicalImages.length);
-  };
-
-  const prevImage = () => {
-    setCurrentImageIndex((prev) => (prev - 1 + physicalImages.length) % physicalImages.length);
-  };
-
   const lore = cardDesign?.card_data?.lore || '';
   const utility = cardDesign?.card_data?.utility || '';
+
+  const nextImage = () => setCurrentImageIndex((prev) => (prev + 1) % physicalImages.length);
+  const prevImage = () => setCurrentImageIndex((prev) => (prev - 1 + physicalImages.length) % physicalImages.length);
+
+  const handleMouseMove = (e) => {
+    if (!cardRef.current || isFlipped) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    setRotateX((y - 0.5) * -15);
+    setRotateY((x - 0.5) * 15);
+  };
+
+  const handleMouseLeave = () => {
+    setRotateX(0);
+    setRotateY(0);
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-5xl bg-[#0a0a0f] border-gray-800/50 p-0 overflow-hidden">
         <button 
           onClick={onClose}
-          className="absolute top-4 right-4 z-50 p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors"
+          className="absolute top-3 right-3 z-50 p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors"
         >
-          <X className="w-5 h-5 text-white" />
+          <X className="w-4 h-4 text-white" />
         </button>
 
         <div className="flex flex-col lg:flex-row max-h-[90vh]">
-          {/* Left Side - NFT Card com glow */}
-          <div className="relative lg:w-[400px] flex-shrink-0 bg-gradient-to-br from-gray-900/50 via-[#0a0a0f] to-purple-900/20 flex items-center justify-center p-8 min-h-[400px]">
+          {/* Left Side - NFT Card 3D com Parallax */}
+          <div 
+            ref={cardRef}
+            onMouseMove={handleMouseMove}
+            onMouseLeave={handleMouseLeave}
+            className="relative lg:w-[380px] flex-shrink-0 bg-gray-900/50 flex flex-col items-center justify-center p-6 min-h-[450px] cursor-pointer"
+            onClick={() => isNFT && setIsFlipped(!isFlipped)}
+            style={{ perspective: '1200px' }}
+          >
             {/* Glow ambiente */}
             <div 
-              className="absolute inset-0 pointer-events-none opacity-60"
+              className="absolute inset-0 pointer-events-none"
               style={{
-                background: `radial-gradient(ellipse at 50% 50%, ${RARITY_COLORS[rarity]?.includes('amber') ? 'rgba(245,158,11,0.2)' : RARITY_COLORS[rarity]?.includes('purple') ? 'rgba(139,92,246,0.2)' : 'rgba(79,70,229,0.2)'}, transparent 70%)`,
+                background: `radial-gradient(ellipse at 50% 50%, ${rarityStyle.glow}, transparent 70%)`,
               }}
             />
 
             {isNFT && cardDesign ? (
-              <div className="relative flex flex-col items-center" style={{ perspective: '1200px' }}>
+              <>
                 <AnimatePresence mode="wait">
                   {!isFlipped ? (
                     <motion.div
                       key="front"
-                      initial={{ rotateY: 180, scale: 0.9 }}
-                      animate={{ rotateY: 0, scale: 1 }}
-                      exit={{ rotateY: -180, scale: 0.9 }}
+                      initial={{ rotateY: 180 }}
+                      animate={{ rotateY: 0 }}
+                      exit={{ rotateY: -180 }}
                       transition={{ duration: 0.6 }}
                       className="relative"
+                      style={{
+                        transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
+                        transformStyle: 'preserve-3d',
+                        transition: 'transform 0.1s ease-out',
+                      }}
                     >
                       {loadingCard ? (
-                        <div className="w-72 h-[380px] bg-surface/50 rounded-xl flex items-center justify-center">
-                          <Sparkles className="w-10 h-10 text-purple-500 animate-pulse" />
+                        <div className="w-64 h-[340px] bg-white/5 rounded-xl flex items-center justify-center">
+                          <Sparkles className="w-8 h-8 text-purple-500 animate-pulse" />
                         </div>
                       ) : (
-                        <div className="transform scale-[0.75] origin-center">
+                        <div className="transform scale-[0.65] origin-center">
                           <CardComponent {...(cardDesign.card_data || {})} />
                         </div>
                       )}
@@ -134,19 +158,19 @@ export default function ProductDetailModal({
                   ) : (
                     <motion.div
                       key="back"
-                      initial={{ rotateY: -180, scale: 0.9 }}
-                      animate={{ rotateY: 0, scale: 1 }}
-                      exit={{ rotateY: 180, scale: 0.9 }}
+                      initial={{ rotateY: -180 }}
+                      animate={{ rotateY: 0 }}
+                      exit={{ rotateY: 180 }}
                       transition={{ duration: 0.6 }}
-                      className="w-[260px] h-[360px] bg-gradient-to-br from-gray-900 to-gray-800 rounded-xl p-4 border border-gray-700"
+                      className="w-[220px] h-[310px] bg-gradient-to-br from-gray-900 to-gray-800 rounded-xl p-4 border border-gray-700"
                     >
                       <div className="h-full flex flex-col">
                         <div className="flex items-center gap-2 mb-3">
                           <Award className="w-4 h-4 text-amber-400" />
-                          <h3 className="text-white font-bold text-sm">Certificado</h3>
+                          <h3 className="text-white font-bold text-xs">Certificado de Autenticidade</h3>
                         </div>
                         
-                        <div className="flex-1 space-y-2 text-xs">
+                        <div className="flex-1 space-y-2 text-[11px]">
                           <div>
                             <p className="text-[9px] text-gray-500 uppercase">Nome</p>
                             <p className="text-white font-medium truncate">{cardDesign.card_data?.name || product.title}</p>
@@ -158,7 +182,7 @@ export default function ProductDetailModal({
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <p className="text-[9px] text-gray-500 uppercase">Raridade</p>
-                              <div className={cn("flex items-center gap-1 font-bold capitalize text-xs", RARITY_COLORS[rarity]?.split(' ')[0])}>
+                              <div className={cn("flex items-center gap-1 font-bold capitalize", rarityStyle.text)}>
                                 <Star className="w-2.5 h-2.5 fill-current" />
                                 {rarity}
                               </div>
@@ -181,7 +205,7 @@ export default function ProductDetailModal({
                         </div>
 
                         <div className="mt-auto flex justify-center pt-2">
-                          <div className="w-14 h-14 bg-white rounded p-0.5">
+                          <div className="w-12 h-12 bg-white rounded p-0.5">
                             <div 
                               className="w-full h-full"
                               style={{
@@ -197,14 +221,12 @@ export default function ProductDetailModal({
                   )}
                 </AnimatePresence>
 
-                <button
-                  onClick={() => setIsFlipped(!isFlipped)}
-                  className="mt-4 flex items-center gap-2 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-full text-white text-xs font-medium transition-colors"
-                >
+                {/* Hint de flip */}
+                <div className="mt-4 flex items-center gap-2 text-gray-500 text-xs">
                   <RotateCw className="w-3 h-3" />
-                  {isFlipped ? 'Ver Card' : 'Certificado'}
-                </button>
-              </div>
+                  <span>{isFlipped ? 'Clique para ver card' : 'Clique para ver certificado'}</span>
+                </div>
+              </>
             ) : (
               <img 
                 src={product.image_url} 
@@ -214,177 +236,186 @@ export default function ProductDetailModal({
             )}
           </div>
 
-          {/* Right Side - Details */}
-          <div className="flex-1 p-6 space-y-4 overflow-y-auto max-h-[90vh]">
-            {/* Header */}
-            <div>
-              <div className="flex items-center gap-2 mb-2 flex-wrap">
-                {isNFT && (
-                  <JBadge variant="info" size="sm">
-                    <Sparkles className="w-3 h-3 mr-1" />
-                    NFT
-                  </JBadge>
-                )}
-                {hasPhysical && (
-                  <JBadge variant="success" size="sm">
-                    <Package className="w-3 h-3 mr-1" />
-                    +Físico
-                  </JBadge>
-                )}
-                {rarity && isNFT && (
-                  <JBadge variant="outline" size="sm" className={RARITY_COLORS[rarity]}>
-                    <Star className="w-3 h-3 mr-1 fill-current" />
-                    {rarity}
-                  </JBadge>
+          {/* Right Side - Informações */}
+          <div className="flex-1 flex flex-col bg-black max-h-[90vh]">
+            {/* Header: Título + Preço */}
+            <div className="flex items-start justify-between p-5 border-b border-gray-800/50">
+              <div className="flex-1 min-w-0 mr-4">
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                  {isNFT && (
+                    <JBadge variant="info" size="sm" className="text-[10px]">
+                      <Sparkles className="w-2.5 h-2.5 mr-0.5" />
+                      NFT
+                    </JBadge>
+                  )}
+                  {hasPhysical && (
+                    <JBadge variant="success" size="sm" className="text-[10px]">
+                      <Package className="w-2.5 h-2.5 mr-0.5" />
+                      +Físico
+                    </JBadge>
+                  )}
+                  {rarity && isNFT && (
+                    <JBadge variant="outline" size="sm" className={cn("text-[10px]", rarityStyle.text, rarityStyle.bg)}>
+                      <Star className="w-2.5 h-2.5 mr-0.5 fill-current" />
+                      {rarity}
+                    </JBadge>
+                  )}
+                </div>
+                <h2 className="text-xl font-bold text-white truncate">{product.title}</h2>
+                {product.artist_name && (
+                  <p className="text-gray-500 text-sm">por {product.artist_name}</p>
                 )}
               </div>
-              <h2 className="text-2xl font-bold text-white mb-1">{product.title}</h2>
-              {product.artist_name && (
-                <p className="text-gray-400 text-sm">por {product.artist_name}</p>
+              <div className="text-right flex-shrink-0">
+                <p className="text-2xl font-bold text-white">{product.price}</p>
+                <p className="text-sm text-purple-400">JestCoin</p>
+              </div>
+            </div>
+
+            {/* Content scrollable */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {/* INFORMAÇÕES */}
+              {product.description && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Info className="w-4 h-4 text-gray-400" />
+                    <h4 className="text-sm font-semibold text-white uppercase tracking-wide">Informações</h4>
+                  </div>
+                  <p className="text-gray-400 text-sm leading-relaxed">{product.description}</p>
+                </div>
+              )}
+
+              {/* LORE */}
+              {lore && (
+                <div className="p-4 bg-purple-900/10 rounded-xl border border-purple-500/20 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-purple-400" />
+                    <h4 className="text-sm font-semibold text-white uppercase tracking-wide">Lore</h4>
+                  </div>
+                  <p className="text-gray-300 text-sm leading-relaxed">{lore}</p>
+                </div>
+              )}
+
+              {/* UTILIDADE */}
+              {utility && (
+                <div className="p-4 bg-emerald-900/10 rounded-xl border border-emerald-500/20 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-emerald-400" />
+                    <h4 className="text-sm font-semibold text-white uppercase tracking-wide">Utilidade</h4>
+                  </div>
+                  <p className="text-gray-300 text-sm leading-relaxed">{utility}</p>
+                </div>
+              )}
+
+              {/* INFOS ADICIONAIS - Produto Físico */}
+              {hasPhysical && physicalImages.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Package className="w-4 h-4 text-emerald-400" />
+                    <h4 className="text-sm font-semibold text-white uppercase tracking-wide">Infos Adicionais</h4>
+                  </div>
+                  
+                  {physicalDescription && (
+                    <p className="text-sm text-gray-400">{physicalDescription}</p>
+                  )}
+
+                  {/* Image Slider */}
+                  <div className="relative">
+                    <div className="aspect-video rounded-lg overflow-hidden bg-gray-900">
+                      <img 
+                        src={physicalImages[currentImageIndex]} 
+                        alt={`Produto ${currentImageIndex + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    
+                    {physicalImages.length > 1 && (
+                      <>
+                        <button
+                          onClick={prevImage}
+                          className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 bg-black/60 hover:bg-black/80 rounded-full"
+                        >
+                          <ChevronLeft className="w-4 h-4 text-white" />
+                        </button>
+                        <button
+                          onClick={nextImage}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 bg-black/60 hover:bg-black/80 rounded-full"
+                        >
+                          <ChevronRight className="w-4 h-4 text-white" />
+                        </button>
+                        
+                        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
+                          {physicalImages.map((_, idx) => (
+                            <button
+                              key={idx}
+                              onClick={() => setCurrentImageIndex(idx)}
+                              className={cn(
+                                "w-1.5 h-1.5 rounded-full transition-colors",
+                                idx === currentImageIndex ? "bg-white" : "bg-white/40"
+                              )}
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Stock */}
+              {product.stock > 0 && product.stock < 100 && (
+                <p className="text-sm text-amber-400">
+                  ⚡ Apenas {product.stock} unidades restantes!
+                </p>
               )}
             </div>
 
-            {/* Lore Section */}
-            {lore && (
-              <div className="p-4 bg-gradient-to-br from-purple-900/20 to-transparent rounded-xl border border-purple-500/20">
-                <div className="flex items-center gap-2 mb-2">
-                  <BookOpen className="w-4 h-4 text-purple-400" />
-                  <h4 className="font-semibold text-white text-sm">História</h4>
-                </div>
-                <p className="text-gray-300 text-sm leading-relaxed">{lore}</p>
-              </div>
-            )}
-
-            {/* Utility Section */}
-            {utility && (
-              <div className="p-4 bg-gradient-to-br from-emerald-900/20 to-transparent rounded-xl border border-emerald-500/20">
-                <div className="flex items-center gap-2 mb-2">
-                  <Zap className="w-4 h-4 text-emerald-400" />
-                  <h4 className="font-semibold text-white text-sm">Utilidade</h4>
-                </div>
-                <p className="text-gray-300 text-sm leading-relaxed">{utility}</p>
-              </div>
-            )}
-
-            {/* Description */}
-            {product.description && (
-              <div>
-                <p className="text-gray-400 text-sm">{product.description}</p>
-              </div>
-            )}
-
-            {/* Physical Product Section */}
-            {hasPhysical && physicalImages.length > 0 && (
-              <div className="space-y-3 p-4 bg-black/30 rounded-xl border border-gray-800">
-                <div className="flex items-center gap-2">
-                  <Package className="w-4 h-4 text-emerald-400" />
-                  <h4 className="font-semibold text-white">Produto Físico Incluído</h4>
-                </div>
-                
-                {physicalDescription && (
-                  <p className="text-sm text-gray-400">{physicalDescription}</p>
-                )}
-
-                {/* Image Slider */}
-                <div className="relative">
-                  <div className="aspect-video rounded-lg overflow-hidden bg-black/50">
-                    <img 
-                      src={physicalImages[currentImageIndex]} 
-                      alt={`Produto ${currentImageIndex + 1}`}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  
-                  {physicalImages.length > 1 && (
-                    <>
-                      <button
-                        onClick={prevImage}
-                        className="absolute left-2 top-1/2 -translate-y-1/2 p-1 bg-black/60 hover:bg-black/80 rounded-full"
-                      >
-                        <ChevronLeft className="w-5 h-5 text-white" />
-                      </button>
-                      <button
-                        onClick={nextImage}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 bg-black/60 hover:bg-black/80 rounded-full"
-                      >
-                        <ChevronRight className="w-5 h-5 text-white" />
-                      </button>
-                      
-                      {/* Dots */}
-                      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
-                        {physicalImages.map((_, idx) => (
-                          <button
-                            key={idx}
-                            onClick={() => setCurrentImageIndex(idx)}
-                            className={cn(
-                              "w-2 h-2 rounded-full transition-colors",
-                              idx === currentImageIndex ? "bg-white" : "bg-white/40"
-                            )}
-                          />
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Price & Balance */}
-            <div className="flex items-center justify-between p-4 bg-gradient-to-r from-purple-900/30 to-blue-900/30 rounded-xl border border-purple-500/20">
-              <div>
-                <p className="text-sm text-gray-400">Preço</p>
-                <p className="text-3xl font-bold text-white">{product.price} <span className="text-lg text-purple-400">JC</span></p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-gray-400">Seu saldo</p>
-                <p className={cn("text-xl font-semibold", canAfford ? "text-emerald-400" : "text-red-400")}>
+            {/* Footer: Preço e Botões de ação */}
+            <div className="p-5 border-t border-gray-800/50 bg-black/50 space-y-3">
+              {/* Saldo */}
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-gray-500">Seu saldo:</span>
+                <span className={cn("font-semibold", canAfford ? "text-emerald-400" : "text-red-400")}>
                   {userBalance} JC
-                </p>
+                </span>
               </div>
+
+              {/* Botões */}
+              <div className="flex gap-3">
+                <JButton
+                  className="flex-1"
+                  glow={canAfford}
+                  onClick={() => onPurchase?.(product)}
+                  disabled={!canAfford || isPurchasing}
+                >
+                  {isPurchasing ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                  ) : (
+                    <ShoppingCart className="w-4 h-4 mr-2" />
+                  )}
+                  {canAfford ? 'Comprar Agora' : 'Saldo Insuficiente'}
+                </JButton>
+
+                <Button
+                  variant="outline"
+                  className="px-4 border-gray-700 hover:bg-gray-800"
+                  onClick={() => onAddToCart?.(product)}
+                  disabled={isAddingToCart}
+                >
+                  {isAddingToCart ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Plus className="w-4 h-4" />
+                  )}
+                </Button>
+              </div>
+
+              {!canAfford && (
+                <p className="text-xs text-gray-500 text-center">
+                  Você precisa de mais {product.price - userBalance} JC
+                </p>
+              )}
             </div>
-
-            {/* Stock Info */}
-            {product.stock > 0 && product.stock < 100 && (
-              <p className="text-sm text-amber-400">
-                ⚡ Apenas {product.stock} unidades restantes!
-              </p>
-            )}
-
-            {/* Action Buttons */}
-            <div className="flex gap-3">
-              <JButton
-                className="flex-1"
-                glow={canAfford}
-                onClick={() => onPurchase?.(product)}
-                disabled={!canAfford || isPurchasing}
-              >
-                {isPurchasing ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                ) : (
-                  <ShoppingCart className="w-4 h-4 mr-2" />
-                )}
-                {canAfford ? 'Comprar Agora' : 'Saldo Insuficiente'}
-              </JButton>
-
-              <Button
-                variant="outline"
-                className="px-4 border-gray-700 hover:bg-gray-800"
-                onClick={() => onAddToCart?.(product)}
-                disabled={isAddingToCart}
-              >
-                {isAddingToCart ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Plus className="w-4 h-4" />
-                )}
-              </Button>
-            </div>
-
-            {!canAfford && (
-              <p className="text-sm text-gray-500 text-center">
-                Você precisa de mais {product.price - userBalance} JC para comprar este item.
-              </p>
-            )}
           </div>
         </div>
       </DialogContent>
