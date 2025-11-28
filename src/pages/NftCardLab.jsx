@@ -56,6 +56,8 @@ const NftCardLab = () => {
       { trait: 'Power', value: '95' },
       { trait: 'Speed', value: '88' },
     ],
+    lore: '',
+    utility: '',
     holoSticker: true,
     // Colors
     primaryColor: '#8B5CF6',
@@ -584,6 +586,28 @@ const NftCardLab = () => {
                         onChange={(e) => updateField('edition', e.target.value)}
                         placeholder="Ex: 1/100"
                         className="bg-[#0a0a0f] border-gray-700"
+                      />
+                    </div>
+
+                    {/* Lore & Utility */}
+                    <div className="space-y-2">
+                      <Label>História / Lore</Label>
+                      <textarea
+                        value={cardData.lore}
+                        onChange={(e) => updateField('lore', e.target.value)}
+                        placeholder="Conte a história deste NFT, sua origem, significado e o que o torna especial..."
+                        className="w-full h-24 p-3 bg-[#0a0a0f] border border-gray-700 rounded-lg text-sm text-white resize-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                      />
+                      <p className="text-xs text-gray-500">Esta história aparece quando alguém visualiza os detalhes do NFT</p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Utilidade / Benefícios</Label>
+                      <textarea
+                        value={cardData.utility}
+                        onChange={(e) => updateField('utility', e.target.value)}
+                        placeholder="Descreva os benefícios de possuir este NFT: acesso exclusivo, descontos, itens físicos..."
+                        className="w-full h-20 p-3 bg-[#0a0a0f] border border-gray-700 rounded-lg text-sm text-white resize-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
                       />
                     </div>
 
