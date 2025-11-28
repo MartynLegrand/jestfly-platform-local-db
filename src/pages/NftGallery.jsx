@@ -3,9 +3,11 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { motion, AnimatePresence } from "framer-motion";
 import { 
   Search, Filter, Grid, List, Sparkles, Eye, Copy, Download, 
-  Trash2, X, ChevronDown, SlidersHorizontal, Library, Check
+  Trash2, X, ChevronDown, SlidersHorizontal, Library, Check,
+  RotateCw, Award, Package, ChevronLeft, ChevronRight
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { MediaLibraryService } from "@/components/media";
+import JBadge from "@/components/ui/JBadge";
 
 // Cards
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
@@ -47,6 +50,8 @@ const NftGallery = () => {
   const [selectedCard, setSelectedCard] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
   const [importingId, setImportingId] = useState(null);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [currentProductImage, setCurrentProductImage] = useState(0);
 
   const { data: user } = useQuery({
     queryKey: ['current-user'],
@@ -375,95 +380,246 @@ const NftGallery = () => {
         )}
       </div>
 
-      {/* Detail Modal */}
-      <Dialog open={!!selectedCard} onOpenChange={() => setSelectedCard(null)}>
-        <DialogContent className="max-w-4xl bg-[#111118] border-gray-800">
-          <DialogHeader>
-            <DialogTitle className="text-white flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-purple-500" />
-              {selectedCard?.card_data?.name || selectedCard?.name}
-            </DialogTitle>
-          </DialogHeader>
+      {/* Detail Modal - Enhanced with Flip & Physical Product */}
+      <Dialog open={!!selectedCard} onOpenChange={() => { setSelectedCard(null); setIsFlipped(false); setCurrentProductImage(0); }}>
+        <DialogContent className="max-w-5xl bg-[#0a0a0f] border-gray-800 p-0 overflow-hidden">
+          <button 
+            onClick={() => { setSelectedCard(null); setIsFlipped(false); }}
+            className="absolute top-4 right-4 z-50 p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors"
+          >
+            <X className="w-5 h-5 text-white" />
+          </button>
 
-          {selectedCard && (
-            <div className="grid md:grid-cols-2 gap-8">
-              <div className="flex justify-center">
-                {(() => {
-                  const CardComponent = CARD_COMPONENTS[selectedCard.template_id] || BasicCard;
-                  return <CardComponent {...(selectedCard.card_data || {})} />;
-                })()}
-              </div>
+          {selectedCard && (() => {
+            const CardComponent = CARD_COMPONENTS[selectedCard.template_id] || BasicCard;
+            const cardData = selectedCard.card_data || {};
+            const hasPhysical = cardData.hasPhysicalProduct;
+            const productImages = cardData.productImages || [];
+            const certificate = cardData.certificate || {
+              tokenId: '#00001',
+              blockchain: 'Polygon',
+              createdAt: new Date(selectedCard.created_date).getFullYear().toString(),
+            };
+            const rarity = (cardData.rarity || 'common').toLowerCase();
 
-              <div className="space-y-6">
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-sm text-gray-400">Coleção</label>
-                    <p className="text-white">{selectedCard.card_data?.collection || 'Sem coleção'}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm text-gray-400">Raridade</label>
-                    <p className="text-white">{selectedCard.card_data?.rarity || 'Common'}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm text-gray-400">Preço</label>
-                    <p className="text-white">{selectedCard.card_data?.price || '-'}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm text-gray-400">Criado em</label>
-                    <p className="text-white">{new Date(selectedCard.created_date).toLocaleString()}</p>
-                  </div>
-                </div>
-
-                <div className="border-t border-gray-800 pt-6">
-                  <label className="text-sm text-gray-400 mb-3 block">Exportar</label>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" onClick={() => handleExport(selectedCard, '720p')}>
-                      <Download className="w-4 h-4 mr-2" />
-                      720p
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => handleExport(selectedCard, '1080p')}>
-                      <Download className="w-4 h-4 mr-2" />
-                      1080p
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => handleExport(selectedCard, '4K')}>
-                      <Download className="w-4 h-4 mr-2" />
-                      4K
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 flex-wrap">
-                  {!importedDesignIds.has(selectedCard.id) ? (
-                    <Button 
-                      className="flex-1 bg-amber-600 hover:bg-amber-700" 
-                      onClick={() => handleImportToLibrary(selectedCard)}
-                      disabled={importingId === selectedCard.id}
-                    >
-                      {importingId === selectedCard.id ? (
-                        <Sparkles className="w-4 h-4 mr-2 animate-spin" />
+            return (
+              <div className="grid md:grid-cols-2 gap-0 max-h-[90vh] overflow-y-auto">
+                {/* Left - Card with Flip */}
+                <div className="relative bg-gradient-to-br from-purple-900/20 via-black to-blue-900/20 p-6 md:p-8 flex items-center justify-center min-h-[450px]">
+                  <div className="relative" style={{ perspective: '1000px' }}>
+                    <AnimatePresence mode="wait">
+                      {!isFlipped ? (
+                        <motion.div
+                          key="front"
+                          initial={{ rotateY: 180 }}
+                          animate={{ rotateY: 0 }}
+                          exit={{ rotateY: -180 }}
+                          transition={{ duration: 0.6 }}
+                          className="transform scale-90 md:scale-100"
+                        >
+                          <CardComponent {...cardData} />
+                        </motion.div>
                       ) : (
-                        <Library className="w-4 h-4 mr-2" />
+                        <motion.div
+                          key="back"
+                          initial={{ rotateY: -180 }}
+                          animate={{ rotateY: 0 }}
+                          exit={{ rotateY: 180 }}
+                          transition={{ duration: 0.6 }}
+                          className="w-64 h-80 md:w-72 md:h-96 bg-gradient-to-br from-gray-900 to-gray-800 rounded-xl p-6 border border-gray-700"
+                        >
+                          <div className="h-full flex flex-col">
+                            <div className="flex items-center gap-2 mb-4">
+                              <Award className="w-5 h-5 text-amber-400" />
+                              <h3 className="text-white font-bold">Certificado</h3>
+                            </div>
+                            <div className="flex-1 space-y-3">
+                              <div>
+                                <p className="text-xs text-gray-500">Nome</p>
+                                <p className="text-white font-medium">{cardData.name || selectedCard.name}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-gray-500">Coleção</p>
+                                <p className="text-white font-medium">{cardData.collection || 'N/A'}</p>
+                              </div>
+                              <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                  <p className="text-xs text-gray-500">Raridade</p>
+                                  <p className="text-white font-medium capitalize">{rarity}</p>
+                                </div>
+                                <div>
+                                  <p className="text-xs text-gray-500">Edição</p>
+                                  <p className="text-white font-medium">{cardData.edition || 'Única'}</p>
+                                </div>
+                              </div>
+                              <div>
+                                <p className="text-xs text-gray-500">Blockchain</p>
+                                <p className="text-white font-medium">{certificate.blockchain}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-gray-500">Criado em</p>
+                                <p className="text-white font-medium">{certificate.createdAt}</p>
+                              </div>
+                            </div>
+                            <div className="mt-4 flex justify-center">
+                              <div className="w-14 h-14 bg-white/10 rounded-lg flex items-center justify-center">
+                                <Sparkles className="w-5 h-5 text-purple-400" />
+                              </div>
+                            </div>
+                          </div>
+                        </motion.div>
                       )}
-                      Importar para Biblioteca
-                    </Button>
-                  ) : (
-                    <div className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-emerald-500/20 border border-emerald-500/30 rounded-md">
-                      <Check className="w-4 h-4 text-emerald-400" />
-                      <span className="text-emerald-400">Já está na Biblioteca</span>
+                    </AnimatePresence>
+
+                    <button
+                      onClick={() => setIsFlipped(!isFlipped)}
+                      className="absolute -bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-full text-white text-sm transition-colors"
+                    >
+                      <RotateCw className="w-4 h-4" />
+                      {isFlipped ? 'Ver Card' : 'Ver Certificado'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right - Details */}
+                <div className="p-6 md:p-8 space-y-5 bg-[#111118]">
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <JBadge variant="info" size="sm">
+                        <Sparkles className="w-3 h-3 mr-1" />
+                        NFT
+                      </JBadge>
+                      {hasPhysical && (
+                        <JBadge variant="success" size="sm">
+                          <Package className="w-3 h-3 mr-1" />
+                          + Produto Físico
+                        </JBadge>
+                      )}
+                    </div>
+                    <h2 className="text-2xl font-bold text-white">{cardData.name || selectedCard.name}</h2>
+                    <p className="text-gray-400 mt-1">{cardData.collection || 'Sem coleção'}</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="p-3 bg-black/30 rounded-lg">
+                      <p className="text-xs text-gray-500">Raridade</p>
+                      <p className="text-white font-medium capitalize">{rarity}</p>
+                    </div>
+                    <div className="p-3 bg-black/30 rounded-lg">
+                      <p className="text-xs text-gray-500">Preço</p>
+                      <p className="text-white font-medium">{cardData.price || '-'}</p>
+                    </div>
+                    <div className="p-3 bg-black/30 rounded-lg">
+                      <p className="text-xs text-gray-500">Edição</p>
+                      <p className="text-white font-medium">{cardData.edition || 'Única'}</p>
+                    </div>
+                    <div className="p-3 bg-black/30 rounded-lg">
+                      <p className="text-xs text-gray-500">Criado</p>
+                      <p className="text-white font-medium">{new Date(selectedCard.created_date).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+
+                  {/* Physical Product Images */}
+                  {hasPhysical && productImages.length > 0 && (
+                    <div className="space-y-3 p-4 bg-black/30 rounded-xl border border-gray-800">
+                      <div className="flex items-center gap-2">
+                        <Package className="w-4 h-4 text-emerald-400" />
+                        <h4 className="font-semibold text-white text-sm">Produto Físico</h4>
+                      </div>
+                      {cardData.productDescription && (
+                        <p className="text-xs text-gray-400">{cardData.productDescription}</p>
+                      )}
+                      <div className="relative">
+                        <div className="aspect-video rounded-lg overflow-hidden bg-black/50">
+                          <img 
+                            src={productImages[currentProductImage]} 
+                            alt={`Produto ${currentProductImage + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        {productImages.length > 1 && (
+                          <>
+                            <button
+                              onClick={() => setCurrentProductImage((prev) => (prev - 1 + productImages.length) % productImages.length)}
+                              className="absolute left-2 top-1/2 -translate-y-1/2 p-1 bg-black/60 hover:bg-black/80 rounded-full"
+                            >
+                              <ChevronLeft className="w-4 h-4 text-white" />
+                            </button>
+                            <button
+                              onClick={() => setCurrentProductImage((prev) => (prev + 1) % productImages.length)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 bg-black/60 hover:bg-black/80 rounded-full"
+                            >
+                              <ChevronRight className="w-4 h-4 text-white" />
+                            </button>
+                            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
+                              {productImages.map((_, idx) => (
+                                <button
+                                  key={idx}
+                                  onClick={() => setCurrentProductImage(idx)}
+                                  className={cn(
+                                    "w-1.5 h-1.5 rounded-full transition-colors",
+                                    idx === currentProductImage ? "bg-white" : "bg-white/40"
+                                  )}
+                                />
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                   )}
-                  <Button variant="outline" onClick={() => handleDuplicate(selectedCard)}>
-                    <Copy className="w-4 h-4 mr-2" />
-                    Duplicar
-                  </Button>
-                  <Button variant="destructive" onClick={() => handleDelete(selectedCard)}>
-                    <Trash2 className="w-4 h-4 mr-2" />
-                    Excluir
-                  </Button>
+
+                  {/* Export */}
+                  <div className="pt-4 border-t border-gray-800">
+                    <label className="text-sm text-gray-400 mb-2 block">Exportar</label>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="outline" size="sm" onClick={() => handleExport(selectedCard, '720p')}>
+                        <Download className="w-4 h-4 mr-1" />
+                        720p
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => handleExport(selectedCard, '1080p')}>
+                        <Download className="w-4 h-4 mr-1" />
+                        1080p
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => handleExport(selectedCard, '4K')}>
+                        <Download className="w-4 h-4 mr-1" />
+                        4K
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex gap-3 flex-wrap">
+                    {!importedDesignIds.has(selectedCard.id) ? (
+                      <Button 
+                        className="flex-1 bg-amber-600 hover:bg-amber-700" 
+                        onClick={() => handleImportToLibrary(selectedCard)}
+                        disabled={importingId === selectedCard.id}
+                      >
+                        {importingId === selectedCard.id ? (
+                          <Sparkles className="w-4 h-4 mr-2 animate-spin" />
+                        ) : (
+                          <Library className="w-4 h-4 mr-2" />
+                        )}
+                        Importar para Biblioteca
+                      </Button>
+                    ) : (
+                      <div className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-emerald-500/20 border border-emerald-500/30 rounded-md">
+                        <Check className="w-4 h-4 text-emerald-400" />
+                        <span className="text-emerald-400 text-sm">Na Biblioteca</span>
+                      </div>
+                    )}
+                    <Button variant="outline" size="sm" onClick={() => handleDuplicate(selectedCard)}>
+                      <Copy className="w-4 h-4" />
+                    </Button>
+                    <Button variant="destructive" size="sm" onClick={() => handleDelete(selectedCard)}>
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>
