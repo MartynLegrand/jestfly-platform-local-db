@@ -362,7 +362,7 @@ const AdminMedia = () => {
                             
                             {isNft && (
                               <div className="absolute top-2 left-2">
-                                <JBadge variant="default" size="sm" className={cn("backdrop-blur-sm", RARITY_COLORS[file.nft_config?.rarity || 'common'])}>
+                                <JBadge variant="default" size="sm" className={cn("backdrop-blur-sm", RARITY_COLORS[(file.nft_config?.rarity || 'common').toLowerCase()])}>
                                   <Sparkles className="h-3 w-3" />
                                 </JBadge>
                               </div>
