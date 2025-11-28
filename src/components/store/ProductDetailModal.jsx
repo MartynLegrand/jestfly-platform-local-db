@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   X, ShoppingCart, Sparkles, RotateCw, Award, Package, 
-  ChevronLeft, ChevronRight, Loader2, Check, Plus
+  ChevronLeft, ChevronRight, Loader2, Check, Plus, Star, BookOpen, Zap
 } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -85,9 +85,12 @@ export default function ProductDetailModal({
     setCurrentImageIndex((prev) => (prev - 1 + physicalImages.length) % physicalImages.length);
   };
 
+  const lore = cardDesign?.card_data?.lore || '';
+  const utility = cardDesign?.card_data?.utility || '';
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl bg-[#0a0a0f] border-gray-800 p-0 overflow-hidden">
+      <DialogContent className="max-w-6xl bg-[#0a0a0f] border-gray-800 p-0 overflow-hidden">
         <button 
           onClick={onClose}
           className="absolute top-4 right-4 z-50 p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors"
@@ -95,27 +98,35 @@ export default function ProductDetailModal({
           <X className="w-5 h-5 text-white" />
         </button>
 
-        <div className="grid md:grid-cols-2 gap-0 max-h-[90vh] overflow-y-auto">
-          {/* Left Side - NFT Card / Image */}
-          <div className="relative bg-gradient-to-br from-purple-900/20 via-black to-blue-900/20 p-6 md:p-8 flex items-center justify-center min-h-[400px]">
+        <div className="grid lg:grid-cols-[1fr_400px] gap-0 max-h-[90vh] overflow-y-auto">
+          {/* Left Side - NFT Card Large */}
+          <div className="relative bg-gradient-to-br from-purple-900/20 via-black to-blue-900/20 p-8 flex flex-col items-center justify-center min-h-[500px]">
+            {/* Ambient glow */}
+            <div 
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: `radial-gradient(ellipse at 50% 30%, ${RARITY_COLORS[rarity]?.includes('amber') ? 'rgba(245,158,11,0.15)' : RARITY_COLORS[rarity]?.includes('purple') ? 'rgba(139,92,246,0.15)' : 'rgba(79,70,229,0.15)'}, transparent 60%)`,
+              }}
+            />
+
             {isNFT && cardDesign ? (
-              <div className="relative" style={{ perspective: '1000px' }}>
+              <div className="relative flex flex-col items-center" style={{ perspective: '1200px' }}>
                 <AnimatePresence mode="wait">
                   {!isFlipped ? (
                     <motion.div
                       key="front"
-                      initial={{ rotateY: 180 }}
-                      animate={{ rotateY: 0 }}
-                      exit={{ rotateY: -180 }}
+                      initial={{ rotateY: 180, scale: 0.9 }}
+                      animate={{ rotateY: 0, scale: 1 }}
+                      exit={{ rotateY: -180, scale: 0.9 }}
                       transition={{ duration: 0.6 }}
                       className="relative"
                     >
                       {loadingCard ? (
-                        <div className="w-64 h-80 bg-surface/50 rounded-xl flex items-center justify-center">
-                          <Sparkles className="w-8 h-8 text-purple-500 animate-pulse" />
+                        <div className="w-80 h-[420px] bg-surface/50 rounded-xl flex items-center justify-center">
+                          <Sparkles className="w-10 h-10 text-purple-500 animate-pulse" />
                         </div>
                       ) : (
-                        <div className="transform scale-90 md:scale-100">
+                        <div className="transform scale-100">
                           <CardComponent {...(cardDesign.card_data || {})} />
                         </div>
                       )}
@@ -123,54 +134,64 @@ export default function ProductDetailModal({
                   ) : (
                     <motion.div
                       key="back"
-                      initial={{ rotateY: -180 }}
-                      animate={{ rotateY: 0 }}
-                      exit={{ rotateY: 180 }}
+                      initial={{ rotateY: -180, scale: 0.9 }}
+                      animate={{ rotateY: 0, scale: 1 }}
+                      exit={{ rotateY: 180, scale: 0.9 }}
                       transition={{ duration: 0.6 }}
-                      className="w-64 h-80 md:w-72 md:h-96 bg-gradient-to-br from-gray-900 to-gray-800 rounded-xl p-6 border border-gray-700"
+                      className="w-[340px] h-[480px] bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 border border-gray-700"
                     >
                       {/* Certificate Back */}
                       <div className="h-full flex flex-col">
                         <div className="flex items-center gap-2 mb-4">
-                          <Award className="w-5 h-5 text-amber-400" />
-                          <h3 className="text-white font-bold">Certificado de Autenticidade</h3>
+                          <Award className="w-6 h-6 text-amber-400" />
+                          <h3 className="text-white font-bold text-lg">Certificado de Autenticidade</h3>
                         </div>
                         
                         <div className="flex-1 space-y-4">
                           <div>
                             <p className="text-xs text-gray-500">Nome</p>
-                            <p className="text-white font-medium">{cardDesign.card_data?.name || product.title}</p>
+                            <p className="text-white font-medium text-lg">{cardDesign.card_data?.name || product.title}</p>
                           </div>
                           <div>
                             <p className="text-xs text-gray-500">Coleção</p>
-                            <p className="text-white font-medium">{cardDesign.card_data?.collection || 'N/A'}</p>
+                            <p className="text-white font-medium">{cardDesign.card_data?.collection || 'Exclusive'}</p>
                           </div>
                           <div className="grid grid-cols-2 gap-4">
                             <div>
                               <p className="text-xs text-gray-500">Raridade</p>
-                              <p className={cn("font-medium capitalize", RARITY_COLORS[rarity]?.split(' ')[0])}>
+                              <div className={cn("flex items-center gap-1 font-bold capitalize text-lg", RARITY_COLORS[rarity]?.split(' ')[0])}>
+                                <Star className="w-4 h-4 fill-current" />
                                 {rarity}
-                              </p>
+                              </div>
                             </div>
                             <div>
                               <p className="text-xs text-gray-500">Edição</p>
-                              <p className="text-white font-medium">{cardDesign.card_data?.edition || 'Única'}</p>
+                              <p className="text-white font-medium text-lg">{cardDesign.card_data?.edition || 'Única'}</p>
                             </div>
                           </div>
-                          <div>
-                            <p className="text-xs text-gray-500">Blockchain</p>
-                            <p className="text-white font-medium">{certificate.blockchain}</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-gray-500">Criado em</p>
-                            <p className="text-white font-medium">{certificate.createdAt}</p>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <p className="text-xs text-gray-500">Blockchain</p>
+                              <p className="text-white font-medium">{certificate.blockchain}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-500">Criado em</p>
+                              <p className="text-white font-medium">{certificate.createdAt}</p>
+                            </div>
                           </div>
                         </div>
 
                         {/* QR Code Placeholder */}
                         <div className="mt-4 flex justify-center">
-                          <div className="w-16 h-16 bg-white/10 rounded-lg flex items-center justify-center">
-                            <Sparkles className="w-6 h-6 text-purple-400" />
+                          <div className="w-20 h-20 bg-white rounded-lg p-1">
+                            <div 
+                              className="w-full h-full"
+                              style={{
+                                background: `repeating-linear-gradient(0deg, #000 0px, #000 2px, #fff 2px, #fff 4px),
+                                             repeating-linear-gradient(90deg, #000 0px, #000 2px, #fff 2px, #fff 4px)`,
+                                backgroundBlendMode: 'difference',
+                              }}
+                            />
                           </div>
                         </div>
                       </div>
@@ -181,7 +202,7 @@ export default function ProductDetailModal({
                 {/* Flip Button */}
                 <button
                   onClick={() => setIsFlipped(!isFlipped)}
-                  className="absolute -bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-full text-white text-sm transition-colors"
+                  className="mt-6 flex items-center gap-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 rounded-full text-white text-sm font-medium transition-colors"
                 >
                   <RotateCw className="w-4 h-4" />
                   {isFlipped ? 'Ver Card' : 'Ver Certificado'}
@@ -191,16 +212,16 @@ export default function ProductDetailModal({
               <img 
                 src={product.image_url} 
                 alt={product.title}
-                className="max-w-full max-h-[400px] object-contain rounded-xl"
+                className="max-w-full max-h-[450px] object-contain rounded-xl"
               />
             )}
           </div>
 
           {/* Right Side - Details */}
-          <div className="p-6 md:p-8 space-y-6 bg-[#111118]">
+          <div className="p-6 space-y-5 bg-[#111118] overflow-y-auto max-h-[90vh]">
             {/* Header */}
             <div>
-              <div className="flex items-center gap-2 mb-2">
+              <div className="flex items-center gap-2 mb-2 flex-wrap">
                 {isNFT && (
                   <JBadge variant="info" size="sm">
                     <Sparkles className="w-3 h-3 mr-1" />
@@ -210,20 +231,50 @@ export default function ProductDetailModal({
                 {hasPhysical && (
                   <JBadge variant="success" size="sm">
                     <Package className="w-3 h-3 mr-1" />
-                    + Produto Físico
+                    +Físico
+                  </JBadge>
+                )}
+                {rarity && isNFT && (
+                  <JBadge variant="outline" size="sm" className={RARITY_COLORS[rarity]}>
+                    <Star className="w-3 h-3 mr-1 fill-current" />
+                    {rarity}
                   </JBadge>
                 )}
               </div>
               <h2 className="text-2xl font-bold text-white mb-1">{product.title}</h2>
               {product.artist_name && (
-                <p className="text-gray-400">por {product.artist_name}</p>
+                <p className="text-gray-400 text-sm">por {product.artist_name}</p>
               )}
             </div>
 
+            {/* Lore Section */}
+            {lore && (
+              <div className="p-4 bg-gradient-to-br from-purple-900/20 to-transparent rounded-xl border border-purple-500/20">
+                <div className="flex items-center gap-2 mb-2">
+                  <BookOpen className="w-4 h-4 text-purple-400" />
+                  <h4 className="font-semibold text-white text-sm">História</h4>
+                </div>
+                <p className="text-gray-300 text-sm leading-relaxed">{lore}</p>
+              </div>
+            )}
+
+            {/* Utility Section */}
+            {utility && (
+              <div className="p-4 bg-gradient-to-br from-emerald-900/20 to-transparent rounded-xl border border-emerald-500/20">
+                <div className="flex items-center gap-2 mb-2">
+                  <Zap className="w-4 h-4 text-emerald-400" />
+                  <h4 className="font-semibold text-white text-sm">Utilidade</h4>
+                </div>
+                <p className="text-gray-300 text-sm leading-relaxed">{utility}</p>
+              </div>
+            )}
+
             {/* Description */}
-            <div>
-              <p className="text-gray-300">{product.description}</p>
-            </div>
+            {product.description && (
+              <div>
+                <p className="text-gray-400 text-sm">{product.description}</p>
+              </div>
+            )}
 
             {/* Physical Product Section */}
             {hasPhysical && physicalImages.length > 0 && (
