@@ -655,28 +655,51 @@ const AdminMedia = () => {
                 </GlassCard>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[400px] overflow-y-auto">
-                  {unlinkedNfts.map((nft) => (
-                    <GlassCard 
-                      key={nft.id} 
-                      padding="sm" 
-                      hover 
-                      className={cn(
-                        "cursor-pointer",
-                        selectedNftToLink?.id === nft.id && "ring-2 ring-purple-500"
-                      )}
-                      onClick={() => setSelectedNftToLink(nft)}
-                    >
-                      <div className="aspect-square rounded-lg overflow-hidden mb-2">
-                        <img src={nft.image_url} alt={nft.name} className="w-full h-full object-cover" />
-                      </div>
-                      <p className="text-xs font-medium text-white truncate">{nft.name}</p>
-                      <div className="flex items-center gap-1 mt-1">
-                        <JBadge variant="outline" size="sm" className={RARITY_COLORS[nft.rarity]}>
-                          {nft.rarity}
-                        </JBadge>
-                      </div>
-                    </GlassCard>
-                  ))}
+                  {unlinkedNfts.map((nft) => {
+                    const rarityLower = (nft.rarity || 'common').toLowerCase();
+                    return (
+                      <GlassCard 
+                        key={nft.id} 
+                        padding="sm" 
+                        hover 
+                        className={cn(
+                          "cursor-pointer",
+                          selectedNftToLink?.id === nft.id && "ring-2 ring-purple-500"
+                        )}
+                        onClick={() => setSelectedNftToLink(nft)}
+                      >
+                        <div className="aspect-[3/4] rounded-lg overflow-hidden mb-2 bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center relative">
+                          {nft.image_url ? (
+                            <img src={nft.image_url} alt={nft.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <>
+                              <div 
+                                className="w-16 h-16 rounded-full"
+                                style={{
+                                  background: `linear-gradient(135deg, ${nft.card_data?.primaryColor || '#8B5CF6'}, ${nft.card_data?.secondaryColor || '#3B82F6'})`,
+                                  boxShadow: `0 0 30px ${nft.card_data?.primaryColor || '#8B5CF6'}50`,
+                                }}
+                              />
+                              <div className="absolute top-2 left-2">
+                                <JBadge variant="outline" size="sm" className={RARITY_COLORS[rarityLower] || 'text-slate-400'}>
+                                  {nft.rarity}
+                                </JBadge>
+                              </div>
+                              <div className="absolute bottom-2 left-2 right-2">
+                                <p className="text-[10px] text-white/70 truncate">{nft.template_id}</p>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                        <p className="text-xs font-medium text-white truncate">{nft.name}</p>
+                        <div className="flex items-center gap-1 mt-1">
+                          <JBadge variant="outline" size="sm" className={RARITY_COLORS[rarityLower] || 'text-slate-400'}>
+                            {nft.rarity}
+                          </JBadge>
+                        </div>
+                      </GlassCard>
+                    );
+                  })}
                 </div>
               )}
             </div>
