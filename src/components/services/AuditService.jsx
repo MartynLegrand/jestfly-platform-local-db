@@ -116,6 +116,14 @@ class AuditServiceClass {
     return this.logDelete(entityType, entityId, persona);
   }
 
+  async logEntityCreate(entityType, entityId, data = {}) {
+    return this.logCreate(entityType, entityId, 'artist', { data });
+  }
+
+  async logEntityUpdate(entityType, entityId, data = {}) {
+    return this.logUpdate(entityType, entityId, 'artist', data);
+  }
+
   async logPurchase(itemType, itemId, amount, currency = 'jestcoin') {
     return this.log('purchase', {
       entity_type: itemType,
