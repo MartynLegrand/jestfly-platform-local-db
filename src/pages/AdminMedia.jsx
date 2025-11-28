@@ -287,11 +287,11 @@ const AdminMedia = () => {
                     <LayoutList className="h-4 w-4" />
                   </button>
                 </div>
-              </div>
-            </div>
+                  </div>
+                </div>
 
-            {/* Selection Actions */}
-            {selectedItems.length > 0 && (
+                {/* Selection Actions */}
+                {selectedItems.length > 0 && (
               <GlassCard padding="sm" className="border-purple-500/30">
                 <div className="flex items-center gap-3 flex-wrap">
                   <span className="text-sm text-purple-400 font-medium">{selectedItems.length} selecionados</span>
