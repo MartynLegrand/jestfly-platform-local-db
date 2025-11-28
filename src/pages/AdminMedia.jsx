@@ -235,25 +235,19 @@ const AdminMedia = () => {
 
           {/* FILES TAB */}
           <TabsContent value="files" className="mt-6 space-y-4">
-            {/* Folders */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm text-gray-500 mr-2">Pastas:</span>
-              {['all', ...allFolders].map(folder => (
-                <button
-                  key={folder}
-                  onClick={() => setFolderFilter(folder)}
-                  className={cn(
-                    "px-3 py-1.5 text-sm rounded-lg transition-colors",
-                    folderFilter === folder ? "bg-purple-500 text-white" : "bg-white/5 text-gray-400 hover:bg-white/10 border border-white/10"
-                  )}
-                >
-                  {folder === 'all' ? 'Todas' : `📁 ${folder}`}
-                </button>
-              ))}
-              <button className="px-3 py-1.5 text-sm rounded-lg bg-white/5 text-gray-400 border border-dashed border-white/20">
-                <FolderPlus className="h-4 w-4 inline mr-1" />Nova
-              </button>
-            </div>
+            {/* Folders with hierarchy */}
+            <div className="flex gap-4">
+              <div className="w-48 shrink-0">
+                <FolderManager
+                  folders={allFolders}
+                  currentFolder={folderFilter === 'all' ? 'root' : folderFilter}
+                  onFolderSelect={(folder) => setFolderFilter(folder === 'root' ? 'all' : folder)}
+                  onCreateFolder={handleCreateFolder}
+                  onRenameFolder={(old, newName) => toast.info(`Renomear ${old} → ${newName}`)}
+                  onDeleteFolder={(folder) => toast.info(`Excluir pasta ${folder}`)}
+                />
+              </div>
+              <div className="flex-1 min-w-0 space-y-4">
 
             {/* Filters */}
             <div className="flex flex-col md:flex-row gap-4">
