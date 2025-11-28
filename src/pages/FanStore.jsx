@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   Search, Filter, Star, Sparkles, ShoppingCart, Store,
-  Grid3X3, LayoutList, SlidersHorizontal, Loader2, Check
+  Grid3X3, LayoutList, SlidersHorizontal, Loader2, Check, Package
 } from "lucide-react";
 import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
@@ -23,6 +23,9 @@ import { AuditService } from "@/components/services/AuditService";
 import { TransactionService } from "@/components/services/TransactionService";
 import { NotificationService } from "@/components/services/NotificationService";
 import { XPService } from "@/components/services/XPService";
+import ProductDetailModal from "@/components/store/ProductDetailModal";
+import { CartService } from "@/components/store/CartService";
+import NFTMediaRenderer from "@/components/media/NFTMediaRenderer";
 
 
 
@@ -42,6 +45,8 @@ const FanStore = () => {
   const [user, setUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [purchasingId, setPurchasingId] = useState(null);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [isAddingToCart, setIsAddingToCart] = useState(false);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -109,6 +114,31 @@ const FanStore = () => {
     }
     setPurchasingId(item.id);
     purchaseMutation.mutate(item);
+  };
+
+  const handleOpenProductDetail = (item) => {
+    setSelectedProduct(item);
+  };
+
+  const handleAddToCart = async (item) => {
+    if (!user) {
+      toast.error("Please log in to add to cart");
+      return;
+    }
+    setIsAddingToCart(true);
+    try {
+      await CartService.addToCart(user.email, item);
+      toast.success(`${item.title} adicionado ao carrinho!`);
+      queryClient.invalidateQueries(['cart-items']);
+    } catch (err) {
+      toast.error("Erro ao adicionar ao carrinho");
+    }
+    setIsAddingToCart(false);
+  };
+
+  const handleModalPurchase = (item) => {
+    setSelectedProduct(null);
+    handlePurchase(item);
   };
 
   const displayItems = items
@@ -242,26 +272,46 @@ const FanStore = () => {
             );
           }
 
+          const isNFTWithDesign = item.type === 'nft' && item.metadata?.linked_nft_id;
+          const hasPhysical = item.metadata?.has_physical;
+
           return (
             <SlideUp key={item.id} delay={idx * 0.03}>
               <motion.div
                 whileHover={{ y: -4 }}
                 className="bg-surface border border-borderSubtle rounded-xl overflow-hidden cursor-pointer group"
+                onClick={() => handleOpenProductDetail(item)}
               >
                 <div className="aspect-square overflow-hidden relative">
-                  <img 
-                    src={item.image_url}
-                    alt={item.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  {item.type === "nft" && (
-                    <div className="absolute top-2 right-2">
+                  {isNFTWithDesign ? (
+                    <NFTMediaRenderer
+                      nftId={item.metadata.linked_nft_id}
+                      size="full"
+                      interactive={true}
+                      showEffects={true}
+                      showBadge={false}
+                      className="w-full h-full"
+                    />
+                  ) : (
+                    <img 
+                      src={item.image_url}
+                      alt={item.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  )}
+                  <div className="absolute top-2 right-2 flex gap-1">
+                    {item.type === "nft" && (
                       <JBadge variant="info" size="sm">
                         <Sparkles className="h-3 w-3 mr-1" />
                         NFT
                       </JBadge>
-                    </div>
-                  )}
+                    )}
+                    {hasPhysical && (
+                      <JBadge variant="success" size="sm">
+                        <Package className="h-3 w-3" />
+                      </JBadge>
+                    )}
+                  </div>
                 </div>
                 <div className="p-4">
                   <div className="flex items-start justify-between mb-1">
@@ -281,7 +331,7 @@ const FanStore = () => {
                   <JButton 
                     className="w-full mt-3" 
                     size="sm"
-                    onClick={() => handlePurchase(item)}
+                    onClick={(e) => { e.stopPropagation(); handlePurchase(item); }}
                     disabled={purchasingId === item.id}
                   >
                     {purchasingId === item.id ? (
@@ -324,6 +374,18 @@ const FanStore = () => {
             </p>
           </GlassCard>
         )}
+
+        {/* Product Detail Modal */}
+        <ProductDetailModal
+          product={selectedProduct}
+          isOpen={!!selectedProduct}
+          onClose={() => setSelectedProduct(null)}
+          onPurchase={handleModalPurchase}
+          onAddToCart={handleAddToCart}
+          userBalance={userProfile?.jestcoin_balance || 0}
+          isPurchasing={purchasingId === selectedProduct?.id}
+          isAddingToCart={isAddingToCart}
+        />
       </div>
     </div>
   );
