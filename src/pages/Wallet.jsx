@@ -29,7 +29,7 @@ import { Web3Service } from "@/components/wallet/Web3Service";
 import { 
   walletService, formatJestCoin, jestCoinToBRL, jestCoinToUSD
 } from "@/components/wallet/WalletService";
-import { TransactionService } from "@/components/services/TransactionService";
+
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import moment from 'moment';
@@ -144,9 +144,14 @@ export default function WalletPage() {
           {/* Card Principal da Carteira */}
           <SlideUp>
             <WalletCard 
-              wallet={wallet}
-              onBuy={() => setShowBuyModal(true)}
-              onSend={() => setShowSendModal(true)}
+              balance={wallet?.jestcoin_balance || 0}
+              lockedBalance={wallet?.staking_balance || 0}
+              pendingRewards={wallet?.staking_info?.pending_rewards || 0}
+              walletAddress={wallet?.external_wallet?.address}
+              isVerified={wallet?.is_verified || false}
+              earned30d={wallet?.total_earned || 0}
+              spent30d={wallet?.total_spent || 0}
+              onConnect={() => {}}
             />
           </SlideUp>
 
