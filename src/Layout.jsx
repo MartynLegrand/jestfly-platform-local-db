@@ -16,8 +16,7 @@ import { LocaleProvider } from "@/components/i18n/LocaleContext";
 const publicPages = [
   "Landing", "About", "PressKit",
   "PublicStore", "PublicCommunity", "PublicBookings", "PublicAirdrop", "PublicPressKit", "PublicLabs",
-  "PublicLive", "PublicRadio", "PublicNFTMarketplace", "PublicLeaderboard",
-  "FAQ", "Terms", "Privacy", "Contact"
+  "PublicLive", "FAQ", "Terms", "Privacy", "Contact"
 ];
 
 // Page title mapping
@@ -58,6 +57,7 @@ const pageTitles = {
   AdminIntegrations: "Integrações",
   AdminAudit: "Audit Logs",
   AdminPermissions: "Permissões",
+  AdminPlanner: "Planner Global",
 };
 
 // Determine persona from page name or user profile
