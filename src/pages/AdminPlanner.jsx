@@ -1,38 +1,44 @@
 import React, { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { motion } from "framer-motion";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
-  Layers, Activity, Play, Pause, AlertTriangle, CheckCircle2,
-  Clock, Users, Zap, BarChart3, Eye, Trash2, RotateCcw,
-  Filter, Search, MoreHorizontal, Plus, ArrowLeft, Workflow,
-  XCircle, TrendingUp, Calendar, Download, RefreshCw
+  Layers, Activity, AlertTriangle, CheckCircle, XCircle, 
+  Clock, Play, Pause, Eye, Trash2, Settings, MoreHorizontal,
+  Search, Filter, RefreshCw, Workflow, Users, Zap, TrendingUp,
+  Calendar, Download, BarChart3, Plus, ArrowLeft
 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import moment from "moment";
-
-import PageShell from "@/components/ui/PageShell";
+import { cn } from "@/lib/utils";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
-import PlannerCanvas from "@/components/planner/PlannerCanvas";
 import FlowMonitor from "@/components/planner/FlowMonitor";
+import PlannerCanvas from "@/components/planner/PlannerCanvas";
+import PageShell from "@/components/ui/PageShell";
 
-export default function AdminPlanner() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [artistFilter, setArtistFilter] = useState('all');
+const statusConfig = {
+  draft: { color: 'text-gray-400', bg: 'bg-gray-500/10', label: 'Rascunho' },
+  active: { color: 'text-emerald-400', bg: 'bg-emerald-500/10', label: 'Ativo' },
+  paused: { color: 'text-amber-400', bg: 'bg-amber-500/10', label: 'Pausado' },
+  archived: { color: 'text-red-400', bg: 'bg-red-500/10', label: 'Arquivado' },
+};
+
+const AdminPlanner = () => {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [artistFilter, setArtistFilter] = useState("all");
+  const [selectedFlow, setSelectedFlow] = useState(null);
+  const [showFlowDetails, setShowFlowDetails] = useState(false);
   const [showNewFlow, setShowNewFlow] = useState(false);
   const [newFlow, setNewFlow] = useState({ title: '', description: '' });
-  const [selectedFlow, setSelectedFlow] = useState(null);
   const [user, setUser] = useState(null);
 
   const queryClient = useQueryClient();
@@ -41,26 +47,26 @@ export default function AdminPlanner() {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  // Buscar todos os flows da plataforma
+  // Fetch ALL flows (admin has global access)
   const { data: allFlows = [], isLoading: loadingFlows } = useQuery({
     queryKey: ['admin-all-flows'],
     queryFn: () => base44.entities.PlannerFlow.list('-updated_date', 200),
   });
 
-  // Buscar execuções recentes
-  const { data: recentExecutions = [] } = useQuery({
+  // Fetch all executions
+  const { data: executions = [], isLoading: loadingExecs } = useQuery({
     queryKey: ['admin-flow-executions'],
     queryFn: () => base44.entities.FlowExecution.list('-created_date', 100),
     refetchInterval: 15000,
   });
 
-  // Buscar profiles para nomes
+  // Fetch profiles for artist names
   const { data: profiles = [] } = useQuery({
     queryKey: ['admin-profiles'],
     queryFn: () => base44.entities.Profile.list('-created_date', 500),
   });
 
-  // Unique artists
+  // Unique artists from flows
   const artists = React.useMemo(() => {
     const map = {};
     allFlows.forEach(f => {
@@ -88,33 +94,42 @@ export default function AdminPlanner() {
     active: allFlows.filter(f => f.status === 'active').length,
     draft: allFlows.filter(f => f.status === 'draft' || !f.status).length,
     paused: allFlows.filter(f => f.status === 'paused').length,
-    totalExecutions: recentExecutions.length,
-    runningNow: recentExecutions.filter(e => e.status === 'running').length,
-    failedToday: recentExecutions.filter(e => 
+    totalExecutions: executions.length,
+    runningNow: executions.filter(e => e.status === 'running').length,
+    failedToday: executions.filter(e => 
       e.status === 'failed' && 
       moment(e.created_date).isSame(moment(), 'day')
     ).length,
-  }), [allFlows, recentExecutions]);
+  }), [allFlows, executions]);
 
-  // Create flow mutation
+  // Mutations
   const createFlowMutation = useMutation({
     mutationFn: (data) => base44.entities.PlannerFlow.create(data),
-    onSuccess: (newFlow) => {
+    onSuccess: (createdFlow) => {
       queryClient.invalidateQueries(['admin-all-flows']);
       setShowNewFlow(false);
       setNewFlow({ title: '', description: '' });
-      setSelectedFlow(newFlow);
+      setSelectedFlow(createdFlow);
       toast.success('Flow criado!');
-    },
+    }
   });
 
-  // Delete flow mutation
+  const updateFlowMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.PlannerFlow.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['admin-all-flows']);
+      toast.success('Flow atualizado');
+    }
+  });
+
   const deleteFlowMutation = useMutation({
     mutationFn: (id) => base44.entities.PlannerFlow.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries(['admin-all-flows']);
       toast.success('Flow excluído');
-    },
+      setShowFlowDetails(false);
+      setSelectedFlow(null);
+    }
   });
 
   const handleCreateFlow = () => {
@@ -129,25 +144,26 @@ export default function AdminPlanner() {
     });
   };
 
+  const handleStatusChange = (flowId, newStatus) => {
+    updateFlowMutation.mutate({ id: flowId, data: { status: newStatus } });
+  };
+
+  const handleDeleteFlow = (flowId) => {
+    if (confirm('Tem certeza que deseja excluir este flow? Esta ação não pode ser desfeita.')) {
+      deleteFlowMutation.mutate(flowId);
+    }
+  };
+
   const getArtistName = (email) => {
     const profile = profiles.find(p => p.created_by === email);
     return profile?.display_name || email?.split('@')[0] || 'Desconhecido';
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'active': return 'success';
-      case 'draft': return 'secondary';
-      case 'paused': return 'warning';
-      case 'failed': return 'danger';
-      default: return 'secondary';
-    }
-  };
-
-  // Full workspace view when flow is selected
+  // ============ FULL CANVAS VIEW ============
   if (selectedFlow) {
     return (
       <div className="h-screen flex flex-col bg-[#050509] overflow-hidden">
+        {/* Header */}
         <div className="flex items-center justify-between px-4 h-14 flex-shrink-0 border-b border-white/10 bg-white/5 backdrop-blur-sm">
           <div className="flex items-center gap-3">
             <JButton variant="ghost" size="sm" onClick={() => setSelectedFlow(null)}>
@@ -164,11 +180,23 @@ export default function AdminPlanner() {
                 </p>
               </div>
               <JBadge variant={selectedFlow.status === 'active' ? 'success' : 'secondary'} size="sm">
-                {selectedFlow.status || 'draft'}
+                {statusConfig[selectedFlow.status]?.label || 'Rascunho'}
               </JBadge>
             </div>
           </div>
+          <div className="flex items-center gap-2">
+            <JButton 
+              variant="secondary" 
+              size="sm"
+              onClick={() => handleStatusChange(selectedFlow.id, selectedFlow.status === 'active' ? 'paused' : 'active')}
+            >
+              {selectedFlow.status === 'active' ? <Pause className="w-4 h-4 mr-1" /> : <Play className="w-4 h-4 mr-1" />}
+              {selectedFlow.status === 'active' ? 'Pausar' : 'Ativar'}
+            </JButton>
+          </div>
         </div>
+        
+        {/* Canvas */}
         <div className="flex-1 overflow-hidden">
           <PlannerCanvas flow={selectedFlow} onSave={() => setSelectedFlow(null)} />
         </div>
@@ -176,10 +204,11 @@ export default function AdminPlanner() {
     );
   }
 
+  // ============ MAIN ADMIN VIEW ============
   return (
-    <PageShell 
-      title="Admin Planner" 
-      subtitle="Monitore e gerencie todos os flows da plataforma"
+    <PageShell
+      title="Admin Planner"
+      subtitle="Gerenciar todos os flows da plataforma"
       maxWidth="7xl"
       actions={
         <div className="flex items-center gap-2">
@@ -190,8 +219,12 @@ export default function AdminPlanner() {
           >
             <RefreshCw className="h-4 w-4" />
           </JButton>
+          <JButton variant="secondary" size="sm">
+            <Download className="h-4 w-4 mr-2" />
+            Exportar
+          </JButton>
           <JButton glow onClick={() => setShowNewFlow(true)}>
-            <Plus className="w-4 h-4 mr-2" />
+            <Plus className="h-4 w-4 mr-2" />
             Novo Flow
           </JButton>
         </div>
@@ -213,7 +246,7 @@ export default function AdminPlanner() {
         <GlassCard className="p-4">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-emerald-500/20">
-              <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+              <CheckCircle className="h-5 w-5 text-emerald-400" />
             </div>
             <div>
               <p className="text-2xl font-bold text-emerald-400">{stats.active}</p>
@@ -317,6 +350,7 @@ export default function AdminPlanner() {
                 <SelectItem value="active">Ativos</SelectItem>
                 <SelectItem value="draft">Rascunhos</SelectItem>
                 <SelectItem value="paused">Pausados</SelectItem>
+                <SelectItem value="archived">Arquivados</SelectItem>
               </SelectContent>
             </Select>
             <Select value={artistFilter} onValueChange={setArtistFilter}>
@@ -343,81 +377,122 @@ export default function AdminPlanner() {
             <GlassCard padding="lg" className="text-center">
               <Workflow className="w-12 h-12 text-gray-600 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-white mb-2">Nenhum flow encontrado</h3>
-              <p className="text-gray-500 mb-4">Crie um novo flow ou ajuste os filtros</p>
+              <p className="text-gray-500 mb-4">Crie seu primeiro flow ou ajuste os filtros</p>
               <JButton onClick={() => setShowNewFlow(true)} glow>
-                <Plus className="w-4 h-4 mr-2" />
+                <Plus className="w-4 h-4 mr-1" />
                 Criar Flow
               </JButton>
             </GlassCard>
           ) : (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredFlows.map(flow => (
-                <GlassCard 
-                  key={flow.id} 
-                  hover 
-                  glow
-                  glowColor="purple"
-                  className="p-4 cursor-pointer group"
-                  onClick={() => setSelectedFlow(flow)}
-                >
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1 min-w-0">
-                      <h4 className="font-medium text-white truncate group-hover:text-purple-400 transition-colors">
-                        {flow.title}
-                      </h4>
-                      <p className="text-xs text-gray-500 truncate">{flow.description || 'Sem descrição'}</p>
-                    </div>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                        <button className="p-1 hover:bg-white/10 rounded">
-                          <MoreHorizontal className="w-4 h-4 text-gray-500" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="bg-gray-900 border-gray-800">
-                        <DropdownMenuItem 
-                          className="text-gray-300"
-                          onClick={(e) => {
+              {filteredFlows.map((flow) => {
+                const status = statusConfig[flow.status] || statusConfig.draft;
+                const recentExecs = executions.filter(e => e.flow_id === flow.id).slice(0, 3);
+                const lastExec = recentExecs[0];
+
+                return (
+                  <GlassCard
+                    key={flow.id}
+                    padding="lg"
+                    hover
+                    glow
+                    glowColor="purple"
+                    className="cursor-pointer group"
+                    onClick={() => setSelectedFlow(flow)}
+                  >
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold text-white group-hover:text-purple-400 transition-colors truncate">
+                          {flow.title || 'Sem título'}
+                        </h3>
+                        <p className="text-sm text-gray-400 mt-1 line-clamp-2">
+                          {flow.description || "Sem descrição"}
+                        </p>
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                          <button className="p-1 hover:bg-white/10 rounded-lg transition-colors">
+                            <MoreHorizontal className="h-4 w-4 text-gray-500" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="bg-gray-900 border-gray-800">
+                          <DropdownMenuItem onClick={(e) => {
                             e.stopPropagation();
                             setSelectedFlow(flow);
-                          }}
-                        >
-                          <Eye className="w-4 h-4 mr-2" />
-                          Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuItem 
-                          className="text-red-400"
-                          onClick={(e) => {
+                          }}>
+                            <Eye className="w-4 h-4 mr-2 text-blue-400" />
+                            Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={(e) => {
                             e.stopPropagation();
-                            if (confirm('Excluir este flow?')) {
-                              deleteFlowMutation.mutate(flow.id);
-                            }
-                          }}
-                        >
-                          <Trash2 className="w-4 h-4 mr-2" />
-                          Excluir
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
+                            handleStatusChange(flow.id, 'active');
+                          }}>
+                            <Play className="w-4 h-4 mr-2 text-emerald-400" />
+                            Ativar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={(e) => {
+                            e.stopPropagation();
+                            handleStatusChange(flow.id, 'paused');
+                          }}>
+                            <Pause className="w-4 h-4 mr-2 text-amber-400" />
+                            Pausar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteFlow(flow.id);
+                          }} className="text-red-400">
+                            <Trash2 className="w-4 h-4 mr-2" />
+                            Excluir
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
 
-                  <div className="flex items-center gap-2 mb-2">
-                    <Users className="w-3 h-3 text-gray-600" />
-                    <span className="text-xs text-gray-500">{getArtistName(flow.created_by)}</span>
-                  </div>
+                    {/* Artist */}
+                    <div className="flex items-center gap-2 mb-3">
+                      <Users className="h-3 w-3 text-gray-500" />
+                      <span className="text-xs text-gray-400">{getArtistName(flow.created_by)}</span>
+                    </div>
 
-                  <div className="flex items-center gap-2 text-xs text-gray-500 mb-3">
-                    <Layers className="w-3 h-3" />
-                    <span>{flow.nodes?.length || 0} nodes</span>
-                    <span className="w-1 h-1 bg-gray-600 rounded-full" />
-                    <Clock className="w-3 h-3" />
-                    <span>{moment(flow.updated_date).fromNow()}</span>
-                  </div>
+                    {/* Stats */}
+                    <div className="flex items-center gap-4 text-xs text-gray-500 mb-3">
+                      <span className="flex items-center gap-1">
+                        <Layers className="h-3 w-3" />
+                        {flow.nodes?.length || 0} nós
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {moment(flow.updated_date).fromNow()}
+                      </span>
+                    </div>
 
-                  <JBadge variant={getStatusColor(flow.status)} size="sm">
-                    {flow.status || 'draft'}
-                  </JBadge>
-                </GlassCard>
-              ))}
+                    {/* Last execution */}
+                    {lastExec && (
+                      <div className={cn(
+                        "text-xs p-2 rounded-lg border mb-3",
+                        lastExec.status === 'completed' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' :
+                        lastExec.status === 'failed' ? 'bg-red-500/10 border-red-500/20 text-red-400' :
+                        'bg-blue-500/10 border-blue-500/20 text-blue-400'
+                      )}>
+                        Última: {lastExec.status === 'completed' ? '✓' : lastExec.status === 'failed' ? '✗' : '⟳'} {moment(lastExec.created_date).fromNow()}
+                      </div>
+                    )}
+
+                    {/* Status badge */}
+                    <div className="flex items-center justify-between pt-3 border-t border-white/10">
+                      <JBadge 
+                        variant={flow.status === 'active' ? 'success' : flow.status === 'paused' ? 'warning' : 'secondary'} 
+                        size="sm"
+                      >
+                        {status.label}
+                      </JBadge>
+                      <span className="text-xs text-gray-500">
+                        {recentExecs.length} execuções
+                      </span>
+                    </div>
+                  </GlassCard>
+                );
+              })}
             </div>
           )}
         </TabsContent>
@@ -430,7 +505,7 @@ export default function AdminPlanner() {
         {/* Analytics Tab */}
         <TabsContent value="analytics" className="mt-0">
           <div className="grid md:grid-cols-2 gap-6">
-            {/* Top Flows */}
+            {/* Top Flows by Execution */}
             <GlassCard>
               <div className="p-4 border-b border-white/10">
                 <h3 className="font-semibold text-white flex items-center gap-2">
@@ -442,7 +517,7 @@ export default function AdminPlanner() {
                 {allFlows
                   .map(flow => ({
                     ...flow,
-                    execCount: recentExecutions.filter(e => e.flow_id === flow.id).length
+                    execCount: executions.filter(e => e.flow_id === flow.id).length
                   }))
                   .sort((a, b) => b.execCount - a.execCount)
                   .slice(0, 5)
@@ -476,20 +551,20 @@ export default function AdminPlanner() {
                 </h3>
               </div>
               <div className="p-4 space-y-3">
-                {recentExecutions
+                {executions
                   .filter(e => e.status === 'failed')
                   .slice(0, 5)
                   .map(exec => (
                     <div key={exec.id} className="flex items-center justify-between p-3 rounded-lg bg-red-500/10 border border-red-500/20">
                       <div>
-                        <p className="text-sm font-medium text-white">{exec.flow_title || 'Flow'}</p>
+                        <p className="text-sm font-medium text-white">{exec.flow_title || 'Flow desconhecido'}</p>
                         <p className="text-xs text-gray-500">{moment(exec.created_date).fromNow()}</p>
                       </div>
                       <XCircle className="h-4 w-4 text-red-400" />
                     </div>
                   ))
                 }
-                {recentExecutions.filter(e => e.status === 'failed').length === 0 && (
+                {executions.filter(e => e.status === 'failed').length === 0 && (
                   <p className="text-center text-gray-500 py-4">Nenhuma falha recente 🎉</p>
                 )}
               </div>
@@ -524,7 +599,7 @@ export default function AdminPlanner() {
               </div>
             </GlassCard>
 
-            {/* Activity Timeline */}
+            {/* Execution Timeline */}
             <GlassCard>
               <div className="p-4 border-b border-white/10">
                 <h3 className="font-semibold text-white flex items-center gap-2">
@@ -536,11 +611,11 @@ export default function AdminPlanner() {
                 <div className="flex items-end justify-between h-32 gap-2">
                   {Array.from({ length: 7 }).map((_, i) => {
                     const date = moment().subtract(6 - i, 'days');
-                    const count = recentExecutions.filter(e => 
+                    const count = executions.filter(e => 
                       moment(e.created_date).isSame(date, 'day')
                     ).length;
                     const maxCount = Math.max(1, ...Array.from({ length: 7 }).map((_, j) => 
-                      recentExecutions.filter(e => moment(e.created_date).isSame(moment().subtract(6 - j, 'days'), 'day')).length
+                      executions.filter(e => moment(e.created_date).isSame(moment().subtract(6 - j, 'days'), 'day')).length
                     ));
                     const height = (count / maxCount) * 100;
 
@@ -604,6 +679,65 @@ export default function AdminPlanner() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Flow Details Modal (optional quick view) */}
+      <Dialog open={showFlowDetails} onOpenChange={setShowFlowDetails}>
+        <DialogContent className="bg-gray-900 border-gray-800 max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-white flex items-center gap-3">
+              <Workflow className="h-5 w-5 text-purple-400" />
+              {selectedFlow?.title || 'Detalhes do Flow'}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedFlow && (
+            <div className="space-y-4 mt-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-3 rounded-lg bg-white/5">
+                  <p className="text-xs text-gray-500 mb-1">Artista</p>
+                  <p className="text-sm text-white">{getArtistName(selectedFlow.created_by)}</p>
+                </div>
+                <div className="p-3 rounded-lg bg-white/5">
+                  <p className="text-xs text-gray-500 mb-1">Status</p>
+                  <JBadge variant={selectedFlow.status === 'active' ? 'success' : 'secondary'} size="sm">
+                    {statusConfig[selectedFlow.status]?.label || 'Rascunho'}
+                  </JBadge>
+                </div>
+                <div className="p-3 rounded-lg bg-white/5">
+                  <p className="text-xs text-gray-500 mb-1">Nós</p>
+                  <p className="text-sm text-white">{selectedFlow.nodes?.length || 0}</p>
+                </div>
+                <div className="p-3 rounded-lg bg-white/5">
+                  <p className="text-xs text-gray-500 mb-1">Conexões</p>
+                  <p className="text-sm text-white">{selectedFlow.edges?.length || 0}</p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-4 border-t border-white/10">
+                <JButton 
+                  variant="secondary" 
+                  className="flex-1"
+                  onClick={() => {
+                    setShowFlowDetails(false);
+                    // Will trigger full canvas view
+                  }}
+                >
+                  <Eye className="h-4 w-4 mr-2" />
+                  Abrir Editor
+                </JButton>
+                <JButton 
+                  variant="danger" 
+                  onClick={() => handleDeleteFlow(selectedFlow.id)}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Excluir
+                </JButton>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </PageShell>
   );
-}
+};
+
+export default AdminPlanner;
