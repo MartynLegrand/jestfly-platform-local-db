@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@/lib/utils";
 
 import PlannerCanvas from './PlannerCanvas';
-import ObsidianNotes, { FileTreePanel, MarkdownEditor } from './ObsidianNotes';
+import { MarkdownEditor } from './ObsidianNotes';
 
 // ============ FLOW SELECTOR SIDEBAR ============
 function FlowSelector({ flows, selectedFlow, onSelectFlow, onCreateFlow, onDeleteFlow }) {
