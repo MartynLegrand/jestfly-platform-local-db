@@ -1,583 +1,564 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
 import { base44 } from "@/api/base44Client";
-import { 
-  Save, Play, Plus, Trash2, Settings, Layers, Zap, Bot, 
-  Calendar, MessageSquare, ShoppingBag, Gift, Music, 
-  ArrowRight, GripVertical, X, Check, Maximize2, Minimize2
-} from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
-
-import GlassCard from "@/components/ui/GlassCard";
-import JButton from "@/components/ui/JButton";
-import JBadge from "@/components/ui/JBadge";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  FileText, Layers, Plus, X, ChevronLeft, ChevronDown, ChevronRight,
+  PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen,
+  Menu, FolderOpen, MoreHorizontal, Trash2, Search, GripVertical,
+  Maximize2, Minimize2, Edit3, FolderPlus, FilePlus
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import { motion, AnimatePresence } from "framer-motion";
 
-// Node type configurations
-const NODE_TYPES = {
-  trigger: {
-    label: 'Trigger',
-    icon: Zap,
-    color: 'emerald',
-    bgClass: 'bg-emerald-500/10 border-emerald-500/30',
-    iconClass: 'text-emerald-400',
-    description: 'Inicia o flow',
-  },
-  action: {
-    label: 'Ação',
-    icon: Play,
-    color: 'blue',
-    bgClass: 'bg-blue-500/10 border-blue-500/30',
-    iconClass: 'text-blue-400',
-    description: 'Executa uma ação',
-  },
-  llm: {
-    label: 'IA / LLM',
-    icon: Bot,
-    color: 'violet',
-    bgClass: 'bg-violet-500/10 border-violet-500/30',
-    iconClass: 'text-violet-400',
-    description: 'Processa com IA',
-  },
-  condition: {
-    label: 'Condição',
-    icon: ArrowRight,
-    color: 'amber',
-    bgClass: 'bg-amber-500/10 border-amber-500/30',
-    iconClass: 'text-amber-400',
-    description: 'Branch condicional',
-  },
-  schedule: {
-    label: 'Agendar',
-    icon: Calendar,
-    color: 'cyan',
-    bgClass: 'bg-cyan-500/10 border-cyan-500/30',
-    iconClass: 'text-cyan-400',
-    description: 'Agenda para data/hora',
-  },
-  notification: {
-    label: 'Notificar',
-    icon: MessageSquare,
-    color: 'pink',
-    bgClass: 'bg-pink-500/10 border-pink-500/30',
-    iconClass: 'text-pink-400',
-    description: 'Envia notificação',
-  },
-  store: {
-    label: 'Loja',
-    icon: ShoppingBag,
-    color: 'orange',
-    bgClass: 'bg-orange-500/10 border-orange-500/30',
-    iconClass: 'text-orange-400',
-    description: 'Cria/atualiza item',
-  },
-  airdrop: {
-    label: 'Airdrop',
-    icon: Gift,
-    color: 'purple',
-    bgClass: 'bg-purple-500/10 border-purple-500/30',
-    iconClass: 'text-purple-400',
-    description: 'Distribui rewards',
-  },
-  nft: {
-    label: 'NFT',
-    icon: Music,
-    color: 'rose',
-    bgClass: 'bg-rose-500/10 border-rose-500/30',
-    iconClass: 'text-rose-400',
-    description: 'Mint/transfer NFT',
-  },
+import PlannerCanvas from './PlannerCanvas';
+import { MarkdownEditor } from './ObsidianNotes';
+import { NODE_CATEGORIES } from './NodeSidebar';
+
+// ============ ITEM COLORS ============
+const ITEM_COLORS = {
+  emerald: { bg: 'bg-emerald-500/20', border: 'border-emerald-500/30', text: 'text-emerald-400' },
+  blue: { bg: 'bg-blue-500/20', border: 'border-blue-500/30', text: 'text-blue-400' },
+  violet: { bg: 'bg-violet-500/20', border: 'border-violet-500/30', text: 'text-violet-400' },
+  cyan: { bg: 'bg-cyan-500/20', border: 'border-cyan-500/30', text: 'text-cyan-400' },
+  pink: { bg: 'bg-pink-500/20', border: 'border-pink-500/30', text: 'text-pink-400' },
+  amber: { bg: 'bg-amber-500/20', border: 'border-amber-500/30', text: 'text-amber-400' },
+  red: { bg: 'bg-red-500/20', border: 'border-red-500/30', text: 'text-red-400' },
+  slate: { bg: 'bg-slate-500/20', border: 'border-slate-500/30', text: 'text-slate-400' },
+  gray: { bg: 'bg-gray-500/20', border: 'border-gray-500/30', text: 'text-gray-400' },
 };
 
-export default function PlannerWorkspace({ flow, onBack }) {
-  const [nodes, setNodes] = useState(flow?.nodes || []);
-  const [selectedNode, setSelectedNode] = useState(null);
-  const [showNodePicker, setShowNodePicker] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [hasChanges, setHasChanges] = useState(false);
+// ============ DRAGGABLE NODE ITEM ============
+function NodeItem({ node, category, color = "gray" }) {
+  const Icon = node.icon;
+  const colors = ITEM_COLORS[color] || ITEM_COLORS.gray;
 
-  const queryClient = useQueryClient();
-
-  // Save mutation
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      await base44.entities.PlannerFlow.update(flow.id, {
-        nodes,
-        updated_date: new Date().toISOString(),
-      });
-    },
-    onSuccess: () => {
-      setHasChanges(false);
-      queryClient.invalidateQueries(['planner-flows']);
-      toast.success('Flow salvo!');
-    },
-    onError: (err) => toast.error(err.message),
-  });
-
-  // Run flow mutation
-  const runMutation = useMutation({
-    mutationFn: async () => {
-      // Simulated execution
-      await base44.entities.FlowExecution.create({
-        flow_id: flow.id,
-        flow_name: flow.title,
-        status: 'running',
-        started_at: new Date().toISOString(),
-        nodes_executed: 0,
-        total_nodes: nodes.length,
-      });
-    },
-    onSuccess: () => {
-      toast.success('Flow iniciado!');
-    },
-  });
-
-  // Track changes
-  useEffect(() => {
-    const originalNodes = JSON.stringify(flow?.nodes || []);
-    const currentNodes = JSON.stringify(nodes);
-    setHasChanges(originalNodes !== currentNodes);
-  }, [nodes, flow?.nodes]);
-
-  // Add node
-  const addNode = (type) => {
-    const typeConfig = NODE_TYPES[type];
-    const newNode = {
-      id: `node_${Date.now()}`,
-      type,
-      label: typeConfig.label,
-      description: '',
-      config: {},
-      position: nodes.length,
-    };
-    setNodes([...nodes, newNode]);
-    setShowNodePicker(false);
-    setSelectedNode(newNode.id);
-    setHasChanges(true);
-  };
-
-  // Update node
-  const updateNode = (nodeId, updates) => {
-    setNodes(nodes.map(n => n.id === nodeId ? { ...n, ...updates } : n));
-    setHasChanges(true);
-  };
-
-  // Delete node
-  const deleteNode = (nodeId) => {
-    setNodes(nodes.filter(n => n.id !== nodeId));
-    if (selectedNode === nodeId) setSelectedNode(null);
-    setHasChanges(true);
-  };
-
-  // Drag and drop
-  const handleDragEnd = (result) => {
-    if (!result.destination) return;
-    const items = Array.from(nodes);
-    const [reorderedItem] = items.splice(result.source.index, 1);
-    items.splice(result.destination.index, 0, reorderedItem);
-    setNodes(items);
-    setHasChanges(true);
+  const handleDragStart = (e) => {
+    e.dataTransfer.setData('application/json', JSON.stringify({
+      type: node.type,
+      label: node.label,
+      category,
+      isNode: true
+    }));
+    e.dataTransfer.effectAllowed = 'copy';
   };
 
   return (
-    <div className={cn(
-      "flex h-full bg-[#030306]",
-      isFullscreen && "fixed inset-0 z-50"
-    )}>
-      {/* Main Canvas */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Toolbar */}
-        <div className="flex items-center justify-between px-4 py-2 border-b border-white/5 bg-white/[0.02]">
-          <div className="flex items-center gap-2">
-            <JButton 
-              variant="secondary" 
-              size="sm" 
-              onClick={() => setShowNodePicker(true)}
-            >
-              <Plus className="w-4 h-4 mr-1" />
-              Adicionar Nó
-            </JButton>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <JButton
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsFullscreen(!isFullscreen)}
-            >
-              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-            </JButton>
-            <JButton
-              variant="secondary"
-              size="sm"
-              onClick={() => saveMutation.mutate()}
-              disabled={!hasChanges || saveMutation.isPending}
-            >
-              <Save className="w-4 h-4 mr-1" />
-              {saveMutation.isPending ? 'Salvando...' : 'Salvar'}
-            </JButton>
-            <JButton
-              size="sm"
-              glow
-              onClick={() => runMutation.mutate()}
-              disabled={nodes.length === 0 || runMutation.isPending}
-            >
-              <Play className="w-4 h-4 mr-1" />
-              Executar
-            </JButton>
-          </div>
-        </div>
-
-        {/* Canvas */}
-        <div className="flex-1 overflow-auto p-6">
-          {nodes.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center">
-              <Layers className="w-16 h-16 text-gray-600 mb-4" />
-              <h3 className="text-lg font-semibold text-white mb-2">Canvas Vazio</h3>
-              <p className="text-gray-500 mb-4 max-w-sm">
-                Adicione nós para criar seu workflow visual
-              </p>
-              <JButton onClick={() => setShowNodePicker(true)}>
-                <Plus className="w-4 h-4 mr-1" />
-                Adicionar Primeiro Nó
-              </JButton>
-            </div>
-          ) : (
-            <DragDropContext onDragEnd={handleDragEnd}>
-              <Droppable droppableId="flow-nodes">
-                {(provided) => (
-                  <div
-                    {...provided.droppableProps}
-                    ref={provided.innerRef}
-                    className="max-w-2xl mx-auto space-y-2"
-                  >
-                    {nodes.map((node, index) => {
-                      const config = NODE_TYPES[node.type] || NODE_TYPES.action;
-                      const IconComponent = config.icon;
-
-                      return (
-                        <Draggable key={node.id} draggableId={node.id} index={index}>
-                          {(provided, snapshot) => (
-                            <div
-                              ref={provided.innerRef}
-                              {...provided.draggableProps}
-                              className="relative"
-                            >
-                              {/* Connection line */}
-                              {index < nodes.length - 1 && (
-                                <div className="absolute left-1/2 top-full w-px h-6 bg-gradient-to-b from-white/20 to-transparent -translate-x-1/2 z-0" />
-                              )}
-
-                              <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                onClick={() => setSelectedNode(node.id)}
-                                className={cn(
-                                  "relative flex items-start gap-3 p-4 rounded-xl border-2 transition-all cursor-pointer",
-                                  config.bgClass,
-                                  selectedNode === node.id && "ring-2 ring-primary shadow-lg",
-                                  snapshot.isDragging && "shadow-2xl scale-105"
-                                )}
-                              >
-                                {/* Drag handle */}
-                                <div {...provided.dragHandleProps} className="mt-1 cursor-grab active:cursor-grabbing">
-                                  <GripVertical className="w-4 h-4 text-gray-500" />
-                                </div>
-
-                                {/* Icon */}
-                                <div className={cn("p-2 rounded-lg", config.bgClass)}>
-                                  <IconComponent className={cn("w-5 h-5", config.iconClass)} />
-                                </div>
-
-                                {/* Content */}
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-2 mb-1">
-                                    <JBadge variant="secondary" size="sm">{config.label}</JBadge>
-                                    {node.config?.target && (
-                                      <JBadge variant="outline" size="sm">→ {node.config.target}</JBadge>
-                                    )}
-                                  </div>
-                                  <p className="font-medium text-white">{node.label}</p>
-                                  {node.description && (
-                                    <p className="text-sm text-gray-400 mt-0.5 line-clamp-1">
-                                      {node.description}
-                                    </p>
-                                  )}
-                                </div>
-
-                                {/* Delete */}
-                                <JButton
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    deleteNode(node.id);
-                                  }}
-                                >
-                                  <Trash2 className="w-4 h-4 text-red-400" />
-                                </JButton>
-                              </motion.div>
-
-                              {/* Arrow */}
-                              {index < nodes.length - 1 && (
-                                <div className="flex justify-center py-1">
-                                  <ArrowRight className="w-4 h-4 text-gray-600 rotate-90" />
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </Draggable>
-                      );
-                    })}
-                    {provided.placeholder}
-                  </div>
-                )}
-              </Droppable>
-            </DragDropContext>
-          )}
-        </div>
+    <div
+      draggable
+      onDragStart={handleDragStart}
+      className={cn(
+        "flex items-center gap-2 p-2 rounded-lg cursor-grab active:cursor-grabbing",
+        "bg-gray-800/50 hover:bg-gray-700/50 border border-gray-700/50 hover:border-gray-600",
+        "transition-all group"
+      )}
+    >
+      <GripVertical className="w-3 h-3 text-gray-600 opacity-0 group-hover:opacity-100 flex-shrink-0" />
+      <div className={cn("p-1.5 rounded-lg border", colors.bg, colors.border)}>
+        <Icon className={cn("w-3.5 h-3.5", colors.text)} />
       </div>
-
-      {/* Properties Panel */}
-      <div className="w-80 border-l border-white/5 bg-white/[0.01] flex flex-col">
-        <div className="p-4 border-b border-white/5">
-          <h3 className="font-semibold text-white flex items-center gap-2">
-            <Settings className="w-4 h-4" />
-            Propriedades
-          </h3>
-        </div>
-
-        <div className="flex-1 overflow-auto p-4">
-          {selectedNode ? (
-            <NodeEditor
-              node={nodes.find(n => n.id === selectedNode)}
-              onUpdate={(updates) => updateNode(selectedNode, updates)}
-              onClose={() => setSelectedNode(null)}
-            />
-          ) : (
-            <div className="text-center text-gray-500 py-8">
-              <Settings className="w-8 h-8 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">Selecione um nó para editar</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Node Picker Modal */}
-      <AnimatePresence>
-        {showNodePicker && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-            onClick={() => setShowNodePicker(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-[#0a0a12] border border-white/10 rounded-2xl p-6 max-w-2xl w-full max-h-[80vh] overflow-auto"
-            >
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-semibold text-white">Adicionar Nó</h3>
-                <JButton variant="ghost" size="icon" onClick={() => setShowNodePicker(false)}>
-                  <X className="w-5 h-5" />
-                </JButton>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                {Object.entries(NODE_TYPES).map(([type, config]) => {
-                  const Icon = config.icon;
-                  return (
-                    <GlassCard
-                      key={type}
-                      hover
-                      className="cursor-pointer text-center p-4"
-                      onClick={() => addNode(type)}
-                    >
-                      <div className={cn("w-12 h-12 rounded-xl mx-auto mb-3 flex items-center justify-center", config.bgClass)}>
-                        <Icon className={cn("w-6 h-6", config.iconClass)} />
-                      </div>
-                      <h4 className="font-medium text-white mb-1">{config.label}</h4>
-                      <p className="text-xs text-gray-500">{config.description}</p>
-                    </GlassCard>
-                  );
-                })}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <span className="text-xs font-medium text-white truncate flex-1">{node.label}</span>
     </div>
   );
 }
 
-function NodeEditor({ node, onUpdate, onClose }) {
-  if (!node) return null;
+// ============ LEFT SIDEBAR - NODES ============
+function NodesSidebar({ isOpen, onToggle, isMobile }) {
+  const [search, setSearch] = useState('');
+  const [expandedCategories, setExpandedCategories] = useState({ triggers: true, inputs: true });
 
-  const config = NODE_TYPES[node.type] || NODE_TYPES.action;
-  const Icon = config.icon;
+  const toggleCategory = (key) => {
+    setExpandedCategories(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const allNodes = Object.entries(NODE_CATEGORIES).flatMap(([catKey, cat]) =>
+    cat.nodes.map(node => ({ ...node, category: catKey, color: cat.color }))
+  );
+
+  const filteredNodes = search
+    ? allNodes.filter(n => n.label.toLowerCase().includes(search.toLowerCase()))
+    : null;
+
+  if (!isOpen && !isMobile) {
+    return (
+      <div className="w-10 bg-gray-900/95 border-r border-gray-800 flex flex-col items-center py-2 gap-1 flex-shrink-0">
+        <button onClick={onToggle} className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white" title="Abrir Nodes">
+          <PanelLeftOpen className="w-4 h-4" />
+        </button>
+        <div className="w-5 h-px bg-gray-800 my-1" />
+        <Layers className="w-4 h-4 text-primary" />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4">
+    <div className={cn(
+      "bg-gray-900/95 border-r border-gray-800 flex flex-col flex-shrink-0 transition-all duration-300",
+      isMobile ? "w-full" : "w-52"
+    )}>
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className={cn("p-2 rounded-lg", config.bgClass)}>
-          <Icon className={cn("w-5 h-5", config.iconClass)} />
+      <div className="flex items-center gap-2 p-2 border-b border-gray-800">
+        {!isMobile && (
+          <button onClick={onToggle} className="p-1.5 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white">
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+        )}
+        <Layers className="w-4 h-4 text-primary" />
+        <span className="text-sm font-medium text-white flex-1">Nodes</span>
+      </div>
+
+      {/* Search */}
+      <div className="p-2 border-b border-gray-800">
+        <div className="relative">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-500" />
+          <Input
+            placeholder="Buscar..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-7 bg-gray-800/50 border-gray-700 h-7 text-xs text-white placeholder:text-gray-500 rounded-lg"
+          />
         </div>
-        <div>
-          <JBadge variant="secondary" size="sm">{config.label}</JBadge>
+      </div>
+
+      {/* Nodes List */}
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5" style={{ scrollbarWidth: 'thin', scrollbarColor: '#374151 transparent' }}>
+        {filteredNodes ? (
+          filteredNodes.length === 0 ? (
+            <p className="text-xs text-gray-500 text-center py-4">Nenhum node</p>
+          ) : (
+            <div className="space-y-1">
+              {filteredNodes.map(node => (
+                <NodeItem key={node.type} node={node} category={node.category} color={node.color} />
+              ))}
+            </div>
+          )
+        ) : (
+          Object.entries(NODE_CATEGORIES).map(([catKey, category]) => (
+            <div key={catKey}>
+              <button
+                onClick={() => toggleCategory(catKey)}
+                className="w-full flex items-center gap-1.5 p-1.5 rounded-lg hover:bg-gray-800/50 transition-colors"
+              >
+                <category.icon className={cn("w-3 h-3", ITEM_COLORS[category.color]?.text || 'text-gray-400')} />
+                <span className="flex-1 text-left text-[11px] font-medium text-white">{category.label}</span>
+                <span className="text-[9px] text-gray-500 bg-gray-800 px-1 rounded">{category.nodes.length}</span>
+                {expandedCategories[catKey] ? <ChevronDown className="w-3 h-3 text-gray-500" /> : <ChevronRight className="w-3 h-3 text-gray-500" />}
+              </button>
+              <AnimatePresence>
+                {expandedCategories[catKey] && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="pl-1 space-y-0.5 py-0.5">
+                      {category.nodes.map(node => (
+                        <NodeItem key={node.type} node={node} category={catKey} color={category.color} />
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="p-1.5 border-t border-gray-800">
+        <p className="text-[9px] text-gray-600 text-center">Arraste para o canvas</p>
+      </div>
+    </div>
+  );
+}
+
+// ============ RIGHT SIDEBAR - NOTES ============
+function NotesSidebar({ isOpen, onToggle, isMobile, notes, selectedNote, onSelectNote, onCreateNote, onCreateFolder, onDeleteNote }) {
+  const [search, setSearch] = useState('');
+  const [expandedFolders, setExpandedFolders] = useState(new Set());
+  const [showNewDialog, setShowNewDialog] = useState(false);
+  const [newItemType, setNewItemType] = useState('note');
+  const [newItemName, setNewItemName] = useState('');
+  const [targetFolderId, setTargetFolderId] = useState(null);
+
+  const toggleFolder = (id) => {
+    setExpandedFolders(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const filteredNotes = search
+    ? notes.filter(n => n.title?.toLowerCase().includes(search.toLowerCase()))
+    : notes;
+
+  const rootItems = filteredNotes.filter(n => !n.parent_id).sort((a, b) => {
+    if (a.is_folder && !b.is_folder) return -1;
+    if (!a.is_folder && b.is_folder) return 1;
+    return (a.order || 0) - (b.order || 0);
+  });
+
+  const handleCreateItem = () => {
+    if (!newItemName.trim()) return;
+    if (newItemType === 'folder') onCreateFolder(newItemName.trim(), targetFolderId);
+    else onCreateNote(newItemName.trim(), targetFolderId);
+    setShowNewDialog(false);
+    setNewItemName('');
+    setTargetFolderId(null);
+  };
+
+  const renderItem = (item, level = 0) => {
+    const isExpanded = expandedFolders.has(item.id);
+    const children = filteredNotes.filter(i => i.parent_id === item.id).sort((a, b) => {
+      if (a.is_folder && !b.is_folder) return -1;
+      if (!a.is_folder && b.is_folder) return 1;
+      return (a.order || 0) - (b.order || 0);
+    });
+
+    return (
+      <div key={item.id}>
+        <div
+          className={cn(
+            "group flex items-center gap-1 py-1 px-1.5 rounded-lg cursor-pointer transition-all hover:bg-white/5",
+            selectedNote?.id === item.id && "bg-primary/20 text-primary"
+          )}
+          style={{ paddingLeft: `${level * 10 + 6}px` }}
+          onClick={() => item.is_folder ? toggleFolder(item.id) : onSelectNote(item)}
+        >
+          {item.is_folder ? (
+            <button onClick={(e) => { e.stopPropagation(); toggleFolder(item.id); }} className="p-0.5">
+              {isExpanded ? <ChevronDown className="w-2.5 h-2.5 text-gray-500" /> : <ChevronRight className="w-2.5 h-2.5 text-gray-500" />}
+            </button>
+          ) : <span className="w-3" />}
+          {item.is_folder ? <FolderOpen className="w-3 h-3 text-amber-400 flex-shrink-0" /> : <FileText className="w-3 h-3 text-blue-400 flex-shrink-0" />}
+          <span className={cn("flex-1 text-[11px] truncate", selectedNote?.id === item.id ? "text-white font-medium" : "text-gray-300")}>{item.title}</span>
+          
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+              <button className="p-0.5 opacity-0 group-hover:opacity-100 hover:bg-white/10 rounded transition-all">
+                <MoreHorizontal className="w-3 h-3 text-gray-400" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="bg-gray-900 border-gray-700 min-w-[120px]">
+              {item.is_folder && (
+                <>
+                  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setNewItemType('note'); setTargetFolderId(item.id); setShowNewDialog(true); }} className="text-xs">
+                    <FilePlus className="w-3 h-3 mr-1.5" /> Nova Nota
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setNewItemType('folder'); setTargetFolderId(item.id); setShowNewDialog(true); }} className="text-xs">
+                    <FolderPlus className="w-3 h-3 mr-1.5" /> Nova Pasta
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator className="bg-gray-700" />
+                </>
+              )}
+              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDeleteNote(item.id); }} className="text-red-400 text-xs">
+                <Trash2 className="w-3 h-3 mr-1.5" /> Excluir
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        {item.is_folder && isExpanded && children.map(child => renderItem(child, level + 1))}
+      </div>
+    );
+  };
+
+  if (!isOpen && !isMobile) {
+    return (
+      <div className="w-10 bg-gray-900/95 border-l border-gray-800 flex flex-col items-center py-2 gap-1 flex-shrink-0">
+        <button onClick={onToggle} className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white" title="Abrir Notas">
+          <PanelRightOpen className="w-4 h-4" />
+        </button>
+        <div className="w-5 h-px bg-gray-800 my-1" />
+        <FileText className="w-4 h-4 text-blue-400" />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className={cn(
+        "bg-gray-900/95 border-l border-gray-800 flex flex-col flex-shrink-0 transition-all duration-300",
+        isMobile ? "w-full" : "w-52"
+      )}>
+        {/* Header */}
+        <div className="flex items-center gap-2 p-2 border-b border-gray-800">
+          <FileText className="w-4 h-4 text-blue-400" />
+          <span className="text-sm font-medium text-white flex-1">Notas</span>
+          <button onClick={() => { setNewItemType('folder'); setTargetFolderId(null); setShowNewDialog(true); }} className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-amber-400" title="Nova pasta">
+            <FolderPlus className="w-3.5 h-3.5" />
+          </button>
+          <button onClick={() => { setNewItemType('note'); setTargetFolderId(null); setShowNewDialog(true); }} className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-primary" title="Nova nota">
+            <FilePlus className="w-3.5 h-3.5" />
+          </button>
+          {!isMobile && (
+            <button onClick={onToggle} className="p-1 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white">
+              <PanelRightClose className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Search */}
+        <div className="p-2 border-b border-gray-800">
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-500" />
+            <Input
+              placeholder="Buscar..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-7 bg-gray-800/50 border-gray-700 h-7 text-xs text-white placeholder:text-gray-500 rounded-lg"
+            />
+          </div>
+        </div>
+
+        {/* Notes List */}
+        <div className="flex-1 overflow-y-auto p-1" style={{ scrollbarWidth: 'thin', scrollbarColor: '#374151 transparent' }}>
+          {rootItems.length === 0 ? (
+            <div className="text-center py-6">
+              <FileText className="w-8 h-8 text-gray-600 mx-auto mb-2" />
+              <p className="text-xs text-gray-500">{search ? 'Nenhuma nota' : 'Crie sua primeira nota'}</p>
+            </div>
+          ) : (
+            <div className="space-y-0.5">{rootItems.map(item => renderItem(item))}</div>
+          )}
         </div>
       </div>
 
-      {/* Label */}
-      <div>
-        <Label className="text-gray-400">Nome</Label>
-        <Input
-          value={node.label}
-          onChange={(e) => onUpdate({ label: e.target.value })}
-          className="mt-1"
-        />
+      {/* New Item Dialog */}
+      <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
+        <DialogContent className="bg-gray-900 border-gray-700 max-w-xs">
+          <DialogHeader>
+            <DialogTitle className="text-white text-sm flex items-center gap-2">
+              {newItemType === 'folder' ? <FolderPlus className="w-4 h-4 text-amber-400" /> : <FilePlus className="w-4 h-4 text-primary" />}
+              {newItemType === 'folder' ? 'Nova Pasta' : 'Nova Nota'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-3">
+            <Input
+              autoFocus
+              value={newItemName}
+              onChange={(e) => setNewItemName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleCreateItem(); }}
+              placeholder={newItemType === 'folder' ? 'Nome da pasta...' : 'Título da nota...'}
+              className="bg-gray-800 border-gray-700 text-white text-sm h-9"
+            />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setShowNewDialog(false)}>Cancelar</Button>
+            <Button size="sm" onClick={handleCreateItem} disabled={!newItemName.trim()}>Criar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+// ============ MAIN WORKSPACE ============
+export default function PlannerWorkspace({ flow, onBack, artistId }) {
+  const queryClient = useQueryClient();
+  
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(true);
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(true);
+  const [selectedNote, setSelectedNote] = useState(null);
+  const [showNoteEditor, setShowNoteEditor] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState('canvas'); // 'nodes', 'canvas', 'notes'
+
+  useEffect(() => {
+    const checkMobile = () => {
+      const mobile = window.innerWidth < 768;
+      setIsMobile(mobile);
+      if (mobile) {
+        setLeftSidebarOpen(false);
+        setRightSidebarOpen(false);
+      }
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  // Fetch notes
+  const { data: notes = [] } = useQuery({
+    queryKey: ['planner-notes', flow?.id],
+    queryFn: () => base44.entities.PlannerNote.filter({ flow_id: flow?.id }, '-updated_date', 500),
+    enabled: !!flow?.id,
+  });
+
+  // Mutations
+  const createNoteMutation = useMutation({
+    mutationFn: (data) => base44.entities.PlannerNote.create({ ...data, flow_id: flow?.id, artist_id: artistId }),
+    onSuccess: (newNote) => {
+      queryClient.invalidateQueries(['planner-notes']);
+      if (!newNote.is_folder) {
+        setSelectedNote(newNote);
+        setShowNoteEditor(true);
+        if (isMobile) setMobilePanel('notes');
+      }
+      toast.success(newNote.is_folder ? 'Pasta criada!' : 'Nota criada!');
+    },
+  });
+
+  const updateNoteMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.PlannerNote.update(id, data),
+    onSuccess: () => queryClient.invalidateQueries(['planner-notes']),
+  });
+
+  const deleteNoteMutation = useMutation({
+    mutationFn: (id) => base44.entities.PlannerNote.delete(id),
+    onSuccess: (_, id) => {
+      queryClient.invalidateQueries(['planner-notes']);
+      if (selectedNote?.id === id) { setSelectedNote(null); setShowNoteEditor(false); }
+      toast.success('Excluído!');
+    },
+  });
+
+  const handleSelectNote = (note) => {
+    setSelectedNote(note);
+    setShowNoteEditor(true);
+  };
+
+  const handleCreateNote = (title, parentId) => createNoteMutation.mutate({ title, content: '', parent_id: parentId, is_folder: false });
+  const handleCreateFolder = (title, parentId) => createNoteMutation.mutate({ title, content: '', parent_id: parentId, is_folder: true });
+  const handleDeleteNote = (id) => { if (confirm('Excluir?')) deleteNoteMutation.mutate(id); };
+  const handleSaveNote = async (id, data) => { await updateNoteMutation.mutateAsync({ id, data }); };
+
+  const containerClass = isFullscreen ? "fixed inset-0 z-50" : "h-[calc(100vh-56px)]";
+
+  // Mobile Layout
+  if (isMobile) {
+    return (
+      <div className={cn(containerClass, "flex flex-col bg-gray-950")}>
+        {/* Mobile Header */}
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-800 bg-gray-900/95 flex-shrink-0">
+          <button onClick={onBack} className="p-2 hover:bg-white/10 rounded-lg text-gray-400">
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <span className="font-medium text-white flex-1 truncate text-sm">{flow?.title}</span>
+          <button onClick={() => setIsFullscreen(!isFullscreen)} className="p-2 hover:bg-white/10 rounded-lg text-gray-400">
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {/* Mobile Tabs */}
+        <div className="flex border-b border-gray-800 bg-gray-900/80 flex-shrink-0">
+          {[
+            { key: 'nodes', icon: Layers, label: 'Nodes' },
+            { key: 'canvas', icon: Edit3, label: 'Canvas' },
+            { key: 'notes', icon: FileText, label: 'Notas' },
+          ].map(tab => (
+            <button
+              key={tab.key}
+              onClick={() => setMobilePanel(tab.key)}
+              className={cn(
+                "flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors",
+                mobilePanel === tab.key ? "text-primary border-b-2 border-primary bg-primary/5" : "text-gray-400"
+              )}
+            >
+              <tab.icon className="w-4 h-4" />
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Mobile Content */}
+        <div className="flex-1 overflow-hidden">
+          {mobilePanel === 'nodes' && (
+            <NodesSidebar isOpen={true} onToggle={() => {}} isMobile={true} />
+          )}
+          {mobilePanel === 'canvas' && (
+            <PlannerCanvas flow={flow} />
+          )}
+          {mobilePanel === 'notes' && (
+            showNoteEditor && selectedNote ? (
+              <MarkdownEditor
+                note={selectedNote}
+                onSave={handleSaveNote}
+                onClose={() => setShowNoteEditor(false)}
+                isFullscreen={false}
+                onToggleFullscreen={() => {}}
+                isMobile={true}
+              />
+            ) : (
+              <NotesSidebar
+                isOpen={true}
+                onToggle={() => {}}
+                isMobile={true}
+                notes={notes}
+                selectedNote={selectedNote}
+                onSelectNote={handleSelectNote}
+                onCreateNote={handleCreateNote}
+                onCreateFolder={handleCreateFolder}
+                onDeleteNote={handleDeleteNote}
+              />
+            )
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Desktop Layout
+  return (
+    <div className={cn(containerClass, "flex bg-gray-950")}>
+      {/* Left Sidebar - Nodes */}
+      <NodesSidebar isOpen={leftSidebarOpen} onToggle={() => setLeftSidebarOpen(!leftSidebarOpen)} isMobile={false} />
+
+      {/* Main Canvas Area */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top Bar */}
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-800 bg-gray-900/80 flex-shrink-0">
+          <button onClick={onBack} className="p-1.5 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white">
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <Layers className="w-4 h-4 text-primary" />
+          <span className="font-medium text-white truncate text-sm flex-1">{flow?.title}</span>
+          <button onClick={() => setIsFullscreen(!isFullscreen)} className="p-1.5 hover:bg-white/10 rounded-lg text-gray-400">
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {/* Canvas */}
+        <div className="flex-1 overflow-hidden">
+          <PlannerCanvas flow={flow} />
+        </div>
       </div>
 
-      {/* Description */}
-      <div>
-        <Label className="text-gray-400">Descrição</Label>
-        <Textarea
-          value={node.description || ''}
-          onChange={(e) => onUpdate({ description: e.target.value })}
-          className="mt-1"
-          rows={2}
-        />
-      </div>
+      {/* Right Sidebar - Notes */}
+      <NotesSidebar
+        isOpen={rightSidebarOpen}
+        onToggle={() => setRightSidebarOpen(!rightSidebarOpen)}
+        isMobile={false}
+        notes={notes}
+        selectedNote={selectedNote}
+        onSelectNote={handleSelectNote}
+        onCreateNote={handleCreateNote}
+        onCreateFolder={handleCreateFolder}
+        onDeleteNote={handleDeleteNote}
+      />
 
-      {/* Type-specific fields */}
-      {node.type === 'llm' && (
-        <>
-          <div>
-            <Label className="text-gray-400">Prompt Template</Label>
-            <Textarea
-              value={node.config?.prompt || ''}
-              onChange={(e) => onUpdate({ config: { ...node.config, prompt: e.target.value } })}
-              placeholder="Use {{variavel}} para variáveis"
-              className="mt-1"
-              rows={4}
+      {/* Note Editor Modal */}
+      {showNoteEditor && selectedNote && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-gray-900 rounded-2xl border border-gray-700 shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden">
+            <MarkdownEditor
+              note={selectedNote}
+              onSave={handleSaveNote}
+              onClose={() => setShowNoteEditor(false)}
+              isFullscreen={false}
+              onToggleFullscreen={() => {}}
+              isMobile={false}
             />
           </div>
-          <div>
-            <Label className="text-gray-400">Destino</Label>
-            <Input
-              value={node.config?.target || ''}
-              onChange={(e) => onUpdate({ config: { ...node.config, target: e.target.value } })}
-              placeholder="Ex: Twitter, Instagram"
-              className="mt-1"
-            />
-          </div>
-        </>
+        </div>
       )}
-
-      {node.type === 'notification' && (
-        <>
-          <div>
-            <Label className="text-gray-400">Título</Label>
-            <Input
-              value={node.config?.title || ''}
-              onChange={(e) => onUpdate({ config: { ...node.config, title: e.target.value } })}
-              className="mt-1"
-            />
-          </div>
-          <div>
-            <Label className="text-gray-400">Mensagem</Label>
-            <Textarea
-              value={node.config?.message || ''}
-              onChange={(e) => onUpdate({ config: { ...node.config, message: e.target.value } })}
-              className="mt-1"
-              rows={3}
-            />
-          </div>
-          <div>
-            <Label className="text-gray-400">Destinatários</Label>
-            <Select
-              value={node.config?.recipients || 'all'}
-              onValueChange={(v) => onUpdate({ config: { ...node.config, recipients: v } })}
-            >
-              <SelectTrigger className="mt-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os fãs</SelectItem>
-                <SelectItem value="followers">Seguidores</SelectItem>
-                <SelectItem value="holders">NFT Holders</SelectItem>
-                <SelectItem value="specific">Específicos</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </>
-      )}
-
-      {node.type === 'schedule' && (
-        <>
-          <div>
-            <Label className="text-gray-400">Data/Hora</Label>
-            <Input
-              type="datetime-local"
-              value={node.config?.datetime || ''}
-              onChange={(e) => onUpdate({ config: { ...node.config, datetime: e.target.value } })}
-              className="mt-1"
-            />
-          </div>
-        </>
-      )}
-
-      {node.type === 'airdrop' && (
-        <>
-          <div>
-            <Label className="text-gray-400">Tipo de Reward</Label>
-            <Select
-              value={node.config?.rewardType || 'jestcoin'}
-              onValueChange={(v) => onUpdate({ config: { ...node.config, rewardType: v } })}
-            >
-              <SelectTrigger className="mt-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="jestcoin">JestCoin</SelectItem>
-                <SelectItem value="nft">NFT</SelectItem>
-                <SelectItem value="xp">XP</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label className="text-gray-400">Quantidade</Label>
-            <Input
-              type="number"
-              value={node.config?.amount || ''}
-              onChange={(e) => onUpdate({ config: { ...node.config, amount: parseInt(e.target.value) || 0 } })}
-              className="mt-1"
-            />
-          </div>
-        </>
-      )}
-
-      {/* Close button */}
-      <JButton variant="ghost" size="sm" className="w-full" onClick={onClose}>
-        <Check className="w-4 h-4 mr-1" />
-        Feito
-      </JButton>
     </div>
   );
 }
