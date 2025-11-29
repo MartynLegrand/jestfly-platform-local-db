@@ -1,229 +1,311 @@
-import React, { useState, useRef, useEffect } from 'react';
+/**
+ * LiveChat - Chat em tempo real para lives
+ * Integrado 100% ao DB
+ */
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Smile, Gift, Crown, Star, Sparkles } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Send, Pin, Heart, Coins, Crown, ShieldCheck, MoreVertical, Smile } from 'lucide-react';
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import liveService from './LiveService';
 
-import GlassCard from '@/components/ui/GlassCard';
-import JAvatar from '@/components/ui/JAvatar';
-import JButton from '@/components/ui/JButton';
-import JBadge from '@/components/ui/JBadge';
-import { Input } from '@/components/ui/input';
-
-// Simulated chat messages
-const DEMO_MESSAGES = [
-  { id: 1, user: 'João Silva', avatar: null, message: 'Incrível! 🔥', badge: 'fan', timestamp: Date.now() - 60000 },
-  { id: 2, user: 'Maria Santos', avatar: null, message: 'Melhor live do ano!', badge: 'vip', timestamp: Date.now() - 45000 },
-  { id: 3, user: 'Pedro Costa', avatar: null, message: 'Qual é o nome dessa música?', badge: 'fan', timestamp: Date.now() - 30000 },
-  { id: 4, user: 'Ana Oliveira', avatar: null, message: '❤️❤️❤️', badge: 'mod', timestamp: Date.now() - 15000 },
-  { id: 5, user: 'Carlos Lima', avatar: null, message: 'Primeira vez aqui, amando!', badge: 'new', timestamp: Date.now() - 5000 },
-];
-
-const BADGE_STYLES = {
-  fan: { label: 'Fan', className: 'bg-purple-500/20 text-purple-400' },
-  vip: { label: 'VIP', className: 'bg-amber-500/20 text-amber-400', icon: Crown },
-  mod: { label: 'Mod', className: 'bg-green-500/20 text-green-400', icon: Star },
-  new: { label: 'Novo', className: 'bg-blue-500/20 text-blue-400', icon: Sparkles },
-  artist: { label: 'Artista', className: 'bg-red-500/20 text-red-400' },
-};
+const TIP_AMOUNTS = [10, 50, 100, 500, 1000];
 
 export default function LiveChat({ 
   streamId, 
-  currentUser,
-  chatMode = 'open',
-  className 
+  isHost = false,
+  onTip,
+  className = '' 
 }) {
-  const [messages, setMessages] = useState(DEMO_MESSAGES);
+  const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
-  const [showEmoji, setShowEmoji] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [showTipOptions, setShowTipOptions] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
   const messagesEndRef = useRef(null);
+  const pollIntervalRef = useRef(null);
+
+  // Load current user
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const user = await base44.auth.me();
+        setCurrentUser(user);
+      } catch (e) {
+        console.warn('Not logged in');
+      }
+    };
+    loadUser();
+  }, []);
+
+  // Load messages
+  const loadMessages = useCallback(async () => {
+    if (!streamId) return;
+    try {
+      const msgs = await liveService.getChatMessages(streamId, 100);
+      setMessages(msgs.reverse()); // Oldest first
+      setLoading(false);
+    } catch (error) {
+      console.error('Error loading messages:', error);
+      setLoading(false);
+    }
+  }, [streamId]);
+
+  // Initial load + polling
+  useEffect(() => {
+    loadMessages();
+
+    // Poll every 2 seconds for new messages
+    pollIntervalRef.current = setInterval(loadMessages, 2000);
+
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+      }
+    };
+  }, [loadMessages]);
 
   // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Simulate incoming messages
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const randomMessages = [
-        '🔥🔥🔥',
-        'Muito bom!',
-        'Quando lança a nova música?',
-        'Esse drop foi insano!',
-        'Melhor artista!',
-        '❤️',
-        'Quero mais!',
-        'Alguém sabe o nome dessa track?',
-      ];
+  // Send message
+  const handleSend = async (e) => {
+    e?.preventDefault();
+    if (!newMessage.trim() || sending || !currentUser) return;
 
-      const randomNames = ['Lucas', 'Fernanda', 'Bruno', 'Julia', 'Rafael', 'Camila'];
-      const randomBadges = ['fan', 'fan', 'fan', 'vip', 'new'];
-
-      setMessages(prev => [
-        ...prev.slice(-50), // Keep last 50 messages
-        {
-          id: Date.now(),
-          user: randomNames[Math.floor(Math.random() * randomNames.length)],
-          avatar: null,
-          message: randomMessages[Math.floor(Math.random() * randomMessages.length)],
-          badge: randomBadges[Math.floor(Math.random() * randomBadges.length)],
-          timestamp: Date.now(),
-        }
-      ]);
-    }, 3000 + Math.random() * 5000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const handleSend = () => {
-    if (!newMessage.trim()) return;
-
-    setMessages(prev => [
-      ...prev,
-      {
-        id: Date.now(),
-        user: currentUser?.full_name || 'Você',
-        avatar: null,
-        message: newMessage,
-        badge: 'fan',
-        timestamp: Date.now(),
-        isOwn: true,
-      }
-    ]);
-
-    setNewMessage('');
-  };
-
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
+    setSending(true);
+    try {
+      await liveService.sendChatMessage(streamId, newMessage.trim());
+      setNewMessage('');
+      await loadMessages();
+    } catch (error) {
+      console.error('Error sending message:', error);
+    } finally {
+      setSending(false);
     }
   };
 
-  const renderBadge = (badge) => {
-    const style = BADGE_STYLES[badge];
-    if (!style) return null;
+  // Send tip
+  const handleTip = async (amount) => {
+    if (!currentUser) return;
+    try {
+      await liveService.sendLiveTip(streamId, amount, `💰 Enviou ${amount} JC!`);
+      setShowTipOptions(false);
+      await loadMessages();
+      onTip?.(amount);
+    } catch (error) {
+      console.error('Error sending tip:', error);
+      alert(error.message);
+    }
+  };
 
-    const Icon = style.icon;
+  // Pin message (host only)
+  const handlePin = async (messageId) => {
+    if (!isHost) return;
+    try {
+      await liveService.pinChatMessage(messageId);
+      await loadMessages();
+    } catch (error) {
+      console.error('Error pinning message:', error);
+    }
+  };
+
+  // Render message
+  const renderMessage = (msg) => {
+    const isTip = msg.message_type === 'tip';
+    const isPinned = msg.is_pinned;
+    const isOwnMessage = msg.sender_id === currentUser?.email;
 
     return (
-      <span className={cn("px-1.5 py-0.5 rounded text-[10px] font-medium flex items-center gap-0.5", style.className)}>
-        {Icon && <Icon className="h-2.5 w-2.5" />}
-        {style.label}
-      </span>
+      <motion.div
+        key={msg.id}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className={cn(
+          "flex items-start gap-2 p-2 rounded-lg group",
+          isTip && "bg-amber-500/10 border border-amber-500/20",
+          isPinned && "bg-primary/10 border border-primary/20",
+        )}
+      >
+        <Avatar className="h-7 w-7">
+          <AvatarImage src={msg.sender_avatar} />
+          <AvatarFallback className="text-xs bg-surface">
+            {msg.sender_name?.charAt(0) || '?'}
+          </AvatarFallback>
+        </Avatar>
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span className={cn(
+              "font-medium text-xs truncate",
+              isTip ? "text-amber-400" : "text-primary"
+            )}>
+              {msg.sender_name}
+            </span>
+            
+            {isPinned && (
+              <Pin className="h-3 w-3 text-primary" />
+            )}
+            
+            {isTip && (
+              <span className="flex items-center gap-0.5 text-amber-400 text-xs">
+                <Coins className="h-3 w-3" />
+                {msg.metadata?.tip_amount}
+              </span>
+            )}
+          </div>
+
+          <p className={cn(
+            "text-sm text-gray-300 break-words",
+            isTip && "text-amber-200"
+          )}>
+            {msg.content}
+          </p>
+        </div>
+
+        {isHost && !isOwnMessage && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                <MoreVertical className="h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onClick={() => handlePin(msg.id)}>
+                <Pin className="h-4 w-4 mr-2" />
+                Fixar mensagem
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </motion.div>
     );
   };
 
+  // Pinned messages
+  const pinnedMessages = messages.filter(m => m.is_pinned);
+
   return (
-    <GlassCard className={cn("flex flex-col h-full", className)} padding="none">
+    <div className={cn("flex flex-col h-full bg-surface/50 rounded-xl border border-borderSubtle", className)}>
       {/* Header */}
-      <div className="p-3 border-b border-white/10 flex items-center justify-between">
-        <h4 className="font-semibold text-white text-sm">Chat ao Vivo</h4>
-        <JBadge size="sm" className="bg-green-500/20 text-green-400">
-          {messages.length} msgs
-        </JBadge>
+      <div className="p-3 border-b border-borderSubtle flex items-center justify-between">
+        <h3 className="font-semibold text-sm">Chat ao Vivo</h3>
+        <span className="text-xs text-gray-500">{messages.length} msgs</span>
       </div>
+
+      {/* Pinned messages */}
+      {pinnedMessages.length > 0 && (
+        <div className="p-2 bg-primary/5 border-b border-borderSubtle">
+          <div className="flex items-center gap-1.5 text-xs text-primary mb-1">
+            <Pin className="h-3 w-3" />
+            Mensagem Fixada
+          </div>
+          {pinnedMessages.slice(-1).map(msg => (
+            <p key={msg.id} className="text-sm text-gray-300 truncate">
+              <span className="font-medium">{msg.sender_name}:</span> {msg.content}
+            </p>
+          ))}
+        </div>
+      )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2 scrollbar-thin">
-        <AnimatePresence initial={false}>
-          {messages.map((msg) => (
-            <motion.div
-              key={msg.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className={cn(
-                "flex gap-2 group",
-                msg.isOwn && "justify-end"
-              )}
-            >
-              {!msg.isOwn && (
-                <JAvatar 
-                  src={msg.avatar} 
-                  fallback={msg.user} 
-                  size="sm" 
-                  className="shrink-0"
-                />
-              )}
-              
-              <div className={cn(
-                "max-w-[80%]",
-                msg.isOwn && "text-right"
-              )}>
-                <div className="flex items-center gap-1.5 mb-0.5">
-                  <span className={cn(
-                    "text-xs font-medium",
-                    msg.isOwn ? "text-purple-400" : "text-gray-400"
-                  )}>
-                    {msg.user}
-                  </span>
-                  {renderBadge(msg.badge)}
-                </div>
-                <p className={cn(
-                  "text-sm px-3 py-1.5 rounded-2xl inline-block",
-                  msg.isOwn 
-                    ? "bg-purple-500 text-white rounded-br-md" 
-                    : "bg-white/10 text-white rounded-bl-md"
-                )}>
-                  {msg.message}
-                </p>
-              </div>
-
-              {msg.isOwn && (
-                <JAvatar 
-                  src={currentUser?.avatar_url} 
-                  fallback={currentUser?.full_name || 'Você'} 
-                  size="sm" 
-                  className="shrink-0"
-                />
-              )}
-            </motion.div>
-          ))}
-        </AnimatePresence>
-        <div ref={messagesEndRef} />
+      <div className="flex-1 overflow-y-auto p-2 space-y-1">
+        {loading ? (
+          <div className="flex items-center justify-center h-full text-gray-500 text-sm">
+            Carregando chat...
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="flex items-center justify-center h-full text-gray-500 text-sm">
+            Nenhuma mensagem ainda. Seja o primeiro!
+          </div>
+        ) : (
+          <>
+            {messages.map(renderMessage)}
+            <div ref={messagesEndRef} />
+          </>
+        )}
       </div>
 
-      {/* Input */}
-      <div className="p-3 border-t border-white/10">
-        <div className="flex items-center gap-2">
-          <button 
-            onClick={() => setShowEmoji(!showEmoji)}
-            className="p-2 rounded-full hover:bg-white/10 transition-colors"
+      {/* Tip options */}
+      <AnimatePresence>
+        {showTipOptions && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            className="p-3 border-t border-borderSubtle bg-surface"
           >
-            <Smile className="h-5 w-5 text-gray-400" />
-          </button>
+            <p className="text-xs text-gray-400 mb-2">Escolha o valor do tip:</p>
+            <div className="flex flex-wrap gap-2">
+              {TIP_AMOUNTS.map(amount => (
+                <Button
+                  key={amount}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleTip(amount)}
+                  className="gap-1 border-amber-500/30 text-amber-400 hover:bg-amber-500/10"
+                >
+                  <Coins className="h-3 w-3" />
+                  {amount} JC
+                </Button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Input */}
+      <form onSubmit={handleSend} className="p-3 border-t border-borderSubtle">
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => setShowTipOptions(!showTipOptions)}
+            className={cn(
+              "shrink-0",
+              showTipOptions && "bg-amber-500/10 border-amber-500/30 text-amber-400"
+            )}
+          >
+            <Coins className="h-4 w-4" />
+          </Button>
 
           <Input
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
-            onKeyPress={handleKeyPress}
-            placeholder="Envie uma mensagem..."
-            className="flex-1 bg-white/5 border-white/10 text-sm"
+            placeholder={currentUser ? "Digite uma mensagem..." : "Faça login para participar"}
+            disabled={!currentUser || sending}
+            className="flex-1 bg-background border-borderSubtle"
+            maxLength={500}
           />
 
-          <button 
-            className="p-2 rounded-full hover:bg-white/10 transition-colors"
-            title="Enviar presente"
+          <Button
+            type="submit"
+            size="icon"
+            disabled={!newMessage.trim() || sending || !currentUser}
+            className="shrink-0 bg-primary hover:bg-primary/90"
           >
-            <Gift className="h-5 w-5 text-amber-400" />
-          </button>
-
-          <button 
-            onClick={handleSend}
-            disabled={!newMessage.trim()}
-            className={cn(
-              "p-2 rounded-full transition-colors",
-              newMessage.trim() 
-                ? "bg-purple-500 hover:bg-purple-600" 
-                : "bg-white/10 cursor-not-allowed"
-            )}
-          >
-            <Send className="h-5 w-5 text-white" />
-          </button>
+            <Send className="h-4 w-4" />
+          </Button>
         </div>
-      </div>
-    </GlassCard>
+      </form>
+    </div>
   );
 }
