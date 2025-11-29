@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formatJC, getOrCreateWallet } from "@/components/wallet/WalletService";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import GlobalSearch from "@/components/layout/GlobalSearch";
+import WalletButton from "@/components/wallet/WalletButton";
 
 import ViewModeSelector from "@/components/admin/ViewModeSelector";
 import { LanguageSelector } from "@/components/i18n/LocaleContext";
@@ -90,6 +91,9 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton, isAdmin, viewMode, onVi
             </span>
           </Link>
         )}
+
+        {/* Web3 Wallet Connect */}
+        <WalletButton className="hidden md:flex" />
 
         {/* Notifications */}
         <NotificationBell userId={user?.email} />

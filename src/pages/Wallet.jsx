@@ -23,6 +23,9 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import WalletCard from "@/components/wallet/WalletCard";
 import NFTCardRenderer from "@/components/nft/NFTCardRenderer";
+import WalletButton from "@/components/wallet/WalletButton";
+import ConnectWalletModal from "@/components/wallet/ConnectWalletModal";
+import { Web3Service } from "@/components/wallet/Web3Service";
 import { 
   walletService, getOrCreateWallet, formatJC, jcToBRL, jcToUSD, JESTCOIN_TO_BRL 
 } from "@/components/wallet/WalletService";
@@ -287,6 +290,15 @@ export default function WalletPage() {
                 Copiar Endereço
               </JButton>
             </div>
+          </JCard>
+
+          {/* Web3 Wallet Connection */}
+          <JCard className="p-4">
+            <h4 className="font-semibold text-textPrimary mb-4">Carteira Web3</h4>
+            <p className="text-sm text-textSecondary mb-4">
+              Conecte sua carteira Web3 para transações on-chain e NFTs reais.
+            </p>
+            <WalletButton className="w-full" />
           </JCard>
 
           {/* Status da Rede */}
