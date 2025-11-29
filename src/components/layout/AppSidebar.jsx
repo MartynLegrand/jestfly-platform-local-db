@@ -130,7 +130,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
     { group: "Dev Tools", items: [
       { id: "changelog", label: "Changelog", icon: "FileText", path: "AdminChangelog" },
       { id: "brain", label: "JestBrain AI", icon: "Sparkles", path: "AdminBrain" },
-      { id: "planner", label: "Planner", icon: "Layers", path: "ArtistPlanner" }]
+      { id: "planner", label: "Planner Global", icon: "Layers", path: "AdminPlanner" }]
     },
     { group: "Platform Config", items: [
       { id: "modules", label: "Modules", icon: "LayoutGrid", path: "AdminModules" },
