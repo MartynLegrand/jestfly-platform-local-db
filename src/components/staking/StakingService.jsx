@@ -1,11 +1,16 @@
-import { base44 } from '@/api/base44Client';
-import { WalletService } from '@/components/wallet/WalletService';
-import { NotificationService } from '@/components/notifications/NotificationService';
-import { ActivityService } from '@/components/activity/ActivityService';
-import { gamificationEngine } from '@/components/gamification/GamificationEngine';
+/**
+ * StakingService - Sistema completo de staking de NFTs
+ * Stake, unstake, rewards, pools, multiplicadores
+ */
 
-// Rarity multipliers (default)
-const DEFAULT_RARITY_MULTIPLIERS = {
+import { base44 } from "@/api/base44Client";
+import { walletService } from "@/components/wallet/WalletService";
+import { NotificationService } from "@/components/notifications/NotificationService";
+import { ActivityService } from "@/components/activity/ActivityService";
+import { gamificationEngine } from "@/components/gamification/GamificationEngine";
+
+// Multiplicadores por raridade
+const RARITY_MULTIPLIERS = {
   common: 1,
   uncommon: 1.25,
   rare: 1.5,
@@ -14,8 +19,8 @@ const DEFAULT_RARITY_MULTIPLIERS = {
   mythic: 5,
 };
 
-// Lock period multipliers (default)
-const DEFAULT_LOCK_MULTIPLIERS = {
+// Multiplicadores por período de lock
+const LOCK_MULTIPLIERS = {
   flexible: 1,
   locked_30: 1.25,
   locked_90: 1.5,
@@ -23,8 +28,8 @@ const DEFAULT_LOCK_MULTIPLIERS = {
   locked_365: 3,
 };
 
-// Lock period in days
-const LOCK_DAYS = {
+// Lock periods em dias
+const LOCK_PERIODS = {
   flexible: 0,
   locked_30: 30,
   locked_90: 90,
@@ -32,14 +37,15 @@ const LOCK_DAYS = {
   locked_365: 365,
 };
 
-// Base daily rate
-const BASE_DAILY_RATE = 1; // 1 JestCoin per day base
+// Taxa base diária (JC/dia)
+const BASE_DAILY_RATE = 1;
 
 class StakingServiceClass {
+
   // ============== STAKING ==============
 
-  async stakeNFT(userId, nftId, stakeType = 'flexible', poolId = null) {
-    // Get NFT
+  async stakeNFT(userId, nftId, stakeType = 'flexible') {
+    // Buscar NFT
     const nfts = await base44.entities.JestToken.filter({ id: nftId });
     const nft = nfts[0];
 
@@ -55,32 +61,22 @@ class StakingServiceClass {
       return { success: false, error: 'NFT já está em stake' };
     }
 
-    // Get pool config (if specified)
-    let pool = null;
-    let rarityMultipliers = DEFAULT_RARITY_MULTIPLIERS;
-    let lockMultipliers = DEFAULT_LOCK_MULTIPLIERS;
-
-    if (poolId) {
-      const pools = await base44.entities.StakingPool.filter({ id: poolId });
-      pool = pools[0];
-      if (pool) {
-        rarityMultipliers = pool.rarity_multipliers || DEFAULT_RARITY_MULTIPLIERS;
-        lockMultipliers = pool.lock_multipliers || DEFAULT_LOCK_MULTIPLIERS;
-      }
+    if (nft.is_listed) {
+      return { success: false, error: 'NFT está listado. Cancele o listing primeiro.' };
     }
 
-    // Calculate multipliers
-    const rarityMultiplier = rarityMultipliers[nft.rarity] || 1;
-    const lockMultiplier = lockMultipliers[stakeType] || 1;
-    const effectiveDailyRate = BASE_DAILY_RATE * rarityMultiplier * lockMultiplier;
+    // Calcular multiplicadores
+    const rarityMult = RARITY_MULTIPLIERS[nft.rarity] || 1;
+    const lockMult = LOCK_MULTIPLIERS[stakeType] || 1;
+    const effectiveDailyRate = BASE_DAILY_RATE * rarityMult * lockMult;
 
-    // Calculate unlock date
-    const lockDays = LOCK_DAYS[stakeType] || 0;
+    // Calcular data de unlock
+    const lockDays = LOCK_PERIODS[stakeType] || 0;
     const unlockAt = lockDays > 0 
       ? new Date(Date.now() + lockDays * 24 * 60 * 60 * 1000).toISOString()
       : null;
 
-    // Create stake record
+    // Criar stake
     const stake = await base44.entities.NFTStake.create({
       user_id: userId,
       nft_id: nftId,
@@ -94,58 +90,49 @@ class StakingServiceClass {
       started_at: new Date().toISOString(),
       unlock_at: unlockAt,
       base_daily_rate: BASE_DAILY_RATE,
-      rarity_multiplier: rarityMultiplier,
-      lock_multiplier: lockMultiplier,
+      rarity_multiplier: rarityMult,
+      lock_multiplier: lockMult,
       bonus_multiplier: 1,
       effective_daily_rate: effectiveDailyRate,
       total_earned: 0,
       pending_rewards: 0,
-      last_claim_at: new Date().toISOString(),
       total_claims: 0,
+      auto_compound: false,
     });
 
-    // Update NFT status
+    // Atualizar NFT
     await base44.entities.JestToken.update(nftId, { is_staked: true });
 
-    // Update pool stats
-    if (pool) {
-      await base44.entities.StakingPool.update(pool.id, {
-        total_staked: (pool.total_staked || 0) + 1,
-      });
-    }
-
-    // Update wallet staking info
-    await this.updateWalletStakingInfo(userId);
+    // Buscar perfil
+    const profiles = await base44.entities.Profile.filter({ created_by: userId });
+    const profile = profiles[0];
 
     // Log activity
-    const profiles = await base44.entities.Profile.filter({ created_by: userId });
     await ActivityService.log(userId, 'nft_stake', {
-      userProfile: profiles[0],
+      userProfile: profile,
       targetType: 'nft',
       targetId: nftId,
       targetName: nft.name,
       targetImage: nft.image_url,
-      metadata: { rarity: nft.rarity, stakeType, dailyRate: effectiveDailyRate },
+      metadata: { stakeType, dailyRate: effectiveDailyRate },
     });
 
     // Award XP
-    await gamificationEngine.awardXP(userId, 25, 'stake_nft', 'Fez stake de NFT');
+    await gamificationEngine.awardXP(userId, 20, 'nft_stake', 'Fez stake de NFT');
+    await gamificationEngine.trackAction(userId, 'nft_stake');
 
-    // Notify
-    await NotificationService.create({
-      userId,
-      type: 'nft',
-      title: 'NFT em Stake!',
-      message: `${nft.name} está gerando ${effectiveDailyRate.toFixed(2)} JestCoins/dia`,
-      icon: 'Lock',
-      color: 'purple',
-      actionUrl: '/NFTStaking',
-    });
+    // Atualizar wallet staking info
+    await this._updateWalletStakingInfo(userId);
 
-    return { success: true, stake, dailyRate: effectiveDailyRate };
+    return { 
+      success: true, 
+      stake, 
+      dailyRate: effectiveDailyRate,
+    };
   }
 
-  async unstakeNFT(userId, stakeId, force = false) {
+  async unstakeNFT(userId, stakeId) {
+    // Buscar stake
     const stakes = await base44.entities.NFTStake.filter({ id: stakeId });
     const stake = stakes[0];
 
@@ -161,97 +148,88 @@ class StakingServiceClass {
       return { success: false, error: 'Stake não está ativo' };
     }
 
-    // Check lock period
-    if (stake.unlock_at && new Date(stake.unlock_at) > new Date() && !force) {
-      return { 
-        success: false, 
-        error: 'NFT ainda está bloqueado',
-        unlock_at: stake.unlock_at,
-      };
+    // Verificar período de lock
+    if (stake.unlock_at && new Date(stake.unlock_at) > new Date()) {
+      return { success: false, error: 'Período de lock ainda não terminou' };
     }
 
-    // Claim pending rewards first
-    await this.claimRewards(userId, stakeId);
+    // Calcular rewards pendentes
+    const pendingRewards = await this._calculatePendingRewards(stake);
 
-    // Update stake status
+    // Claim rewards pendentes
+    if (pendingRewards > 0) {
+      await walletService.addBalance(
+        userId,
+        pendingRewards,
+        'staking_reward',
+        `Rewards de stake: ${stake.nft_name}`
+      );
+    }
+
+    // Atualizar stake
     await base44.entities.NFTStake.update(stakeId, {
       status: 'completed',
       ended_at: new Date().toISOString(),
+      total_earned: (stake.total_earned || 0) + pendingRewards,
+      pending_rewards: 0,
     });
 
-    // Update NFT status
+    // Atualizar NFT
     await base44.entities.JestToken.update(stake.nft_id, { is_staked: false });
 
-    // Update wallet staking info
-    await this.updateWalletStakingInfo(userId);
+    // Atualizar wallet staking info
+    await this._updateWalletStakingInfo(userId);
 
     // Log activity
-    const profiles = await base44.entities.Profile.filter({ created_by: userId });
     await ActivityService.log(userId, 'nft_unstake', {
-      userProfile: profiles[0],
       targetType: 'nft',
       targetId: stake.nft_id,
       targetName: stake.nft_name,
-      metadata: { totalEarned: stake.total_earned },
+      metadata: { totalEarned: (stake.total_earned || 0) + pendingRewards },
     });
 
-    return { success: true, totalEarned: stake.total_earned };
+    return { 
+      success: true, 
+      totalEarned: (stake.total_earned || 0) + pendingRewards,
+    };
   }
 
   // ============== REWARDS ==============
-
-  async calculatePendingRewards(stake) {
-    if (stake.status !== 'active') return 0;
-
-    const lastClaim = new Date(stake.last_claim_at || stake.started_at);
-    const now = new Date();
-    const daysPassed = (now - lastClaim) / (1000 * 60 * 60 * 24);
-
-    return daysPassed * stake.effective_daily_rate;
-  }
 
   async claimRewards(userId, stakeId) {
     const stakes = await base44.entities.NFTStake.filter({ id: stakeId });
     const stake = stakes[0];
 
-    if (!stake || stake.user_id !== userId) {
-      return { success: false, error: 'Stake não encontrado' };
+    if (!stake || stake.user_id !== userId || stake.status !== 'active') {
+      return { success: false, error: 'Stake inválido' };
     }
 
-    if (stake.status !== 'active') {
-      return { success: false, error: 'Stake não está ativo' };
-    }
-
-    const pendingRewards = await this.calculatePendingRewards(stake);
+    const pendingRewards = await this._calculatePendingRewards(stake);
 
     if (pendingRewards < 0.01) {
-      return { success: false, error: 'Sem rewards para coletar' };
+      return { success: false, error: 'Nenhum reward pendente' };
     }
 
-    const roundedRewards = Math.floor(pendingRewards * 100) / 100;
+    // Adicionar ao saldo
+    await walletService.addBalance(
+      userId,
+      pendingRewards,
+      'staking_reward',
+      `Staking: ${stake.nft_name}`
+    );
 
-    // Add to wallet
-    await WalletService.addBalance(userId, roundedRewards, 'staking_reward', `Reward de stake: ${stake.nft_name}`);
-
-    // Update stake
+    // Atualizar stake
     await base44.entities.NFTStake.update(stakeId, {
-      total_earned: (stake.total_earned || 0) + roundedRewards,
+      total_earned: (stake.total_earned || 0) + pendingRewards,
       pending_rewards: 0,
       last_claim_at: new Date().toISOString(),
       total_claims: (stake.total_claims || 0) + 1,
     });
 
-    // Notify
-    await NotificationService.create({
-      userId,
-      type: 'reward',
-      title: 'Rewards Coletados!',
-      message: `Você coletou ${roundedRewards.toFixed(2)} JestCoins de ${stake.nft_name}`,
-      icon: 'Coins',
-      color: 'amber',
-    });
+    // Atualizar wallet staking info
+    await this._updateWalletStakingInfo(userId);
 
-    return { success: true, amount: roundedRewards };
+    return { success: true, amount: pendingRewards };
   }
 
   async claimAllRewards(userId) {
@@ -261,28 +239,54 @@ class StakingServiceClass {
     let totalClaimed = 0;
 
     for (const stake of activeStakes) {
-      const result = await this.claimRewards(userId, stake.id);
-      if (result.success) {
-        totalClaimed += result.amount;
+      const pendingRewards = await this._calculatePendingRewards(stake);
+      
+      if (pendingRewards >= 0.01) {
+        await walletService.addBalance(
+          userId,
+          pendingRewards,
+          'staking_reward',
+          `Staking: ${stake.nft_name}`
+        );
+
+        await base44.entities.NFTStake.update(stake.id, {
+          total_earned: (stake.total_earned || 0) + pendingRewards,
+          pending_rewards: 0,
+          last_claim_at: new Date().toISOString(),
+          total_claims: (stake.total_claims || 0) + 1,
+        });
+
+        totalClaimed += pendingRewards;
       }
     }
 
-    return { success: true, totalClaimed };
+    // Atualizar wallet staking info
+    await this._updateWalletStakingInfo(userId);
+
+    return { success: true, totalClaimed, claimsCount: activeStakes.length };
+  }
+
+  async _calculatePendingRewards(stake) {
+    const startDate = stake.last_claim_at ? new Date(stake.last_claim_at) : new Date(stake.started_at);
+    const now = new Date();
+    const daysElapsed = (now.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24);
+
+    return daysElapsed * (stake.effective_daily_rate || BASE_DAILY_RATE);
   }
 
   // ============== QUERIES ==============
 
-  async getUserStakes(userId, status = null) {
-    const filter = { user_id: userId };
-    if (status) filter.status = status;
+  async getUserStakes(userId) {
+    const stakes = await base44.entities.NFTStake.filter({ user_id: userId }, '-started_at', 100);
 
-    const stakes = await base44.entities.NFTStake.filter(filter, '-created_date', 100);
+    // Calcular rewards pendentes para cada stake ativo
+    for (const stake of stakes) {
+      if (stake.status === 'active') {
+        stake.pending_rewards = await this._calculatePendingRewards(stake);
+      }
+    }
 
-    // Calculate pending rewards for each
-    return Promise.all(stakes.map(async (stake) => ({
-      ...stake,
-      pending_rewards: await this.calculatePendingRewards(stake),
-    })));
+    return stakes;
   }
 
   async getStakingStats(userId) {
@@ -290,71 +294,78 @@ class StakingServiceClass {
     const activeStakes = stakes.filter(s => s.status === 'active');
 
     const totalStaked = activeStakes.length;
-    const totalDailyRate = activeStakes.reduce((sum, s) => sum + s.effective_daily_rate, 0);
+    const totalDailyRate = activeStakes.reduce((sum, s) => sum + (s.effective_daily_rate || 0), 0);
     const totalPending = activeStakes.reduce((sum, s) => sum + (s.pending_rewards || 0), 0);
-    const totalEarned = stakes.reduce((sum, s) => sum + (s.total_earned || 0), 0);
+    const totalEarned = stakes.reduce((sum, s) => sum + (s.total_earned || 0), 0) + totalPending;
 
     return {
       totalStaked,
       totalDailyRate,
       totalPending,
       totalEarned,
-      monthlyEstimate: totalDailyRate * 30,
-      yearlyEstimate: totalDailyRate * 365,
     };
   }
 
   async getAvailableNFTsForStaking(userId) {
-    const nfts = await base44.entities.JestToken.filter({ owner_id: userId });
-    return nfts.filter(nft => !nft.is_staked && !nft.is_listed);
+    const nfts = await base44.entities.JestToken.filter({
+      owner_id: userId,
+      is_staked: false,
+      is_listed: false,
+    });
+    return nfts;
   }
 
-  async getPools(status = 'active') {
-    return base44.entities.StakingPool.filter({ status }, '-created_date', 50);
+  async getPools() {
+    return base44.entities.StakingPool.filter({ status: 'active' }, '-created_date', 20);
+  }
+
+  // ============== WALLET UPDATE ==============
+
+  async _updateWalletStakingInfo(userId) {
+    const stats = await this.getStakingStats(userId);
+
+    await walletService.updateStakingInfo(userId, {
+      total_staked: stats.totalStaked,
+      daily_yield: stats.totalDailyRate,
+      pending_rewards: stats.totalPending,
+      total_earned: stats.totalEarned,
+    });
   }
 
   // ============== HELPERS ==============
 
-  async updateWalletStakingInfo(userId) {
-    const stats = await this.getStakingStats(userId);
-    const wallets = await base44.entities.Wallet.filter({ user_id: userId });
-
-    if (wallets[0]) {
-      await base44.entities.Wallet.update(wallets[0].id, {
-        staking_info: {
-          total_staked: stats.totalStaked,
-          staked_nfts: stats.totalStaked,
-          daily_yield: stats.totalDailyRate,
-          last_claim: new Date().toISOString(),
-        },
-        pending_rewards: stats.totalPending,
-      });
-    }
-  }
-
-  // Get lock type display info
-  getLockTypeInfo(stakeType) {
-    const info = {
-      flexible: { label: 'Flexível', days: 0, bonus: '1x' },
-      locked_30: { label: '30 Dias', days: 30, bonus: '1.25x' },
-      locked_90: { label: '90 Dias', days: 90, bonus: '1.5x' },
-      locked_180: { label: '180 Dias', days: 180, bonus: '2x' },
-      locked_365: { label: '1 Ano', days: 365, bonus: '3x' },
+  getLockTypeInfo(lockType) {
+    return {
+      label: {
+        flexible: 'Flexível',
+        locked_30: '30 Dias',
+        locked_90: '90 Dias',
+        locked_180: '180 Dias',
+        locked_365: '1 Ano',
+      }[lockType] || lockType,
+      multiplier: LOCK_MULTIPLIERS[lockType] || 1,
+      days: LOCK_PERIODS[lockType] || 0,
     };
-    return info[stakeType] || info.flexible;
   }
 
-  // Get rarity display info
   getRarityInfo(rarity) {
-    const info = {
-      common: { label: 'Comum', color: 'gray', multiplier: '1x' },
-      uncommon: { label: 'Incomum', color: 'green', multiplier: '1.25x' },
-      rare: { label: 'Raro', color: 'blue', multiplier: '1.5x' },
-      epic: { label: 'Épico', color: 'purple', multiplier: '2x' },
-      legendary: { label: 'Lendário', color: 'amber', multiplier: '3x' },
-      mythic: { label: 'Mítico', color: 'red', multiplier: '5x' },
+    return {
+      label: {
+        common: 'Comum',
+        uncommon: 'Incomum',
+        rare: 'Raro',
+        epic: 'Épico',
+        legendary: 'Lendário',
+        mythic: 'Mítico',
+      }[rarity] || rarity,
+      multiplier: RARITY_MULTIPLIERS[rarity] || 1,
     };
-    return info[rarity] || info.common;
+  }
+
+  calculateDailyRate(rarity, lockType) {
+    const rarityMult = RARITY_MULTIPLIERS[rarity] || 1;
+    const lockMult = LOCK_MULTIPLIERS[lockType] || 1;
+    return BASE_DAILY_RATE * rarityMult * lockMult;
   }
 }
 
