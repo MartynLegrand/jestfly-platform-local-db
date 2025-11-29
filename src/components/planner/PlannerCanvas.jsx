@@ -1213,20 +1213,7 @@ export default function PlannerCanvas({ flow, onSave }) {
 
 
   return (
-    <div className="flex h-[calc(100vh-64px)] bg-gray-950 overflow-hidden" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-      {/* Sidebar */}
-      <NodeSidebar 
-        collapsed={sidebarCollapsed} 
-        onDragStart={() => {}}
-        onAddNote={(note) => {
-          const newNode = { id: `node-${Date.now()}`, type: 'note', x: 200, y: 200, data: { title: note.title, content: note.content, source_note_id: note.id } };
-          setNodes([...nodes, newNode]);
-          setSelectedNode(newNode.id);
-          saveHistory([...nodes, newNode], edges, shapes);
-        }}
-        onEditNote={(note) => setEditingNote(note)}
-      />
-
+    <div className="flex h-full w-full bg-gray-950 overflow-hidden" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
       {/* Canvas area */}
       <div className="flex-1 flex flex-col relative overflow-hidden">
         {/* Toolbar */}
