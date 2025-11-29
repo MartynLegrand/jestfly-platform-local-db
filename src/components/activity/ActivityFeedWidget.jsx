@@ -1,119 +1,147 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Activity, ChevronRight, Sparkles, Users } from 'lucide-react';
+import { base44 } from "@/api/base44Client";
+import { 
+  Activity, Heart, MessageSquare, Sparkles, ShoppingBag,
+  UserPlus, Trophy, Gift, Lock, Calendar
+} from 'lucide-react';
+import { motion } from 'framer-motion';
+import moment from 'moment';
 import { cn } from '@/lib/utils';
-import { Link } from 'react-router-dom';
-import { createPageUrl } from '@/utils';
 
 import GlassCard from '@/components/ui/GlassCard';
+import JAvatar from '@/components/ui/JAvatar';
 import JBadge from '@/components/ui/JBadge';
-import JButton from '@/components/ui/JButton';
-import ActivityFeedCard from './ActivityFeedCard';
 import { ActivityService } from './ActivityService';
 
-export default function ActivityFeedWidget({ 
-  userId, 
-  feedType = 'public', // 'public', 'following', 'user', 'featured'
-  limit = 10,
-  showHeader = true,
-  compact = false,
-  className 
-}) {
+const ACTION_CONFIG = {
+  follow: { icon: UserPlus, color: 'text-blue-400', label: 'seguiu' },
+  post_create: { icon: MessageSquare, color: 'text-purple-400', label: 'postou' },
+  post_like: { icon: Heart, color: 'text-pink-400', label: 'curtiu' },
+  nft_mint: { icon: Sparkles, color: 'text-cyan-400', label: 'mintou' },
+  nft_purchase: { icon: ShoppingBag, color: 'text-emerald-400', label: 'comprou' },
+  nft_stake: { icon: Lock, color: 'text-purple-400', label: 'fez stake de' },
+  achievement_unlock: { icon: Trophy, color: 'text-amber-400', label: 'desbloqueou' },
+  airdrop_claim: { icon: Gift, color: 'text-emerald-400', label: 'resgatou' },
+  booking_create: { icon: Calendar, color: 'text-cyan-400', label: 'reservou' },
+};
+
+export default function ActivityFeedWidget({ userId, limit = 10, following = false }) {
+  const [currentUser, setCurrentUser] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(setCurrentUser).catch(() => {});
+  }, []);
+
   const { data: activities = [], isLoading } = useQuery({
-    queryKey: ['activity-feed', feedType, userId, limit],
-    queryFn: async () => {
-      switch (feedType) {
-        case 'following':
-          return ActivityService.getFollowingFeed(userId, limit);
-        case 'user':
-          return ActivityService.getUserFeed(userId, limit);
-        case 'featured':
-          return ActivityService.getFeaturedFeed(limit);
-        default:
-          return ActivityService.getPublicFeed(limit);
-      }
-    },
-    enabled: feedType !== 'following' || !!userId,
-    refetchInterval: 60000, // Refresh every minute
+    queryKey: ['activity-feed', userId, following, limit],
+    queryFn: () => ActivityService.getFeed(
+      userId || currentUser?.email,
+      limit,
+      userId ? { user_id: userId } : following ? { following: true } : {}
+    ),
+    enabled: !!currentUser?.email,
+    refetchInterval: 30000,
   });
-
-  const titles = {
-    public: 'Atividade Global',
-    following: 'Seguindo',
-    user: 'Sua Atividade',
-    featured: 'Destaques',
-  };
-
-  const icons = {
-    public: Activity,
-    following: Users,
-    user: Activity,
-    featured: Sparkles,
-  };
-
-  const TitleIcon = icons[feedType] || Activity;
 
   if (isLoading) {
     return (
-      <GlassCard className={cn("animate-pulse", className)}>
-        {showHeader && <div className="h-8 bg-white/5 rounded mb-4" />}
-        <div className="space-y-3">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="h-16 bg-white/5 rounded-lg" />
-          ))}
-        </div>
+      <div className="space-y-3">
+        {[1, 2, 3].map(i => (
+          <div key={i} className="h-16 bg-surface animate-pulse rounded-xl" />
+        ))}
+      </div>
+    );
+  }
+
+  if (activities.length === 0) {
+    return (
+      <GlassCard className="text-center py-8">
+        <Activity className="w-8 h-8 text-gray-600 mx-auto mb-2" />
+        <p className="text-textSecondary text-sm">Nenhuma atividade recente</p>
       </GlassCard>
     );
   }
 
   return (
-    <GlassCard className={className} padding={compact ? "sm" : "default"}>
-      {showHeader && (
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-purple-500/20">
-              <TitleIcon className="h-4 w-4 text-purple-400" />
-            </div>
-            <h3 className="font-semibold text-white">{titles[feedType]}</h3>
-          </div>
-          <Link to={createPageUrl('FanCommunity')}>
-            <JBadge variant="outline" className="cursor-pointer hover:bg-white/5">
-              Ver Todos <ChevronRight className="h-3 w-3 ml-1" />
-            </JBadge>
-          </Link>
-        </div>
-      )}
+    <div className="space-y-2">
+      {activities.map((activity, idx) => (
+        <ActivityItem key={activity.id} activity={activity} index={idx} />
+      ))}
+    </div>
+  );
+}
 
-      {activities.length === 0 ? (
-        <div className="text-center py-8">
-          <Activity className="h-10 w-10 text-gray-700 mx-auto mb-3" />
-          <p className="text-gray-500 text-sm">
-            {feedType === 'following' 
-              ? 'Siga pessoas para ver atividades aqui'
-              : 'Nenhuma atividade ainda'}
-          </p>
+function ActivityItem({ activity, index }) {
+  const config = ACTION_CONFIG[activity.action] || { 
+    icon: Activity, 
+    color: 'text-gray-400', 
+    label: activity.action 
+  };
+  const Icon = config.icon;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: -10 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ delay: index * 0.03 }}
+    >
+      <GlassCard padding="sm" hover>
+        <div className="flex items-start gap-3">
+          {/* Avatar */}
+          <JAvatar
+            src={activity.user_avatar}
+            fallback={activity.user_name}
+            size="sm"
+          />
+
+          {/* Content */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start gap-2">
+              <Icon className={cn("w-4 h-4 mt-0.5 shrink-0", config.color)} />
+              <div className="flex-1">
+                <p className="text-sm text-textPrimary">
+                  <span className="font-medium">{activity.user_name}</span>
+                  {' '}{config.label}{' '}
+                  {activity.target_name && (
+                    <span className="font-medium">{activity.target_name}</span>
+                  )}
+                  {activity.target_user_name && (
+                    <span className="font-medium">{activity.target_user_name}</span>
+                  )}
+                </p>
+                <p className="text-xs text-textSecondary">
+                  {moment(activity.created_date).fromNow()}
+                </p>
+              </div>
+            </div>
+
+            {/* Metadata */}
+            {activity.metadata?.amount && (
+              <JBadge variant="success" size="sm" className="mt-2">
+                +{activity.metadata.amount} JC
+              </JBadge>
+            )}
+            {activity.metadata?.xp_earned && (
+              <JBadge variant="info" size="sm" className="mt-2">
+                +{activity.metadata.xp_earned} XP
+              </JBadge>
+            )}
+            {activity.metadata?.rarity && (
+              <JBadge variant="outline" size="sm" className="mt-2">
+                {activity.metadata.rarity}
+              </JBadge>
+            )}
+          </div>
+
+          {/* Target image */}
+          {activity.target_image && (
+            <div className="w-12 h-12 rounded-lg bg-surface overflow-hidden shrink-0">
+              <img src={activity.target_image} alt="" className="w-full h-full object-cover" />
+            </div>
+          )}
         </div>
-      ) : (
-        <div className={cn("space-y-2", compact && "space-y-1")}>
-          <AnimatePresence>
-            {activities.map((activity, idx) => (
-              <motion.div
-                key={activity.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.03 }}
-              >
-                <ActivityFeedCard 
-                  activity={activity} 
-                  compact={compact}
-                  showAvatar={!compact}
-                />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </div>
-      )}
-    </GlassCard>
+      </GlassCard>
+    </motion.div>
   );
 }

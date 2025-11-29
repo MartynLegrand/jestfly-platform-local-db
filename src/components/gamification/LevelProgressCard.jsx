@@ -1,171 +1,98 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { useQuery } from '@tanstack/react-query';
-import { 
-  Zap, TrendingUp, Flame, Award, Star, ChevronRight
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
+import { Zap, TrendingUp, Award, ChevronRight } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
 import GlassCard from '@/components/ui/GlassCard';
+import JButton from '@/components/ui/JButton';
 import JBadge from '@/components/ui/JBadge';
 import { Progress } from '@/components/ui/progress';
-import { gamificationEngine } from './GamificationEngine';
 
-const TIER_COLORS = {
-  bronze: 'from-amber-700 to-amber-900 border-amber-700/50',
-  silver: 'from-gray-400 to-gray-600 border-gray-400/50',
-  gold: 'from-yellow-400 to-amber-500 border-yellow-400/50',
-  platinum: 'from-cyan-300 to-cyan-500 border-cyan-400/50',
-  diamond: 'from-purple-400 to-pink-500 border-purple-400/50',
-  master: 'from-red-500 to-orange-500 border-red-400/50',
-  legend: 'from-indigo-500 via-purple-500 to-pink-500 border-indigo-400/50',
+const RANK_TIERS = {
+  bronze: { label: 'Bronze', color: 'text-amber-600', glow: 'from-amber-600/20' },
+  silver: { label: 'Prata', color: 'text-gray-300', glow: 'from-gray-500/20' },
+  gold: { label: 'Ouro', color: 'text-amber-400', glow: 'from-amber-500/20' },
+  platinum: { label: 'Platina', color: 'text-cyan-300', glow: 'from-cyan-500/20' },
+  diamond: { label: 'Diamante', color: 'text-purple-400', glow: 'from-purple-500/20' },
+  master: { label: 'Mestre', color: 'text-pink-400', glow: 'from-pink-500/20' },
+  legend: { label: 'Lenda', color: 'text-red-400', glow: 'from-red-500/20' },
 };
 
-export default function LevelProgressCard({ userId, compact = false }) {
-  const { data: userLevel, isLoading } = useQuery({
-    queryKey: ['user-level', userId],
-    queryFn: () => gamificationEngine.getUserLevel(userId),
-    enabled: !!userId,
-  });
+export default function LevelProgressCard({ userLevel }) {
+  if (!userLevel) return null;
 
-  if (isLoading) {
-    return (
-      <GlassCard className="animate-pulse">
-        <div className="h-24 bg-white/5 rounded-lg" />
-      </GlassCard>
-    );
-  }
-
-  const level = userLevel?.current_level || 1;
-  const currentXP = userLevel?.current_xp || 0;
-  const xpToNext = userLevel?.xp_to_next_level || 100;
-  const progress = userLevel?.level_progress_percentage || 0;
-  const rankTitle = userLevel?.rank_title || 'Novato';
-  const rankTier = userLevel?.rank_tier || 'bronze';
-  const totalXP = userLevel?.total_xp || 0;
-  const weeklyXP = userLevel?.weekly_xp || 0;
-  const hasMultiplier = userLevel?.xp_multiplier > 1 && 
-    new Date(userLevel?.multiplier_expires_at) > new Date();
-
-  const tierColor = TIER_COLORS[rankTier] || TIER_COLORS.bronze;
-
-  if (compact) {
-    return (
-      <Link to={createPageUrl('SealProgress')}>
-        <GlassCard hover className="p-3">
-          <div className="flex items-center gap-3">
-            <div className={cn(
-              "w-12 h-12 rounded-xl flex items-center justify-center font-bold text-lg",
-              "bg-gradient-to-br border",
-              tierColor
-            )}>
-              {level}
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-white">{rankTitle}</span>
-                {hasMultiplier && (
-                  <JBadge variant="warning" size="sm">
-                    {userLevel.xp_multiplier}x XP
-                  </JBadge>
-                )}
-              </div>
-              <Progress value={progress} className="h-1.5 mt-1" />
-            </div>
-            <ChevronRight className="h-4 w-4 text-gray-500" />
-          </div>
-        </GlassCard>
-      </Link>
-    );
-  }
+  const level = userLevel.current_level || 1;
+  const currentXP = userLevel.current_xp || 0;
+  const xpToNext = userLevel.xp_to_next_level || 100;
+  const progress = (currentXP / xpToNext) * 100;
+  const rankTier = RANK_TIERS[userLevel.rank_tier] || RANK_TIERS.bronze;
 
   return (
-    <GlassCard className="overflow-hidden">
-      {/* Header with level badge */}
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-4">
-          <motion.div
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className={cn(
-              "relative w-16 h-16 rounded-2xl flex items-center justify-center",
-              "bg-gradient-to-br border-2",
-              tierColor
-            )}
-          >
-            <span className="text-2xl font-bold text-white">{level}</span>
-            {/* Glow effect */}
-            <div className="absolute inset-0 rounded-2xl blur-xl opacity-40 bg-inherit -z-10" />
-          </motion.div>
-          <div>
-            <h3 className="text-xl font-bold text-white">{rankTitle}</h3>
-            <p className="text-sm text-gray-400 capitalize">{rankTier}</p>
+    <GlassCard className="relative overflow-hidden">
+      {/* Background gradient */}
+      <div className={cn(
+        "absolute inset-0 opacity-10 bg-gradient-to-br pointer-events-none",
+        rankTier.glow,
+        "to-transparent"
+      )} />
+
+      <div className="relative z-10">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <motion.div
+              animate={{ rotate: [0, 5, -5, 0] }}
+              transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+              className={cn(
+                "w-12 h-12 rounded-xl flex items-center justify-center text-2xl",
+                "bg-gradient-to-br from-purple-500/20 to-blue-500/20"
+              )}
+            >
+              ⚡
+            </motion.div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-textPrimary">Nível {level}</h3>
+                <JBadge variant="outline" size="sm" className={rankTier.color}>
+                  {rankTier.label}
+                </JBadge>
+              </div>
+              <p className="text-xs text-textSecondary">{userLevel.rank_title || 'JestFlyer'}</p>
+            </div>
           </div>
+
+          <Link to={createPageUrl("Leaderboard")}>
+            <JButton variant="ghost" size="sm">
+              Ver Ranking
+              <ChevronRight className="w-4 h-4 ml-1" />
+            </JButton>
+          </Link>
         </div>
 
-        {hasMultiplier && (
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/30"
-          >
-            <Flame className="h-4 w-4 text-amber-400" />
-            <span className="text-sm font-bold text-amber-400">
-              {userLevel.xp_multiplier}x XP
+        {/* Progress Bar */}
+        <div className="mb-3">
+          <div className="flex items-center justify-between text-sm mb-2">
+            <span className="text-textSecondary">XP</span>
+            <span className="font-medium text-purple-400">
+              {currentXP.toLocaleString()} / {xpToNext.toLocaleString()}
             </span>
-          </motion.div>
-        )}
-      </div>
-
-      {/* XP Progress */}
-      <div className="mb-4">
-        <div className="flex items-center justify-between text-sm mb-2">
-          <span className="text-gray-400">Progresso para Nível {level + 1}</span>
-          <span className="text-white font-medium">
-            {currentXP.toLocaleString()} / {xpToNext.toLocaleString()} XP
-          </span>
-        </div>
-        <div className="relative">
-          <Progress value={progress} className="h-3" />
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${progress}%` }}
-            className="absolute top-0 left-0 h-3 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 opacity-50 blur-sm"
-          />
-        </div>
-      </div>
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="p-3 rounded-xl bg-white/[0.03] border border-white/5 text-center">
-          <Zap className="h-5 w-5 text-purple-400 mx-auto mb-1" />
-          <p className="text-lg font-bold text-white">{totalXP.toLocaleString()}</p>
-          <p className="text-[10px] text-gray-500">XP Total</p>
-        </div>
-        <div className="p-3 rounded-xl bg-white/[0.03] border border-white/5 text-center">
-          <TrendingUp className="h-5 w-5 text-emerald-400 mx-auto mb-1" />
-          <p className="text-lg font-bold text-white">{weeklyXP.toLocaleString()}</p>
-          <p className="text-[10px] text-gray-500">XP Semana</p>
-        </div>
-        <div className="p-3 rounded-xl bg-white/[0.03] border border-white/5 text-center">
-          <Star className="h-5 w-5 text-amber-400 mx-auto mb-1" />
-          <p className="text-lg font-bold text-white">{level}</p>
-          <p className="text-[10px] text-gray-500">Nível</p>
-        </div>
-      </div>
-
-      {/* Next rank preview */}
-      <div className="mt-4 p-3 rounded-xl bg-white/[0.02] border border-white/5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Award className="h-4 w-4 text-gray-500" />
-            <span className="text-sm text-gray-400">Próximo rank:</span>
           </div>
-          <span className="text-sm font-semibold text-white">
-            {gamificationEngine.getRankTitle(level + 5).title}
-          </span>
+          <Progress value={progress} className="h-3 bg-surface" />
+        </div>
+
+        {/* Stats Row */}
+        <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-1.5">
+            <Zap className="w-4 h-4 text-purple-400" />
+            <span className="text-textSecondary">Total XP:</span>
+            <span className="font-medium text-textPrimary">{(userLevel.total_xp || 0).toLocaleString()}</span>
+          </div>
+          {userLevel.xp_multiplier > 1 && (
+            <JBadge variant="success" size="sm">
+              {userLevel.xp_multiplier}x XP Ativo
+            </JBadge>
+          )}
         </div>
       </div>
     </GlassCard>
