@@ -153,6 +153,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
     { group: "Gamification", items: [
       { id: "challenges", label: "Challenges", icon: "Target", path: "AdminChallenges" },
       { id: "achievements-admin", label: "Achievements", icon: "Trophy", path: "AdminAchievements" },
+      { id: "badges", label: "Badges", icon: "Award", path: "AdminBadges" },
       { id: "booking-requests", label: "Booking Requests", icon: "Calendar", path: "AdminBookingRequests" }]
     },
     { group: "Media", items: [
