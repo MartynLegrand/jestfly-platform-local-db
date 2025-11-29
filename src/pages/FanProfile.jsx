@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   User, Coins, Sparkles, Settings, Camera, 
-  Twitter, Instagram, Globe, Copy, Check
+  Twitter, Instagram, Globe, Copy, Check, Award
 } from "lucide-react";
 import { XPService } from "@/components/services/XPService";
 import { toast } from "sonner";
@@ -86,6 +86,13 @@ const FanProfile = () => {
   const { data: transactions = [] } = useQuery({
     queryKey: ['user-transactions', user?.email],
     queryFn: () => base44.entities.Transaction.filter({ user_id: user?.email }, '-created_date', 10),
+    enabled: !!user?.email
+  });
+
+  // Fetch user badges
+  const { data: userBadges = [] } = useQuery({
+    queryKey: ['user-badges', user?.email],
+    queryFn: () => base44.entities.UserBadge.filter({ user_id: user?.email }, '-earned_at'),
     enabled: !!user?.email
   });
 
@@ -255,6 +262,9 @@ const FanProfile = () => {
                 <TabsTrigger value="tokens" className="data-[state=active]:bg-primary data-[state=active]:text-white">
                   JestTokens
                 </TabsTrigger>
+                <TabsTrigger value="badges" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+                  Badges
+                </TabsTrigger>
                 <TabsTrigger value="activity" className="data-[state=active]:bg-primary data-[state=active]:text-white">
                   Activity
                 </TabsTrigger>
@@ -287,6 +297,33 @@ const FanProfile = () => {
                           {token.rarity}
                         </JBadge>
                       </div>
+                    </motion.div>
+                  ))}
+                </div>
+              </TabsContent>
+
+              <TabsContent value="badges">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  {userBadges.length === 0 ? (
+                    <div className="col-span-3 text-center py-8">
+                      <Award className="h-8 w-8 text-textSecondary mx-auto mb-2" />
+                      <p className="text-textSecondary">Nenhum badge conquistado</p>
+                      <p className="text-xs text-textSecondary mt-1">Complete missões para ganhar badges!</p>
+                    </div>
+                  ) : userBadges.map((badge, idx) => (
+                    <motion.div
+                      key={badge.id}
+                      whileHover={{ y: -4, scale: 1.02 }}
+                      className="bg-surface border border-borderSubtle rounded-xl p-4 text-center"
+                    >
+                      <div className="text-4xl mb-2">{badge.badge_icon || '🏆'}</div>
+                      <p className="font-medium text-textPrimary text-sm">{badge.badge_name}</p>
+                      <JBadge variant="outline" size="sm" className="mt-2 capitalize">
+                        {badge.badge_rarity || 'common'}
+                      </JBadge>
+                      <p className="text-xs text-textSecondary mt-2">
+                        {badge.earned_at ? new Date(badge.earned_at).toLocaleDateString('pt-BR') : 'Recente'}
+                      </p>
                     </motion.div>
                   ))}
                 </div>
