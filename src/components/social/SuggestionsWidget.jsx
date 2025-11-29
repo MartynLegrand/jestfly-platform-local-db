@@ -7,7 +7,7 @@ import GlassCard from '@/components/ui/GlassCard';
 import JButton from '@/components/ui/JButton';
 import JAvatar from '@/components/ui/JAvatar';
 import JBadge from '@/components/ui/JBadge';
-import { FollowService } from './FollowService';
+import { followService } from './FollowService';
 import { toast } from 'sonner';
 
 export default function SuggestionsWidget() {
@@ -41,7 +41,7 @@ export default function SuggestionsWidget() {
     if (!user) return;
     
     try {
-      await FollowService.follow(user.email, targetId);
+      await followService.follow(user.email, targetId);
       setFollowing(prev => new Set(prev).add(targetId));
       toast.success(`Agora você segue ${targetName}!`);
     } catch (err) {
