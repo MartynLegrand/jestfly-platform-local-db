@@ -155,3 +155,5 @@ function NoteItem({ note, onEdit, onAddToCanvas, onDelete }) {
     </div>
   );
 }
+
+export default NotesManager;
