@@ -2,121 +2,153 @@ import React from 'react';
 import PageShell from "@/components/ui/PageShell";
 import GlassCard from "@/components/ui/GlassCard";
 
-export default function Privacy() {
+export default function PrivacyPage() {
   return (
-    <PageShell title="Política de Privacidade" subtitle="Última atualização: Novembro 2024">
-      <div className="max-w-4xl mx-auto">
-        <GlassCard>
-          <div className="prose prose-invert max-w-none space-y-6">
-            <section>
-              <h2 className="text-xl font-semibold text-textPrimary">1. Coleta de Dados</h2>
-              <p className="text-textSecondary">
-                Coletamos informações que você fornece diretamente, incluindo:
-              </p>
-              <ul className="text-textSecondary list-disc list-inside space-y-1">
-                <li>Nome e email ao criar uma conta</li>
-                <li>Informações de perfil que você adiciona</li>
-                <li>Conteúdo que você publica ou envia</li>
-                <li>Transações e atividades na plataforma</li>
-              </ul>
-            </section>
+    <PageShell
+      title="Política de Privacidade"
+      subtitle="Última atualização: Novembro 2024"
+    >
+      <GlassCard className="p-6 md:p-8 max-w-4xl mx-auto prose prose-invert prose-sm">
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-textPrimary mb-4">1. Informações que Coletamos</h2>
+          <p className="text-textSecondary leading-relaxed mb-4">
+            Coletamos informações que você nos fornece diretamente:
+          </p>
+          <ul className="list-disc pl-6 text-textSecondary space-y-1">
+            <li><strong>Dados de conta:</strong> nome, email, senha</li>
+            <li><strong>Perfil:</strong> foto, bio, links sociais</li>
+            <li><strong>Conteúdo:</strong> posts, comentários, mensagens</li>
+            <li><strong>Transações:</strong> compras, vendas, transferências</li>
+            <li><strong>Preferências:</strong> configurações, notificações</li>
+          </ul>
+          <p className="text-textSecondary leading-relaxed mt-4">
+            Também coletamos automaticamente:
+          </p>
+          <ul className="list-disc pl-6 text-textSecondary space-y-1">
+            <li>Dados de uso e navegação</li>
+            <li>Informações do dispositivo</li>
+            <li>Endereço IP e localização aproximada</li>
+            <li>Cookies e tecnologias similares</li>
+          </ul>
+        </section>
 
-            <section>
-              <h2 className="text-xl font-semibold text-textPrimary">2. Uso dos Dados</h2>
-              <p className="text-textSecondary">
-                Usamos suas informações para:
-              </p>
-              <ul className="text-textSecondary list-disc list-inside space-y-1">
-                <li>Fornecer e melhorar nossos serviços</li>
-                <li>Personalizar sua experiência</li>
-                <li>Enviar notificações importantes</li>
-                <li>Processar transações</li>
-                <li>Prevenir fraudes e abusos</li>
-              </ul>
-            </section>
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-textPrimary mb-4">2. Como Usamos suas Informações</h2>
+          <ul className="list-disc pl-6 text-textSecondary space-y-1">
+            <li>Fornecer e melhorar nossos serviços</li>
+            <li>Personalizar sua experiência</li>
+            <li>Enviar comunicações e notificações</li>
+            <li>Processar transações</li>
+            <li>Prevenir fraudes e garantir segurança</li>
+            <li>Cumprir obrigações legais</li>
+            <li>Gerar estatísticas e análises (anonimizadas)</li>
+          </ul>
+        </section>
 
-            <section>
-              <h2 className="text-xl font-semibold text-textPrimary">3. Compartilhamento</h2>
-              <p className="text-textSecondary">
-                Não vendemos seus dados pessoais. Podemos compartilhar informações com:
-              </p>
-              <ul className="text-textSecondary list-disc list-inside space-y-1">
-                <li>Prestadores de serviço que auxiliam na operação</li>
-                <li>Parceiros de pagamento para processar transações</li>
-                <li>Autoridades quando legalmente exigido</li>
-              </ul>
-            </section>
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-textPrimary mb-4">3. Compartilhamento de Dados</h2>
+          <p className="text-textSecondary leading-relaxed mb-4">
+            Não vendemos seus dados pessoais. Podemos compartilhar informações com:
+          </p>
+          <ul className="list-disc pl-6 text-textSecondary space-y-1">
+            <li><strong>Prestadores de serviço:</strong> processamento de pagamentos, hospedagem, analytics</li>
+            <li><strong>Outros usuários:</strong> informações do perfil público</li>
+            <li><strong>Autoridades:</strong> quando exigido por lei</li>
+            <li><strong>Parceiros:</strong> com seu consentimento expresso</li>
+          </ul>
+        </section>
 
-            <section>
-              <h2 className="text-xl font-semibold text-textPrimary">4. Cookies</h2>
-              <p className="text-textSecondary">
-                Utilizamos cookies e tecnologias similares para:
-              </p>
-              <ul className="text-textSecondary list-disc list-inside space-y-1">
-                <li>Manter você logado</li>
-                <li>Lembrar suas preferências</li>
-                <li>Analisar uso da plataforma</li>
-                <li>Melhorar nossos serviços</li>
-              </ul>
-            </section>
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-textPrimary mb-4">4. Cookies e Tecnologias Similares</h2>
+          <p className="text-textSecondary leading-relaxed mb-4">
+            Utilizamos cookies para:
+          </p>
+          <ul className="list-disc pl-6 text-textSecondary space-y-1">
+            <li><strong>Essenciais:</strong> funcionamento básico da plataforma</li>
+            <li><strong>Preferências:</strong> lembrar suas configurações</li>
+            <li><strong>Analytics:</strong> entender como você usa a plataforma</li>
+            <li><strong>Marketing:</strong> personalizar anúncios (com consentimento)</li>
+          </ul>
+          <p className="text-textSecondary leading-relaxed mt-4">
+            Você pode gerenciar cookies nas configurações do seu navegador ou nas preferências da plataforma.
+          </p>
+        </section>
 
-            <section>
-              <h2 className="text-xl font-semibold text-textPrimary">5. Seus Direitos</h2>
-              <p className="text-textSecondary">
-                Você tem direito a:
-              </p>
-              <ul className="text-textSecondary list-disc list-inside space-y-1">
-                <li>Acessar seus dados pessoais</li>
-                <li>Corrigir informações incorretas</li>
-                <li>Solicitar exclusão de seus dados</li>
-                <li>Exportar seus dados</li>
-                <li>Revogar consentimento a qualquer momento</li>
-              </ul>
-            </section>
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-textPrimary mb-4">5. Seus Direitos (LGPD/GDPR)</h2>
+          <p className="text-textSecondary leading-relaxed mb-4">
+            Você tem direito a:
+          </p>
+          <ul className="list-disc pl-6 text-textSecondary space-y-1">
+            <li><strong>Acesso:</strong> saber quais dados temos sobre você</li>
+            <li><strong>Correção:</strong> corrigir dados imprecisos</li>
+            <li><strong>Exclusão:</strong> solicitar remoção de seus dados</li>
+            <li><strong>Portabilidade:</strong> exportar seus dados</li>
+            <li><strong>Oposição:</strong> recusar certos tratamentos</li>
+            <li><strong>Revogação:</strong> retirar consentimento dado anteriormente</li>
+          </ul>
+          <p className="text-textSecondary leading-relaxed mt-4">
+            Para exercer esses direitos, acesse Configurações {'>'} Privacidade ou entre em contato conosco.
+          </p>
+        </section>
 
-            <section>
-              <h2 className="text-xl font-semibold text-textPrimary">6. Segurança</h2>
-              <p className="text-textSecondary">
-                Implementamos medidas de segurança técnicas e organizacionais para 
-                proteger seus dados contra acesso não autorizado, alteração ou destruição.
-              </p>
-            </section>
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-textPrimary mb-4">6. Segurança</h2>
+          <p className="text-textSecondary leading-relaxed">
+            Implementamos medidas de segurança técnicas e organizacionais para proteger seus dados, incluindo:
+          </p>
+          <ul className="list-disc pl-6 mt-2 text-textSecondary space-y-1">
+            <li>Criptografia em trânsito e em repouso</li>
+            <li>Controles de acesso rigorosos</li>
+            <li>Monitoramento de segurança</li>
+            <li>Backups regulares</li>
+            <li>Treinamento de equipe</li>
+          </ul>
+        </section>
 
-            <section>
-              <h2 className="text-xl font-semibold text-textPrimary">7. Retenção</h2>
-              <p className="text-textSecondary">
-                Mantemos seus dados enquanto sua conta estiver ativa ou conforme 
-                necessário para fornecer serviços. Após exclusão da conta, 
-                dados são removidos em até 30 dias, exceto quando requerido por lei.
-              </p>
-            </section>
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-textPrimary mb-4">7. Retenção de Dados</h2>
+          <p className="text-textSecondary leading-relaxed">
+            Mantemos seus dados enquanto sua conta estiver ativa ou conforme necessário para:
+          </p>
+          <ul className="list-disc pl-6 mt-2 text-textSecondary space-y-1">
+            <li>Fornecer serviços solicitados</li>
+            <li>Cumprir obrigações legais</li>
+            <li>Resolver disputas</li>
+            <li>Fazer cumprir nossos acordos</li>
+          </ul>
+        </section>
 
-            <section>
-              <h2 className="text-xl font-semibold text-textPrimary">8. Menores de Idade</h2>
-              <p className="text-textSecondary">
-                A plataforma é destinada a maiores de 18 anos. Não coletamos 
-                intencionalmente dados de menores.
-              </p>
-            </section>
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-textPrimary mb-4">8. Menores de Idade</h2>
+          <p className="text-textSecondary leading-relaxed">
+            A plataforma é destinada a maiores de 18 anos. Não coletamos intencionalmente 
+            dados de menores de idade. Se identificarmos uma conta de menor, tomaremos 
+            medidas para excluí-la.
+          </p>
+        </section>
 
-            <section>
-              <h2 className="text-xl font-semibold text-textPrimary">9. Alterações</h2>
-              <p className="text-textSecondary">
-                Podemos atualizar esta política periodicamente. Notificaremos sobre 
-                mudanças significativas por email ou notificação na plataforma.
-              </p>
-            </section>
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-textPrimary mb-4">9. Alterações nesta Política</h2>
+          <p className="text-textSecondary leading-relaxed">
+            Podemos atualizar esta política periodicamente. Alterações significativas serão 
+            comunicadas por email ou notificação na plataforma. Recomendamos revisar 
+            esta página regularmente.
+          </p>
+        </section>
 
-            <section>
-              <h2 className="text-xl font-semibold text-textPrimary">10. Contato</h2>
-              <p className="text-textSecondary">
-                Para questões sobre privacidade, contate nosso DPO (Data Protection Officer) 
-                em: privacy@jestfly.com
-              </p>
-            </section>
-          </div>
-        </GlassCard>
-      </div>
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-textPrimary mb-4">10. Contato</h2>
+          <p className="text-textSecondary leading-relaxed">
+            Para questões sobre privacidade ou exercer seus direitos:
+          </p>
+          <ul className="list-none mt-2 text-textSecondary space-y-1">
+            <li>Email: privacy@jestfly.com</li>
+            <li>DPO: dpo@jestfly.com</li>
+            <li>Através das configurações de privacidade na plataforma</li>
+          </ul>
+        </section>
+      </GlassCard>
     </PageShell>
   );
 }

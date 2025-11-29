@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
-import { ChevronDown, Search, HelpCircle } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/lib/utils';
-
 import PageShell from "@/components/ui/PageShell";
 import GlassCard from "@/components/ui/GlassCard";
-import { Input } from "@/components/ui/input";
+import JInput from "@/components/ui/JInput";
+import { Search, ChevronDown, ChevronUp, HelpCircle } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 
 const FAQ_DATA = [
   {
@@ -13,15 +11,15 @@ const FAQ_DATA = [
     questions: [
       {
         q: 'O que é a Jestfly?',
-        a: 'Jestfly é uma plataforma inovadora que conecta artistas e fãs através de NFTs, comunidade, streaming ao vivo, e uma economia gamificada baseada em JestCoins.',
+        a: 'A Jestfly é uma plataforma inovadora que conecta artistas e fãs através de experiências digitais, NFTs, lives, rádio e uma economia gamificada com JestCoins.',
       },
       {
-        q: 'Como criar uma conta?',
-        a: 'Clique em "Entrar" no canto superior direito e siga as instruções para criar sua conta com email ou redes sociais.',
+        q: 'Como faço para criar uma conta?',
+        a: 'Clique em "Criar Conta" na página inicial, preencha seus dados e confirme seu email. Você receberá 100 JestCoins de bônus ao se cadastrar!',
       },
       {
         q: 'A plataforma é gratuita?',
-        a: 'Sim, criar conta e usar recursos básicos é gratuito. Alguns recursos premium podem exigir JestCoins ou assinaturas.',
+        a: 'Sim! A maior parte dos recursos é gratuita. Alguns conteúdos exclusivos e NFTs podem ter custos em JestCoins ou moeda real.',
       },
     ],
   },
@@ -29,16 +27,20 @@ const FAQ_DATA = [
     category: 'JestCoins',
     questions: [
       {
-        q: 'O que são JestCoins?',
-        a: 'JestCoins (JC) são a moeda virtual interna da Jestfly, usada para compras, gorjetas, staking e participação na economia da plataforma.',
+        q: 'O que são JestCoins (JC)?',
+        a: 'JestCoins são a moeda virtual da plataforma. Você pode ganhar completando missões, subindo de nível, participando de eventos e indicando amigos.',
       },
       {
         q: 'Como ganhar JestCoins?',
-        a: 'Você ganha JC participando de missões diárias, completando desafios, fazendo staking de NFTs, recebendo gorjetas, indicando amigos, e muito mais.',
+        a: 'Login diário, completar missões, subir de nível, referral de amigos, vender NFTs, participar de airdrops e eventos especiais.',
+      },
+      {
+        q: 'O que posso fazer com JestCoins?',
+        a: 'Comprar NFTs, produtos na loja, ingressos para lives, dar tips para artistas, fazer staking e muito mais.',
       },
       {
         q: 'JestCoins têm valor real?',
-        a: 'JestCoins são moedas virtuais sem valor monetário real. Não podem ser convertidos em dinheiro ou transferidos para fora da plataforma.',
+        a: 'JestCoins são uma moeda interna da plataforma. O valor de conversão para moedas reais pode variar conforme políticas da plataforma.',
       },
     ],
   },
@@ -47,32 +49,36 @@ const FAQ_DATA = [
     questions: [
       {
         q: 'O que são NFTs na Jestfly?',
-        a: 'NFTs (JestTokens) são colecionáveis digitais únicos criados por artistas. Podem ser cards, artes, passes de acesso, ou músicas exclusivas.',
+        a: 'NFTs são tokens únicos que representam obras de arte, colecionáveis, passes de acesso e outros itens digitais criados por artistas.',
       },
       {
-        q: 'Como comprar NFTs?',
-        a: 'Acesse o Marketplace, escolha o NFT desejado e compre usando JestCoins. Você pode também participar de leilões.',
+        q: 'Como comprar um NFT?',
+        a: 'Navegue pelo Marketplace, escolha um NFT e use JestCoins ou carteira Web3 para comprar. Alguns NFTs estão em leilão.',
       },
       {
-        q: 'O que é staking de NFT?',
-        a: 'Staking permite "bloquear" seus NFTs para gerar JestCoins passivamente. Quanto mais raro o NFT e mais tempo em stake, maior o rendimento.',
+        q: 'Posso criar meus próprios NFTs?',
+        a: 'Artistas verificados podem criar NFTs no NFT Lab. Solicite verificação de artista nas configurações.',
+      },
+      {
+        q: 'O que é staking de NFTs?',
+        a: 'Staking permite "bloquear" seus NFTs para ganhar JestCoins passivamente. Quanto maior a raridade e tempo de lock, maior o rendimento.',
       },
     ],
   },
   {
-    category: 'Artistas',
+    category: 'Lives & Rádio',
     questions: [
       {
-        q: 'Como me tornar um artista verificado?',
-        a: 'Complete seu perfil, envie uma demo através da página de submissão, e aguarde a análise da nossa equipe.',
+        q: 'Como assistir lives?',
+        a: 'Acesse a seção Lives para ver transmissões ao vivo. Algumas podem exigir ingresso ou NFT específico para acesso.',
       },
       {
-        q: 'Quais são os benefícios de ser artista?',
-        a: 'Artistas verificados podem criar NFTs, fazer lives, receber bookings, ter fan clubs exclusivos, e receber royalties nas vendas.',
+        q: 'Como fazer uma live?',
+        a: 'Artistas verificados podem criar lives na área de artista. Você receberá uma chave de stream para usar com OBS ou similar.',
       },
       {
-        q: 'Como recebo pagamentos?',
-        a: 'Rendimentos acumulam na sua carteira em JestCoins. Artistas verificados têm acesso a opções de saque (quando disponível).',
+        q: 'Como funciona a rádio?',
+        a: 'A rádio toca músicas 24/7 com programação rotativa. Você pode votar em faixas, pular músicas e solicitar suas favoritas.',
       },
     ],
   },
@@ -81,49 +87,64 @@ const FAQ_DATA = [
     questions: [
       {
         q: 'Como funciona o sistema de níveis?',
-        a: 'Você ganha XP (pontos de experiência) realizando atividades. Ao acumular XP suficiente, sobe de nível e desbloqueia recompensas.',
+        a: 'Ganhe XP realizando ações na plataforma. Ao subir de nível, você ganha JestCoins, badges e desbloqueia benefícios.',
       },
       {
-        q: 'O que são Selos?',
-        a: 'Selos são conquistas especiais que demonstram seu engajamento e status na comunidade. Selos mais altos dão acesso a benefícios exclusivos.',
+        q: 'O que são missões diárias?',
+        a: 'Tarefas que resetam diariamente. Complete para ganhar XP, JestCoins e progredir no Selo de Verificação.',
       },
       {
-        q: 'O que é o Battle Pass?',
-        a: 'O Battle Pass é um passe de temporada com recompensas exclusivas. O passe gratuito oferece recompensas básicas, o premium desbloqueia todas.',
+        q: 'O que é o Selo de Verificação?',
+        a: 'Um selo especial que mostra seu engajamento na plataforma. Complete requisitos para desbloquear diferentes níveis de selo.',
       },
     ],
   },
   {
-    category: 'Suporte',
+    category: 'Comunidade',
     questions: [
       {
-        q: 'Como reportar um problema?',
-        a: 'Use o botão de suporte no canto inferior ou acesse as configurações para abrir um ticket de suporte.',
+        q: 'Como interagir com outros usuários?',
+        a: 'Siga artistas e fãs, comente em posts, envie mensagens diretas, participe de grupos e entre em fan clubs.',
       },
       {
         q: 'Como denunciar conteúdo impróprio?',
-        a: 'Clique nos três pontos (...) em qualquer post, perfil ou NFT e selecione "Denunciar". Nossa equipe analisará.',
+        a: 'Use o botão de denúncia disponível em posts, comentários e perfis. Nossa equipe analisará o caso.',
+      },
+      {
+        q: 'O que são Fan Clubs?',
+        a: 'Clubes exclusivos criados por artistas com conteúdo especial, benefícios e acesso prioritário para membros.',
+      },
+    ],
+  },
+  {
+    category: 'Conta & Segurança',
+    questions: [
+      {
+        q: 'Como alterar minha senha?',
+        a: 'Acesse Configurações > Segurança. Você também pode ativar autenticação em duas etapas para maior proteção.',
+      },
+      {
+        q: 'Posso exportar meus dados?',
+        a: 'Sim! Em conformidade com GDPR, você pode exportar todos os seus dados em Configurações > Privacidade.',
       },
       {
         q: 'Como excluir minha conta?',
-        a: 'Acesse Configurações > Segurança > Excluir Conta. Seus dados serão removidos em até 30 dias após a confirmação.',
+        a: 'Acesse Configurações > Privacidade > Excluir Conta. O processo leva 30 dias e pode ser cancelado.',
       },
     ],
   },
 ];
 
-export default function FAQ() {
+export default function FAQPage() {
   const [search, setSearch] = useState('');
   const [openItems, setOpenItems] = useState({});
 
-  const toggleItem = (key) => {
-    setOpenItems(prev => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
+  const toggleItem = (categoryIdx, questionIdx) => {
+    const key = `${categoryIdx}-${questionIdx}`;
+    setOpenItems(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const filteredFAQ = FAQ_DATA.map(category => ({
+  const filteredData = FAQ_DATA.map(category => ({
     ...category,
     questions: category.questions.filter(q =>
       q.q.toLowerCase().includes(search.toLowerCase()) ||
@@ -132,74 +153,69 @@ export default function FAQ() {
   })).filter(category => category.questions.length > 0);
 
   return (
-    <PageShell 
-      title="Perguntas Frequentes" 
+    <PageShell
+      title="Perguntas Frequentes"
       subtitle="Encontre respostas para as dúvidas mais comuns"
     >
-      <div className="max-w-3xl mx-auto space-y-6">
-        {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-textSecondary" />
-          <Input
-            placeholder="Buscar perguntas..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-12 h-12 text-lg"
-          />
-        </div>
+      {/* Search */}
+      <div className="max-w-2xl mx-auto mb-8">
+        <JInput
+          placeholder="Buscar pergunta..."
+          icon={Search}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
 
-        {/* FAQ Sections */}
-        {filteredFAQ.length === 0 ? (
-          <GlassCard className="text-center py-12">
-            <HelpCircle className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+      {/* FAQ List */}
+      <div className="max-w-3xl mx-auto space-y-6">
+        {filteredData.length === 0 ? (
+          <GlassCard className="p-8 text-center">
+            <HelpCircle className="w-12 h-12 text-gray-500 mx-auto mb-4" />
             <p className="text-textSecondary">Nenhuma pergunta encontrada</p>
           </GlassCard>
         ) : (
-          filteredFAQ.map((category, catIdx) => (
-            <div key={category.category} className="space-y-2">
-              <h2 className="text-lg font-semibold text-textPrimary mb-3">
+          filteredData.map((category, catIdx) => (
+            <GlassCard key={catIdx} className="p-4">
+              <h2 className="text-lg font-semibold text-textPrimary mb-4 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-primary" />
                 {category.category}
               </h2>
-              
-              {category.questions.map((item, qIdx) => {
-                const key = `${catIdx}-${qIdx}`;
-                const isOpen = openItems[key];
-                
-                return (
-                  <GlassCard key={key} padding="none" className="overflow-hidden">
-                    <button
-                      onClick={() => toggleItem(key)}
-                      className="w-full flex items-center justify-between p-4 text-left hover:bg-white/5 transition-colors"
-                    >
-                      <span className="font-medium text-textPrimary pr-4">
-                        {item.q}
-                      </span>
-                      <ChevronDown 
-                        className={cn(
-                          "w-5 h-5 text-textSecondary shrink-0 transition-transform",
-                          isOpen && "rotate-180"
-                        )} 
-                      />
-                    </button>
-                    
-                    <AnimatePresence>
-                      {isOpen && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.2 }}
-                        >
-                          <div className="px-4 pb-4 text-textSecondary border-t border-white/5 pt-3">
-                            {item.a}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </GlassCard>
-                );
-              })}
-            </div>
+              <div className="space-y-2">
+                {category.questions.map((item, qIdx) => {
+                  const isOpen = openItems[`${catIdx}-${qIdx}`];
+                  return (
+                    <div key={qIdx} className="border border-borderSubtle rounded-lg overflow-hidden">
+                      <button
+                        onClick={() => toggleItem(catIdx, qIdx)}
+                        className="w-full flex items-center justify-between p-4 text-left hover:bg-surface/50 transition-colors"
+                      >
+                        <span className="text-textPrimary font-medium pr-4">{item.q}</span>
+                        {isOpen ? (
+                          <ChevronUp className="w-5 h-5 text-primary shrink-0" />
+                        ) : (
+                          <ChevronDown className="w-5 h-5 text-textSecondary shrink-0" />
+                        )}
+                      </button>
+                      <AnimatePresence>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                          >
+                            <div className="px-4 pb-4 text-textSecondary">
+                              {item.a}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
+              </div>
+            </GlassCard>
           ))
         )}
       </div>
