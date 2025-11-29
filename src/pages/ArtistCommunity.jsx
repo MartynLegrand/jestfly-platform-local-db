@@ -20,10 +20,17 @@ import CreatePostForm from "@/components/community/CreatePostForm";
 
 export default function ArtistCommunity() {
   const [user, setUser] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
   const [showCreatePost, setShowCreatePost] = useState(false);
 
   useEffect(() => {
-    base44.auth.me().then(setUser).catch(() => {});
+    base44.auth.me().then(async (u) => {
+      setUser(u);
+      if (u?.email) {
+        const profiles = await base44.entities.Profile.filter({ created_by: u.email });
+        setUserProfile(profiles[0] || null);
+      }
+    }).catch(() => {});
   }, []);
 
   const queryClient = useQueryClient();
@@ -126,9 +133,10 @@ export default function ArtistCommunity() {
         </div>
 
         {/* Create Post */}
-        {showCreatePost && (
+        {showCreatePost && user && (
           <CreatePostForm
-            onCancel={() => setShowCreatePost(false)}
+            userId={user.email}
+            userProfile={userProfile}
             onSuccess={() => {
               setShowCreatePost(false);
               queryClient.invalidateQueries(['artist-posts']);
@@ -150,7 +158,8 @@ export default function ArtistCommunity() {
                   <PostCard
                     key={post.id}
                     post={post}
-                    isArtistView
+                    currentUserId={user?.email}
+                    isAdmin={true}
                     onPin={() => pinMutation.mutate({ postId: post.id, isPinned: post.is_pinned })}
                     onDelete={() => handleDelete(post.id)}
                   />
@@ -186,7 +195,8 @@ export default function ArtistCommunity() {
                 <PostCard
                   key={post.id}
                   post={post}
-                  isArtistView
+                  currentUserId={user?.email}
+                  isAdmin={true}
                   onPin={() => pinMutation.mutate({ postId: post.id, isPinned: post.is_pinned })}
                   onDelete={() => handleDelete(post.id)}
                 />
