@@ -1,396 +1,412 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+
+import React, { useState, useEffect } from 'react';
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
 import { 
-  Trophy, Medal, Crown, TrendingUp, TrendingDown, Minus,
-  Zap, Coins, Image, Users, Target, Flame, Star,
-  ChevronRight, Search, Filter
-} from 'lucide-react';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
-import { Link } from 'react-router-dom';
-import { createPageUrl } from '@/utils';
+  Trophy, Medal, Award, TrendingUp, Users, Coins, 
+  Sparkles, Calendar, ChevronDown, Crown, Zap
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/lib/utils";
 
-import GlassBanner from '@/components/ui/GlassBanner';
-import GlassCard from '@/components/ui/GlassCard';
-import JButton from '@/components/ui/JButton';
-import JBadge from '@/components/ui/JBadge';
+import PageShell, { SectionBlock } from "@/components/ui/PageShell";
+import GlassCard from "@/components/ui/GlassCard";
+import GlassBanner from "@/components/ui/GlassBanner";
+import JButton from "@/components/ui/JButton";
+import JBadge from "@/components/ui/JBadge";
+import JAvatar from "@/components/ui/JAvatar";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import LeaderboardCard from "@/components/gamification/LeaderboardCard";
 
-const LEADERBOARD_TYPES = [
-  { id: 'xp', label: 'XP', icon: Zap, color: 'text-purple-400', bg: 'bg-purple-500/20' },
-  { id: 'jestcoin', label: 'JestCoin', icon: Coins, color: 'text-emerald-400', bg: 'bg-emerald-500/20' },
-  { id: 'nfts_owned', label: 'NFTs', icon: Image, color: 'text-blue-400', bg: 'bg-blue-500/20' },
-  { id: 'referrals', label: 'Referrals', icon: Users, color: 'text-pink-400', bg: 'bg-pink-500/20' },
-  { id: 'challenges', label: 'Desafios', icon: Target, color: 'text-amber-400', bg: 'bg-amber-500/20' },
-  { id: 'streak', label: 'Streak', icon: Flame, color: 'text-orange-400', bg: 'bg-orange-500/20' },
+const leaderboardTypes = [
+  { id: 'xp', label: 'XP', icon: Zap, color: 'text-purple-400' },
+  { id: 'jestcoin', label: 'JestCoins', icon: Coins, color: 'text-amber-400' },
+  { id: 'nfts_owned', label: 'NFTs', icon: Sparkles, color: 'text-cyan-400' },
+  { id: 'referrals', label: 'Referrals', icon: Users, color: 'text-green-400' },
 ];
 
-const PERIODS = [
-  { id: 'daily', label: 'Hoje' },
-  { id: 'weekly', label: 'Semana' },
-  { id: 'monthly', label: 'Mês' },
+const periods = [
+  { id: 'weekly', label: 'Semanal' },
+  { id: 'monthly', label: 'Mensal' },
   { id: 'all_time', label: 'Geral' },
 ];
 
-const RANK_STYLES = {
-  1: { 
-    bg: 'bg-gradient-to-r from-yellow-500/20 to-amber-500/20', 
-    border: 'border-yellow-500/50',
-    icon: Crown,
-    color: 'text-yellow-400'
-  },
-  2: { 
-    bg: 'bg-gradient-to-r from-gray-300/20 to-gray-400/20', 
-    border: 'border-gray-400/50',
-    icon: Medal,
-    color: 'text-gray-300'
-  },
-  3: { 
-    bg: 'bg-gradient-to-r from-amber-600/20 to-orange-600/20', 
-    border: 'border-amber-600/50',
-    icon: Medal,
-    color: 'text-amber-500'
-  },
-};
-
-export default function Leaderboard() {
-  const [selectedType, setSelectedType] = useState('xp');
-  const [selectedPeriod, setSelectedPeriod] = useState('weekly');
-  const [searchQuery, setSearchQuery] = useState('');
+export default function LeaderboardPage() {
+  const [type, setType] = useState('xp');
+  const [period, setPeriod] = useState('weekly');
 
   // Buscar usuário atual
-  const { data: currentUser } = useQuery({
+  const { data: user } = useQuery({
     queryKey: ['current-user'],
     queryFn: () => base44.auth.me(),
   });
 
+  // Gerar leaderboard dinamicamente
+  const generateLeaderboard = async (type, period) => {
+    try {
+      let entries = [];
+
+      if (type === 'xp') {
+        const levels = await base44.entities.UserLevel.list('-total_xp', 100); // Fetch by total_xp, then filter/sort by period
+        entries = levels.map((l, idx) => ({
+          rank: idx + 1, // Will be re-calculated after sorting for the specific period
+          user_id: l.user_id,
+          user_name: l.user_id?.split('@')[0] || 'User',
+          user_avatar: l.user_avatar, // Include user_avatar
+          score: period === 'weekly' ? (l.weekly_xp || 0) : 
+                 period === 'monthly' ? (l.monthly_xp || 0) : 
+                 (l.total_xp || 0),
+          change: 0 // Placeholder, actual change would require historical data
+        }));
+      } else if (type === 'jestcoin') {
+        const wallets = await base44.entities.Wallet.list('-total_earned', 100);
+        entries = wallets.map((w, idx) => ({
+          rank: idx + 1,
+          user_id: w.user_id,
+          user_name: w.user_id?.split('@')[0] || 'User',
+          user_avatar: w.user_avatar, // Assuming wallet object might have avatar
+          score: w.total_earned || 0,
+          change: 0
+        }));
+      } else if (type === 'nfts_owned') {
+        const tokens = await base44.entities.JestToken.list();
+        const ownerCounts = {};
+        const userAvatars = {}; // To store user avatars
+        tokens.forEach(t => {
+          if (t.owner_id) {
+            ownerCounts[t.owner_id] = (ownerCounts[t.owner_id] || 0) + 1;
+            // Assuming we can get avatar from a user entity linked to t.owner_id
+            // For now, we'll leave it as undefined and rely on JAvatar fallback
+            // This would require fetching user data for each owner_id, which can be slow.
+            // A more efficient way would be to pass a map of user_id to user_avatar to LeaderboardCard
+          }
+        });
+        entries = Object.entries(ownerCounts)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 100)
+          .map(([userId, count], idx) => ({
+            rank: idx + 1,
+            user_id: userId,
+            user_name: userId?.split('@')[0] || 'User',
+            user_avatar: userAvatars[userId], // Use stored avatar
+            score: count,
+            change: 0
+          }));
+      } else if (type === 'referrals') {
+        const referrals = await base44.entities.Referral.filter({ status: 'completed' });
+        const referrerCounts = {};
+        const userAvatars = {}; // To store user avatars
+        referrals.forEach(r => {
+          if (r.referrer_id) {
+            referrerCounts[r.referrer_id] = (referrerCounts[r.referrer_id] || 0) + 1;
+            // Same as NFTs, user_avatar would need to be fetched
+          }
+        });
+        entries = Object.entries(referrerCounts)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 100)
+          .map(([userId, count], idx) => ({
+            rank: idx + 1,
+            user_id: userId,
+            user_name: userId?.split('@')[0] || 'User',
+            user_avatar: userAvatars[userId], // Use stored avatar
+            score: count,
+            change: 0
+          }));
+      }
+
+      // Filter out entries with 0 score (unless it's a type where 0 is meaningful)
+      // For XP, JestCoins, NFTs, Referrals, a 0 score means they haven't participated much.
+      entries = entries.filter(e => e.score > 0);
+
+      // Re-sort by score after period-specific filtering/score selection
+      entries.sort((a, b) => b.score - a.score);
+      entries = entries.map((e, idx) => ({ ...e, rank: idx + 1 }));
+
+      return {
+        type,
+        period,
+        entries: entries.slice(0, 100),
+        total_participants: entries.length
+      };
+    } catch (error) {
+      console.error('Erro ao gerar leaderboard:', error);
+      return { type, period, entries: [], total_participants: 0 };
+    }
+  };
+
+
   // Buscar leaderboard
   const { data: leaderboard, isLoading } = useQuery({
-    queryKey: ['leaderboard', selectedType, selectedPeriod],
+    queryKey: ['leaderboard', type, period],
     queryFn: async () => {
-      const boards = await base44.entities.Leaderboard.filter({
-        type: selectedType,
-        period: selectedPeriod,
-        is_active: true
+      // First, try to fetch existing leaderboard from base44
+      const existingLeaderboards = await base44.entities.Leaderboard.filter({
+        type,
+        period,
+        is_active: true // Assuming there's an active flag
       });
-      return boards[0] || null;
+
+      if (existingLeaderboards.length > 0 && existingLeaderboards[0].entries?.length > 0) {
+        return existingLeaderboards[0];
+      }
+
+      // If not found or empty, generate dynamically
+      return await generateLeaderboard(type, period);
     },
+    refetchOnWindowFocus: false, // Prevents refetching on window focus for potentially large data
   });
 
-  // Buscar posição do usuário
-  const { data: userRank } = useQuery({
-    queryKey: ['user-rank', selectedType, currentUser?.email],
+  // Buscar posição do usuário atual
+  const { data: myPosition } = useQuery({
+    queryKey: ['my-leaderboard-position', type, period, user?.email],
     queryFn: async () => {
-      if (!currentUser || !leaderboard?.entries) return null;
-      const entry = leaderboard.entries.find(e => e.user_id === currentUser.email);
+      if (!leaderboard?.entries || !user?.email) return null;
+      const entry = leaderboard.entries.find(e => e.user_id === user.email);
+      // For dynamic leaderboards, the 'change' field might not be accurate or available.
+      // We might need to compare with a previous period's leaderboard if 'change' is desired.
       return entry || null;
     },
-    enabled: !!currentUser && !!leaderboard,
+    enabled: !!leaderboard && !!user?.email,
+    refetchOnWindowFocus: false,
   });
 
-  const typeConfig = LEADERBOARD_TYPES.find(t => t.id === selectedType);
-  const TypeIcon = typeConfig?.icon || Trophy;
+  const topThree = leaderboard?.entries?.slice(0, 3) || [];
+  const restOfList = leaderboard?.entries?.slice(3, 50) || []; // Display up to 50 entries in total
 
-  // Filtrar entries
-  const filteredEntries = leaderboard?.entries?.filter(entry => {
-    if (!searchQuery) return true;
-    return entry.user_name?.toLowerCase().includes(searchQuery.toLowerCase());
-  }) || [];
-
-  // Top 3 para destaque
-  const top3 = filteredEntries.slice(0, 3);
-  const restEntries = filteredEntries.slice(3);
+  const selectedTypeConfig = leaderboardTypes.find(t => t.id === type);
 
   return (
-    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
-      <div className="max-w-4xl mx-auto space-y-6">
-        {/* Header */}
+    <PageShell
+      title="Leaderboard"
+      subtitle="Veja quem está no topo da comunidade Jestfly"
+    >
+      <div className="space-y-6">
+        {/* Banner */}
         <GlassBanner
           icon={Trophy}
-          title="Leaderboard"
-          subtitle="Veja quem está no topo da comunidade Jestfly"
-          gradient="from-amber-500/20 via-yellow-500/10 to-transparent"
+          title="Rankings da Comunidade"
+          subtitle="Compete com outros JestFlyers e ganhe recompensas exclusivas"
+          gradient="from-amber-500/20 via-orange-500/10 to-transparent"
           iconColor="text-amber-400"
           iconBg="bg-amber-500/20"
         />
 
-        {/* User Position Card */}
-        {userRank && (
-          <GlassCard className="border-purple-500/30">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="relative">
-                  <img 
-                    src={userRank.user_avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${currentUser?.email}`}
-                    alt="Você"
-                    className="w-14 h-14 rounded-full border-2 border-purple-500"
-                  />
-                  <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-purple-500 flex items-center justify-center text-xs font-bold text-white">
-                    {userRank.rank}
+        {/* Filters */}
+        <div className="flex flex-wrap items-center gap-4">
+          <Tabs value={type} onValueChange={setType}>
+            <TabsList className="bg-surface border border-borderSubtle">
+              {leaderboardTypes.map(t => (
+                <TabsTrigger 
+                  key={t.id} 
+                  value={t.id}
+                  className="data-[state=active]:bg-primary data-[state=active]:text-white gap-1.5"
+                >
+                  <t.icon className={cn("w-4 h-4", t.color)} />
+                  <span className="hidden sm:inline">{t.label}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+
+          <Select value={period} onValueChange={setPeriod}>
+            <SelectTrigger className="w-32 bg-surface border-borderSubtle">
+              <SelectValue placeholder="Selecione o período" />
+            </SelectTrigger>
+            <SelectContent>
+              {periods.map(p => (
+                <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* My Position Card */}
+        {myPosition && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <GlassCard className="border-primary/30 bg-primary/5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center font-bold text-primary">
+                    #{myPosition.rank}
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Sua posição</p>
+                    <p className="text-lg font-bold text-textPrimary">
+                      {myPosition.score?.toLocaleString()} {selectedTypeConfig?.label.toLowerCase()}
+                    </p>
                   </div>
                 </div>
-                <div>
-                  <p className="text-sm text-gray-400">Sua Posição</p>
-                  <p className="text-2xl font-bold text-white">#{userRank.rank}</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-gray-400">{typeConfig?.label}</p>
-                <p className="text-2xl font-bold" style={{ color: typeConfig?.color?.replace('text-', '') }}>
-                  {userRank.score?.toLocaleString()}
-                </p>
-              </div>
-            </div>
-          </GlassCard>
-        )}
-
-        {/* Filters */}
-        <div className="flex flex-col md:flex-row gap-4">
-          {/* Type Tabs */}
-          <div className="flex-1 overflow-x-auto">
-            <Tabs value={selectedType} onValueChange={setSelectedType}>
-              <TabsList className="bg-white/5 border border-white/10 p-1 w-full justify-start">
-                {LEADERBOARD_TYPES.map(type => (
-                  <TabsTrigger 
-                    key={type.id}
-                    value={type.id}
-                    className="data-[state=active]:bg-purple-500 data-[state=active]:text-white rounded-lg whitespace-nowrap"
-                  >
-                    <type.icon className="h-4 w-4 mr-1" />
-                    {type.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-
-          {/* Period Selector */}
-          <div className="flex rounded-lg bg-white/5 p-1 shrink-0">
-            {PERIODS.map(period => (
-              <button
-                key={period.id}
-                onClick={() => setSelectedPeriod(period.id)}
-                className={cn(
-                  "px-3 py-1.5 rounded text-sm font-medium transition-colors",
-                  selectedPeriod === period.id 
-                    ? "bg-purple-500 text-white" 
-                    : "text-gray-400 hover:text-white"
+                {leaderboard?.total_participants > 0 && (
+                  <JBadge variant="info">
+                    Top {Math.min(100, Math.round((myPosition.rank / (leaderboard?.total_participants || 1)) * 100))}%
+                  </JBadge>
                 )}
-              >
-                {period.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar jogador..."
-            className="pl-10 bg-white/5 border-white/10 text-white"
-          />
-        </div>
-
-        {/* Loading */}
-        {isLoading && (
-          <div className="flex justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-500" />
-          </div>
+              </div>
+            </GlassCard>
+          </motion.div>
         )}
 
         {/* Top 3 Podium */}
-        {!isLoading && top3.length > 0 && (
+        {topThree.length >= 3 && (
           <div className="grid grid-cols-3 gap-4 py-6">
-            {/* 2nd Place */}
-            {top3[1] && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-                className="flex flex-col items-center pt-8"
-              >
-                <div className="relative">
-                  <img 
-                    src={top3[1].user_avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${top3[1].user_id}`}
-                    alt={top3[1].user_name}
-                    className="w-16 h-16 rounded-full border-4 border-gray-400"
-                  />
-                  <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-gradient-to-br from-gray-300 to-gray-500 flex items-center justify-center">
-                    <span className="text-sm font-bold text-gray-800">2</span>
-                  </div>
-                </div>
-                <p className="mt-4 font-semibold text-white text-center truncate max-w-full">{top3[1].user_name}</p>
-                <p className={cn("text-sm font-bold", typeConfig?.color)}>{top3[1].score?.toLocaleString()}</p>
-                <div className="mt-2 h-20 w-full rounded-t-lg bg-gradient-to-t from-gray-500/30 to-gray-400/10" />
-              </motion.div>
-            )}
+            {/* 2nd place */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="flex flex-col items-center"
+            >
+              <JAvatar
+                src={topThree[1]?.user_avatar}
+                fallback={topThree[1]?.user_name}
+                size="lg"
+                className="mb-3 ring-2 ring-gray-400"
+              />
+              <div className="w-10 h-10 rounded-full bg-gray-500/20 flex items-center justify-center mb-2">
+                <Medal className="w-5 h-5 text-gray-300" />
+              </div>
+              <p className="font-medium text-textPrimary text-sm text-center truncate max-w-full">
+                {topThree[1]?.user_name}
+              </p>
+              <p className="text-xs text-textSecondary">
+                {topThree[1]?.score?.toLocaleString()} {selectedTypeConfig?.label.toLowerCase()}
+              </p>
+              <div className="w-full h-24 bg-gray-500/10 rounded-t-xl mt-4 flex items-end justify-center pb-2">
+                <span className="text-2xl font-bold text-gray-400">2</span>
+              </div>
+            </motion.div>
 
-            {/* 1st Place */}
-            {top3[0] && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex flex-col items-center"
-              >
-                <Crown className="h-8 w-8 text-yellow-400 mb-2 animate-pulse" />
-                <div className="relative">
-                  <img 
-                    src={top3[0].user_avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${top3[0].user_id}`}
-                    alt={top3[0].user_name}
-                    className="w-20 h-20 rounded-full border-4 border-yellow-400 shadow-lg shadow-yellow-400/30"
-                  />
-                  <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 flex items-center justify-center">
-                    <span className="text-sm font-bold text-amber-900">1</span>
-                  </div>
-                </div>
-                <p className="mt-4 font-bold text-white text-lg text-center truncate max-w-full">{top3[0].user_name}</p>
-                <p className={cn("text-lg font-bold", typeConfig?.color)}>{top3[0].score?.toLocaleString()}</p>
-                <div className="mt-2 h-28 w-full rounded-t-lg bg-gradient-to-t from-yellow-500/30 to-amber-400/10" />
-              </motion.div>
-            )}
+            {/* 1st place */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col items-center -mt-6"
+            >
+              <JAvatar
+                src={topThree[0]?.user_avatar}
+                fallback={topThree[0]?.user_name}
+                size="lg"
+                className="mb-3 ring-4 ring-amber-400"
+              />
+              <div className="w-12 h-12 rounded-full bg-amber-500/20 flex items-center justify-center mb-2">
+                <Crown className="w-6 h-6 text-amber-400" />
+              </div>
+              <p className="font-bold text-textPrimary text-center truncate max-w-full">
+                {topThree[0]?.user_name}
+              </p>
+              <p className="text-sm text-amber-400 font-medium">
+                {topThree[0]?.score?.toLocaleString()} {selectedTypeConfig?.label.toLowerCase()}
+              </p>
+              <div className="w-full h-32 bg-amber-500/10 rounded-t-xl mt-4 flex items-end justify-center pb-2">
+                <span className="text-3xl font-bold text-amber-400">1</span>
+              </div>
+            </motion.div>
 
-            {/* 3rd Place */}
-            {top3[2] && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 }}
-                className="flex flex-col items-center pt-12"
-              >
-                <div className="relative">
-                  <img 
-                    src={top3[2].user_avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${top3[2].user_id}`}
-                    alt={top3[2].user_name}
-                    className="w-14 h-14 rounded-full border-4 border-amber-600"
-                  />
-                  <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
-                    <span className="text-xs font-bold text-amber-900">3</span>
-                  </div>
-                </div>
-                <p className="mt-4 font-semibold text-white text-sm text-center truncate max-w-full">{top3[2].user_name}</p>
-                <p className={cn("text-sm font-bold", typeConfig?.color)}>{top3[2].score?.toLocaleString()}</p>
-                <div className="mt-2 h-14 w-full rounded-t-lg bg-gradient-to-t from-amber-600/30 to-orange-500/10" />
-              </motion.div>
-            )}
+            {/* 3rd place */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="flex flex-col items-center"
+            >
+              <JAvatar
+                src={topThree[2]?.user_avatar}
+                fallback={topThree[2]?.user_name}
+                size="lg"
+                className="mb-3 ring-2 ring-amber-600"
+              />
+              <div className="w-10 h-10 rounded-full bg-amber-600/20 flex items-center justify-center mb-2">
+                <Award className="w-5 h-5 text-amber-600" />
+              </div>
+              <p className="font-medium text-textPrimary text-sm text-center truncate max-w-full">
+                {topThree[2]?.user_name}
+              </p>
+              <p className="text-xs text-textSecondary">
+                {topThree[2]?.score?.toLocaleString()} {selectedTypeConfig?.label.toLowerCase()}
+              </p>
+              <div className="w-full h-20 bg-amber-600/10 rounded-t-xl mt-4 flex items-end justify-center pb-2">
+                <span className="text-2xl font-bold text-amber-600">3</span>
+              </div>
+            </motion.div>
           </div>
         )}
 
         {/* Rest of Leaderboard */}
-        <GlassCard padding="none">
-          <div className="divide-y divide-white/5">
-            {restEntries.map((entry, index) => {
-              const actualRank = index + 4;
-              const isCurrentUser = entry.user_id === currentUser?.email;
-
-              return (
+        <div className="space-y-2">
+          {isLoading ? (
+            [...Array(10)].map((_, i) => (
+              <div key={i} className="h-16 bg-surface animate-pulse rounded-xl" />
+            ))
+          ) : restOfList.length === 0 && topThree.length === 0 ? (
+            <GlassCard className="text-center py-16">
+              <Trophy className="w-16 h-16 text-gray-600 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-textPrimary mb-2">
+                Nenhum ranking ainda
+              </h3>
+              <p className="text-textSecondary">
+                Seja o primeiro a aparecer no leaderboard!
+              </p>
+            </GlassCard>
+          ) : (
+            <AnimatePresence>
+              {restOfList.map((entry, idx) => (
                 <motion.div
                   key={entry.user_id}
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.03 }}
-                  className={cn(
-                    "flex items-center gap-4 p-4 hover:bg-white/5 transition-colors",
-                    isCurrentUser && "bg-purple-500/10 border-l-2 border-purple-500"
-                  )}
+                  transition={{ delay: idx * 0.02 }}
                 >
-                  {/* Rank */}
-                  <div className="w-10 text-center">
-                    <span className={cn(
-                      "text-lg font-bold",
-                      actualRank <= 10 ? "text-white" : "text-gray-500"
-                    )}>
-                      {actualRank}
-                    </span>
-                  </div>
-
-                  {/* Avatar */}
-                  <img 
-                    src={entry.user_avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${entry.user_id}`}
-                    alt={entry.user_name}
-                    className="w-10 h-10 rounded-full border border-white/20"
+                  <LeaderboardCard
+                    entry={entry}
+                    currentUserId={user?.email}
+                    showChange={period === 'weekly'} // Show change only for weekly
+                    scoreLabel={selectedTypeConfig?.label.toLowerCase()}
                   />
-
-                  {/* Name */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold text-white truncate">
-                        {entry.user_name}
-                        {isCurrentUser && <span className="text-purple-400 ml-1">(você)</span>}
-                      </p>
-                      {entry.is_artist && (
-                        <JBadge variant="info" size="sm">Artista</JBadge>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Change indicator */}
-                  <div className="w-8 flex justify-center">
-                    {entry.change > 0 && (
-                      <TrendingUp className="h-4 w-4 text-emerald-400" />
-                    )}
-                    {entry.change < 0 && (
-                      <TrendingDown className="h-4 w-4 text-red-400" />
-                    )}
-                    {entry.change === 0 && (
-                      <Minus className="h-4 w-4 text-gray-600" />
-                    )}
-                  </div>
-
-                  {/* Score */}
-                  <div className="text-right">
-                    <p className={cn("font-bold", typeConfig?.color)}>
-                      {entry.score?.toLocaleString()}
-                    </p>
-                  </div>
-
-                  {/* Profile link */}
-                  <Link to={createPageUrl(`PublicProfile?id=${entry.user_id}`)}>
-                    <ChevronRight className="h-5 w-5 text-gray-600 hover:text-white transition-colors" />
-                  </Link>
                 </motion.div>
-              );
-            })}
-          </div>
-
-          {/* Empty State */}
-          {!isLoading && filteredEntries.length === 0 && (
-            <div className="text-center py-12">
-              <Trophy className="h-12 w-12 text-gray-700 mx-auto mb-4" />
-              <p className="text-gray-500">Nenhum participante encontrado</p>
-            </div>
+              ))}
+            </AnimatePresence>
           )}
-        </GlassCard>
+        </div>
 
         {/* Rewards Info */}
-        <GlassCard>
-          <div className="flex items-center gap-3 mb-4">
-            <Star className="h-5 w-5 text-amber-400" />
-            <h3 className="font-semibold text-white">Recompensas do Ranking</h3>
+        <GlassCard padding="lg">
+          <h3 className="font-semibold text-textPrimary mb-4 flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-purple-400" />
+            Recompensas do Ranking
+          </h3>
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center">
+              <Crown className="w-8 h-8 text-amber-400 mx-auto mb-2" />
+              <p className="font-bold text-amber-400">1º Lugar</p>
+              <p className="text-sm text-textSecondary">500 JC + NFT Exclusivo</p>
+            </div>
+            <div className="p-4 rounded-xl bg-gray-500/10 border border-gray-500/20 text-center">
+              <Medal className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+              <p className="font-bold text-gray-300">2º Lugar</p>
+              <p className="text-sm text-textSecondary">300 JC + Badge</p>
+            </div>
+            <div className="p-4 rounded-xl bg-amber-600/10 border border-amber-600/20 text-center">
+              <Award className="w-8 h-8 text-amber-600 mx-auto mb-2" />
+              <p className="font-bold text-amber-600">3º Lugar</p>
+              <p className="text-sm text-textSecondary">200 JC + Badge</p>
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-4 text-center">
-            <div className="p-3 rounded-lg bg-gradient-to-br from-yellow-500/10 to-amber-500/10 border border-yellow-500/20">
-              <Crown className="h-6 w-6 text-yellow-400 mx-auto mb-2" />
-              <p className="text-sm font-bold text-yellow-400">1º Lugar</p>
-              <p className="text-xs text-gray-400 mt-1">500 JC + NFT Exclusivo</p>
-            </div>
-            <div className="p-3 rounded-lg bg-gradient-to-br from-gray-400/10 to-gray-500/10 border border-gray-400/20">
-              <Medal className="h-6 w-6 text-gray-400 mx-auto mb-2" />
-              <p className="text-sm font-bold text-gray-300">2º Lugar</p>
-              <p className="text-xs text-gray-400 mt-1">300 JC + Badge</p>
-            </div>
-            <div className="p-3 rounded-lg bg-gradient-to-br from-amber-600/10 to-orange-600/10 border border-amber-600/20">
-              <Medal className="h-6 w-6 text-amber-500 mx-auto mb-2" />
-              <p className="text-sm font-bold text-amber-500">3º Lugar</p>
-              <p className="text-xs text-gray-400 mt-1">150 JC + Badge</p>
-            </div>
-          </div>
+          <p className="text-xs text-textSecondary text-center mt-4">
+            Recompensas distribuídas semanalmente aos domingos
+          </p>
         </GlassCard>
       </div>
-    </div>
+    </PageShell>
   );
 }
