@@ -152,7 +152,7 @@ class BookingService {
   }
 
   // Aceitar reserva
-  async acceptBooking(bookingId, meetingLink = null) {
+  async acceptBooking(bookingId, meetingLink = null, syncCalendar = true) {
     const booking = await base44.entities.Booking.get(bookingId);
     if (!booking) throw new Error('Reserva não encontrada');
 
@@ -160,6 +160,14 @@ class BookingService {
       status: 'accepted',
       meeting_link: meetingLink,
     });
+
+    // Create booking reminders
+    try {
+      const { bookingReminderService } = await import('@/components/booking/BookingReminderService');
+      await bookingReminderService.createReminders(booking, [24, 1]);
+    } catch (e) {
+      console.warn('Could not create reminders:', e);
+    }
 
     // Debitar JestCoin do requester
     if (booking.price > 0) {
@@ -257,6 +265,14 @@ class BookingService {
     await base44.entities.Booking.update(bookingId, {
       status: 'cancelled',
     });
+
+    // Cancel reminders
+    try {
+      const { bookingReminderService } = await import('@/components/booking/BookingReminderService');
+      await bookingReminderService.cancelReminders(bookingId);
+    } catch (e) {
+      console.warn('Could not cancel reminders:', e);
+    }
 
     // Liberar slot
     const slots = await base44.entities.BookingSlot.filter({ booking_id: bookingId });
