@@ -1,496 +1,434 @@
-import React, { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState, useEffect, useRef } from 'react';
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
-  Radio, Play, Pause, Heart, Shuffle, SkipForward, 
-  Music, Disc3, TrendingUp, Clock, Flame, Search, Filter
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/lib/utils';
+  Radio, Play, Pause, SkipForward, SkipBack, Volume2, VolumeX,
+  Heart, Share2, Music, Shuffle, Repeat, Clock, Star, BarChart2
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
-import GlassBanner from '@/components/ui/GlassBanner';
-import GlassCard from '@/components/ui/GlassCard';
-import JButton from '@/components/ui/JButton';
-import JBadge from '@/components/ui/JBadge';
-import JAvatar from '@/components/ui/JAvatar';
-import { Input } from '@/components/ui/input';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import PageShell from "@/components/ui/PageShell";
+import GlassCard from "@/components/ui/GlassCard";
+import GlassBanner from "@/components/ui/GlassBanner";
+import JButton from "@/components/ui/JButton";
+import JBadge from "@/components/ui/JBadge";
+import { Slider } from "@/components/ui/slider";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { useRadio } from "@/components/radio/RadioContext";
 
-import { useRadio } from '@/components/radio/RadioContext';
-import { liveService } from '@/components/live/LiveService';
-
-const GENRE_COLORS = {
-  electronic: 'bg-purple-500/20 text-purple-400',
-  house: 'bg-blue-500/20 text-blue-400',
-  techno: 'bg-red-500/20 text-red-400',
-  ambient: 'bg-green-500/20 text-green-400',
-  bass: 'bg-orange-500/20 text-orange-400',
-  experimental: 'bg-pink-500/20 text-pink-400',
-  pop: 'bg-yellow-500/20 text-yellow-400',
-  hiphop: 'bg-amber-500/20 text-amber-400',
-  other: 'bg-gray-500/20 text-gray-400',
+const GENRES = {
+  electronic: { label: 'Electronic', color: 'bg-blue-500' },
+  house: { label: 'House', color: 'bg-purple-500' },
+  techno: { label: 'Techno', color: 'bg-gray-500' },
+  ambient: { label: 'Ambient', color: 'bg-green-500' },
+  bass: { label: 'Bass', color: 'bg-red-500' },
+  experimental: { label: 'Experimental', color: 'bg-pink-500' },
+  pop: { label: 'Pop', color: 'bg-amber-500' },
+  hiphop: { label: 'Hip-Hop', color: 'bg-orange-500' },
 };
 
-const ENERGY_ICONS = {
-  low: '🌙',
-  medium: '⚡',
-  high: '🔥',
-  peak: '💥',
-};
+export default function FanRadio() {
+  const radio = useRadio();
+  const [user, setUser] = useState(null);
+  const [likedTracks, setLikedTracks] = useState(new Set());
 
-function TrackCard({ track, isCurrentTrack, isPlaying, onPlay, onLike, compact = false }) {
-  if (compact) {
-    return (
-      <motion.div
-        initial={{ opacity: 0, x: -10 }}
-        animate={{ opacity: 1, x: 0 }}
-        className={cn(
-          "flex items-center gap-3 p-3 rounded-xl transition-all cursor-pointer group",
-          isCurrentTrack 
-            ? "bg-purple-500/20 border border-purple-500/30" 
-            : "bg-white/[0.02] hover:bg-white/[0.05] border border-transparent"
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
+
+  const queryClient = useQueryClient();
+
+  // Buscar tracks
+  const { data: tracks = [] } = useQuery({
+    queryKey: ['radio-tracks'],
+    queryFn: () => base44.entities.RadioTrack.filter({ is_active: true }, '-play_count'),
+  });
+
+  // Featured tracks
+  const featuredTracks = tracks.filter(t => t.is_featured);
+
+  // Top tracks
+  const topTracks = [...tracks].sort((a, b) => (b.play_count || 0) - (a.play_count || 0)).slice(0, 10);
+
+  // Like mutation
+  const likeMutation = useMutation({
+    mutationFn: async (trackId) => {
+      // Toggle like
+      const isLiked = likedTracks.has(trackId);
+      if (isLiked) {
+        setLikedTracks(prev => { prev.delete(trackId); return new Set(prev); });
+      } else {
+        setLikedTracks(prev => new Set(prev).add(trackId));
+        // Increment like count
+        const track = tracks.find(t => t.id === trackId);
+        if (track) {
+          await base44.entities.RadioTrack.update(trackId, {
+            like_count: (track.like_count || 0) + 1
+          });
+        }
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['radio-tracks']);
+    }
+  });
+
+  const handlePlay = (track) => {
+    if (radio?.playTrack) {
+      radio.playTrack(track);
+    }
+  };
+
+  const handleLike = (trackId) => {
+    if (!user) {
+      toast.error('Faça login para curtir');
+      return;
+    }
+    likeMutation.mutate(trackId);
+  };
+
+  const formatDuration = (seconds) => {
+    if (!seconds) return '--:--';
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const currentTrack = radio?.currentTrack;
+
+  return (
+    <PageShell
+      title="Jestfly Radio"
+      subtitle="Ouça as melhores tracks selecionadas pelos artistas"
+    >
+      <div className="space-y-6">
+        {/* Banner */}
+        <GlassBanner
+          icon={Radio}
+          title="Jestfly Radio"
+          subtitle={`${tracks.length} tracks na rotação`}
+          gradient="from-emerald-500/20 via-teal-500/10 to-transparent"
+          iconColor="text-emerald-400"
+          iconBg="bg-emerald-500/20"
+          action={
+            <JButton 
+              glow 
+              onClick={() => radio?.isPlaying ? radio.pause() : radio?.play()}
+            >
+              {radio?.isPlaying ? (
+                <>
+                  <Pause className="w-4 h-4 mr-2" />
+                  Pausar
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 mr-2" />
+                  Ouvir
+                </>
+              )}
+            </JButton>
+          }
+        />
+
+        {/* Now Playing */}
+        {currentTrack && (
+          <NowPlayingCard track={currentTrack} radio={radio} onLike={handleLike} isLiked={likedTracks.has(currentTrack.id)} />
         )}
-        onClick={() => onPlay(track)}
-      >
-        {/* Cover */}
-        <div className="relative w-12 h-12 rounded-lg overflow-hidden shrink-0">
-          {track.cover_url ? (
-            <img src={track.cover_url} alt={track.title} className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-purple-500/30 to-blue-500/30 flex items-center justify-center">
-              <Music className="h-5 w-5 text-white/50" />
+
+        {/* Featured */}
+        {featuredTracks.length > 0 && (
+          <div className="space-y-4">
+            <h2 className="text-lg font-semibold text-textPrimary flex items-center gap-2">
+              <Star className="w-5 h-5 text-amber-400" />
+              Em Destaque
+            </h2>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {featuredTracks.slice(0, 3).map((track, idx) => (
+                <TrackCard 
+                  key={track.id} 
+                  track={track} 
+                  index={idx}
+                  onPlay={() => handlePlay(track)}
+                  onLike={() => handleLike(track.id)}
+                  isLiked={likedTracks.has(track.id)}
+                  isPlaying={currentTrack?.id === track.id && radio?.isPlaying}
+                />
+              ))}
             </div>
-          )}
-          
-          {/* Play overlay */}
-          <div className={cn(
-            "absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity",
-            isCurrentTrack && isPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-          )}>
-            {isCurrentTrack && isPlaying ? (
-              <div className="flex items-end gap-0.5 h-4">
-                {[1, 2, 3].map(i => (
-                  <motion.div
-                    key={i}
-                    animate={{ height: ['30%', '100%', '30%'] }}
-                    transition={{ duration: 0.5, repeat: Infinity, delay: i * 0.1 }}
-                    className="w-1 bg-white rounded-full"
+          </div>
+        )}
+
+        {/* Tabs */}
+        <Tabs defaultValue="all">
+          <TabsList className="bg-surface border border-borderSubtle">
+            <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+              <Music className="w-4 h-4 mr-2" />
+              Todas
+            </TabsTrigger>
+            <TabsTrigger value="top" className="data-[state=active]:bg-primary data-[state=active]:text-white">
+              <BarChart2 className="w-4 h-4 mr-2" />
+              Top 10
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="all" className="mt-4">
+            <GlassCard padding="none">
+              {/* Header */}
+              <div className="grid grid-cols-12 gap-4 p-4 border-b border-borderSubtle text-xs text-textSecondary font-medium">
+                <div className="col-span-1">#</div>
+                <div className="col-span-5">TÍTULO</div>
+                <div className="col-span-2 hidden md:block">GÊNERO</div>
+                <div className="col-span-2 hidden md:block">BPM</div>
+                <div className="col-span-1">
+                  <Clock className="w-4 h-4" />
+                </div>
+                <div className="col-span-1"></div>
+              </div>
+
+              {/* Tracks */}
+              <div className="divide-y divide-borderSubtle">
+                {tracks.map((track, idx) => (
+                  <TrackRow
+                    key={track.id}
+                    track={track}
+                    index={idx + 1}
+                    onPlay={() => handlePlay(track)}
+                    onLike={() => handleLike(track.id)}
+                    isLiked={likedTracks.has(track.id)}
+                    isPlaying={currentTrack?.id === track.id && radio?.isPlaying}
+                    formatDuration={formatDuration}
                   />
                 ))}
               </div>
-            ) : (
-              <Play className="h-5 w-5 text-white fill-white" />
-            )}
-          </div>
+            </GlassCard>
+          </TabsContent>
+
+          <TabsContent value="top" className="mt-4">
+            <GlassCard padding="none">
+              <div className="divide-y divide-borderSubtle">
+                {topTracks.map((track, idx) => (
+                  <TrackRow
+                    key={track.id}
+                    track={track}
+                    index={idx + 1}
+                    onPlay={() => handlePlay(track)}
+                    onLike={() => handleLike(track.id)}
+                    isLiked={likedTracks.has(track.id)}
+                    isPlaying={currentTrack?.id === track.id && radio?.isPlaying}
+                    formatDuration={formatDuration}
+                    showPlays
+                  />
+                ))}
+              </div>
+            </GlassCard>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </PageShell>
+  );
+}
+
+function NowPlayingCard({ track, radio, onLike, isLiked }) {
+  return (
+    <GlassCard className="border-primary/20 bg-gradient-to-r from-primary/5 to-purple-500/5">
+      <div className="flex flex-col md:flex-row items-center gap-6">
+        {/* Cover */}
+        <div className="shrink-0 w-32 h-32 rounded-xl bg-gradient-to-br from-purple-500/30 to-blue-500/30 overflow-hidden relative">
+          {track.cover_url ? (
+            <img src={track.cover_url} alt={track.title} className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <Music className="w-12 h-12 text-gray-600" />
+            </div>
+          )}
+          {radio?.isPlaying && (
+            <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+              <div className="flex items-end gap-1 h-8">
+                {[1, 2, 3, 4].map(i => (
+                  <motion.div
+                    key={i}
+                    className="w-1 bg-primary rounded-full"
+                    animate={{ height: ['30%', '100%', '50%', '80%', '30%'] }}
+                    transition={{ duration: 1, repeat: Infinity, delay: i * 0.1 }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Info */}
-        <div className="flex-1 min-w-0">
-          <p className={cn(
-            "font-medium truncate",
-            isCurrentTrack ? "text-purple-400" : "text-white"
-          )}>
-            {track.title}
-          </p>
-          <p className="text-xs text-gray-500 truncate">{track.artist_name}</p>
+        <div className="flex-1 text-center md:text-left">
+          <p className="text-xs text-primary uppercase tracking-wider mb-1">Tocando agora</p>
+          <h3 className="text-xl font-bold text-textPrimary">{track.title}</h3>
+          <p className="text-textSecondary">{track.artist_name}</p>
+          <div className="flex items-center justify-center md:justify-start gap-2 mt-2">
+            <JBadge variant="secondary" size="sm">{track.genre}</JBadge>
+            {track.bpm && <JBadge variant="outline" size="sm">{track.bpm} BPM</JBadge>}
+          </div>
         </div>
 
-        {/* Duration & Energy */}
-        <div className="flex items-center gap-2 text-xs text-gray-500">
-          {track.energy && <span>{ENERGY_ICONS[track.energy]}</span>}
-          <span>{Math.floor((track.duration_seconds || 0) / 60)}:{((track.duration_seconds || 0) % 60).toString().padStart(2, '0')}</span>
+        {/* Controls */}
+        <div className="flex items-center gap-3">
+          <JButton 
+            variant="ghost" 
+            size="icon" 
+            onClick={() => radio?.previous?.()}
+          >
+            <SkipBack className="w-5 h-5" />
+          </JButton>
+          <JButton 
+            size="icon" 
+            className="w-14 h-14"
+            onClick={() => radio?.isPlaying ? radio.pause() : radio?.play()}
+          >
+            {radio?.isPlaying ? (
+              <Pause className="w-6 h-6" />
+            ) : (
+              <Play className="w-6 h-6 ml-1" />
+            )}
+          </JButton>
+          <JButton 
+            variant="ghost" 
+            size="icon" 
+            onClick={() => radio?.next?.()}
+          >
+            <SkipForward className="w-5 h-5" />
+          </JButton>
+          <JButton 
+            variant="ghost" 
+            size="icon"
+            onClick={onLike}
+            className={cn(isLiked && "text-pink-400")}
+          >
+            <Heart className={cn("w-5 h-5", isLiked && "fill-current")} />
+          </JButton>
         </div>
-      </motion.div>
-    );
-  }
+      </div>
+    </GlassCard>
+  );
+}
+
+function TrackCard({ track, index, onPlay, onLike, isLiked, isPlaying }) {
+  const genre = GENRES[track.genre] || { label: track.genre, color: 'bg-gray-500' };
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      whileHover={{ y: -4 }}
-      className="group"
+      transition={{ delay: index * 0.05 }}
     >
-      <GlassCard padding="none" className="overflow-hidden">
-        {/* Cover */}
-        <div 
-          className="relative aspect-square cursor-pointer"
-          onClick={() => onPlay(track)}
-        >
+      <GlassCard hover className="cursor-pointer group" onClick={onPlay}>
+        <div className="relative aspect-square rounded-lg bg-gradient-to-br from-purple-500/20 to-blue-500/20 overflow-hidden mb-3">
           {track.cover_url ? (
-            <img 
-              src={track.cover_url} 
-              alt={track.title} 
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-            />
+            <img src={track.cover_url} alt={track.title} className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-purple-500/30 via-blue-500/20 to-pink-500/30 flex items-center justify-center">
-              <Disc3 className="h-16 w-16 text-white/30" />
+            <div className="w-full h-full flex items-center justify-center">
+              <Music className="w-12 h-12 text-gray-600" />
             </div>
           )}
-
-          {/* Gradient overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-
-          {/* Play button */}
-          <div className={cn(
-            "absolute inset-0 flex items-center justify-center transition-opacity",
-            isCurrentTrack && isPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-          )}>
-            <div className={cn(
-              "w-14 h-14 rounded-full flex items-center justify-center",
-              isCurrentTrack && isPlaying 
-                ? "bg-purple-500" 
-                : "bg-white/20 backdrop-blur-sm hover:bg-white/30"
-            )}>
-              {isCurrentTrack && isPlaying ? (
-                <Pause className="h-6 w-6 text-white" />
-              ) : (
-                <Play className="h-6 w-6 text-white fill-white ml-1" />
-              )}
-            </div>
-          </div>
-
-          {/* Genre badge */}
-          <div className="absolute top-3 left-3">
-            <JBadge className={GENRE_COLORS[track.genre] || GENRE_COLORS.other}>
-              {track.genre}
-            </JBadge>
-          </div>
-
-          {/* Featured badge */}
           {track.is_featured && (
-            <div className="absolute top-3 right-3">
-              <JBadge className="bg-amber-500/20 text-amber-400 gap-1">
-                <Flame className="h-3 w-3" />
-                Featured
-              </JBadge>
-            </div>
+            <Star className="absolute top-2 right-2 w-5 h-5 text-amber-400 fill-amber-400" />
           )}
-
-          {/* Now playing indicator */}
-          {isCurrentTrack && isPlaying && (
-            <div className="absolute bottom-3 left-3 flex items-center gap-2 px-2 py-1 rounded-full bg-purple-500 text-white text-xs">
-              <div className="flex items-end gap-0.5 h-3">
-                {[1, 2, 3].map(i => (
-                  <motion.div
-                    key={i}
-                    animate={{ height: ['30%', '100%', '30%'] }}
-                    transition={{ duration: 0.5, repeat: Infinity, delay: i * 0.1 }}
-                    className="w-0.5 bg-white rounded-full"
-                  />
-                ))}
-              </div>
-              Tocando
-            </div>
-          )}
-        </div>
-
-        {/* Info */}
-        <div className="p-4 space-y-3">
-          <div>
-            <h4 className={cn(
-              "font-semibold truncate",
-              isCurrentTrack ? "text-purple-400" : "text-white"
-            )}>
-              {track.title}
-            </h4>
-            <p className="text-sm text-gray-500 truncate">{track.artist_name}</p>
-          </div>
-
-          {/* Stats */}
-          <div className="flex items-center justify-between text-xs text-gray-500">
-            <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1">
-                <Play className="h-3 w-3" />
-                {(track.play_count || 0).toLocaleString()}
-              </span>
-              <span className="flex items-center gap-1">
-                <Heart className="h-3 w-3" />
-                {(track.likes_count || 0).toLocaleString()}
-              </span>
-            </div>
-            <span>
-              {track.bpm && `${track.bpm} BPM`}
-            </span>
-          </div>
-
-          {/* Actions */}
-          <div className="flex gap-2">
-            <JButton 
-              className="flex-1 gap-2" 
-              onClick={() => onPlay(track)}
-              variant={isCurrentTrack ? "default" : "secondary"}
-            >
-              {isCurrentTrack && isPlaying ? (
-                <>
-                  <Pause className="h-4 w-4" />
-                  Pausar
-                </>
+          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+            <div className="w-14 h-14 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
+              {isPlaying ? (
+                <Pause className="w-6 h-6 text-white" />
               ) : (
-                <>
-                  <Play className="h-4 w-4" />
-                  Tocar
-                </>
+                <Play className="w-6 h-6 text-white ml-1" />
               )}
-            </JButton>
-            <JButton 
-              variant="ghost" 
-              size="icon"
-              onClick={() => onLike?.(track)}
-            >
-              <Heart className="h-4 w-4" />
-            </JButton>
+            </div>
           </div>
+        </div>
+        <h4 className="font-semibold text-textPrimary truncate">{track.title}</h4>
+        <p className="text-sm text-textSecondary truncate">{track.artist_name}</p>
+        <div className="flex items-center justify-between mt-2">
+          <JBadge variant="secondary" size="sm">{genre.label}</JBadge>
+          <button 
+            onClick={(e) => { e.stopPropagation(); onLike(); }}
+            className={cn("p-1 hover:text-pink-400", isLiked && "text-pink-400")}
+          >
+            <Heart className={cn("w-4 h-4", isLiked && "fill-current")} />
+          </button>
         </div>
       </GlassCard>
     </motion.div>
   );
 }
 
-export default function FanRadio() {
-  const [search, setSearch] = useState('');
-  const [tab, setTab] = useState('all');
-  const [genre, setGenre] = useState('all');
-
-  const { currentTrack, isPlaying, play, toggle, playlist, setPlaylist } = useRadio();
-
-  // Get all tracks
-  const { data: tracks = [], isLoading } = useQuery({
-    queryKey: ['radio-tracks'],
-    queryFn: () => liveService.getRadioPlaylist(100),
-  });
-
-  // Get featured tracks
-  const { data: featuredTracks = [] } = useQuery({
-    queryKey: ['featured-tracks'],
-    queryFn: () => liveService.getFeaturedTracks(),
-  });
-
-  // Get stats
-  const { data: stats } = useQuery({
-    queryKey: ['radio-stats'],
-    queryFn: () => liveService.getRadioStats(),
-  });
-
-  // Filter tracks
-  const filteredTracks = tracks.filter(track => {
-    const matchSearch = !search || 
-      track.title?.toLowerCase().includes(search.toLowerCase()) ||
-      track.artist_name?.toLowerCase().includes(search.toLowerCase());
-    
-    const matchGenre = genre === 'all' || track.genre === genre;
-    
-    const matchTab = tab === 'all' || 
-      (tab === 'featured' && track.is_featured) ||
-      (tab === 'recent' && true); // All tracks in recent for now
-
-    return matchSearch && matchGenre && matchTab;
-  });
-
-  const handlePlay = (track) => {
-    if (currentTrack?.id === track.id) {
-      toggle();
-    } else {
-      play(track, filteredTracks);
-    }
-  };
-
-  const handleShuffle = () => {
-    if (filteredTracks.length === 0) return;
-    const shuffled = [...filteredTracks].sort(() => Math.random() - 0.5);
-    setPlaylist(shuffled);
-    play(shuffled[0], shuffled);
-  };
-
-  const handleLike = async (track) => {
-    await liveService.likeTrack(track.id);
-  };
-
-  const GENRES = [
-    { value: 'all', label: 'Todos' },
-    { value: 'electronic', label: 'Electronic' },
-    { value: 'house', label: 'House' },
-    { value: 'techno', label: 'Techno' },
-    { value: 'ambient', label: 'Ambient' },
-    { value: 'bass', label: 'Bass' },
-    { value: 'experimental', label: 'Experimental' },
-  ];
-
+function TrackRow({ track, index, onPlay, onLike, isLiked, isPlaying, formatDuration, showPlays }) {
   return (
-    <div className="min-h-screen w-full px-4 md:px-6 lg:px-8 py-6 pb-32">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header */}
-        <GlassBanner
-          icon={Radio}
-          title="Jestfly Radio"
-          subtitle="Descubra novos sons, ouça seus artistas favoritos e explore a música da comunidade Jestfly"
-          gradient="from-purple-500/20 via-pink-500/10 to-transparent"
-          iconColor="text-purple-400"
-          iconBg="bg-purple-500/20"
-          action={
-            <JButton onClick={handleShuffle} className="gap-2">
-              <Shuffle className="h-4 w-4" />
-              Shuffle Play
-            </JButton>
-          }
-        />
-
-        {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[
-            { icon: Music, label: 'Tracks', value: stats?.totalTracks || tracks.length, color: 'text-purple-400', bg: 'bg-purple-500/20' },
-            { icon: Play, label: 'Total Plays', value: (stats?.totalPlays || 0).toLocaleString(), color: 'text-green-400', bg: 'bg-green-500/20' },
-            { icon: Heart, label: 'Likes', value: (stats?.totalLikes || 0).toLocaleString(), color: 'text-red-400', bg: 'bg-red-500/20' },
-            { icon: TrendingUp, label: 'Esta Semana', value: '+12%', color: 'text-blue-400', bg: 'bg-blue-500/20' },
-          ].map((stat, idx) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.05 }}
-            >
-              <GlassCard className="text-center">
-                <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2", stat.bg)}>
-                  <stat.icon className={cn("h-5 w-5", stat.color)} />
-                </div>
-                <p className="text-xs text-gray-500">{stat.label}</p>
-                <p className={cn("text-lg font-bold", stat.color)}>{stat.value}</p>
-              </GlassCard>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Featured Tracks */}
-        {featuredTracks.length > 0 && (
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <Flame className="h-5 w-5 text-amber-400" />
-              <h3 className="font-semibold text-white">Em Destaque</h3>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {featuredTracks.slice(0, 4).map((track, idx) => (
-                <motion.div
-                  key={track.id}
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: idx * 0.05 }}
-                >
-                  <TrackCard
-                    track={track}
-                    isCurrentTrack={currentTrack?.id === track.id}
-                    isPlaying={isPlaying}
-                    onPlay={handlePlay}
-                    onLike={handleLike}
-                  />
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Filters */}
-        <GlassCard>
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-            <Tabs value={tab} onValueChange={setTab}>
-              <TabsList className="bg-white/5">
-                <TabsTrigger value="all">Todas</TabsTrigger>
-                <TabsTrigger value="featured">Destaques</TabsTrigger>
-                <TabsTrigger value="recent">Recentes</TabsTrigger>
-              </TabsList>
-            </Tabs>
-
-            <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-              {/* Search */}
-              <div className="relative flex-1 lg:flex-none lg:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
-                <Input
-                  placeholder="Buscar músicas..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="pl-10 bg-white/5 border-white/10"
-                />
-              </div>
-
-              {/* Genre filter */}
-              <div className="flex gap-1 flex-wrap">
-                {GENRES.map(g => (
-                  <button
-                    key={g.value}
-                    onClick={() => setGenre(g.value)}
-                    className={cn(
-                      "px-3 py-1.5 text-xs rounded-full transition-colors",
-                      genre === g.value
-                        ? "bg-purple-500 text-white"
-                        : "bg-white/5 text-gray-400 hover:bg-white/10"
-                    )}
-                  >
-                    {g.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </GlassCard>
-
-        {/* Track Grid/List */}
-        {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
-              <div key={i} className="aspect-square bg-white/5 rounded-xl animate-pulse" />
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ delay: index * 0.02 }}
+      onClick={onPlay}
+      className={cn(
+        "grid grid-cols-12 gap-4 p-4 items-center hover:bg-surface/50 transition-colors cursor-pointer group",
+        isPlaying && "bg-primary/10"
+      )}
+    >
+      <div className="col-span-1 text-textSecondary">
+        {isPlaying ? (
+          <div className="flex items-end gap-0.5 h-4">
+            {[1, 2, 3].map(i => (
+              <motion.div
+                key={i}
+                className="w-0.5 bg-primary rounded-full"
+                animate={{ height: ['30%', '100%', '50%'] }}
+                transition={{ duration: 0.5, repeat: Infinity, delay: i * 0.1 }}
+              />
             ))}
           </div>
-        ) : filteredTracks.length === 0 ? (
-          <GlassCard className="text-center py-16">
-            <Music className="h-16 w-16 text-gray-700 mx-auto mb-4" />
-            <h4 className="text-lg font-medium text-white mb-2">Nenhuma música encontrada</h4>
-            <p className="text-gray-500">Tente uma busca diferente ou mude os filtros</p>
-          </GlassCard>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            <AnimatePresence>
-              {filteredTracks.map((track, idx) => (
-                <TrackCard
-                  key={track.id}
-                  track={track}
-                  isCurrentTrack={currentTrack?.id === track.id}
-                  isPlaying={isPlaying}
-                  onPlay={handlePlay}
-                  onLike={handleLike}
-                />
-              ))}
-            </AnimatePresence>
-          </div>
+          <span className="group-hover:hidden">{index}</span>
         )}
-
-        {/* Queue / Up Next */}
-        {playlist.length > 0 && currentTrack && (
-          <GlassCard>
-            <div className="flex items-center justify-between mb-4">
-              <h4 className="font-semibold text-white flex items-center gap-2">
-                <Clock className="h-4 w-4 text-purple-400" />
-                Próximas
-              </h4>
-              <JBadge>{playlist.length} músicas</JBadge>
-            </div>
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {playlist.slice(
-                playlist.findIndex(t => t.id === currentTrack.id) + 1,
-                playlist.findIndex(t => t.id === currentTrack.id) + 6
-              ).map((track, idx) => (
-                <TrackCard
-                  key={track.id}
-                  track={track}
-                  isCurrentTrack={currentTrack?.id === track.id}
-                  isPlaying={isPlaying}
-                  onPlay={handlePlay}
-                  compact
-                />
-              ))}
-            </div>
-          </GlassCard>
-        )}
+        <Play className="w-4 h-4 hidden group-hover:block" />
       </div>
-    </div>
+
+      <div className="col-span-5 flex items-center gap-3 min-w-0">
+        <div className="w-10 h-10 rounded bg-gradient-to-br from-purple-500/30 to-blue-500/30 shrink-0 overflow-hidden">
+          {track.cover_url ? (
+            <img src={track.cover_url} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <Music className="w-4 h-4 text-gray-600" />
+            </div>
+          )}
+        </div>
+        <div className="min-w-0">
+          <p className={cn("font-medium truncate", isPlaying ? "text-primary" : "text-textPrimary")}>
+            {track.title}
+          </p>
+          <p className="text-xs text-textSecondary truncate">{track.artist_name}</p>
+        </div>
+      </div>
+
+      <div className="col-span-2 hidden md:block">
+        <JBadge variant="secondary" size="sm">{track.genre}</JBadge>
+      </div>
+
+      <div className="col-span-2 text-sm text-textSecondary hidden md:block">
+        {track.bpm || '-'}
+      </div>
+
+      <div className="col-span-1 text-sm text-textSecondary">
+        {showPlays ? `${track.play_count || 0}` : formatDuration(track.duration_seconds)}
+      </div>
+
+      <div className="col-span-1 flex justify-end">
+        <button 
+          onClick={(e) => { e.stopPropagation(); onLike(); }}
+          className={cn(
+            "p-2 rounded-full hover:bg-surface transition-colors",
+            isLiked && "text-pink-400"
+          )}
+        >
+          <Heart className={cn("w-4 h-4", isLiked && "fill-current")} />
+        </button>
+      </div>
+    </motion.div>
   );
 }
