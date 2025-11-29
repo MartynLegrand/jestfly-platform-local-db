@@ -68,6 +68,7 @@ import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import FAQ from './pages/FAQ';
 import Contact from './pages/Contact';
+import AdminPlanner from './pages/AdminPlanner';
 import __Layout from './Layout.jsx';
 
 
@@ -142,6 +143,7 @@ export const PAGES = {
     "Privacy": Privacy,
     "FAQ": FAQ,
     "Contact": Contact,
+    "AdminPlanner": AdminPlanner,
 }
 
 export const pagesConfig = {

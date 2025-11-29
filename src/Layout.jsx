@@ -43,9 +43,6 @@ const pageTitles = {
   AdminDashboard: "Admin Dashboard",
   AdminUsers: "Usuários",
   AdminAnalytics: "Analytics",
-  AdminStore: "Loja",
-  AdminCollections: "Coleções",
-  Messages: "Mensagens",
   AdminMedia: "Biblioteca de Mídia",
   AdminDesignSystem: "Design System",
   AdminModules: "Módulos",
@@ -59,6 +56,7 @@ const pageTitles = {
   AdminIntegrations: "Integrações",
   AdminAudit: "Audit Logs",
   AdminPermissions: "Permissões",
+  AdminPlanner: "Planner Global",
 };
 
 // Determine persona from page name or user profile
