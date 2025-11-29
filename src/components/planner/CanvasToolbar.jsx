@@ -132,50 +132,50 @@ export default function CanvasToolbar({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex items-center gap-0.5 bg-gray-900/95 backdrop-blur-xl rounded-2xl border border-gray-700 p-1.5 shadow-2xl">
+      <div className="flex items-center gap-0.5 sm:gap-1 bg-gray-900/95 backdrop-blur-xl rounded-2xl border border-white/10 px-2 py-1.5 sm:px-3 sm:py-2 shadow-2xl overflow-x-auto max-w-[calc(100vw-32px)]" style={{ scrollbarWidth: 'none' }}>
         
         {/* Selection Tools Group */}
-        <div className="flex items-center bg-gray-800/50 rounded-xl p-0.5">
+        <div className="flex items-center bg-white/5 rounded-xl p-0.5">
           <ToolbarButton 
             active={tool === 'select'} 
             onClick={() => setTool('select')}
             tooltip="Selecionar (V)"
           >
-            <MousePointer className="w-5 h-5" />
+            <MousePointer className="w-4 h-4 sm:w-5 sm:h-5" />
           </ToolbarButton>
           <ToolbarButton 
             active={tool === 'pan'} 
             onClick={() => setTool('pan')}
             tooltip="Mover canvas (H)"
           >
-            <Hand className="w-5 h-5" />
+            <Hand className="w-4 h-4 sm:w-5 sm:h-5" />
           </ToolbarButton>
         </div>
 
         <Divider />
 
         {/* History Group */}
-        <div className="flex items-center bg-gray-800/50 rounded-xl p-0.5">
+        <div className="flex items-center">
           <ToolbarButton 
             onClick={onUndo} 
             disabled={!canUndo}
             tooltip="Desfazer (Ctrl+Z)"
           >
-            <Undo2 className="w-5 h-5" />
+            <Undo2 className="w-4 h-4 sm:w-5 sm:h-5" />
           </ToolbarButton>
           <ToolbarButton 
             onClick={onRedo} 
             disabled={!canRedo}
             tooltip="Refazer (Ctrl+Shift+Z)"
           >
-            <Redo2 className="w-5 h-5" />
+            <Redo2 className="w-4 h-4 sm:w-5 sm:h-5" />
           </ToolbarButton>
         </div>
 
         <Divider />
 
         {/* Shapes Group */}
-        <div className="flex items-center bg-gray-800/50 rounded-xl p-0.5">
+        <div className="flex items-center">
           {/* Shape Picker */}
           <Popover open={shapesOpen} onOpenChange={setShapesOpen}>
             <PopoverTrigger asChild>
@@ -184,11 +184,11 @@ export default function CanvasToolbar({
                   active={shapesOpen}
                   tooltip="Formas"
                 >
-                  <Square className="w-5 h-5" />
+                  <Square className="w-4 h-4 sm:w-5 sm:h-5" />
                 </ToolbarButton>
               </div>
             </PopoverTrigger>
-            <PopoverContent className="w-56 p-3 bg-gray-900 border-gray-700" align="center">
+            <PopoverContent className="w-56 p-3 bg-gray-900 border-gray-700" align="center" side="top">
               <p className="text-xs text-gray-500 mb-2 font-medium">Formas</p>
               <div className="grid grid-cols-3 gap-2">
                 {Object.entries(SHAPE_TYPES).map(([key, shape]) => {
@@ -216,11 +216,11 @@ export default function CanvasToolbar({
                   active={emojisOpen}
                   tooltip="Emojis"
                 >
-                  <Smile className="w-5 h-5" />
+                  <Smile className="w-4 h-4 sm:w-5 sm:h-5" />
                 </ToolbarButton>
               </div>
             </PopoverTrigger>
-            <PopoverContent className="w-72 p-3 bg-gray-900 border-gray-700" align="center">
+            <PopoverContent className="w-72 p-3 bg-gray-900 border-gray-700" align="center" side="top">
               <p className="text-xs text-gray-500 mb-2 font-medium">Emojis</p>
               <div className="grid grid-cols-8 gap-1">
                 {EMOJIS.map(emoji => (
@@ -242,22 +242,20 @@ export default function CanvasToolbar({
               <div>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button
-                      className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-gray-800 transition-colors"
-                    >
+                    <button className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center hover:bg-white/10 transition-colors flex-shrink-0">
                       <div 
-                        className="w-6 h-6 rounded-lg border-2 border-gray-600 shadow-inner" 
+                        className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg border-2 border-white/20 shadow-inner" 
                         style={{ backgroundColor: activeColor }} 
                       />
                     </button>
                   </TooltipTrigger>
-                  <TooltipContent side="bottom" className="bg-gray-800 text-white border-gray-700">
+                  <TooltipContent side="top" className="bg-gray-800 text-white border-gray-700 text-xs">
                     Cor
                   </TooltipContent>
                 </Tooltip>
               </div>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-3 bg-gray-900 border-gray-700" align="center">
+            <PopoverContent className="w-auto p-3 bg-gray-900 border-gray-700" align="center" side="top">
               <p className="text-xs text-gray-500 mb-2 font-medium">Cores</p>
               <div className="grid grid-cols-5 gap-2">
                 {COLORS.map(color => (
@@ -279,17 +277,17 @@ export default function CanvasToolbar({
         <Divider />
 
         {/* Zoom Group */}
-        <div className="flex items-center bg-gray-800/50 rounded-xl p-0.5">
+        <div className="flex items-center">
           <ToolbarButton 
             onClick={() => handleZoom(-1)}
             tooltip="Diminuir zoom"
           >
-            <ZoomOut className="w-5 h-5" />
+            <ZoomOut className="w-4 h-4 sm:w-5 sm:h-5" />
           </ToolbarButton>
           
           <button 
             onClick={handleFitToScreen}
-            className="min-w-[52px] h-10 px-2 text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+            className="min-w-[44px] sm:min-w-[52px] h-9 sm:h-10 px-1.5 sm:px-2 text-xs sm:text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0"
           >
             {Math.round(scale * 100)}%
           </button>
@@ -298,27 +296,27 @@ export default function CanvasToolbar({
             onClick={() => handleZoom(1)}
             tooltip="Aumentar zoom"
           >
-            <ZoomIn className="w-5 h-5" />
+            <ZoomIn className="w-4 h-4 sm:w-5 sm:h-5" />
           </ToolbarButton>
           
           <ToolbarButton 
             onClick={handleFitToScreen}
             tooltip="Ajustar à tela"
           >
-            <Maximize2 className="w-5 h-5" />
+            <Maximize2 className="w-4 h-4 sm:w-5 sm:h-5" />
           </ToolbarButton>
         </div>
 
         <Divider />
 
-        {/* Lock/Actions Group */}
-        <div className="flex items-center bg-gray-800/50 rounded-xl p-0.5">
+        {/* Lock & Save */}
+        <div className="flex items-center">
           <ToolbarButton 
             active={isLocked}
             onClick={() => setIsLocked(!isLocked)}
-            tooltip={isLocked ? "Desbloquear edição" : "Bloquear edição"}
+            tooltip={isLocked ? "Desbloquear" : "Bloquear"}
           >
-            {isLocked ? <Lock className="w-5 h-5" /> : <Unlock className="w-5 h-5" />}
+            {isLocked ? <Lock className="w-4 h-4 sm:w-5 sm:h-5" /> : <Unlock className="w-4 h-4 sm:w-5 sm:h-5" />}
           </ToolbarButton>
           
           <ToolbarButton 
@@ -326,87 +324,87 @@ export default function CanvasToolbar({
             disabled={isSaving}
             tooltip="Salvar (Ctrl+S)"
           >
-            {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+            {isSaving ? <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" /> : <Save className="w-4 h-4 sm:w-5 sm:h-5" />}
           </ToolbarButton>
         </div>
 
         <Divider />
 
-        {/* AI Button */}
-        <ToolbarButton 
-          active={aiOpen}
-          onClick={onToggleAI}
-          tooltip="Assistente IA"
-          className={cn(aiOpen && "bg-purple-600 text-white")}
-        >
-          <Sparkles className="w-5 h-5" />
-        </ToolbarButton>
+        {/* Feature Buttons */}
+        <div className="flex items-center">
+          <ToolbarButton 
+            active={aiOpen}
+            onClick={onToggleAI}
+            tooltip="Assistente IA"
+            className={cn(aiOpen && "bg-purple-600 text-white")}
+          >
+            <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
+          </ToolbarButton>
 
-        {/* Export Button */}
-        <ToolbarButton 
-          active={exportOpen}
-          onClick={onToggleExport}
-          tooltip="Exportar Fluxo"
-          className={cn(exportOpen && "bg-emerald-600 text-white")}
-        >
-          <Download className="w-5 h-5" />
-        </ToolbarButton>
-        
-        {/* Templates Button */}
-        <ToolbarButton 
-          active={templatesOpen}
-          onClick={onToggleTemplates}
-          tooltip="Templates de Fluxo"
-          className={cn(templatesOpen && "bg-amber-600 text-white")}
-        >
-          <LayoutTemplate className="w-5 h-5" />
-        </ToolbarButton>
-        
-        {/* History Button */}
-        <ToolbarButton 
-          onClick={onToggleHistory}
-          tooltip="Histórico de Execuções"
-        >
-          <History className="w-5 h-5" />
-        </ToolbarButton>
-        
-        {/* Shortcuts Button */}
-        <ToolbarButton 
-          onClick={onToggleShortcuts}
-          tooltip="Atalhos do Teclado (?)"
-        >
-          <Keyboard className="w-5 h-5" />
-        </ToolbarButton>
-
-        <Divider />
+          <ToolbarButton 
+            active={exportOpen}
+            onClick={onToggleExport}
+            tooltip="Exportar"
+            className={cn(exportOpen && "bg-emerald-600 text-white")}
+          >
+            <Download className="w-4 h-4 sm:w-5 sm:h-5" />
+          </ToolbarButton>
+          
+          <ToolbarButton 
+            active={templatesOpen}
+            onClick={onToggleTemplates}
+            tooltip="Templates"
+            className={cn(templatesOpen && "bg-amber-600 text-white")}
+          >
+            <LayoutTemplate className="w-4 h-4 sm:w-5 sm:h-5" />
+          </ToolbarButton>
+          
+          <ToolbarButton 
+            onClick={onToggleHistory}
+            tooltip="Histórico"
+          >
+            <History className="w-4 h-4 sm:w-5 sm:h-5" />
+          </ToolbarButton>
+          
+          <ToolbarButton 
+            onClick={onToggleShortcuts}
+            tooltip="Atalhos (?)"
+            className="hidden sm:flex"
+          >
+            <Keyboard className="w-4 h-4 sm:w-5 sm:h-5" />
+          </ToolbarButton>
+        </div>
 
         {/* Collaborators */}
         {collaborators.length > 0 && (
           <>
-            <div className="flex items-center gap-1 px-2">
-              <Users className="w-4 h-4 text-gray-400" />
-              <span className="text-xs text-gray-400">{collaborators.length}</span>
-            </div>
             <Divider />
+            <div className="flex items-center gap-1 px-1.5 sm:px-2">
+              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400" />
+              <span className="text-[10px] sm:text-xs text-gray-400">{collaborators.length}</span>
+            </div>
           </>
         )}
+
+        <Divider />
 
         {/* Execute Button */}
         <button
           onClick={onExecute}
           disabled={isExecuting || !hasNodes}
           className={cn(
-            "h-10 px-4 rounded-xl flex items-center justify-center gap-2 font-medium transition-all",
+            "h-8 sm:h-9 px-3 sm:px-4 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 font-medium text-xs sm:text-sm transition-all flex-shrink-0",
             isExecuting || !hasNodes
-              ? "bg-gray-800 text-gray-500 cursor-not-allowed"
+              ? "bg-white/5 text-gray-500 cursor-not-allowed"
               : "bg-primary text-white hover:bg-primary/90 shadow-lg shadow-primary/25"
           )}
         >
           {isExecuting ? (
-            <Loader2 className="w-5 h-5 animate-spin" />
+            <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
           ) : (
-            <Play className="w-5 h-5" />
+            <Play className="w-4 h-4 sm:w-5 sm:h-5" />
           )}
+          <span className="hidden sm:inline">Run</span>
         </button>
       </div>
     </TooltipProvider>
