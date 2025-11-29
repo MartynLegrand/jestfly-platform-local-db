@@ -8,6 +8,28 @@ import { gamificationEngine } from '@/components/gamification/GamificationEngine
 const PLATFORM_FEE_PERCENT = 2.5;
 
 class MarketplaceServiceClass {
+  // ============== HELPERS (INTERNAL) ==============
+
+  // Record NFT transfer to history
+  async _recordTransfer(tokenId, data) {
+    try {
+      const { nftHistoryService } = await import('./NFTHistoryService');
+      await nftHistoryService.recordTransfer(tokenId, data);
+    } catch (e) {
+      console.warn('Could not record transfer:', e);
+    }
+  }
+
+  // Check price alerts for watchlist
+  async _checkPriceAlerts(tokenId, newPrice) {
+    try {
+      const { watchlistService } = await import('./WatchlistService');
+      await watchlistService.checkPriceAlerts(tokenId, newPrice);
+    } catch (e) {
+      console.warn('Could not check price alerts:', e);
+    }
+  }
+
   // ============== LISTINGS ==============
 
   async createListing(userId, tokenId, price, listingType = 'fixed', auctionDays = null) {
@@ -71,6 +93,9 @@ class MarketplaceServiceClass {
       listing_id: listing.id,
       price,
     });
+
+    // Check price alerts for watchlist users
+    await this._checkPriceAlerts(tokenId, price);
 
     // Log activity
     await ActivityService.log(userId, 'nft_sale', {
@@ -208,6 +233,17 @@ class MarketplaceServiceClass {
       last_sale_price: listing.price,
       last_sale_date: new Date().toISOString(),
       transfers_count: (nft.transfers_count || 0) + 1,
+    });
+
+    // Record transfer history
+    await this._recordTransfer(listing.token_id, {
+      from_user_id: listing.seller_id,
+      from_user_name: listing.seller_name,
+      to_user_id: buyerId,
+      to_user_name: buyerProfile?.display_name || 'Usuário',
+      transfer_type: 'sale',
+      price: listing.price,
+      listing_id: listingId,
     });
 
     // Log activity
