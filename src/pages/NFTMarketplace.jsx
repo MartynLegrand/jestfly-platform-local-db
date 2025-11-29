@@ -25,6 +25,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import NFTListingCard from '@/components/marketplace/NFTListingCard';
 import ListNFTModal from '@/components/marketplace/ListNFTModal';
 import BuyNFTModal from '@/components/marketplace/BuyNFTModal';
+import MakeOfferModal from '@/components/marketplace/MakeOfferModal';
 import { MarketplaceService } from '@/components/marketplace/MarketplaceService';
 
 const RARITIES = [
@@ -48,6 +49,7 @@ export default function NFTMarketplace() {
   const [user, setUser] = useState(null);
   const [showListModal, setShowListModal] = useState(false);
   const [showBuyModal, setShowBuyModal] = useState(false);
+  const [showOfferModal, setShowOfferModal] = useState(false);
   const [selectedListing, setSelectedListing] = useState(null);
   const [viewMode, setViewMode] = useState('grid');
   const [tab, setTab] = useState('all');
@@ -95,9 +97,13 @@ export default function NFTMarketplace() {
   };
 
   const handleBid = (listing) => {
-    // TODO: Implement bid modal
     setSelectedListing(listing);
     setShowBuyModal(true);
+  };
+
+  const handleMakeOffer = (listing) => {
+    setSelectedListing(listing);
+    setShowOfferModal(true);
   };
 
   return (
@@ -295,6 +301,7 @@ export default function NFTMarketplace() {
                     compact={viewMode === 'list'}
                     onBuy={handleBuy}
                     onBid={handleBid}
+                    onMakeOffer={handleMakeOffer}
                     isOwner={listing.seller_id === user?.email}
                   />
                 </motion.div>
@@ -318,6 +325,23 @@ export default function NFTMarketplace() {
           }}
           listing={selectedListing}
           userId={user?.email}
+        />
+
+        <MakeOfferModal
+          open={showOfferModal}
+          onClose={() => {
+            setShowOfferModal(false);
+            setSelectedListing(null);
+          }}
+          token={{
+            id: selectedListing?.token_id,
+            name: selectedListing?.token_name,
+            image_url: selectedListing?.token_image,
+            collection: selectedListing?.collection_name,
+            owner_id: selectedListing?.seller_id,
+          }}
+          listing={selectedListing}
+          userBalance={user?.jestcoin_balance || 0}
         />
       </div>
     </div>
