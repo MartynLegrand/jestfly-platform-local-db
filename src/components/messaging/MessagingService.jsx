@@ -1,141 +1,118 @@
-import { base44 } from '@/api/base44Client';
-import { NotificationService } from '@/components/notifications/NotificationService';
+/**
+ * MessagingService - Sistema completo de mensagens diretas
+ */
+
+import { base44 } from "@/api/base44Client";
 
 class MessagingServiceClass {
+  
   // ============== CONVERSATIONS ==============
 
-  async getOrCreateDirectConversation(userId, otherUserId, otherUserProfile) {
-    // Check if conversation already exists
-    const allConversations = await base44.entities.Conversation.filter({ type: 'direct' });
-    
-    const existing = allConversations.find(conv => {
-      const participantIds = conv.participants.map(p => p.user_id);
-      return participantIds.includes(userId) && participantIds.includes(otherUserId);
-    });
+  // Criar nova conversa
+  async createConversation(userId, participants, type = 'direct', title = null) {
+    // Verificar se já existe conversa direta entre os participantes
+    if (type === 'direct' && participants.length === 2) {
+      const existing = await this.findDirectConversation(participants[0].user_id, participants[1].user_id);
+      if (existing) return existing;
+    }
 
-    if (existing) return existing;
-
-    // Get current user profile
-    const profiles = await base44.entities.Profile.filter({ created_by: userId });
-    const currentProfile = profiles[0];
-
-    // Create new conversation
     const conversation = await base44.entities.Conversation.create({
-      type: 'direct',
-      participants: [
-        {
-          user_id: userId,
-          user_name: currentProfile?.display_name || userId.split('@')[0],
-          user_avatar: currentProfile?.avatar_url,
-          user_persona: currentProfile?.persona_type || 'fan',
-          joined_at: new Date().toISOString(),
-          is_admin: false,
-          is_muted: false,
-          is_blocked: false,
-        },
-        {
-          user_id: otherUserId,
-          user_name: otherUserProfile?.display_name || otherUserId.split('@')[0],
-          user_avatar: otherUserProfile?.avatar_url,
-          user_persona: otherUserProfile?.persona_type || 'fan',
-          joined_at: new Date().toISOString(),
-          is_admin: false,
-          is_muted: false,
-          is_blocked: false,
-        },
-      ],
-      unread_counts: { [userId]: 0, [otherUserId]: 0 },
+      type,
+      title: title || null,
+      participants: participants.map(p => ({
+        user_id: p.user_id,
+        user_name: p.user_name,
+        user_avatar: p.user_avatar,
+        user_persona: p.user_persona || 'fan',
+        is_admin: p.is_admin || false,
+        joined_at: new Date().toISOString(),
+        last_read_at: new Date().toISOString(),
+        is_muted: false,
+        is_blocked: false,
+      })),
+      last_message: null,
+      unread_counts: {},
+      is_archived: false,
+      is_pinned: false,
     });
 
     return conversation;
   }
 
-  async createGroupConversation(creatorId, creatorProfile, participants, title, avatarUrl) {
-    const allParticipants = [
-      {
-        user_id: creatorId,
-        user_name: creatorProfile?.display_name || creatorId.split('@')[0],
-        user_avatar: creatorProfile?.avatar_url,
-        user_persona: creatorProfile?.persona_type || 'fan',
-        joined_at: new Date().toISOString(),
-        is_admin: true,
-        is_muted: false,
-        is_blocked: false,
-      },
-      ...participants.map(p => ({
-        user_id: p.user_id,
-        user_name: p.user_name,
-        user_avatar: p.user_avatar,
-        user_persona: p.user_persona || 'fan',
-        joined_at: new Date().toISOString(),
-        is_admin: false,
-        is_muted: false,
-        is_blocked: false,
-      })),
-    ];
+  // Buscar conversa direta entre dois usuários
+  async findDirectConversation(userId1, userId2) {
+    const conversations = await base44.entities.Conversation.filter({
+      type: 'direct'
+    });
 
-    const unreadCounts = {};
-    allParticipants.forEach(p => { unreadCounts[p.user_id] = 0; });
-
-    return base44.entities.Conversation.create({
-      type: 'group',
-      title,
-      avatar_url: avatarUrl,
-      participants: allParticipants,
-      unread_counts: unreadCounts,
+    return conversations.find(conv => {
+      const participantIds = conv.participants?.map(p => p.user_id) || [];
+      return participantIds.includes(userId1) && participantIds.includes(userId2);
     });
   }
 
-  async getUserConversations(userId) {
-    const allConversations = await base44.entities.Conversation.filter({}, '-updated_date', 100);
-    
-    return allConversations
-      .filter(conv => conv.participants?.some(p => p.user_id === userId && !p.is_blocked))
-      .filter(conv => !conv.is_archived)
-      .sort((a, b) => {
-        // Pinned first, then by last message
-        if (a.is_pinned && !b.is_pinned) return -1;
-        if (!a.is_pinned && b.is_pinned) return 1;
-        const aTime = a.last_message?.sent_at || a.updated_date;
-        const bTime = b.last_message?.sent_at || b.updated_date;
-        return new Date(bTime) - new Date(aTime);
-      });
-  }
+  // Buscar conversas do usuário
+  async getUserConversations(userId, includeArchived = false) {
+    const allConversations = await base44.entities.Conversation.list('-updated_date', 100);
 
-  async getConversation(conversationId) {
-    const convs = await base44.entities.Conversation.filter({ id: conversationId });
-    return convs[0] || null;
-  }
-
-  async archiveConversation(conversationId, isArchived = true) {
-    await base44.entities.Conversation.update(conversationId, { is_archived: isArchived });
-  }
-
-  async pinConversation(conversationId, isPinned = true) {
-    await base44.entities.Conversation.update(conversationId, { is_pinned: isPinned });
-  }
-
-  async muteConversation(conversationId, userId, isMuted = true) {
-    const conv = await this.getConversation(conversationId);
-    if (!conv) return;
-
-    const participants = conv.participants.map(p => 
-      p.user_id === userId ? { ...p, is_muted: isMuted } : p
+    // Filtrar conversas onde o usuário é participante
+    let conversations = allConversations.filter(conv => 
+      conv.participants?.some(p => p.user_id === userId && !p.is_blocked)
     );
 
-    await base44.entities.Conversation.update(conversationId, { participants });
+    if (!includeArchived) {
+      conversations = conversations.filter(conv => !conv.is_archived);
+    }
+
+    // Calcular unread count para cada
+    return conversations.map(conv => ({
+      ...conv,
+      unread_count: conv.unread_counts?.[userId] || 0,
+      other_participants: conv.participants?.filter(p => p.user_id !== userId) || [],
+    }));
+  }
+
+  // Buscar uma conversa
+  async getConversation(conversationId) {
+    const conversations = await base44.entities.Conversation.filter({ id: conversationId });
+    return conversations[0] || null;
+  }
+
+  // Atualizar conversa
+  async updateConversation(conversationId, updates) {
+    return base44.entities.Conversation.update(conversationId, updates);
+  }
+
+  // Arquivar/desarquivar
+  async toggleArchive(conversationId, userId) {
+    const conv = await this.getConversation(conversationId);
+    if (!conv) return null;
+    return this.updateConversation(conversationId, { is_archived: !conv.is_archived });
+  }
+
+  // Fixar/desafixar
+  async togglePin(conversationId) {
+    const conv = await this.getConversation(conversationId);
+    if (!conv) return null;
+    return this.updateConversation(conversationId, { is_pinned: !conv.is_pinned });
   }
 
   // ============== MESSAGES ==============
 
-  async sendMessage(conversationId, senderId, content, options = {}) {
-    const { type = 'text', mediaUrl, nftData, jestcoinData, replyTo } = options;
+  // Enviar mensagem
+  async sendMessage(conversationId, senderId, content, type = 'text', metadata = {}) {
+    const conv = await this.getConversation(conversationId);
+    if (!conv) throw new Error('Conversa não encontrada');
 
-    // Get sender profile
+    // Verificar se é participante
+    const senderParticipant = conv.participants?.find(p => p.user_id === senderId);
+    if (!senderParticipant) throw new Error('Você não faz parte desta conversa');
+
+    // Buscar perfil do sender
     const profiles = await base44.entities.Profile.filter({ created_by: senderId });
     const senderProfile = profiles[0];
 
-    // Create message
+    // Criar mensagem
     const message = await base44.entities.Message.create({
       conversation_id: conversationId,
       sender_id: senderId,
@@ -144,190 +121,221 @@ class MessagingServiceClass {
       sender_persona: senderProfile?.persona_type || 'fan',
       type,
       content,
-      media_url: mediaUrl,
-      nft_data: nftData,
-      jestcoin_data: jestcoinData,
-      reply_to: replyTo,
+      media_url: metadata.media_url || null,
+      media_metadata: metadata.media_metadata || null,
+      nft_data: metadata.nft_data || null,
+      jestcoin_data: metadata.jestcoin_data || null,
+      reply_to: metadata.reply_to || null,
       reactions: [],
       read_by: [{ user_id: senderId, read_at: new Date().toISOString() }],
+      is_edited: false,
+      is_deleted: false,
+      is_pinned: false,
     });
 
-    // Update conversation
-    const conv = await this.getConversation(conversationId);
-    if (conv) {
-      const unreadCounts = { ...conv.unread_counts };
-      conv.participants.forEach(p => {
-        if (p.user_id !== senderId) {
-          unreadCounts[p.user_id] = (unreadCounts[p.user_id] || 0) + 1;
-        }
-      });
+    // Atualizar last_message na conversa
+    const lastMessage = {
+      content: type === 'text' ? content : `[${type}]`,
+      sender_id: senderId,
+      sender_name: senderProfile?.display_name || senderId.split('@')[0],
+      sent_at: new Date().toISOString(),
+      type,
+    };
 
-      await base44.entities.Conversation.update(conversationId, {
-        last_message: {
-          content: type === 'text' ? content : `[${type}]`,
-          sender_id: senderId,
-          sender_name: senderProfile?.display_name,
-          sent_at: new Date().toISOString(),
-          type,
-        },
-        unread_counts,
-      });
-
-      // Notify other participants
-      for (const participant of conv.participants) {
-        if (participant.user_id !== senderId && !participant.is_muted) {
-          await NotificationService.create({
-            userId: participant.user_id,
-            type: 'message',
-            title: `Nova mensagem de ${senderProfile?.display_name || 'Alguém'}`,
-            message: type === 'text' ? content.substring(0, 100) : `Enviou ${type}`,
-            icon: 'MessageCircle',
-            color: 'purple',
-            actionUrl: `/Messages?conversation=${conversationId}`,
-            senderId,
-            senderName: senderProfile?.display_name,
-            senderAvatar: senderProfile?.avatar_url,
-          });
-        }
+    // Incrementar unread para outros participantes
+    const unreadCounts = { ...(conv.unread_counts || {}) };
+    conv.participants?.forEach(p => {
+      if (p.user_id !== senderId && !p.is_muted) {
+        unreadCounts[p.user_id] = (unreadCounts[p.user_id] || 0) + 1;
       }
-    }
+    });
+
+    await this.updateConversation(conversationId, {
+      last_message: lastMessage,
+      unread_counts: unreadCounts,
+    });
+
+    // Criar notificações para outros participantes
+    await this._notifyParticipants(conv, senderId, content, type);
 
     return message;
   }
 
-  async getMessages(conversationId, limit = 50, beforeDate = null) {
-    const messages = await base44.entities.Message.filter(
-      { conversation_id: conversationId },
-      '-created_date',
-      200
-    );
-
-    let filtered = messages.filter(m => !m.is_deleted);
-    
-    if (beforeDate) {
-      filtered = filtered.filter(m => new Date(m.created_date) < new Date(beforeDate));
+  // Buscar mensagens de uma conversa
+  async getMessages(conversationId, limit = 50, before = null) {
+    let messages;
+    if (before) {
+      messages = await base44.entities.Message.filter({
+        conversation_id: conversationId,
+        created_date: { $lt: before }
+      }, '-created_date', limit);
+    } else {
+      messages = await base44.entities.Message.filter(
+        { conversation_id: conversationId },
+        '-created_date',
+        limit
+      );
     }
 
-    return filtered.slice(0, limit).reverse();
+    // Ordenar cronologicamente
+    return messages.reverse();
   }
 
+  // Marcar como lida
   async markAsRead(conversationId, userId) {
-    // Update unread count
     const conv = await this.getConversation(conversationId);
-    if (conv) {
-      const unreadCounts = { ...conv.unread_counts, [userId]: 0 };
-      
-      // Update participant last_read_at
-      const participants = conv.participants.map(p =>
-        p.user_id === userId ? { ...p, last_read_at: new Date().toISOString() } : p
-      );
+    if (!conv) return;
 
-      await base44.entities.Conversation.update(conversationId, { unread_counts, participants });
-    }
+    // Resetar unread count
+    const unreadCounts = { ...(conv.unread_counts || {}) };
+    unreadCounts[userId] = 0;
 
-    // Mark messages as read
-    const unreadMessages = await base44.entities.Message.filter({ conversation_id: conversationId });
-    for (const msg of unreadMessages) {
-      if (msg.sender_id !== userId) {
-        const alreadyRead = msg.read_by?.some(r => r.user_id === userId);
-        if (!alreadyRead) {
-          await base44.entities.Message.update(msg.id, {
-            read_by: [...(msg.read_by || []), { user_id: userId, read_at: new Date().toISOString() }],
-          });
-        }
+    // Atualizar last_read do participante
+    const participants = conv.participants?.map(p => {
+      if (p.user_id === userId) {
+        return { ...p, last_read_at: new Date().toISOString() };
+      }
+      return p;
+    });
+
+    await this.updateConversation(conversationId, {
+      unread_counts: unreadCounts,
+      participants,
+    });
+
+    // Marcar mensagens como lidas
+    const messages = await base44.entities.Message.filter({
+      conversation_id: conversationId
+    }, '-created_date', 50);
+
+    for (const msg of messages) {
+      if (!msg.read_by?.some(r => r.user_id === userId)) {
+        const readBy = [...(msg.read_by || []), { user_id: userId, read_at: new Date().toISOString() }];
+        await base44.entities.Message.update(msg.id, { read_by: readBy });
       }
     }
   }
 
+  // Editar mensagem
   async editMessage(messageId, userId, newContent) {
     const messages = await base44.entities.Message.filter({ id: messageId });
     const message = messages[0];
 
-    if (!message || message.sender_id !== userId) {
-      return { success: false, error: 'Sem permissão' };
-    }
+    if (!message) throw new Error('Mensagem não encontrada');
+    if (message.sender_id !== userId) throw new Error('Sem permissão');
 
-    await base44.entities.Message.update(messageId, {
+    return base44.entities.Message.update(messageId, {
       content: newContent,
       is_edited: true,
       edited_at: new Date().toISOString(),
     });
-
-    return { success: true };
   }
 
-  async deleteMessage(messageId, userId, isAdmin = false) {
+  // Deletar mensagem
+  async deleteMessage(messageId, userId) {
     const messages = await base44.entities.Message.filter({ id: messageId });
     const message = messages[0];
 
-    if (!message) return { success: false, error: 'Mensagem não encontrada' };
-    if (message.sender_id !== userId && !isAdmin) {
-      return { success: false, error: 'Sem permissão' };
-    }
+    if (!message) throw new Error('Mensagem não encontrada');
+    if (message.sender_id !== userId) throw new Error('Sem permissão');
 
-    await base44.entities.Message.update(messageId, {
+    return base44.entities.Message.update(messageId, {
       is_deleted: true,
       deleted_at: new Date().toISOString(),
       content: 'Mensagem apagada',
     });
-
-    return { success: true };
   }
 
-  async addReaction(messageId, userId, userName, emoji) {
+  // Adicionar reação
+  async addReaction(messageId, userId, emoji) {
     const messages = await base44.entities.Message.filter({ id: messageId });
     const message = messages[0];
     if (!message) return;
 
-    const reactions = message.reactions || [];
-    const existingIdx = reactions.findIndex(r => r.user_id === userId && r.emoji === emoji);
+    const profiles = await base44.entities.Profile.filter({ created_by: userId });
+    const profile = profiles[0];
 
-    if (existingIdx >= 0) {
-      // Remove reaction
-      reactions.splice(existingIdx, 1);
-    } else {
-      // Add reaction
-      reactions.push({ emoji, user_id: userId, user_name: userName });
-    }
-
-    await base44.entities.Message.update(messageId, { reactions });
-  }
-
-  // ============== JESTCOIN TRANSFER ==============
-
-  async sendJestCoin(conversationId, senderId, recipientId, amount, message = '') {
-    // Import WalletService dynamically to avoid circular deps
-    const { WalletService } = await import('@/components/wallet/WalletService');
-
-    // Transfer JestCoins
-    const result = await WalletService.transfer(senderId, recipientId, amount, 'gift', message);
-    if (!result.success) {
-      return { success: false, error: result.error };
-    }
-
-    // Send message with transfer data
-    await this.sendMessage(conversationId, senderId, `Enviou ${amount} JestCoins`, {
-      type: 'jestcoin',
-      jestcoinData: {
-        amount,
-        transaction_id: result.transactionId,
-        message,
-      },
+    let reactions = [...(message.reactions || [])];
+    
+    // Remover reação existente do mesmo usuário
+    reactions = reactions.filter(r => r.user_id !== userId);
+    
+    // Adicionar nova reação
+    reactions.push({
+      emoji,
+      user_id: userId,
+      user_name: profile?.display_name || userId.split('@')[0],
     });
 
-    return { success: true };
+    return base44.entities.Message.update(messageId, { reactions });
   }
 
-  // ============== STATS ==============
+  // Remover reação
+  async removeReaction(messageId, userId) {
+    const messages = await base44.entities.Message.filter({ id: messageId });
+    const message = messages[0];
+    if (!message) return;
 
-  async getUnreadCount(userId) {
+    const reactions = (message.reactions || []).filter(r => r.user_id !== userId);
+    return base44.entities.Message.update(messageId, { reactions });
+  }
+
+  // ============== HELPERS ==============
+
+  async _notifyParticipants(conversation, senderId, content, type) {
+    const profiles = await base44.entities.Profile.filter({ created_by: senderId });
+    const senderProfile = profiles[0];
+    const senderName = senderProfile?.display_name || senderId.split('@')[0];
+
+    const notifications = conversation.participants
+      ?.filter(p => p.user_id !== senderId && !p.is_muted)
+      .map(p => ({
+        user_id: p.user_id,
+        type: 'message',
+        title: conversation.type === 'direct' ? senderName : (conversation.title || 'Grupo'),
+        message: type === 'text' 
+          ? (content.length > 50 ? content.substring(0, 50) + '...' : content)
+          : `Enviou ${type === 'image' ? 'uma imagem' : type === 'nft' ? 'um NFT' : 'uma mídia'}`,
+        icon: 'MessageCircle',
+        color: 'purple',
+        action_url: `/messages?conversation=${conversation.id}`,
+        sender_id: senderId,
+        sender_name: senderName,
+        sender_avatar: senderProfile?.avatar_url,
+        metadata: { conversation_id: conversation.id },
+      }));
+
+    if (notifications?.length > 0) {
+      await base44.entities.Notification.bulkCreate(notifications);
+    }
+  }
+
+  // Buscar contagem total de não lidas
+  async getTotalUnreadCount(userId) {
     const conversations = await this.getUserConversations(userId);
-    return conversations.reduce((sum, conv) => sum + (conv.unread_counts?.[userId] || 0), 0);
+    return conversations.reduce((sum, conv) => sum + (conv.unread_count || 0), 0);
   }
 
-  async getTotalMessagesCount(userId) {
-    const messages = await base44.entities.Message.filter({ sender_id: userId });
-    return messages.length;
+  // Buscar usuários para iniciar conversa
+  async searchUsers(query, currentUserId) {
+    if (!query || query.length < 2) return [];
+
+    const profiles = await base44.entities.Profile.list('-created_date', 50);
+    
+    return profiles
+      .filter(p => 
+        p.created_by !== currentUserId &&
+        (p.display_name?.toLowerCase().includes(query.toLowerCase()) ||
+         p.created_by?.toLowerCase().includes(query.toLowerCase()))
+      )
+      .slice(0, 10)
+      .map(p => ({
+        user_id: p.created_by,
+        user_name: p.display_name || p.created_by.split('@')[0],
+        user_avatar: p.avatar_url,
+        user_persona: p.persona_type,
+        is_official_artist: p.is_official_artist,
+      }));
   }
 }
 

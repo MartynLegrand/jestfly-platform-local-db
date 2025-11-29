@@ -1,92 +1,60 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { formatDistanceToNow } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
-import { 
-  Search, Plus, Pin, BellOff, Archive, MoreHorizontal,
-  MessageCircle, Users, Headphones, Calendar
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { MessageCircle, Plus, Search, Archive, Pin, Users } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import moment from 'moment';
 
-import { Input } from '@/components/ui/input';
+import JAvatar from '@/components/ui/JAvatar';
+import JButton from '@/components/ui/JButton';
 import JBadge from '@/components/ui/JBadge';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
 import { MessagingService } from './MessagingService';
 
-const TYPE_ICONS = {
-  direct: MessageCircle,
-  group: Users,
-  support: Headphones,
-  booking: Calendar,
-};
-
-export default function ConversationList({ 
-  userId, 
-  selectedId, 
-  onSelect,
-  onNewConversation 
-}) {
-  const [search, setSearch] = useState('');
+export default function ConversationList({ userId, selectedId, onSelect, onNewConversation }) {
+  const [search, setSearch] = React.useState('');
 
   const { data: conversations = [], isLoading } = useQuery({
     queryKey: ['conversations', userId],
     queryFn: () => MessagingService.getUserConversations(userId),
     enabled: !!userId,
-    refetchInterval: 10000, // Refresh every 10s
+    refetchInterval: 30000,
   });
 
   const filteredConversations = conversations.filter(conv => {
     if (!search) return true;
-    const lowerSearch = search.toLowerCase();
-    
-    // Search by participant name or title
-    if (conv.title?.toLowerCase().includes(lowerSearch)) return true;
-    return conv.participants?.some(p => 
-      p.user_name?.toLowerCase().includes(lowerSearch)
-    );
+    const query = search.toLowerCase();
+    const otherNames = conv.other_participants?.map(p => p.user_name?.toLowerCase()).join(' ') || '';
+    const title = conv.title?.toLowerCase() || '';
+    return otherNames.includes(query) || title.includes(query);
   });
 
-  const getConversationDisplay = (conv) => {
-    if (conv.type === 'group' || conv.title) {
-      return {
-        name: conv.title || 'Grupo',
-        avatar: conv.avatar_url,
-      };
-    }
+  const pinnedConversations = filteredConversations.filter(c => c.is_pinned);
+  const regularConversations = filteredConversations.filter(c => !c.is_pinned);
 
-    // Direct conversation - show other participant
-    const other = conv.participants?.find(p => p.user_id !== userId);
-    return {
-      name: other?.user_name || 'Usuário',
-      avatar: other?.user_avatar,
-      persona: other?.user_persona,
-    };
+  const getConversationName = (conv) => {
+    if (conv.title) return conv.title;
+    if (conv.type === 'direct' && conv.other_participants?.length > 0) {
+      return conv.other_participants[0].user_name;
+    }
+    return conv.other_participants?.map(p => p.user_name).join(', ') || 'Conversa';
   };
 
-  const handleAction = async (convId, action) => {
-    switch (action) {
-      case 'pin':
-        await MessagingService.pinConversation(convId, true);
-        break;
-      case 'unpin':
-        await MessagingService.pinConversation(convId, false);
-        break;
-      case 'mute':
-        await MessagingService.muteConversation(convId, userId, true);
-        break;
-      case 'unmute':
-        await MessagingService.muteConversation(convId, userId, false);
-        break;
-      case 'archive':
-        await MessagingService.archiveConversation(convId, true);
-        break;
+  const getConversationAvatar = (conv) => {
+    if (conv.avatar_url) return conv.avatar_url;
+    if (conv.type === 'direct' && conv.other_participants?.length > 0) {
+      return conv.other_participants[0].user_avatar;
     }
+    return null;
+  };
+
+  const formatTime = (date) => {
+    if (!date) return '';
+    const m = moment(date);
+    if (m.isSame(moment(), 'day')) return m.format('HH:mm');
+    if (m.isSame(moment().subtract(1, 'day'), 'day')) return 'Ontem';
+    if (m.isSame(moment(), 'week')) return m.format('ddd');
+    return m.format('DD/MM');
   };
 
   return (
@@ -95,158 +63,156 @@ export default function ConversationList({
       <div className="p-4 border-b border-white/5">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-white">Mensagens</h2>
-          <button
-            onClick={onNewConversation}
-            className="p-2 rounded-lg bg-purple-500/20 text-purple-400 hover:bg-purple-500/30 transition-colors"
-          >
-            <Plus className="h-5 w-5" />
-          </button>
+          <JButton variant="ghost" size="icon" onClick={onNewConversation}>
+            <Plus className="w-5 h-5" />
+          </JButton>
         </div>
-
-        {/* Search */}
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
           <Input
+            placeholder="Buscar conversas..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar conversas..."
-            className="pl-9 bg-white/5 border-white/10"
+            className="pl-10 bg-white/5 border-white/10"
           />
         </div>
       </div>
 
-      {/* List */}
+      {/* Conversation List */}
       <div className="flex-1 overflow-y-auto">
         {isLoading ? (
-          <div className="space-y-2 p-4">
+          <div className="p-4 space-y-3">
             {[1, 2, 3].map(i => (
-              <div key={i} className="h-16 bg-white/5 rounded-xl animate-pulse" />
+              <div key={i} className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-full bg-white/5 animate-pulse" />
+                <div className="flex-1">
+                  <div className="h-4 w-24 bg-white/5 rounded animate-pulse mb-2" />
+                  <div className="h-3 w-32 bg-white/5 rounded animate-pulse" />
+                </div>
+              </div>
             ))}
           </div>
         ) : filteredConversations.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-center p-6">
-            <MessageCircle className="h-12 w-12 text-gray-700 mb-3" />
-            <p className="text-gray-500 text-sm">
-              {search ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}
-            </p>
+          <div className="p-8 text-center">
+            <MessageCircle className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+            <p className="text-gray-500">Nenhuma conversa</p>
+            <JButton 
+              variant="ghost" 
+              size="sm" 
+              className="mt-2"
+              onClick={onNewConversation}
+            >
+              Iniciar conversa
+            </JButton>
           </div>
         ) : (
-          <div className="p-2 space-y-1">
-            <AnimatePresence>
-              {filteredConversations.map((conv, idx) => {
-                const display = getConversationDisplay(conv);
-                const unread = conv.unread_counts?.[userId] || 0;
-                const TypeIcon = TYPE_ICONS[conv.type];
-                const isSelected = selectedId === conv.id;
-                const isMuted = conv.participants?.find(p => p.user_id === userId)?.is_muted;
-
-                return (
-                  <motion.div
+          <>
+            {/* Pinned */}
+            {pinnedConversations.length > 0 && (
+              <div>
+                <p className="px-4 py-2 text-xs text-gray-500 uppercase flex items-center gap-1">
+                  <Pin className="w-3 h-3" /> Fixadas
+                </p>
+                {pinnedConversations.map((conv, idx) => (
+                  <ConversationItem
                     key={conv.id}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: idx * 0.02 }}
+                    conversation={conv}
+                    isSelected={selectedId === conv.id}
                     onClick={() => onSelect(conv)}
-                    className={cn(
-                      "flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all group",
-                      isSelected 
-                        ? "bg-purple-500/20 border border-purple-500/30" 
-                        : "hover:bg-white/5"
-                    )}
-                  >
-                    {/* Avatar */}
-                    <div className="relative shrink-0">
-                      <img
-                        src={display.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${display.name}`}
-                        alt={display.name}
-                        className="w-12 h-12 rounded-full border border-white/10"
-                      />
-                      {conv.type !== 'direct' && (
-                        <div className="absolute -bottom-1 -right-1 p-1 rounded-full bg-surface border border-white/10">
-                          <TypeIcon className="h-3 w-3 text-gray-400" />
-                        </div>
-                      )}
-                      {conv.is_pinned && (
-                        <div className="absolute -top-1 -right-1 p-0.5 rounded-full bg-amber-500">
-                          <Pin className="h-2.5 w-2.5 text-white" />
-                        </div>
-                      )}
-                    </div>
+                    getName={getConversationName}
+                    getAvatar={getConversationAvatar}
+                    formatTime={formatTime}
+                    index={idx}
+                  />
+                ))}
+              </div>
+            )}
 
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className={cn(
-                            "font-medium truncate",
-                            unread > 0 ? "text-white" : "text-gray-300"
-                          )}>
-                            {display.name}
-                          </span>
-                          {display.persona === 'artist' && (
-                            <JBadge variant="info" size="sm">Artista</JBadge>
-                          )}
-                          {isMuted && <BellOff className="h-3 w-3 text-gray-600" />}
-                        </div>
-                        <span className="text-xs text-gray-600">
-                          {conv.last_message?.sent_at && formatDistanceToNow(
-                            new Date(conv.last_message.sent_at),
-                            { addSuffix: false, locale: ptBR }
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between mt-0.5">
-                        <p className={cn(
-                          "text-sm truncate max-w-[180px]",
-                          unread > 0 ? "text-gray-300" : "text-gray-500"
-                        )}>
-                          {conv.last_message?.sender_id === userId && (
-                            <span className="text-gray-600">Você: </span>
-                          )}
-                          {conv.last_message?.content || 'Sem mensagens'}
-                        </p>
-                        
-                        {unread > 0 && (
-                          <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-purple-500 text-white">
-                            {unread > 99 ? '99+' : unread}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button 
-                          onClick={(e) => e.stopPropagation()}
-                          className="p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-white/10 transition-all"
-                        >
-                          <MoreHorizontal className="h-4 w-4 text-gray-500" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="bg-surface border-borderSubtle">
-                        <DropdownMenuItem onClick={() => handleAction(conv.id, conv.is_pinned ? 'unpin' : 'pin')}>
-                          <Pin className="h-4 w-4 mr-2" />
-                          {conv.is_pinned ? 'Desafixar' : 'Fixar'}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleAction(conv.id, isMuted ? 'unmute' : 'mute')}>
-                          <BellOff className="h-4 w-4 mr-2" />
-                          {isMuted ? 'Ativar notificações' : 'Silenciar'}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleAction(conv.id, 'archive')}>
-                          <Archive className="h-4 w-4 mr-2" />
-                          Arquivar
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </motion.div>
-                );
-              })}
-            </AnimatePresence>
-          </div>
+            {/* Regular */}
+            {regularConversations.map((conv, idx) => (
+              <ConversationItem
+                key={conv.id}
+                conversation={conv}
+                isSelected={selectedId === conv.id}
+                onClick={() => onSelect(conv)}
+                getName={getConversationName}
+                getAvatar={getConversationAvatar}
+                formatTime={formatTime}
+                index={idx}
+              />
+            ))}
+          </>
         )}
       </div>
     </div>
+  );
+}
+
+function ConversationItem({ conversation, isSelected, onClick, getName, getAvatar, formatTime, index }) {
+  const conv = conversation;
+  const unreadCount = conv.unread_count || 0;
+  const lastMessage = conv.last_message;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: -10 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ delay: index * 0.02 }}
+      onClick={onClick}
+      className={cn(
+        "flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors",
+        isSelected ? "bg-primary/10 border-l-2 border-primary" : "hover:bg-white/5",
+        unreadCount > 0 && "bg-white/[0.02]"
+      )}
+    >
+      {/* Avatar */}
+      <div className="relative shrink-0">
+        {conv.type === 'group' ? (
+          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-purple-500/30 to-blue-500/30 flex items-center justify-center">
+            <Users className="w-5 h-5 text-gray-400" />
+          </div>
+        ) : (
+          <JAvatar
+            src={getAvatar(conv)}
+            fallback={getName(conv)}
+            size="default"
+          />
+        )}
+        {conv.is_pinned && (
+          <Pin className="absolute -top-1 -right-1 w-3 h-3 text-primary" />
+        )}
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center justify-between">
+          <p className={cn(
+            "font-medium truncate",
+            unreadCount > 0 ? "text-white" : "text-gray-300"
+          )}>
+            {getName(conv)}
+          </p>
+          <span className={cn(
+            "text-xs shrink-0 ml-2",
+            unreadCount > 0 ? "text-primary" : "text-gray-500"
+          )}>
+            {formatTime(lastMessage?.sent_at)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between mt-0.5">
+          <p className={cn(
+            "text-sm truncate",
+            unreadCount > 0 ? "text-gray-300" : "text-gray-500"
+          )}>
+            {lastMessage?.content || 'Sem mensagens'}
+          </p>
+          {unreadCount > 0 && (
+            <span className="shrink-0 ml-2 min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </div>
+      </div>
+    </motion.div>
   );
 }
