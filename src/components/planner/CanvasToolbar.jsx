@@ -41,17 +41,24 @@ function ToolbarButton({
   children, 
   tooltip,
   disabled = false,
-  className 
+  className,
+  size = 'default'
 }) {
+  const sizeClasses = {
+    sm: "w-8 h-8 sm:w-9 sm:h-9",
+    default: "w-9 h-9 sm:w-10 sm:h-10"
+  };
+
   const button = (
     <button
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "w-10 h-10 rounded-xl flex items-center justify-center transition-all",
+        "rounded-xl flex items-center justify-center transition-all flex-shrink-0",
+        sizeClasses[size],
         active 
           ? "bg-primary text-white" 
-          : "text-gray-400 hover:text-white hover:bg-gray-800",
+          : "text-gray-400 hover:text-white hover:bg-white/10",
         disabled && "opacity-40 cursor-not-allowed",
         className
       )}
@@ -64,7 +71,7 @@ function ToolbarButton({
     return (
       <Tooltip>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
-        <TooltipContent side="bottom" className="bg-gray-800 text-white border-gray-700">
+        <TooltipContent side="top" className="bg-gray-800 text-white border-gray-700 text-xs">
           {tooltip}
         </TooltipContent>
       </Tooltip>
