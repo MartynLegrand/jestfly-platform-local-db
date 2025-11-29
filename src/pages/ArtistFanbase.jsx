@@ -1,297 +1,302 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
-  Users, TrendingUp, Search,
-  Star, Heart, MoreHorizontal, Loader2
+  Users, TrendingUp, UserPlus, Heart, MessageCircle,
+  Mail, Gift, Zap, Search, Filter, BarChart2, Crown,
+  Sparkles, Target, Calendar, Star
 } from "lucide-react";
-import { AuditService } from "@/components/services/AuditService";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+
+import PageShell from "@/components/ui/PageShell";
+import GlassCard from "@/components/ui/GlassCard";
+import GlassBanner from "@/components/ui/GlassBanner";
 import JButton from "@/components/ui/JButton";
-import JInput from "@/components/ui/JInput";
 import JBadge from "@/components/ui/JBadge";
 import JAvatar from "@/components/ui/JAvatar";
-import GlassBanner from "@/components/ui/GlassBanner";
-import GlassCard from "@/components/ui/GlassCard";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { SlideUp } from "@/components/ui/FadeIn";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import moment from 'moment';
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
-const tierColors = {
-  gold: "text-amber-400",
-  silver: "text-gray-400",
-  bronze: "text-orange-400"
-};
+const SEGMENT_FILTERS = [
+  { value: 'all', label: 'Todos' },
+  { value: 'top_fans', label: 'Top Fãs' },
+  { value: 'nft_holders', label: 'NFT Holders' },
+  { value: 'recent', label: 'Novos' },
+  { value: 'vip', label: 'VIP' },
+];
 
-const ArtistFanbase = () => {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [filter, setFilter] = useState("all");
+export default function ArtistFanbase() {
+  const [user, setUser] = useState(null);
+  const [search, setSearch] = useState('');
+  const [segment, setSegment] = useState('all');
 
-  const { data: profiles = [], isLoading: loadingProfiles } = useQuery({
-    queryKey: ['artist-fanbase-profiles'],
-    queryFn: () => base44.entities.Profile.filter({ persona_type: 'fan' }, '-created_date', 200),
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
+
+  // Buscar seguidores
+  const { data: followers = [], isLoading } = useQuery({
+    queryKey: ['artist-followers', user?.email],
+    queryFn: async () => {
+      const follows = await base44.entities.UserFollow.filter({ following_id: user.email });
+      
+      // Enriquecer com dados do perfil
+      const followerIds = follows.map(f => f.follower_id);
+      const profiles = await base44.entities.Profile.list();
+      const wallets = await base44.entities.Wallet.list();
+      
+      return follows.map(f => {
+        const profile = profiles.find(p => p.created_by === f.follower_id);
+        const wallet = wallets.find(w => w.user_id === f.follower_id);
+        return {
+          ...f,
+          profile,
+          wallet,
+          nfts_owned: wallet?.nfts_owned?.length || 0,
+        };
+      });
+    },
+    enabled: !!user?.email,
   });
 
-  const { data: transactions = [], isLoading: loadingTx } = useQuery({
-    queryKey: ['artist-fanbase-transactions'],
-    queryFn: () => base44.entities.Transaction.list('-created_date', 500),
+  // Estatísticas
+  const stats = {
+    total: followers.length,
+    growth: followers.filter(f => 
+      new Date(f.created_date) > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    ).length,
+    nftHolders: followers.filter(f => f.nfts_owned > 0).length,
+    vip: followers.filter(f => f.close_friend).length,
+  };
+
+  // Filtrar seguidores
+  const filteredFollowers = followers.filter(f => {
+    // Search
+    if (search) {
+      const q = search.toLowerCase();
+      const name = f.profile?.display_name?.toLowerCase() || '';
+      const email = f.follower_id?.toLowerCase() || '';
+      if (!name.includes(q) && !email.includes(q)) return false;
+    }
+
+    // Segment
+    if (segment === 'top_fans') {
+      return (f.wallet?.total_spent || 0) > 100;
+    }
+    if (segment === 'nft_holders') {
+      return f.nfts_owned > 0;
+    }
+    if (segment === 'recent') {
+      return new Date(f.created_date) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    }
+    if (segment === 'vip') {
+      return f.close_friend;
+    }
+
+    return true;
   });
 
-  const { data: tokens = [] } = useQuery({
-    queryKey: ['artist-fanbase-tokens'],
-    queryFn: () => base44.entities.JestToken.list('-created_date', 200),
-  });
-
-  const isLoading = loadingProfiles || loadingTx;
-
-  const fansWithMetrics = profiles.map(profile => {
-    const userTx = transactions.filter(t => t.user_id === profile.id);
-    const spent = userTx.filter(t => t.type === 'spend').reduce((sum, t) => sum + (t.amount || 0), 0);
-    const nfts = tokens.filter(t => t.owner_id === profile.id).length;
-    const engagement = Math.min(100, Math.floor(50 + spent / 20 + nfts * 10));
-    
-    let tier = 'bronze';
-    if (spent > 1000 || nfts >= 5) tier = 'gold';
-    else if (spent > 500 || nfts >= 2) tier = 'silver';
-
-    return {
-      id: profile.id,
-      name: profile.display_name || 'Anonymous Fan',
-      username: `@${(profile.display_name || 'user').toLowerCase().replace(/\s+/g, '')}`,
-      joined: moment(profile.created_date).fromNow(),
-      engagement,
-      nfts,
-      spent,
-      avatar: profile.avatar_url,
-      tier
-    };
-  }).sort((a, b) => b.spent - a.spent);
-
-  const growthData = (() => {
-    const months = {};
-    profiles.forEach(p => {
-      const month = moment(p.created_date).format('MMM');
-      months[month] = (months[month] || 0) + 1;
-    });
-    let cumulative = 0;
-    return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'].map(m => {
-      cumulative += months[m] || Math.floor(profiles.length / 6);
-      return { name: m, fans: cumulative };
-    });
-  })();
-
-  const totalFans = fansWithMetrics.length;
-  const goldMembers = fansWithMetrics.filter(f => f.tier === 'gold').length;
-  const avgNfts = totalFans > 0 ? (fansWithMetrics.reduce((sum, f) => sum + f.nfts, 0) / totalFans).toFixed(1) : '0';
-  const avgEngagement = totalFans > 0 ? Math.floor(fansWithMetrics.reduce((sum, f) => sum + f.engagement, 0) / totalFans) : 0;
-
-  const filteredFans = fansWithMetrics.filter(fan => {
-    const matchesSearch = fan.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      fan.username.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesTier = filter === 'all' || fan.tier === filter;
-    return matchesSearch && matchesTier;
-  });
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-[#050509] flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
-      </div>
-    );
-  }
+  // Top fans by spending
+  const topFans = [...followers]
+    .sort((a, b) => (b.wallet?.total_spent || 0) - (a.wallet?.total_spent || 0))
+    .slice(0, 5);
 
   return (
-    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-        <GlassBanner
-          icon={Users}
-          title="Fanbase"
-          subtitle="Gerencie e engaje com sua comunidade"
-          gradient="from-blue-500/20 via-purple-500/10 to-transparent"
-          iconColor="text-blue-400"
-          iconBg="bg-blue-500/20"
-        />
+    <PageShell
+      title="Fanbase"
+      subtitle="Gerencie e conecte-se com seus seguidores"
+    >
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Main */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Banner */}
+          <GlassBanner
+            icon={Users}
+            title="Sua Fanbase"
+            subtitle={`${followers.length} seguidores`}
+            gradient="from-blue-500/20 via-purple-500/10 to-transparent"
+            iconColor="text-blue-400"
+            iconBg="bg-blue-500/20"
+          />
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Users className="w-5 h-5 text-blue-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{totalFans.toLocaleString()}</p>
-                <p className="text-xs text-gray-500">Total Fãs</p>
-              </div>
-            </div>
-          </GlassCard>
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Heart className="w-5 h-5 text-pink-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{avgEngagement}%</p>
-                <p className="text-xs text-gray-500">Engajamento</p>
-              </div>
-            </div>
-          </GlassCard>
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Star className="w-5 h-5 text-amber-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{goldMembers}</p>
-                <p className="text-xs text-gray-500">Membros Gold</p>
-              </div>
-            </div>
-          </GlassCard>
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <TrendingUp className="w-5 h-5 text-purple-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{avgNfts}</p>
-                <p className="text-xs text-gray-500">NFTs/Fã</p>
-              </div>
-            </div>
-          </GlassCard>
-        </div>
+          {/* Stats */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <GlassCard className="text-center">
+              <Users className="w-8 h-8 text-blue-400 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-textPrimary">{stats.total}</p>
+              <p className="text-xs text-textSecondary">Seguidores</p>
+            </GlassCard>
+            <GlassCard className="text-center">
+              <TrendingUp className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-textPrimary">+{stats.growth}</p>
+              <p className="text-xs text-textSecondary">Últimos 30d</p>
+            </GlassCard>
+            <GlassCard className="text-center">
+              <Sparkles className="w-8 h-8 text-purple-400 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-textPrimary">{stats.nftHolders}</p>
+              <p className="text-xs text-textSecondary">NFT Holders</p>
+            </GlassCard>
+            <GlassCard className="text-center">
+              <Crown className="w-8 h-8 text-amber-400 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-textPrimary">{stats.vip}</p>
+              <p className="text-xs text-textSecondary">VIP</p>
+            </GlassCard>
+          </div>
 
-        <div className="grid lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <SlideUp delay={0.1}>
-              <GlassCard padding="lg">
-                <h3 className="font-semibold text-white mb-4">Crescimento de Fãs</h3>
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={growthData}>
-                      <defs>
-                        <linearGradient id="colorFansGrowth" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.4}/>
-                          <stop offset="95%" stopColor="#4F46E5" stopOpacity={0}/>
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                      <XAxis dataKey="name" stroke="#A0A0AA" fontSize={12} />
-                      <YAxis stroke="#A0A0AA" fontSize={12} />
-                      <Tooltip 
-                        contentStyle={{ 
-                          backgroundColor: '#101018', 
-                          border: '1px solid rgba(255,255,255,0.1)',
-                          borderRadius: '8px'
-                        }}
-                      />
-                      <Area type="monotone" dataKey="fans" stroke="#4F46E5" strokeWidth={2} fillOpacity={1} fill="url(#colorFansGrowth)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </GlassCard>
-            </SlideUp>
-
-            <div className="flex flex-col md:flex-row gap-4 mb-6">
-              <div className="flex-1">
-                <JInput
-                  placeholder="Search fans..."
-                  icon={Search}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-              <Tabs value={filter} onValueChange={setFilter}>
-                <TabsList className="bg-surface border border-borderSubtle">
-                  <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                    All
-                  </TabsTrigger>
-                  <TabsTrigger value="gold" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                    Gold
-                  </TabsTrigger>
-                  <TabsTrigger value="silver" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                    Silver
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
+          {/* Filters */}
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-textSecondary" />
+              <Input
+                placeholder="Buscar seguidores..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-10"
+              />
             </div>
+            <Select value={segment} onValueChange={setSegment}>
+              <SelectTrigger className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SEGMENT_FILTERS.map(s => (
+                  <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
+          {/* Followers List */}
+          {isLoading ? (
             <div className="space-y-3">
-              {filteredFans.slice(0, 20).map((fan, idx) => (
-                <SlideUp key={fan.id} delay={idx * 0.03}>
-                  <GlassCard padding="default" hover>
-                    <div className="flex items-center gap-4">
-                      <JAvatar src={fan.avatar} fallback={fan.name} size="default" />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="font-semibold text-white">{fan.name}</p>
-                          <Star className={`h-4 w-4 fill-current ${tierColors[fan.tier]}`} />
-                        </div>
-                        <p className="text-sm text-gray-400">{fan.username}</p>
-                      </div>
-                      <div className="hidden md:flex items-center gap-6 text-sm">
-                        <div className="text-center">
-                          <p className="font-semibold text-white">{fan.engagement}%</p>
-                          <p className="text-xs text-gray-500">Engajamento</p>
-                        </div>
-                        <div className="text-center">
-                          <p className="font-semibold text-white">{fan.nfts}</p>
-                          <p className="text-xs text-gray-500">NFTs</p>
-                        </div>
-                        <div className="text-center">
-                          <p className="font-semibold text-emerald-400">{fan.spent} JC</p>
-                          <p className="text-xs text-gray-500">Gasto</p>
-                        </div>
-                      </div>
-                      <JButton variant="ghost" size="sm">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </JButton>
-                    </div>
-                  </GlassCard>
-                </SlideUp>
+              {[1,2,3].map(i => (
+                <div key={i} className="h-20 bg-surface animate-pulse rounded-xl" />
               ))}
             </div>
-          </div>
+          ) : filteredFollowers.length === 0 ? (
+            <GlassCard className="text-center py-12">
+              <Users className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+              <p className="text-textSecondary">Nenhum seguidor encontrado</p>
+            </GlassCard>
+          ) : (
+            <div className="space-y-2">
+              {filteredFollowers.map((follower, idx) => (
+                <FollowerCard key={follower.id} follower={follower} index={idx} />
+              ))}
+            </div>
+          )}
+        </div>
 
-          <div className="space-y-6">
-            <SlideUp delay={0.1}>
-              <GlassCard padding="lg">
-                <h4 className="font-semibold text-white mb-4">Divisão por Tier</h4>
-                <div className="space-y-4">
-                  {[
-                    { tier: "Gold", count: fansWithMetrics.filter(f => f.tier === 'gold').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'gold').length / totalFans * 100) : 0, color: "bg-amber-400" },
-                    { tier: "Silver", count: fansWithMetrics.filter(f => f.tier === 'silver').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'silver').length / totalFans * 100) : 0, color: "bg-gray-400" },
-                    { tier: "Bronze", count: fansWithMetrics.filter(f => f.tier === 'bronze').length, percent: totalFans > 0 ? Math.round(fansWithMetrics.filter(f => f.tier === 'bronze').length / totalFans * 100) : 0, color: "bg-orange-400" },
-                  ].map((item) => (
-                    <div key={item.tier}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm text-white">{item.tier}</span>
-                        <span className="text-sm text-gray-400">{item.count.toLocaleString()}</span>
-                      </div>
-                      <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
-                        <div className={`h-full ${item.color} rounded-full`} style={{ width: `${item.percent}%` }} />
-                      </div>
-                    </div>
-                  ))}
+        {/* Sidebar */}
+        <div className="space-y-6">
+          {/* Top Fans */}
+          <GlassCard>
+            <h3 className="font-semibold text-textPrimary mb-4 flex items-center gap-2">
+              <Flame className="w-5 h-5 text-orange-400" />
+              Top Fãs
+            </h3>
+            <div className="space-y-3">
+              {topFans.map((fan, idx) => (
+                <div key={fan.follower_id} className="flex items-center gap-3">
+                  <span className={cn(
+                    "w-6 text-center font-bold text-sm",
+                    idx === 0 && "text-amber-400",
+                    idx === 1 && "text-gray-400",
+                    idx === 2 && "text-amber-600",
+                    idx > 2 && "text-textSecondary"
+                  )}>
+                    {idx + 1}
+                  </span>
+                  <JAvatar
+                    src={fan.profile?.avatar_url}
+                    fallback={fan.profile?.display_name}
+                    size="sm"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-textPrimary truncate">
+                      {fan.profile?.display_name || fan.follower_name}
+                    </p>
+                  </div>
+                  <span className="text-xs text-amber-400">
+                    {fan.wallet?.total_spent || 0} JC
+                  </span>
                 </div>
-              </GlassCard>
-            </SlideUp>
+              ))}
+            </div>
+          </GlassCard>
 
-            <SlideUp delay={0.15}>
-              <GlassCard padding="lg">
-                <h4 className="font-semibold text-white mb-4 flex items-center gap-2">
-                  <Heart className="h-4 w-4 text-pink-400" />
-                  Mais Engajados
-                </h4>
-                <div className="space-y-3">
-                  {fansWithMetrics.sort((a, b) => b.engagement - a.engagement).slice(0, 5).map((fan, idx) => (
-                    <div key={fan.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors">
-                      <span className="text-sm text-gray-500 w-4">{idx + 1}</span>
-                      <JAvatar src={fan.avatar} fallback={fan.name} size="sm" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-white truncate">{fan.name}</p>
-                      </div>
-                      <JBadge variant="success" size="sm">{fan.engagement}%</JBadge>
-                    </div>
-                  ))}
-                </div>
-              </GlassCard>
-            </SlideUp>
-          </div>
+          {/* Quick Actions */}
+          <GlassCard>
+            <h3 className="font-semibold text-textPrimary mb-4">Ações Rápidas</h3>
+            <div className="space-y-2">
+              <JButton variant="secondary" size="sm" className="w-full justify-start">
+                <Mail className="w-4 h-4 mr-2" />
+                Enviar Newsletter
+              </JButton>
+              <JButton variant="secondary" size="sm" className="w-full justify-start">
+                <Gift className="w-4 h-4 mr-2" />
+                Criar Airdrop
+              </JButton>
+              <JButton variant="secondary" size="sm" className="w-full justify-start">
+                <Calendar className="w-4 h-4 mr-2" />
+                Agendar Live
+              </JButton>
+            </div>
+          </GlassCard>
         </div>
       </div>
-    </div>
+    </PageShell>
   );
-};
+}
 
-export default ArtistFanbase;
+function FollowerCard({ follower, index }) {
+  const profile = follower.profile;
+  const wallet = follower.wallet;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: -20 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ delay: index * 0.02 }}
+    >
+      <GlassCard padding="sm" hover>
+        <div className="flex items-center gap-3">
+          <JAvatar
+            src={profile?.avatar_url}
+            fallback={profile?.display_name}
+          />
+          <div className="flex-1 min-w-0">
+            <p className="font-medium text-textPrimary truncate">
+              {profile?.display_name || follower.follower_name}
+            </p>
+            <div className="flex items-center gap-2 text-xs text-textSecondary">
+              <span>Seguindo desde {new Date(follower.created_date).toLocaleDateString('pt-BR')}</span>
+            </div>
+          </div>
+          <div className="text-right shrink-0">
+            <div className="flex items-center gap-3 text-xs">
+              {follower.nfts_owned > 0 && (
+                <JBadge variant="info" size="sm">
+                  <Sparkles className="w-3 h-3 mr-1" />
+                  {follower.nfts_owned}
+                </JBadge>
+              )}
+              {follower.close_friend && (
+                <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+              )}
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+    </motion.div>
+  );
+}

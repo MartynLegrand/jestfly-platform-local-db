@@ -1,260 +1,200 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { motion, AnimatePresence } from "framer-motion";
 import { 
-  Heart, MessageCircle, Share2, MoreHorizontal, Image as ImageIcon,
-  Send, Filter, TrendingUp, Eye, Pin, Megaphone
+  Users, Plus, TrendingUp, MessageSquare, Heart, 
+  Eye, Pin, Trash2, Edit2, BarChart2, Target
 } from "lucide-react";
-import { XPService } from "@/components/services/XPService";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
-import PageShell, { SectionBlock } from "@/components/ui/PageShell";
-import JCard from "@/components/ui/JCard";
+import { cn } from "@/lib/utils";
+
+import PageShell from "@/components/ui/PageShell";
+import GlassCard from "@/components/ui/GlassCard";
+import GlassBanner from "@/components/ui/GlassBanner";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
-import JAvatar from "@/components/ui/JAvatar";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SlideUp } from "@/components/ui/FadeIn";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import PostCard from "@/components/community/PostCard";
+import CreatePostForm from "@/components/community/CreatePostForm";
 
-const ArtistCommunity = () => {
-  const [newPost, setNewPost] = useState("");
-  const [postType, setPostType] = useState("general");
-  const [showComposer, setShowComposer] = useState(false);
+export default function ArtistCommunity() {
+  const [user, setUser] = useState(null);
+  const [showCreatePost, setShowCreatePost] = useState(false);
 
-  const queryClient = useQueryClient();
-
-  const { data: posts = [] } = useQuery({
-    queryKey: ['artist-community-posts'],
-    queryFn: () => base44.entities.CommunityPost.list('-created_date', 20),
-  });
-
-  const createPost = useMutation({
-    mutationFn: async (data) => {
-      const post = await base44.entities.CommunityPost.create(data);
-      // Award XP for posting as artist
-      await XPService.awardXP(data.author_id, 'create_post');
-      return post;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['artist-community-posts']);
-      setNewPost("");
-      setShowComposer(false);
-      toast.success('Post publicado!');
-    }
-  });
-
-  const [user, setUser] = React.useState(null);
-  
-  React.useEffect(() => {
+  useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  const displayPosts = posts;
+  const queryClient = useQueryClient();
 
-  const handleSubmitPost = () => {
-    if (!newPost.trim()) return;
-    createPost.mutate({
-      content: newPost,
-      author_id: user?.email,
-      author_name: user?.full_name || "Artist",
-      author_persona: "artist",
-      post_type: postType,
-      likes_count: 0,
-      comments_count: 0
-    });
+  // Buscar posts do artista
+  const { data: posts = [], isLoading } = useQuery({
+    queryKey: ['artist-posts', user?.email],
+    queryFn: () => base44.entities.CommunityPost.filter({ author_id: user?.email }, '-created_date'),
+    enabled: !!user?.email,
+  });
+
+  // Estatísticas
+  const stats = {
+    totalPosts: posts.length,
+    totalLikes: posts.reduce((sum, p) => sum + (p.likes_count || 0), 0),
+    totalComments: posts.reduce((sum, p) => sum + (p.comments_count || 0), 0),
+    totalViews: posts.reduce((sum, p) => sum + (p.views_count || 0), 0),
+    avgEngagement: posts.length > 0 
+      ? ((posts.reduce((sum, p) => sum + (p.likes_count || 0) + (p.comments_count || 0), 0)) / posts.length).toFixed(1)
+      : 0,
   };
 
-  const formatTime = (date) => {
-    const now = new Date();
-    const postDate = new Date(date);
-    const diff = Math.floor((now - postDate) / 1000 / 60);
-    if (diff < 60) return `${diff}m ago`;
-    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
-    return `${Math.floor(diff / 1440)}d ago`;
+  // Deletar post
+  const deleteMutation = useMutation({
+    mutationFn: (postId) => base44.entities.CommunityPost.delete(postId),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['artist-posts']);
+      toast.success('Post deletado');
+    },
+  });
+
+  // Toggle pin
+  const pinMutation = useMutation({
+    mutationFn: async ({ postId, isPinned }) => {
+      return base44.entities.CommunityPost.update(postId, { is_pinned: !isPinned });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['artist-posts']);
+    },
+  });
+
+  const handleDelete = (postId) => {
+    if (confirm('Deletar este post?')) {
+      deleteMutation.mutate(postId);
+    }
   };
 
-  const postTypeConfig = {
-    general: { label: "General", icon: MessageCircle },
-    announcement: { label: "Announcement", icon: Megaphone },
-    feedback: { label: "Feedback", icon: TrendingUp },
-  };
+  const pinnedPosts = posts.filter(p => p.is_pinned);
+  const regularPosts = posts.filter(p => !p.is_pinned);
 
   return (
     <PageShell
-      title="Community"
-      subtitle="Engage with your fans"
+      title="Comunidade"
+      subtitle="Interaja com sua fanbase"
       actions={
-        <JButton onClick={() => setShowComposer(!showComposer)} glow>
-          <Send className="mr-2 h-4 w-4" />
-          New Post
+        <JButton onClick={() => setShowCreatePost(true)} glow>
+          <Plus className="w-4 h-4 mr-2" />
+          Novo Post
         </JButton>
       }
     >
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Main Feed */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Composer */}
-          <AnimatePresence>
-            {showComposer && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-              >
-                <JCard>
-                  <div className="flex items-center gap-3 mb-4">
-                    <Select value={postType} onValueChange={setPostType}>
-                      <SelectTrigger className="w-[160px] bg-surface border-borderSubtle text-textPrimary">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-surface border-borderSubtle">
-                        <SelectItem value="general">General Post</SelectItem>
-                        <SelectItem value="announcement">Announcement</SelectItem>
-                        <SelectItem value="feedback">Ask Feedback</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Textarea
-                    placeholder="Share something with your fans..."
-                    value={newPost}
-                    onChange={(e) => setNewPost(e.target.value)}
-                    className="min-h-[120px] bg-surface border-borderSubtle text-textPrimary placeholder:text-textSecondary/50 resize-none"
-                  />
-                  <div className="flex items-center justify-between mt-4">
-                    <div className="flex items-center gap-2">
-                      <JButton variant="ghost" size="sm">
-                        <ImageIcon className="h-4 w-4" />
-                      </JButton>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <JButton variant="ghost" size="sm" onClick={() => setShowComposer(false)}>
-                        Cancel
-                      </JButton>
-                      <JButton 
-                        onClick={handleSubmitPost}
-                        disabled={!newPost.trim() || createPost.isPending}
-                      >
-                        Publish
-                      </JButton>
-                    </div>
-                  </div>
-                </JCard>
-              </motion.div>
-            )}
-          </AnimatePresence>
+      <div className="space-y-6">
+        {/* Banner */}
+        <GlassBanner
+          icon={Users}
+          title="Sua Comunidade"
+          subtitle="Compartilhe atualizações e conecte-se com seus fãs"
+          gradient="from-purple-500/20 via-pink-500/10 to-transparent"
+          iconColor="text-purple-400"
+          iconBg="bg-purple-500/20"
+        />
 
-          {/* Posts */}
-          <div className="space-y-4">
-            {displayPosts.length === 0 ? (
-              <JCard className="text-center py-8">
-                <MessageCircle className="h-8 w-8 text-textSecondary mx-auto mb-2" />
-                <p className="text-textSecondary">No posts yet. Start engaging with your fans!</p>
-              </JCard>
-            ) : displayPosts.map((post, idx) => (
-              <SlideUp key={post.id} delay={idx * 0.05}>
-                <JCard hover={false}>
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      {post.is_pinned && (
-                        <JBadge variant="warning" size="sm">
-                          <Pin className="h-3 w-3 mr-1" />
-                          Pinned
-                        </JBadge>
-                      )}
-                      <JBadge variant="outline" size="sm">
-                        {postTypeConfig[post.post_type]?.label || "Post"}
-                      </JBadge>
-                      <span className="text-sm text-textSecondary">
-                        {formatTime(post.created_date)}
-                      </span>
-                    </div>
-                    <JButton variant="ghost" size="sm">
-                      <MoreHorizontal className="h-4 w-4" />
-                    </JButton>
-                  </div>
-
-                  <p className="text-textPrimary whitespace-pre-wrap mb-4">{post.content}</p>
-
-                  <div className="flex items-center gap-6 pt-4 border-t border-borderSubtle">
-                    <div className="flex items-center gap-2 text-textSecondary">
-                      <Eye className="h-4 w-4" />
-                      <span className="text-sm">{post.views || 0}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-textSecondary">
-                      <Heart className="h-4 w-4" />
-                      <span className="text-sm">{post.likes_count}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-textSecondary">
-                      <MessageCircle className="h-4 w-4" />
-                      <span className="text-sm">{post.comments_count}</span>
-                    </div>
-                    <button className="ml-auto text-textSecondary hover:text-primary transition-colors">
-                      <Share2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </JCard>
-              </SlideUp>
-            ))}
-          </div>
+        {/* Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <GlassCard className="text-center">
+            <MessageSquare className="w-8 h-8 text-purple-400 mx-auto mb-2" />
+            <p className="text-2xl font-bold text-textPrimary">{stats.totalPosts}</p>
+            <p className="text-xs text-textSecondary">Posts</p>
+          </GlassCard>
+          <GlassCard className="text-center">
+            <Heart className="w-8 h-8 text-pink-400 mx-auto mb-2" />
+            <p className="text-2xl font-bold text-textPrimary">{stats.totalLikes}</p>
+            <p className="text-xs text-textSecondary">Likes</p>
+          </GlassCard>
+          <GlassCard className="text-center">
+            <MessageSquare className="w-8 h-8 text-blue-400 mx-auto mb-2" />
+            <p className="text-2xl font-bold text-textPrimary">{stats.totalComments}</p>
+            <p className="text-xs text-textSecondary">Comentários</p>
+          </GlassCard>
+          <GlassCard className="text-center">
+            <Eye className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+            <p className="text-2xl font-bold text-textPrimary">{stats.totalViews}</p>
+            <p className="text-xs text-textSecondary">Views</p>
+          </GlassCard>
+          <GlassCard className="text-center">
+            <TrendingUp className="w-8 h-8 text-amber-400 mx-auto mb-2" />
+            <p className="text-2xl font-bold text-textPrimary">{stats.avgEngagement}</p>
+            <p className="text-xs text-textSecondary">Eng. Médio</p>
+          </GlassCard>
         </div>
 
-        {/* Sidebar */}
-        <div className="space-y-6">
-          {/* Engagement Stats */}
-          <SlideUp delay={0.1}>
-            <JCard>
-              <h3 className="font-semibold text-textPrimary mb-4">Engagement Overview</h3>
-              <div className="space-y-4">
-                {[
-                  { label: "Total Reach", value: "45.2K", change: "+12%", positive: true },
-                  { label: "Avg. Engagement", value: "8.5%", change: "+2.3%", positive: true },
-                  { label: "Comments/Post", value: "34", change: "+5", positive: true },
-                ].map((stat) => (
-                  <div key={stat.label} className="flex items-center justify-between">
-                    <span className="text-sm text-textSecondary">{stat.label}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-textPrimary">{stat.value}</span>
-                      <span className={`text-xs ${stat.positive ? 'text-emerald-400' : 'text-red-400'}`}>
-                        {stat.change}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </JCard>
-          </SlideUp>
+        {/* Create Post */}
+        {showCreatePost && (
+          <CreatePostForm
+            onCancel={() => setShowCreatePost(false)}
+            onSuccess={() => {
+              setShowCreatePost(false);
+              queryClient.invalidateQueries(['artist-posts']);
+            }}
+          />
+        )}
 
-          {/* Top Commenters */}
-          <SlideUp delay={0.15}>
-            <JCard>
-              <h3 className="font-semibold text-textPrimary mb-4">Top Commenters</h3>
-              <div className="space-y-3">
-                {[
-                  { name: "Alex M.", comments: 45, img: "photo-1472099645785-5658abf4ff4e" },
-                  { name: "Sarah K.", comments: 38, img: "photo-1534528741775-53994a69daeb" },
-                  { name: "Mike J.", comments: 32, img: "photo-1500648767791-00dcc994a43e" },
-                ].map((user) => (
-                  <div key={user.name} className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <JAvatar
-                        src={`https://images.unsplash.com/${user.img}?w=100&q=80`}
-                        fallback={user.name}
-                        size="sm"
-                      />
-                      <p className="text-sm font-medium text-textPrimary">{user.name}</p>
-                    </div>
-                    <JBadge variant="outline" size="sm">{user.comments}</JBadge>
-                  </div>
+        {/* Posts */}
+        <div>
+          {/* Pinned Posts */}
+          {pinnedPosts.length > 0 && (
+            <div className="mb-6">
+              <h3 className="text-sm font-semibold text-textPrimary mb-3 flex items-center gap-2">
+                <Pin className="w-4 h-4 text-primary" />
+                Posts Fixados
+              </h3>
+              <div className="space-y-4">
+                {pinnedPosts.map((post, idx) => (
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    isArtistView
+                    onPin={() => pinMutation.mutate({ postId: post.id, isPinned: post.is_pinned })}
+                    onDelete={() => handleDelete(post.id)}
+                  />
                 ))}
               </div>
-            </JCard>
-          </SlideUp>
+            </div>
+          )}
+
+          {/* Regular Posts */}
+          {isLoading ? (
+            <div className="space-y-4">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="h-40 bg-surface animate-pulse rounded-xl" />
+              ))}
+            </div>
+          ) : posts.length === 0 ? (
+            <GlassCard className="text-center py-12">
+              <MessageSquare className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-textPrimary mb-2">
+                Nenhum post ainda
+              </h3>
+              <p className="text-textSecondary mb-4">
+                Crie seu primeiro post para conectar com sua fanbase
+              </p>
+              <JButton onClick={() => setShowCreatePost(true)}>
+                <Plus className="w-4 h-4 mr-2" />
+                Criar Post
+              </JButton>
+            </GlassCard>
+          ) : (
+            <div className="space-y-4">
+              {regularPosts.map((post, idx) => (
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  isArtistView
+                  onPin={() => pinMutation.mutate({ postId: post.id, isPinned: post.is_pinned })}
+                  onDelete={() => handleDelete(post.id)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </PageShell>
   );
-};
-
-export default ArtistCommunity;
+}
