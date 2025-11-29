@@ -359,7 +359,7 @@ function MarkdownEditor({ note, onSave, onClose, isFullscreen, onToggleFullscree
 }
 
 // ============ MAIN OBSIDIAN NOTES COMPONENT ============
-export default function ObsidianNotes({ isOpen, onClose, onAddToCanvas }) {
+function ObsidianNotes({ isOpen, onClose, onAddToCanvas }) {
   const [selectedNote, setSelectedNote] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
