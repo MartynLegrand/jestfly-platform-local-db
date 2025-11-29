@@ -44,6 +44,21 @@ const AdminDashboard = () => {
     queryFn: () => base44.entities.Booking.list('-created_date', 50),
   });
 
+  const { data: bookingRequests = [] } = useQuery({
+    queryKey: ['admin-booking-requests'],
+    queryFn: () => base44.entities.BookingRequest.list('-created_date', 50),
+  });
+
+  const { data: demos = [] } = useQuery({
+    queryKey: ['admin-demos'],
+    queryFn: () => base44.entities.DemoSubmission.list('-created_date', 50),
+  });
+
+  const { data: resources = [] } = useQuery({
+    queryKey: ['admin-resources'],
+    queryFn: () => base44.entities.Resource.list('-created_date', 50),
+  });
+
   const { data: auditLogs = [] } = useQuery({
     queryKey: ['admin-audit-logs'],
     queryFn: () => base44.entities.AuditLog.list('-created_date', 20),
