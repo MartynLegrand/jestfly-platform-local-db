@@ -4,9 +4,9 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  FileText, Layers, Plus, X, Menu, ChevronLeft, ChevronRight,
+  FileText, Layers, Plus, X, Menu, ChevronLeft, ChevronRight, ChevronDown,
   PanelLeftClose, PanelLeftOpen, Settings, Maximize2, Minimize2,
-  FolderOpen, Save, Play, MoreHorizontal, Trash2, Edit3
+  FolderOpen, Save, Play, MoreHorizontal, Trash2, Edit3, Search
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
