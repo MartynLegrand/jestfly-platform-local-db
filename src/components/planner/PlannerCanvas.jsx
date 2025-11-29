@@ -1224,8 +1224,8 @@ export default function PlannerCanvas({ flow, onSave }) {
     <div className="flex h-full w-full bg-gray-950 overflow-hidden" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
       {/* Canvas area */}
       <div className="flex-1 flex flex-col relative overflow-hidden">
-        {/* Toolbar */}
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20">
+        {/* Toolbar - Bottom */}
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
           <CanvasToolbar
             tool={tool}
             setTool={setTool}
