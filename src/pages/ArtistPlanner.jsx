@@ -18,7 +18,7 @@ import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
-import PlannerCanvas from "@/components/planner/PlannerCanvas";
+import PlannerWorkspace from "@/components/planner/PlannerWorkspace";
 import FlowMonitor from "@/components/planner/FlowMonitor";
 
 const ArtistPlanner = () => {
@@ -97,7 +97,7 @@ const ArtistPlanner = () => {
           </div>
         </div>
         <div className="flex-1 overflow-hidden">
-          <PlannerCanvas flow={selectedFlow} onSave={() => setSelectedFlow(null)} />
+          <PlannerWorkspace flow={selectedFlow} onBack={() => setSelectedFlow(null)} />
         </div>
       </div>
     );
