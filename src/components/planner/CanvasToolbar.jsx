@@ -82,8 +82,8 @@ function ToolbarButton({
 }
 
 // Divider
-function Divider() {
-  return <div className="w-px h-6 bg-gray-700 mx-0.5" />;
+function Divider({ className }) {
+  return <div className={cn("w-px h-5 sm:h-6 bg-white/10 mx-0.5 sm:mx-1 flex-shrink-0", className)} />;
 }
 
 export default function CanvasToolbar({
