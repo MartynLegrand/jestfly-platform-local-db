@@ -1141,7 +1141,16 @@ export default function PlannerCanvas({ flow, onSave }) {
     mutationFn: (data) => flow?.id ? base44.entities.PlannerFlow.update(flow.id, data) : base44.entities.PlannerFlow.create(data),
     onSuccess: () => { queryClient.invalidateQueries(['planner-flows']); toast.success("Saved!"); }
   });
-  const handleSave = () => { saveMutation.mutate({ title: flow?.title || "Untitled", nodes, edges, shapes, status: "draft" }); };
+  const handleSave = useCallback(() => { 
+    saveMutation.mutate({ title: flow?.title || "Untitled", nodes, edges, shapes, status: "draft" }); 
+  }, [flow?.title, nodes, edges, shapes, saveMutation]);
+  
+  // Update keyboard handlers with save and other functions
+  useEffect(() => {
+    keyboardHandlers.current.handleSave = handleSave;
+    keyboardHandlers.current.deleteNode = deleteNode;
+    keyboardHandlers.current.deleteShape = deleteShape;
+  }, [handleSave]);
 
   // Execute with real engine (creates entities, persists notes, etc.)
   const executeFlow = async () => {
