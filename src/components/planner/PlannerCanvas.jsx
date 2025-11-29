@@ -1418,18 +1418,18 @@ export default function PlannerCanvas({ flow, onSave }) {
           <AutoSaveIndicator status={autoSave.status} lastSaved={autoSave.lastSaved} />
         </div>
 
-        {/* Minimap */}
-        <div className="absolute bottom-4 right-4 z-10">
-          <MiniMap nodes={nodes} edges={edges} scale={scale} offset={offset} viewportBounds={canvasSize} onNavigate={setOffset} />
-        </div>
-
-        {/* Status */}
-        <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 text-xs text-gray-500 bg-gray-900/90 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-gray-800">
+        {/* Status - Top Left */}
+        <div className="absolute top-3 left-4 z-10 flex items-center gap-2 sm:gap-3 text-[10px] sm:text-xs text-gray-500 bg-gray-900/90 backdrop-blur-sm px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-gray-800">
           <span>{nodes.length} nodes</span>
           <span className="w-px h-3 bg-gray-700" />
           <span>{shapes.length} shapes</span>
-          <span className="w-px h-3 bg-gray-700" />
-          <span>{edges.length} connections</span>
+          <span className="w-px h-3 bg-gray-700 hidden sm:block" />
+          <span className="hidden sm:inline">{edges.length} edges</span>
+        </div>
+
+        {/* Minimap - Top Right below auto-save */}
+        <div className="absolute top-14 right-4 z-10">
+          <MiniMap nodes={nodes} edges={edges} scale={scale} offset={offset} viewportBounds={canvasSize} onNavigate={setOffset} />
         </div>
       </div>
 
