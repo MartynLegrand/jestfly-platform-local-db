@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
+import { base44 } from "@/api/base44Client";
 
 const RadioContext = createContext(null);
 
@@ -14,6 +15,10 @@ export function RadioProvider({ children }) {
   const [playlist, setPlaylist] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(-1);
   const [isMinimized, setIsMinimized] = useState(true);
+  const [repeatMode, setRepeatMode] = useState('none'); // none, one, all
+  const [shuffleMode, setShuffleMode] = useState(false);
+  const [playHistory, setPlayHistory] = useState([]);
+  const [listenersCount, setListenersCount] = useState(0);
 
   // Initialize audio element
   useEffect(() => {
@@ -27,8 +32,22 @@ export function RadioProvider({ children }) {
     const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
     const handleDurationChange = () => setDuration(audio.duration);
     const handleEnded = () => {
-      if (currentIndex < playlist.length - 1) {
+      if (repeatMode === 'one') {
+        audio.currentTime = 0;
+        audio.play().catch(console.error);
+      } else if (shuffleMode && playlist.length > 1) {
+        const randomIndex = Math.floor(Math.random() * playlist.length);
+        if (randomIndex !== currentIndex) {
+          setCurrentIndex(randomIndex);
+          play(playlist[randomIndex]);
+        } else {
+          next();
+        }
+      } else if (currentIndex < playlist.length - 1) {
         next();
+      } else if (repeatMode === 'all') {
+        setCurrentIndex(0);
+        play(playlist[0]);
       } else {
         setIsPlaying(false);
       }
@@ -64,7 +83,7 @@ export function RadioProvider({ children }) {
     }
   }, [volume, isMuted]);
 
-  const play = useCallback((track, trackList = null) => {
+  const play = useCallback(async (track, trackList = null) => {
     if (!track?.audio_url) return;
 
     if (trackList) {
@@ -76,6 +95,24 @@ export function RadioProvider({ children }) {
     if (currentTrack?.id !== track.id) {
       setCurrentTrack(track);
       audioRef.current.src = track.audio_url;
+
+      // Track play in history
+      setPlayHistory(prev => [...prev.slice(-49), track.id]);
+
+      // Update play count in DB
+      if (track.id) {
+        try {
+          const tracks = await base44.entities.RadioTrack.filter({ id: track.id });
+          if (tracks[0]) {
+            await base44.entities.RadioTrack.update(track.id, {
+              play_count: (tracks[0].play_count || 0) + 1,
+              last_played: new Date().toISOString(),
+            });
+          }
+        } catch (e) {
+          console.warn('Could not update play count:', e);
+        }
+      }
     }
 
     audioRef.current.play().catch(console.error);
@@ -143,6 +180,46 @@ export function RadioProvider({ children }) {
     setCurrentTime(0);
   }, []);
 
+  const toggleRepeat = useCallback(() => {
+    setRepeatMode(prev => {
+      if (prev === 'none') return 'all';
+      if (prev === 'all') return 'one';
+      return 'none';
+    });
+  }, []);
+
+  const toggleShuffle = useCallback(() => {
+    setShuffleMode(prev => !prev);
+  }, []);
+
+  // Like current track
+  const likeCurrentTrack = useCallback(async () => {
+    if (!currentTrack?.id) return;
+    
+    try {
+      const tracks = await base44.entities.RadioTrack.filter({ id: currentTrack.id });
+      if (tracks[0]) {
+        await base44.entities.RadioTrack.update(currentTrack.id, {
+          likes_count: (tracks[0].likes_count || 0) + 1,
+        });
+      }
+    } catch (e) {
+      console.warn('Could not like track:', e);
+    }
+  }, [currentTrack]);
+
+  // Load radio playlist from DB
+  const loadRadioPlaylist = useCallback(async () => {
+    try {
+      const tracks = await base44.entities.RadioTrack.filter({ is_active: true }, '-play_count');
+      setPlaylist(tracks);
+      return tracks;
+    } catch (e) {
+      console.warn('Could not load playlist:', e);
+      return [];
+    }
+  }, []);
+
   const value = {
     // State
     currentTrack,
@@ -155,6 +232,10 @@ export function RadioProvider({ children }) {
     playlist,
     currentIndex,
     isMinimized,
+    repeatMode,
+    shuffleMode,
+    playHistory,
+    listenersCount,
 
     // Actions
     play,
@@ -169,6 +250,10 @@ export function RadioProvider({ children }) {
     stop,
     setPlaylist,
     setIsMinimized,
+    toggleRepeat,
+    toggleShuffle,
+    likeCurrentTrack,
+    loadRadioPlaylist,
   };
 
   return (
