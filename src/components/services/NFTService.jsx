@@ -1,353 +1,461 @@
 /**
- * NFTService - Serviço completo para gerenciamento de NFTs (JestTokens)
+ * NFTService - Serviço completo de NFTs
+ * Mint, transfer, royalties, metadata, collections
  */
 
 import { base44 } from "@/api/base44Client";
+import { walletService } from "@/components/wallet/WalletService";
+import { NotificationService } from "@/components/notifications/NotificationService";
+import { ActivityService } from "@/components/activity/ActivityService";
+import { gamificationEngine } from "@/components/gamification/GamificationEngine";
+
+// Mint costs by rarity
+const MINT_COSTS = {
+  common: 50,
+  uncommon: 100,
+  rare: 200,
+  epic: 500,
+  legendary: 1000,
+  mythic: 2500,
+};
+
+// Default royalty percentage
+const DEFAULT_ROYALTY = 5;
 
 class NFTServiceClass {
-  
+
   // ============== MINTING ==============
 
-  // Mint new NFT
-  async mint(artistId, data) {
+  async mintNFT(artistId, data) {
+    const {
+      name,
+      description,
+      imageUrl,
+      animationUrl,
+      rarity = 'common',
+      tokenType = 'collectible',
+      collectionId,
+      collectionName,
+      editions = 1,
+      price = 0,
+      attributes = [],
+      royaltyPercentage = DEFAULT_ROYALTY,
+      cardTemplate,
+      cardConfig,
+    } = data;
+
+    // Validar
+    if (!name || !imageUrl) {
+      throw new Error('Nome e imagem são obrigatórios');
+    }
+
+    // Calcular custo do mint
+    const mintCost = MINT_COSTS[rarity] * editions;
+
+    // Verificar saldo do artista
+    const wallet = await walletService.getOrCreateWallet(artistId);
+    if ((wallet.jestcoin_balance || 0) < mintCost) {
+      throw new Error(`Saldo insuficiente. Custo: ${mintCost} JC`);
+    }
+
     // Buscar perfil do artista
     const profiles = await base44.entities.Profile.filter({ created_by: artistId });
     const artistProfile = profiles[0];
 
-    // Criar o token
-    const token = await base44.entities.JestToken.create({
-      name: data.name,
-      description: data.description,
-      image_url: data.image_url,
-      animation_url: data.animation_url || null,
-      artist_id: artistId,
-      artist_name: artistProfile?.display_name || artistId.split('@')[0],
-      artist_avatar: artistProfile?.avatar_url,
-      owner_id: artistId, // Artista é o owner inicial
-      owner_name: artistProfile?.display_name,
-      token_type: data.token_type || 'artwork',
-      rarity: data.rarity || 'common',
-      edition: data.edition || 1,
-      total_editions: data.total_editions || 1,
-      price: data.price || 0,
-      original_price: data.price || 0,
-      is_listed: false,
-      is_staked: false,
-      attributes: data.attributes || [],
-      royalty_percentage: data.royalty_percentage || 5,
-      views_count: 0,
-      likes_count: 0,
-      transfers_count: 0,
-      card_template: data.card_template || 'basic',
-      card_config: data.card_config || {},
-      metadata: data.metadata || {},
-    });
+    // Deduzir custo
+    await walletService.deductBalance(artistId, mintCost, 'nft_mint', `Mint: ${name}`);
 
-    // Adicionar à wallet do artista
-    await this._addToWallet(artistId, token);
-
-    // Criar activity
-    await base44.entities.ActivityFeed.create({
-      user_id: artistId,
-      user_name: artistProfile?.display_name,
-      user_avatar: artistProfile?.avatar_url,
-      action: 'nft_mint',
-      target_type: 'nft',
-      target_id: token.id,
-      target_name: token.name,
-      target_image: token.image_url,
-      metadata: { rarity: token.rarity, price: token.price },
-    });
-
-    return token;
-  }
-
-  // Mint multiple editions
-  async mintEditions(artistId, data, quantity) {
-    const tokens = [];
-    for (let i = 1; i <= quantity; i++) {
-      const token = await this.mint(artistId, {
-        ...data,
+    // Criar NFT(s)
+    const mintedNFTs = [];
+    
+    for (let i = 1; i <= editions; i++) {
+      const nft = await base44.entities.JestToken.create({
+        name: editions > 1 ? `${name} #${i}` : name,
+        description,
+        image_url: imageUrl,
+        animation_url: animationUrl,
+        artist_id: artistId,
+        artist_name: artistProfile?.display_name || artistId.split('@')[0],
+        artist_avatar: artistProfile?.avatar_url,
+        owner_id: artistId,
+        owner_name: artistProfile?.display_name || artistId.split('@')[0],
+        collection_id: collectionId,
+        collection: collectionName,
+        token_type: tokenType,
+        rarity,
         edition: i,
-        total_editions: quantity,
+        total_editions: editions,
+        price,
+        original_price: price,
+        is_listed: false,
+        is_staked: false,
+        attributes,
+        royalty_percentage: royaltyPercentage,
+        views_count: 0,
+        likes_count: 0,
+        transfers_count: 0,
+        card_template: cardTemplate,
+        card_config: cardConfig,
       });
-      tokens.push(token);
+      
+      mintedNFTs.push(nft);
     }
-    return tokens;
+
+    // Atualizar wallet com NFTs
+    await walletService.addNFTToWallet(artistId, mintedNFTs[0].id);
+
+    // Atualizar coleção se existir
+    if (collectionId) {
+      await this._updateCollectionStats(collectionId);
+    }
+
+    // Log activity
+    await ActivityService.log(artistId, 'nft_mint', {
+      userProfile: artistProfile,
+      targetType: 'nft',
+      targetId: mintedNFTs[0].id,
+      targetName: name,
+      targetImage: imageUrl,
+      metadata: { rarity, editions, mintCost },
+    });
+
+    // Award XP
+    await gamificationEngine.awardXP(artistId, 50, 'nft_mint', `Mintou ${name}`);
+    await gamificationEngine.trackAction(artistId, 'nft_mint');
+
+    // Check achievements
+    await this._checkMintAchievements(artistId);
+
+    return { success: true, nfts: mintedNFTs, mintCost };
   }
 
-  // ============== TRANSFER ==============
+  // ============== TRANSFERS ==============
 
-  // Transfer NFT
-  async transfer(tokenId, fromUserId, toUserId, price = 0) {
-    const tokens = await base44.entities.JestToken.filter({ id: tokenId });
-    const token = tokens[0];
+  async transferNFT(fromUserId, toUserId, nftId) {
+    // Buscar NFT
+    const nfts = await base44.entities.JestToken.filter({ id: nftId });
+    const nft = nfts[0];
 
-    if (!token) throw new Error('NFT não encontrado');
-    if (token.owner_id !== fromUserId) throw new Error('Você não é dono deste NFT');
-    if (token.is_staked) throw new Error('NFT está em stake');
+    if (!nft) throw new Error('NFT não encontrado');
+    if (nft.owner_id !== fromUserId) throw new Error('Você não é dono deste NFT');
+    if (nft.is_listed) throw new Error('NFT está listado. Cancele o listing primeiro.');
+    if (nft.is_staked) throw new Error('NFT está em stake. Retire o stake primeiro.');
 
     // Buscar perfis
-    const fromProfiles = await base44.entities.Profile.filter({ created_by: fromUserId });
-    const toProfiles = await base44.entities.Profile.filter({ created_by: toUserId });
+    const [fromProfiles, toProfiles] = await Promise.all([
+      base44.entities.Profile.filter({ created_by: fromUserId }),
+      base44.entities.Profile.filter({ created_by: toUserId }),
+    ]);
+    const fromProfile = fromProfiles[0];
     const toProfile = toProfiles[0];
 
-    // Atualizar token
-    await base44.entities.JestToken.update(tokenId, {
+    // Atualizar NFT
+    await base44.entities.JestToken.update(nftId, {
       owner_id: toUserId,
       owner_name: toProfile?.display_name || toUserId.split('@')[0],
-      is_listed: false,
-      listing_id: null,
-      last_sale_price: price > 0 ? price : token.last_sale_price,
-      last_sale_date: price > 0 ? new Date().toISOString() : token.last_sale_date,
-      transfers_count: (token.transfers_count || 0) + 1,
+      transfers_count: (nft.transfers_count || 0) + 1,
     });
 
     // Atualizar wallets
-    await this._removeFromWallet(fromUserId, token);
-    await this._addToWallet(toUserId, token);
+    await walletService.removeNFTFromWallet(fromUserId, nftId);
+    await walletService.addNFTToWallet(toUserId, nftId);
 
-    // Processar royalties se for venda
-    if (price > 0 && token.artist_id && token.artist_id !== fromUserId) {
-      const royaltyAmount = Math.floor(price * (token.royalty_percentage || 5) / 100);
-      if (royaltyAmount > 0) {
-        await this._payRoyalty(token.artist_id, royaltyAmount, token.name);
-      }
-    }
+    // Log activity
+    await ActivityService.log(fromUserId, 'nft_transfer', {
+      userProfile: fromProfile,
+      targetType: 'nft',
+      targetId: nftId,
+      targetName: nft.name,
+      targetImage: nft.image_url,
+      targetUserId: toUserId,
+      targetUserName: toProfile?.display_name,
+    });
 
-    // Criar activities
-    await base44.entities.ActivityFeed.create({
-      user_id: toUserId,
-      action: 'nft_purchase',
-      target_type: 'nft',
-      target_id: tokenId,
-      target_name: token.name,
-      target_image: token.image_url,
-      target_user_id: fromUserId,
-      metadata: { price, rarity: token.rarity },
+    // Notificar destinatário
+    await NotificationService.create(toUserId, {
+      type: 'nft',
+      title: '🎁 NFT Recebido!',
+      message: `${fromProfile?.display_name || 'Alguém'} te enviou "${nft.name}"`,
+      icon: 'Gift',
+      color: 'purple',
+      sender_id: fromUserId,
+      sender_name: fromProfile?.display_name,
+      sender_avatar: fromProfile?.avatar_url,
     });
 
     return { success: true };
   }
 
+  async burnNFT(userId, nftId) {
+    const nfts = await base44.entities.JestToken.filter({ id: nftId });
+    const nft = nfts[0];
+
+    if (!nft) throw new Error('NFT não encontrado');
+    if (nft.owner_id !== userId) throw new Error('Você não é dono deste NFT');
+    if (nft.is_listed) throw new Error('NFT está listado');
+    if (nft.is_staked) throw new Error('NFT está em stake');
+
+    // Remover da wallet
+    await walletService.removeNFTFromWallet(userId, nftId);
+
+    // Deletar NFT
+    await base44.entities.JestToken.delete(nftId);
+
+    return { success: true };
+  }
+
+  // ============== COLLECTIONS ==============
+
+  async createCollection(artistId, data) {
+    const profiles = await base44.entities.Profile.filter({ created_by: artistId });
+    const profile = profiles[0];
+
+    const collection = await base44.entities.NFTCollection.create({
+      name: data.name,
+      description: data.description,
+      artist_id: artistId,
+      artist_name: profile?.display_name || artistId.split('@')[0],
+      cover_image: data.coverImage,
+      total_items: 0,
+      floor_price: 0,
+      category: data.category || 'collectibles',
+      completion_bonus: data.completionBonus || 0,
+      status: 'active',
+    });
+
+    return collection;
+  }
+
+  async getCollections(options = {}) {
+    const { artistId, category, status = 'active', limit = 50 } = options;
+
+    let query = {};
+    if (status) query.status = status;
+    if (artistId) query.artist_id = artistId;
+    if (category) query.category = category;
+
+    return base44.entities.NFTCollection.filter(query, '-created_date', limit);
+  }
+
+  async getCollectionNFTs(collectionId) {
+    return base44.entities.JestToken.filter({ collection_id: collectionId }, '-created_date', 100);
+  }
+
+  async _updateCollectionStats(collectionId) {
+    const nfts = await this.getCollectionNFTs(collectionId);
+    
+    const listedNFTs = nfts.filter(n => n.is_listed && n.price > 0);
+    const floorPrice = listedNFTs.length > 0 
+      ? Math.min(...listedNFTs.map(n => n.price))
+      : 0;
+
+    await base44.entities.NFTCollection.update(collectionId, {
+      total_items: nfts.length,
+      floor_price: floorPrice,
+    });
+  }
+
   // ============== QUERIES ==============
 
-  // Get NFTs by owner
-  async getByOwner(ownerId) {
-    return base44.entities.JestToken.filter({ owner_id: ownerId }, '-created_date');
+  async getNFT(nftId) {
+    const nfts = await base44.entities.JestToken.filter({ id: nftId });
+    return nfts[0] || null;
   }
 
-  // Get NFTs by artist
-  async getByArtist(artistId) {
-    return base44.entities.JestToken.filter({ artist_id: artistId }, '-created_date');
-  }
+  async getUserNFTs(userId, options = {}) {
+    const { includeStaked = true, includeListed = true } = options;
+    
+    let nfts = await base44.entities.JestToken.filter({ owner_id: userId }, '-created_date', 100);
 
-  // Get NFTs by collection
-  async getByCollection(collectionId) {
-    return base44.entities.JestToken.filter({ collection_id: collectionId }, '-created_date');
-  }
-
-  // Get featured NFTs
-  async getFeatured(limit = 10) {
-    return base44.entities.JestToken.filter({ is_listed: true }, '-likes_count', limit);
-  }
-
-  // Get recent sales
-  async getRecentSales(limit = 20) {
-    return base44.entities.JestToken.filter(
-      { last_sale_price: { $gt: 0 } },
-      '-last_sale_date',
-      limit
-    );
-  }
-
-  // Search NFTs
-  async search(query, filters = {}) {
-    let nfts = await base44.entities.JestToken.list('-created_date', 200);
-
-    // Filter by query
-    if (query) {
-      const q = query.toLowerCase();
-      nfts = nfts.filter(nft => 
-        nft.name?.toLowerCase().includes(q) ||
-        nft.artist_name?.toLowerCase().includes(q) ||
-        nft.collection?.toLowerCase().includes(q)
-      );
+    if (!includeStaked) {
+      nfts = nfts.filter(n => !n.is_staked);
     }
-
-    // Apply filters
-    if (filters.rarity) {
-      nfts = nfts.filter(nft => nft.rarity === filters.rarity);
-    }
-    if (filters.token_type) {
-      nfts = nfts.filter(nft => nft.token_type === filters.token_type);
-    }
-    if (filters.collection_id) {
-      nfts = nfts.filter(nft => nft.collection_id === filters.collection_id);
-    }
-    if (filters.is_listed !== undefined) {
-      nfts = nfts.filter(nft => nft.is_listed === filters.is_listed);
-    }
-    if (filters.min_price !== undefined) {
-      nfts = nfts.filter(nft => (nft.price || 0) >= filters.min_price);
-    }
-    if (filters.max_price !== undefined) {
-      nfts = nfts.filter(nft => (nft.price || 0) <= filters.max_price);
+    if (!includeListed) {
+      nfts = nfts.filter(n => !n.is_listed);
     }
 
     return nfts;
   }
 
+  async getArtistNFTs(artistId) {
+    return base44.entities.JestToken.filter({ artist_id: artistId }, '-created_date', 200);
+  }
+
+  async getNFTsByRarity(rarity, limit = 50) {
+    return base44.entities.JestToken.filter({ rarity }, '-created_date', limit);
+  }
+
+  async getRecentNFTs(limit = 20) {
+    return base44.entities.JestToken.list('-created_date', limit);
+  }
+
+  async getTrendingNFTs(limit = 10) {
+    const nfts = await base44.entities.JestToken.list('-views_count', 100);
+    return nfts.slice(0, limit);
+  }
+
   // ============== INTERACTIONS ==============
 
-  // Like NFT
-  async like(tokenId, userId) {
-    const tokens = await base44.entities.JestToken.filter({ id: tokenId });
-    const token = tokens[0];
-    if (!token) return;
+  async likeNFT(userId, nftId) {
+    // Verificar se já curtiu (simplificado - poderia ter entidade separada)
+    const nft = await this.getNFT(nftId);
+    if (!nft) throw new Error('NFT não encontrado');
 
-    await base44.entities.JestToken.update(tokenId, {
-      likes_count: (token.likes_count || 0) + 1,
+    await base44.entities.JestToken.update(nftId, {
+      likes_count: (nft.likes_count || 0) + 1,
+    });
+
+    await gamificationEngine.trackAction(userId, 'interact_nft');
+
+    return { success: true, newCount: (nft.likes_count || 0) + 1 };
+  }
+
+  async incrementViews(nftId) {
+    const nft = await this.getNFT(nftId);
+    if (nft) {
+      await base44.entities.JestToken.update(nftId, {
+        views_count: (nft.views_count || 0) + 1,
+      });
+    }
+  }
+
+  // ============== ROYALTIES ==============
+
+  async calculateRoyalty(salePrice, nft) {
+    const royaltyPercent = nft.royalty_percentage || DEFAULT_ROYALTY;
+    return salePrice * (royaltyPercent / 100);
+  }
+
+  async getArtistRoyalties(artistId, period = 'all') {
+    // Buscar todas as vendas de NFTs do artista
+    const listings = await base44.entities.NFTListing.filter({
+      status: 'sold',
+    });
+
+    // Filtrar por NFTs do artista
+    const artistNFTs = await this.getArtistNFTs(artistId);
+    const artistNFTIds = new Set(artistNFTs.map(n => n.id));
+
+    const royaltySales = listings.filter(l => 
+      artistNFTIds.has(l.token_id) && l.seller_id !== artistId
+    );
+
+    const totalRoyalties = royaltySales.reduce((sum, l) => 
+      sum + (l.royalty_fee || 0), 0
+    );
+
+    return {
+      totalRoyalties,
+      salesCount: royaltySales.length,
+      sales: royaltySales,
+    };
+  }
+
+  // ============== METADATA ==============
+
+  async updateNFTMetadata(userId, nftId, metadata) {
+    const nft = await this.getNFT(nftId);
+    
+    if (!nft) throw new Error('NFT não encontrado');
+    if (nft.artist_id !== userId) throw new Error('Apenas o artista pode editar metadata');
+
+    await base44.entities.JestToken.update(nftId, {
+      ...metadata,
     });
 
     return { success: true };
   }
 
-  // View NFT
-  async recordView(tokenId) {
-    const tokens = await base44.entities.JestToken.filter({ id: tokenId });
-    const token = tokens[0];
-    if (!token) return;
+  async updateCardConfig(userId, nftId, cardConfig) {
+    const nft = await this.getNFT(nftId);
+    
+    if (!nft) throw new Error('NFT não encontrado');
+    if (nft.artist_id !== userId) throw new Error('Apenas o artista pode editar');
 
-    await base44.entities.JestToken.update(tokenId, {
-      views_count: (token.views_count || 0) + 1,
-    });
+    await base44.entities.JestToken.update(nftId, { card_config: cardConfig });
+
+    return { success: true };
   }
 
-  // ============== COLLECTIONS ==============
+  // ============== ACHIEVEMENTS ==============
 
-  // Create collection
-  async createCollection(artistId, data) {
-    const profiles = await base44.entities.Profile.filter({ created_by: artistId });
-    const profile = profiles[0];
-
-    return base44.entities.NFTCollection.create({
-      name: data.name,
-      description: data.description,
-      image_url: data.image_url,
-      banner_url: data.banner_url,
-      artist_id: artistId,
-      artist_name: profile?.display_name,
-      category: data.category || 'artwork',
-      floor_price: 0,
-      total_volume: 0,
-      total_supply: 0,
-      owners_count: 0,
-      is_verified: false,
-      royalty_percentage: data.royalty_percentage || 5,
-    });
-  }
-
-  // Get collection stats
-  async getCollectionStats(collectionId) {
-    const nfts = await this.getByCollection(collectionId);
-    const listedNfts = nfts.filter(n => n.is_listed && n.price > 0);
-    const owners = new Set(nfts.map(n => n.owner_id).filter(Boolean));
-
-    return {
-      totalSupply: nfts.length,
-      listed: listedNfts.length,
-      floorPrice: listedNfts.length > 0 
-        ? Math.min(...listedNfts.map(n => n.price))
-        : 0,
-      totalVolume: nfts.reduce((sum, n) => sum + (n.last_sale_price || 0), 0),
-      ownersCount: owners.size,
-    };
-  }
-
-  // ============== HELPERS ==============
-
-  async _addToWallet(userId, token) {
-    const wallets = await base44.entities.Wallet.filter({ user_id: userId });
-    const wallet = wallets[0];
-    if (!wallet) return;
-
-    const nftsOwned = [...(wallet.nfts_owned || [])];
-    if (!nftsOwned.find(n => n.nft_id === token.id)) {
-      nftsOwned.push({
-        nft_id: token.id,
-        name: token.name,
-        collection: token.collection,
-        rarity: token.rarity,
-        acquired_at: new Date().toISOString(),
-        is_staked: false,
+  async _checkMintAchievements(userId) {
+    const nfts = await this.getArtistNFTs(userId);
+    
+    // Primeiro NFT
+    if (nfts.length === 1) {
+      const achievements = await base44.entities.Achievement.filter({
+        requirement_type: 'nft_created',
+        requirement_value: 1,
       });
-      await base44.entities.Wallet.update(wallet.id, { nfts_owned: nftsOwned });
+      if (achievements[0]) {
+        await gamificationEngine.checkAchievement(userId, achievements[0].id);
+      }
+    }
+
+    // 10 NFTs
+    if (nfts.length >= 10) {
+      const achievements = await base44.entities.Achievement.filter({
+        requirement_type: 'nft_created',
+        requirement_value: 10,
+      });
+      if (achievements[0]) {
+        await gamificationEngine.checkAchievement(userId, achievements[0].id);
+      }
+    }
+
+    // NFT raro
+    const rareNFTs = nfts.filter(n => ['rare', 'epic', 'legendary', 'mythic'].includes(n.rarity));
+    if (rareNFTs.length >= 1) {
+      const achievements = await base44.entities.Achievement.filter({
+        requirement_type: 'nft_rarity',
+        category: 'nft',
+      });
+      for (const achievement of achievements) {
+        await gamificationEngine.checkAchievement(userId, achievement.id);
+      }
     }
   }
 
-  async _removeFromWallet(userId, token) {
-    const wallets = await base44.entities.Wallet.filter({ user_id: userId });
-    const wallet = wallets[0];
-    if (!wallet) return;
+  // ============== STATS ==============
 
-    const nftsOwned = (wallet.nfts_owned || []).filter(n => n.nft_id !== token.id);
-    await base44.entities.Wallet.update(wallet.id, { nfts_owned: nftsOwned });
-  }
+  async getArtistNFTStats(artistId) {
+    const nfts = await this.getArtistNFTs(artistId);
+    const listings = await base44.entities.NFTListing.filter({ seller_id: artistId, status: 'sold' });
 
-  async _payRoyalty(artistId, amount, nftName) {
-    const wallets = await base44.entities.Wallet.filter({ user_id: artistId });
-    const wallet = wallets[0];
-    if (!wallet) return;
+    const totalMinted = nfts.length;
+    const totalSold = listings.length;
+    const totalVolume = listings.reduce((sum, l) => sum + (l.final_price || 0), 0);
+    const totalRoyalties = listings.reduce((sum, l) => sum + (l.royalty_fee || 0), 0);
 
-    await base44.entities.Wallet.update(wallet.id, {
-      jestcoin_balance: (wallet.jestcoin_balance || 0) + amount,
-      total_earned: (wallet.total_earned || 0) + amount,
+    const rarityBreakdown = {};
+    nfts.forEach(n => {
+      rarityBreakdown[n.rarity] = (rarityBreakdown[n.rarity] || 0) + 1;
     });
 
-    await base44.entities.Transaction.create({
-      user_id: artistId,
-      type: 'earn',
-      amount,
-      source: 'nft_royalty',
-      description: `Royalty: ${nftName}`,
-      status: 'completed',
-    });
-
-    await base44.entities.Notification.create({
-      user_id: artistId,
-      type: 'transaction',
-      title: '💰 Royalty Recebido!',
-      message: `Você recebeu ${amount} JC de royalty por ${nftName}`,
-      icon: 'Coins',
-      color: 'amber',
-    });
-  }
-
-  // Get rarity config
-  getRarityConfig(rarity) {
-    const configs = {
-      common: { label: 'Comum', color: 'gray', weight: 1 },
-      uncommon: { label: 'Incomum', color: 'green', weight: 2 },
-      rare: { label: 'Raro', color: 'blue', weight: 3 },
-      epic: { label: 'Épico', color: 'purple', weight: 4 },
-      legendary: { label: 'Lendário', color: 'amber', weight: 5 },
-      mythic: { label: 'Mítico', color: 'pink', weight: 6 },
+    return {
+      totalMinted,
+      totalSold,
+      totalVolume,
+      totalRoyalties,
+      rarityBreakdown,
+      avgPrice: totalSold > 0 ? totalVolume / totalSold : 0,
     };
-    return configs[rarity] || configs.common;
   }
 
-  // Get token type config
-  getTokenTypeConfig(type) {
-    const configs = {
-      artwork: { label: 'Artwork', icon: 'Image' },
-      music: { label: 'Música', icon: 'Music' },
-      collectible: { label: 'Colecionável', icon: 'Sparkles' },
-      access_pass: { label: 'Access Pass', icon: 'Ticket' },
-      membership: { label: 'Membership', icon: 'Crown' },
-      ticket: { label: 'Ticket', icon: 'Calendar' },
+  async getPlatformNFTStats() {
+    const [allNFTs, allListings, soldListings] = await Promise.all([
+      base44.entities.JestToken.list(),
+      base44.entities.NFTListing.filter({ status: 'active' }),
+      base44.entities.NFTListing.filter({ status: 'sold' }),
+    ]);
+
+    return {
+      totalNFTs: allNFTs.length,
+      totalListed: allListings.length,
+      totalSold: soldListings.length,
+      totalVolume: soldListings.reduce((sum, l) => sum + (l.final_price || 0), 0),
     };
-    return configs[type] || configs.collectible;
   }
 }
 
