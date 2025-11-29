@@ -62,6 +62,7 @@ import Messages from './pages/Messages';
 import FanBookings from './pages/FanBookings';
 import AdminDemos from './pages/AdminDemos';
 import AdminResources from './pages/AdminResources';
+import AdminBookingRequests from './pages/AdminBookingRequests';
 import __Layout from './Layout.jsx';
 
 
@@ -130,6 +131,7 @@ export const PAGES = {
     "FanBookings": FanBookings,
     "AdminDemos": AdminDemos,
     "AdminResources": AdminResources,
+    "AdminBookingRequests": AdminBookingRequests,
 }
 
 export const pagesConfig = {
