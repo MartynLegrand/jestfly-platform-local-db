@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { MessagingService } from './MessagingService';
+import { messagingService } from './MessagingService';
 
 export default function NewConversationModal({ isOpen, onClose, userId, userProfile, onConversationCreated }) {
   const [search, setSearch] = useState('');
