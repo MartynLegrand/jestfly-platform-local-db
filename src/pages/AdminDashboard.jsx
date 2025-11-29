@@ -5,7 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { 
   Users, Activity, BarChart3, Shield, AlertTriangle, 
-  TrendingUp, ArrowRight, Server, Database, Zap, Loader2
+  TrendingUp, ArrowRight, Server, Database, Zap, Loader2, Calendar
 } from "lucide-react";
 import { AuditService } from "@/components/services/AuditService";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
@@ -338,10 +338,10 @@ const AdminDashboard = () => {
                     Navigation
                   </JButton>
                 </Link>
-                <Link to={createPageUrl("AdminTheme")}>
+                <Link to={createPageUrl("AdminBookingRequests")}>
                   <JButton variant="outline" size="sm" className="w-full">
-                    <Shield className="h-4 w-4 mr-1" />
-                    Theme
+                    <Calendar className="h-4 w-4 mr-1" />
+                    Bookings
                   </JButton>
                 </Link>
               </div>
