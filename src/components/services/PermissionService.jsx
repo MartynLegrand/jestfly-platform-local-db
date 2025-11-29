@@ -1,215 +1,224 @@
+/**
+ * PermissionService - Verificação de permissões RBAC
+ * Integrado ao DB
+ */
+
 import { base44 } from "@/api/base44Client";
 
-// RBAC Permission Service
-// Granular role-based access control for all platform operations
-
-const DEFAULT_PERMISSIONS = {
-  fan: {
-    profile: ['read', 'update_own'],
-    community: ['read', 'create_post', 'like', 'comment'],
-    store: ['read', 'purchase'],
-    airdrop: ['read', 'claim'],
-    nft: ['read', 'purchase', 'stake'],
-    wallet: ['read', 'transfer'],
-  },
-  artist: {
-    profile: ['read', 'update_own'],
-    community: ['read', 'create_post', 'like', 'comment', 'moderate_own'],
-    store: ['read', 'purchase', 'create_own', 'update_own', 'delete_own'],
-    airdrop: ['read', 'claim', 'create_own', 'update_own'],
-    nft: ['read', 'purchase', 'stake', 'create', 'update_own', 'list_for_sale'],
-    wallet: ['read', 'transfer'],
-    bookings: ['read_own', 'accept', 'reject'],
-    presskit: ['read_own', 'update_own'],
-    planner: ['full_access'],
-  },
-  staff: {
-    profile: ['read', 'update_own'],
-    community: ['read', 'create_post', 'like', 'comment', 'moderate_all'],
-    store: ['read', 'moderate'],
-    airdrop: ['read'],
-    nft: ['read', 'moderate'],
-    users: ['read', 'update_basic'],
-    demos: ['read', 'review', 'approve', 'reject'],
-  },
-  operator: {
-    // All staff permissions plus
-    profile: ['read', 'update_all'],
-    community: ['full_access'],
-    store: ['full_access'],
-    airdrop: ['full_access'],
-    nft: ['full_access'],
-    users: ['read', 'update', 'suspend'],
-    analytics: ['read'],
-    config: ['read', 'update'],
-  },
-  sysadmin: {
-    // Full access to everything
-    '*': ['full_access'],
-  }
-};
+// Cache de permissões
+let permissionsCache = null;
+let cacheTimestamp = 0;
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutos
 
 class PermissionServiceClass {
-  constructor() {
-    this.cachedPermissions = null;
-    this.cacheExpiry = null;
-  }
-
-  async getPermissions(userProfile) {
-    // Check cache first
-    if (this.cachedPermissions && this.cacheExpiry > Date.now()) {
-      return this.cachedPermissions;
+  // Carregar permissões do DB
+  async loadPermissions() {
+    const now = Date.now();
+    
+    if (permissionsCache && (now - cacheTimestamp) < CACHE_TTL) {
+      return permissionsCache;
     }
 
-    const personaType = userProfile?.persona_type || 'fan';
-    const basePermissions = DEFAULT_PERMISSIONS[personaType] || DEFAULT_PERMISSIONS.fan;
-
-    // Try to load custom permissions from DB
     try {
-      const customPerms = await base44.entities.RolePermission.filter({ 
-        role: personaType 
+      const roleConfigs = await base44.entities.RolePermission.list();
+      
+      const permissions = {};
+      roleConfigs.forEach(config => {
+        permissions[config.role] = config.permissions || [];
       });
+
+      permissionsCache = permissions;
+      cacheTimestamp = now;
       
-      if (customPerms.length > 0) {
-        // Merge custom permissions with defaults
-        const merged = { ...basePermissions };
-        customPerms.forEach(perm => {
-          if (perm.module && perm.actions) {
-            merged[perm.module] = perm.actions;
-          }
-        });
-        this.cachedPermissions = merged;
-      } else {
-        this.cachedPermissions = basePermissions;
+      return permissions;
+    } catch (error) {
+      console.error('Error loading permissions:', error);
+      return this._getDefaultPermissions();
+    }
+  }
+
+  // Verificar se usuário tem permissão
+  async hasPermission(userId, permission) {
+    try {
+      // Buscar profile do usuário
+      const profiles = await base44.entities.Profile.filter({ created_by: userId });
+      const profile = profiles[0];
+      
+      if (!profile) return false;
+
+      const role = profile.persona_type || 'fan';
+      
+      // Sysadmin/operator tem tudo
+      if (role === 'sysadmin' || role === 'operator') {
+        return true;
       }
-    } catch {
-      this.cachedPermissions = basePermissions;
+
+      const permissions = await this.loadPermissions();
+      const rolePermissions = permissions[role] || [];
+      
+      return rolePermissions.includes(permission);
+    } catch (error) {
+      console.error('Error checking permission:', error);
+      return false;
     }
-
-    // Cache for 5 minutes
-    this.cacheExpiry = Date.now() + 5 * 60 * 1000;
-    return this.cachedPermissions;
   }
 
-  async can(userProfile, module, action) {
-    const permissions = await this.getPermissions(userProfile);
-    
-    // Sysadmin has full access
-    if (permissions['*']?.includes('full_access')) {
-      return true;
-    }
-
-    const modulePerms = permissions[module];
-    if (!modulePerms) return false;
-
-    // Check for full_access on module
-    if (modulePerms.includes('full_access')) return true;
-
-    // Check specific action
-    return modulePerms.includes(action);
-  }
-
-  async canAccessPage(userProfile, pageName) {
-    const personaType = userProfile?.persona_type || 'fan';
-    
-    // Page access rules
-    const pageRules = {
-      // Admin pages
-      AdminDashboard: ['sysadmin', 'operator'],
-      AdminUsers: ['sysadmin', 'operator', 'staff'],
-      AdminAnalytics: ['sysadmin', 'operator'],
-      AdminModules: ['sysadmin'],
-      AdminNavigation: ['sysadmin'],
-      AdminTheme: ['sysadmin', 'operator'],
-      AdminPermissions: ['sysadmin'],
-      AdminAudit: ['sysadmin', 'operator'],
-      AdminBrain: ['sysadmin'],
-      AdminChangelog: ['sysadmin', 'operator'],
-      AdminRadio: ['sysadmin', 'operator'],
-      AdminLive: ['sysadmin', 'operator'],
-      AdminMedia: ['sysadmin', 'operator', 'staff'],
-      AdminDesignSystem: ['sysadmin'],
-      AdminIntegrations: ['sysadmin'],
-      AdminChallenges: ['sysadmin', 'operator'],
-      AdminAchievements: ['sysadmin', 'operator'],
-      
-      // Staff pages
-      StaffDashboard: ['sysadmin', 'operator', 'staff'],
-      
-      // Artist pages (official only)
-      ArtistDashboard: ['sysadmin', 'operator', 'artist'],
-      ArtistFanbase: ['sysadmin', 'operator', 'artist'],
-      ArtistCommunity: ['sysadmin', 'operator', 'artist'],
-      ArtistStore: ['sysadmin', 'operator', 'artist'],
-      ArtistAirdrop: ['sysadmin', 'operator', 'artist'],
-      ArtistNFT: ['sysadmin', 'operator', 'artist'],
-      ArtistPlanner: ['sysadmin', 'operator', 'artist'],
-      ArtistBookings: ['sysadmin', 'operator', 'artist'],
-      ArtistSettings: ['sysadmin', 'operator', 'artist'],
-      ArtistPresskit: ['sysadmin', 'operator', 'artist'],
-      ArtistNftLab: ['sysadmin', 'operator', 'artist'],
-      ArtistNftGenerator: ['sysadmin', 'operator', 'artist'],
-      NftCardLab: ['sysadmin', 'operator', 'artist'],
-      
-      // Fan pages (all authenticated)
-      FanDashboard: ['sysadmin', 'operator', 'staff', 'artist', 'fan'],
-      FanCommunity: ['sysadmin', 'operator', 'staff', 'artist', 'fan'],
-      FanStore: ['sysadmin', 'operator', 'staff', 'artist', 'fan'],
-      FanAirdrop: ['sysadmin', 'operator', 'staff', 'artist', 'fan'],
-      FanProfile: ['sysadmin', 'operator', 'staff', 'artist', 'fan'],
-      FanResources: ['sysadmin', 'operator', 'staff', 'artist', 'fan'],
-      FanDemoSubmission: ['sysadmin', 'operator', 'staff', 'artist', 'fan'],
-    };
-
-    const allowedRoles = pageRules[pageName];
-    if (!allowedRoles) return true; // Public page or not restricted
-
-    return allowedRoles.includes(personaType);
-  }
-
-  async requirePermission(userProfile, module, action) {
-    const hasPermission = await this.can(userProfile, module, action);
-    if (!hasPermission) {
-      throw new Error(`Permission denied: ${module}.${action}`);
+  // Verificar múltiplas permissões (AND)
+  async hasAllPermissions(userId, permissionList) {
+    for (const perm of permissionList) {
+      if (!(await this.hasPermission(userId, perm))) {
+        return false;
+      }
     }
     return true;
   }
 
-  clearCache() {
-    this.cachedPermissions = null;
-    this.cacheExpiry = null;
+  // Verificar se tem alguma das permissões (OR)
+  async hasAnyPermission(userId, permissionList) {
+    for (const perm of permissionList) {
+      if (await this.hasPermission(userId, perm)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Obter todas as permissões do usuário
+  async getUserPermissions(userId) {
+    try {
+      const profiles = await base44.entities.Profile.filter({ created_by: userId });
+      const profile = profiles[0];
+      
+      if (!profile) return [];
+
+      const role = profile.persona_type || 'fan';
+      
+      // Sysadmin tem tudo
+      if (role === 'sysadmin' || role === 'operator') {
+        return Object.keys(this._getAllPermissions());
+      }
+
+      const permissions = await this.loadPermissions();
+      return permissions[role] || [];
+    } catch (error) {
+      console.error('Error getting user permissions:', error);
+      return [];
+    }
+  }
+
+  // Verificar se é admin
+  async isAdmin(userId) {
+    try {
+      const profiles = await base44.entities.Profile.filter({ created_by: userId });
+      const profile = profiles[0];
+      
+      if (!profile) return false;
+
+      const role = profile.persona_type;
+      return ['admin', 'sysadmin', 'operator'].includes(role);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  // Verificar se é staff ou superior
+  async isStaffOrHigher(userId) {
+    try {
+      const profiles = await base44.entities.Profile.filter({ created_by: userId });
+      const profile = profiles[0];
+      
+      if (!profile) return false;
+
+      const role = profile.persona_type;
+      return ['staff', 'admin', 'sysadmin', 'operator'].includes(role);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  // Invalidar cache
+  invalidateCache() {
+    permissionsCache = null;
+    cacheTimestamp = 0;
+  }
+
+  // Permissões padrão (fallback)
+  _getDefaultPermissions() {
+    return {
+      fan: [
+        'dashboard.view',
+        'community.view', 'community.post',
+        'store.view', 'store.purchase',
+        'nft.view', 'nft.trade',
+        'bookings.view', 'bookings.request',
+        'live.view',
+      ],
+      artist: [
+        'dashboard.view', 'dashboard.analytics',
+        'community.view', 'community.post',
+        'store.view', 'store.purchase', 'store.manage',
+        'nft.view', 'nft.mint', 'nft.trade',
+        'bookings.view', 'bookings.request', 'bookings.manage',
+        'planner.view', 'planner.create', 'planner.execute',
+        'live.view', 'live.stream',
+      ],
+      staff: [
+        'dashboard.view', 'dashboard.analytics',
+        'community.view', 'community.post', 'community.moderate',
+        'store.view', 'store.manage',
+        'nft.view', 'nft.manage',
+        'bookings.view', 'bookings.manage',
+        'live.view', 'live.manage',
+        'users.view',
+      ],
+      admin: [
+        'dashboard.view', 'dashboard.analytics',
+        'community.view', 'community.post', 'community.moderate',
+        'store.view', 'store.purchase', 'store.manage',
+        'nft.view', 'nft.mint', 'nft.trade', 'nft.manage',
+        'bookings.view', 'bookings.request', 'bookings.manage',
+        'planner.view', 'planner.create', 'planner.execute',
+        'live.view', 'live.stream', 'live.manage',
+        'users.view', 'users.manage',
+        'settings.view', 'settings.manage',
+        'audit.view',
+      ],
+    };
+  }
+
+  // Lista de todas as permissões disponíveis
+  _getAllPermissions() {
+    return {
+      'dashboard.view': true,
+      'dashboard.analytics': true,
+      'community.view': true,
+      'community.post': true,
+      'community.moderate': true,
+      'store.view': true,
+      'store.purchase': true,
+      'store.manage': true,
+      'nft.view': true,
+      'nft.mint': true,
+      'nft.trade': true,
+      'nft.manage': true,
+      'bookings.view': true,
+      'bookings.request': true,
+      'bookings.manage': true,
+      'planner.view': true,
+      'planner.create': true,
+      'planner.execute': true,
+      'live.view': true,
+      'live.stream': true,
+      'live.manage': true,
+      'users.view': true,
+      'users.manage': true,
+      'users.delete': true,
+      'settings.view': true,
+      'settings.manage': true,
+      'audit.view': true,
+    };
   }
 }
 
-export const PermissionService = new PermissionServiceClass();
-
-import React from 'react';
-
-// React hook for permissions
-export function usePermission(userProfile, module, action) {
-  const [hasPermission, setHasPermission] = React.useState(false);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    PermissionService.can(userProfile, module, action)
-      .then(setHasPermission)
-      .finally(() => setLoading(false));
-  }, [userProfile, module, action]);
-
-  return { hasPermission, loading };
-}
-
-// Permission gate component
-export function PermissionGate({ 
-  userProfile, 
-  module, 
-  action, 
-  children, 
-  fallback = null 
-}) {
-  const { hasPermission, loading } = usePermission(userProfile, module, action);
-
-  if (loading) return null;
-  if (!hasPermission) return fallback;
-  return children;
-}
+export const permissionService = new PermissionServiceClass();
+export default permissionService;
