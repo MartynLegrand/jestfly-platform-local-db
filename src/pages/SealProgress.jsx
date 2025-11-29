@@ -1,381 +1,315 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { 
-  Star, Zap, Sparkles, Award, Crown, Shield, Diamond,
-  Heart, MessageCircle, UserPlus, Image, Music, ShoppingBag,
-  Gift, Target, Calendar, Users, CheckCircle, Lock, ArrowRight
+  Award, Star, Trophy, Zap, Target, Users, Coins, 
+  Sparkles, ChevronRight, Lock, CheckCircle, TrendingUp
 } from "lucide-react";
-import PageShell, { SectionBlock } from "@/components/ui/PageShell";
-import JCard from "@/components/ui/JCard";
+import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
+
+import PageShell from "@/components/ui/PageShell";
+import GlassCard from "@/components/ui/GlassCard";
+import GlassBanner from "@/components/ui/GlassBanner";
+import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import { Progress } from "@/components/ui/progress";
-import { UserSealBadge } from "@/components/ui/UserSeal";
-import { SEAL_POINTS, SEAL_LEVELS, calculateProgress } from "@/components/gamification/SealService";
-import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
 
-// Ícones para cada tipo de ação
-const ACTION_ICONS = {
-  create_post: MessageCircle,
-  upload_media: Image,
-  like_post: Heart,
-  comment_post: MessageCircle,
-  receive_like: Heart,
-  receive_comment: MessageCircle,
-  follow_user: UserPlus,
-  get_follower: Users,
-  complete_bio: CheckCircle,
-  add_avatar: Image,
-  add_cover: Image,
-  add_social_link: Zap,
-  create_nft: Sparkles,
-  buy_nft: ShoppingBag,
-  sell_nft: ShoppingBag,
-  stake_nft: Lock,
-  complete_daily_mission: Target,
-  complete_challenge: Award,
-  claim_airdrop: Gift,
-  daily_login: Calendar,
-  streak_bonus_7days: Zap,
-  streak_bonus_30days: Crown,
-  invite_user: Users,
-};
-
-// Categorias de ações
-const ACTION_CATEGORIES = [
-  {
-    name: "Conteúdo",
-    icon: MessageCircle,
-    color: "text-blue-400",
-    bgColor: "bg-blue-500/10",
-    actions: ['create_post', 'upload_media']
-  },
-  {
-    name: "Interações",
-    icon: Heart,
-    color: "text-rose-400",
-    bgColor: "bg-rose-500/10",
-    actions: ['like_post', 'comment_post', 'receive_like', 'receive_comment']
-  },
-  {
-    name: "Conexões",
-    icon: Users,
-    color: "text-emerald-400",
-    bgColor: "bg-emerald-500/10",
-    actions: ['follow_user', 'get_follower', 'invite_user']
-  },
-  {
-    name: "Perfil",
-    icon: CheckCircle,
-    color: "text-amber-400",
-    bgColor: "bg-amber-500/10",
-    actions: ['complete_bio', 'add_avatar', 'add_cover', 'add_social_link']
-  },
-  {
-    name: "NFTs",
-    icon: Sparkles,
-    color: "text-purple-400",
-    bgColor: "bg-purple-500/10",
-    actions: ['create_nft', 'buy_nft', 'sell_nft', 'stake_nft']
-  },
-  {
-    name: "Missões & Desafios",
-    icon: Target,
-    color: "text-primary",
-    bgColor: "bg-primary/10",
-    actions: ['complete_daily_mission', 'complete_challenge', 'claim_airdrop']
-  },
-  {
-    name: "Streak & Bônus",
-    icon: Zap,
-    color: "text-yellow-400",
-    bgColor: "bg-yellow-500/10",
-    actions: ['daily_login', 'streak_bonus_7days', 'streak_bonus_30days']
-  },
+// Seal levels configuration
+const SEAL_LEVELS = [
+  { level: 1, name: 'Iniciante', points: 0, icon: '🌱', color: 'text-gray-400', rewards: { xpBonus: 0, jcBonus: 0 } },
+  { level: 2, name: 'Explorador', points: 100, icon: '🔍', color: 'text-green-400', rewards: { xpBonus: 5, jcBonus: 5 } },
+  { level: 3, name: 'Entusiasta', points: 300, icon: '⭐', color: 'text-blue-400', rewards: { xpBonus: 10, jcBonus: 10 } },
+  { level: 4, name: 'Dedicado', points: 600, icon: '💎', color: 'text-purple-400', rewards: { xpBonus: 15, jcBonus: 15 } },
+  { level: 5, name: 'Veterano', points: 1000, icon: '🏆', color: 'text-amber-400', rewards: { xpBonus: 20, jcBonus: 20 } },
+  { level: 6, name: 'Elite', points: 1500, icon: '👑', color: 'text-pink-400', rewards: { xpBonus: 25, jcBonus: 25 } },
+  { level: 7, name: 'Lenda', points: 2500, icon: '🌟', color: 'text-red-400', rewards: { xpBonus: 30, jcBonus: 30 } },
+  { level: 8, name: 'Mítico', points: 4000, icon: '🔥', color: 'text-orange-400', rewards: { xpBonus: 40, jcBonus: 40 } },
+  { level: 9, name: 'Imortal', points: 6000, icon: '⚡', color: 'text-cyan-400', rewards: { xpBonus: 50, jcBonus: 50 } },
+  { level: 10, name: 'Transcendente', points: 10000, icon: '✨', color: 'text-yellow-400', rewards: { xpBonus: 100, jcBonus: 100 } },
 ];
 
-// Labels legíveis para ações
-const ACTION_LABELS = {
-  create_post: 'Criar um post',
-  upload_media: 'Enviar mídia (foto/vídeo)',
-  like_post: 'Curtir um post',
-  comment_post: 'Comentar em um post',
-  receive_like: 'Receber uma curtida',
-  receive_comment: 'Receber um comentário',
-  follow_user: 'Seguir um usuário',
-  get_follower: 'Ganhar um seguidor',
-  complete_bio: 'Completar sua bio (20+ chars)',
-  add_avatar: 'Adicionar foto de perfil',
-  add_cover: 'Adicionar foto de capa',
-  add_social_link: 'Adicionar link social',
-  create_nft: 'Criar um NFT',
-  buy_nft: 'Comprar um NFT',
-  sell_nft: 'Vender um NFT',
-  stake_nft: 'Fazer stake de NFT',
-  complete_daily_mission: 'Completar missão diária',
-  complete_challenge: 'Completar um desafio',
-  claim_airdrop: 'Resgatar airdrop',
-  daily_login: 'Login diário',
-  streak_bonus_7days: 'Streak de 7 dias',
-  streak_bonus_30days: 'Streak de 30 dias',
-  invite_user: 'Convidar um amigo',
-};
+// Ways to earn seal points
+const EARNING_METHODS = [
+  { action: 'daily_login', label: 'Login diário', points: 5, icon: Target },
+  { action: 'complete_mission', label: 'Completar missão', points: 10, icon: CheckCircle },
+  { action: 'buy_nft', label: 'Comprar NFT', points: 25, icon: Sparkles },
+  { action: 'stake_nft', label: 'Fazer stake', points: 15, icon: Lock },
+  { action: 'refer_friend', label: 'Indicar amigo', points: 50, icon: Users },
+  { action: 'post_community', label: 'Postar na comunidade', points: 5, icon: TrendingUp },
+  { action: 'claim_airdrop', label: 'Resgatar airdrop', points: 10, icon: Coins },
+];
 
-// Ícones dos selos
-const SEAL_ICONS = {
-  newcomer: Star,
-  active: Zap,
-  engaged: Sparkles,
-  contributor: Award,
-  influencer: Crown,
-  ambassador: Shield,
-  legend: Diamond,
-};
+export default function SealProgressPage() {
+  const [user, setUser] = useState(null);
 
-export default function SealProgress() {
-  const { data: profile, isLoading } = useQuery({
-    queryKey: ['seal-progress-profile'],
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
+
+  // Buscar perfil do usuário
+  const { data: profile } = useQuery({
+    queryKey: ['user-profile', user?.email],
     queryFn: async () => {
-      const user = await base44.auth.me();
       const profiles = await base44.entities.Profile.filter({ created_by: user.email });
-      return profiles[0] || null;
+      return profiles[0] || { seal_points: 0, seal_level: 1 };
     },
+    enabled: !!user?.email,
   });
 
-  if (isLoading) {
-    return (
-      <PageShell title="Progresso do Selo">
-        <div className="animate-pulse space-y-6">
-          <div className="h-40 bg-surface rounded-xl" />
-          <div className="h-60 bg-surface rounded-xl" />
-        </div>
-      </PageShell>
-    );
-  }
+  // Buscar histórico de pontos
+  const { data: history = [] } = useQuery({
+    queryKey: ['seal-history', user?.email],
+    queryFn: async () => {
+      const transactions = await base44.entities.Transaction.filter({
+        user_id: user.email,
+        source: 'seal_points'
+      }, '-created_date', 20);
+      return transactions;
+    },
+    enabled: !!user?.email,
+  });
 
-  const totalPoints = profile?.seal_points || 0;
-  const progressData = calculateProgress(totalPoints);
+  const currentPoints = profile?.seal_points || 0;
+  const currentLevel = SEAL_LEVELS.find(l => currentPoints >= l.points && 
+    (SEAL_LEVELS[SEAL_LEVELS.indexOf(l) + 1]?.points > currentPoints || SEAL_LEVELS.indexOf(l) === SEAL_LEVELS.length - 1)
+  ) || SEAL_LEVELS[0];
+  
+  const nextLevel = SEAL_LEVELS[SEAL_LEVELS.indexOf(currentLevel) + 1];
+  const progressToNext = nextLevel 
+    ? ((currentPoints - currentLevel.points) / (nextLevel.points - currentLevel.points)) * 100
+    : 100;
 
   return (
     <PageShell
-      title="Progresso do Selo"
-      subtitle="Suba de nível e desbloqueie benefícios exclusivos"
+      title="Selo Jestfly"
+      subtitle="Seu progresso e benefícios na plataforma"
     >
-      {/* Current Level Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        <JCard className="p-6 mb-8" glow>
-          <div className="flex flex-col md:flex-row md:items-center gap-6">
-            {/* Seal Icon */}
-            <div className={cn(
-              "w-24 h-24 rounded-2xl flex items-center justify-center",
-              "bg-gradient-to-br from-primary/20 to-purple-500/20 border border-primary/30"
-            )}>
-              {(() => {
-                const Icon = SEAL_ICONS[progressData.current.type] || Star;
-                return <Icon className="h-12 w-12 text-primary" />;
-              })()}
-            </div>
+      <div className="space-y-6">
+        {/* Banner */}
+        <GlassBanner
+          icon={Award}
+          title="Seu Selo"
+          subtitle="Suba de nível e desbloqueie benefícios exclusivos"
+          gradient="from-amber-500/20 via-orange-500/10 to-transparent"
+          iconColor="text-amber-400"
+          iconBg="bg-amber-500/20"
+        />
+
+        {/* Current Level Card */}
+        <GlassCard className="relative overflow-hidden">
+          {/* Background glow */}
+          <div className={cn(
+            "absolute inset-0 opacity-10 pointer-events-none",
+            currentLevel.color.replace('text-', 'bg-')
+          )} />
+
+          <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
+            {/* Seal Badge */}
+            <motion.div
+              initial={{ scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className={cn(
+                "w-32 h-32 rounded-full flex items-center justify-center text-6xl",
+                "bg-gradient-to-br from-white/10 to-white/5 border-4",
+                currentLevel.color.replace('text-', 'border-')
+              )}
+            >
+              {currentLevel.icon}
+            </motion.div>
 
             {/* Info */}
-            <div className="flex-1">
-              <div className="flex items-center gap-3 mb-2">
-                <h2 className="text-2xl font-bold text-textPrimary">
-                  {progressData.current.name}
-                </h2>
-                <UserSealBadge 
-                  sealType={progressData.current.type} 
-                  sealLevel={progressData.current.level} 
-                />
-              </div>
-              
-              <p className="text-textSecondary mb-4">
-                {totalPoints.toLocaleString()} pontos acumulados
+            <div className="flex-1 text-center md:text-left">
+              <JBadge className={currentLevel.color} variant="outline" size="sm">
+                Nível {currentLevel.level}
+              </JBadge>
+              <h2 className={cn("text-3xl font-bold mt-2", currentLevel.color)}>
+                {currentLevel.name}
+              </h2>
+              <p className="text-textSecondary mt-1">
+                {currentPoints.toLocaleString()} pontos de selo
               </p>
 
-              {/* Progress to next */}
-              {progressData.next ? (
-                <div>
+              {/* Progress to next level */}
+              {nextLevel && (
+                <div className="mt-4 max-w-md">
                   <div className="flex justify-between text-sm mb-2">
-                    <span className="text-textSecondary">
-                      Próximo: {progressData.next.name}
-                    </span>
-                    <span className="text-primary font-medium">
-                      {progressData.pointsToNext.toLocaleString()} pts restantes
-                    </span>
+                    <span className="text-textSecondary">Próximo nível: {nextLevel.name}</span>
+                    <span className={nextLevel.color}>{nextLevel.points - currentPoints} pts restantes</span>
                   </div>
-                  <Progress value={progressData.progress} className="h-3" />
+                  <Progress value={progressToNext} className="h-3" />
                 </div>
-              ) : (
-                <JBadge variant="success" size="lg">
-                  <Diamond className="h-4 w-4 mr-2" />
-                  Nível Máximo Alcançado!
-                </JBadge>
               )}
             </div>
-          </div>
-        </JCard>
-      </motion.div>
 
-      {/* Levels Roadmap */}
-      <SectionBlock 
-        title="Níveis e Benefícios" 
-        description="Veja o que você desbloqueia em cada nível"
-      >
-        <div className="grid gap-3">
-          {SEAL_LEVELS.map((level, idx) => {
-            const Icon = SEAL_ICONS[level.type] || Star;
-            const isCurrentLevel = level.level === progressData.current.level;
-            const isUnlocked = totalPoints >= level.pointsRequired;
-            
-            return (
-              <motion.div
-                key={level.level}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: idx * 0.05 }}
-              >
-                <JCard 
-                  className={cn(
-                    "p-4",
-                    isCurrentLevel && "border-primary/50 bg-primary/5",
-                    !isUnlocked && "opacity-50"
-                  )}
-                  hover={false}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className={cn(
-                      "w-12 h-12 rounded-xl flex items-center justify-center",
-                      isUnlocked ? "bg-primary/10" : "bg-surface"
-                    )}>
-                      <Icon className={cn(
-                        "h-6 w-6",
-                        isUnlocked ? "text-primary" : "text-textSecondary/30"
-                      )} />
-                    </div>
-                    
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-textPrimary">
-                          Nível {level.level}: {level.name}
-                        </span>
-                        {isCurrentLevel && (
-                          <JBadge variant="default" size="sm">Atual</JBadge>
-                        )}
-                        {isUnlocked && !isCurrentLevel && (
-                          <CheckCircle className="h-4 w-4 text-emerald-400" />
-                        )}
-                      </div>
-                      <p className="text-sm text-textSecondary">
-                        {level.pointsRequired.toLocaleString()} pontos necessários
-                      </p>
-                    </div>
-                    
-                    <div className="hidden md:flex flex-wrap gap-2 max-w-xs">
-                      {level.perks.map((perk, i) => (
-                        <JBadge key={i} variant="outline" size="sm">
-                          {perk}
-                        </JBadge>
-                      ))}
-                    </div>
-                  </div>
-                  
-                  {/* Mobile perks */}
-                  {level.perks.length > 0 && (
-                    <div className="md:hidden flex flex-wrap gap-2 mt-3 ml-16">
-                      {level.perks.map((perk, i) => (
-                        <JBadge key={i} variant="outline" size="sm">
-                          {perk}
-                        </JBadge>
-                      ))}
-                    </div>
-                  )}
-                </JCard>
-              </motion.div>
-            );
-          })}
-        </div>
-      </SectionBlock>
-
-      {/* How to Earn Points */}
-      <SectionBlock 
-        title="Como Ganhar Pontos" 
-        description="Todas as formas de subir de nível"
-        className="mt-8"
-      >
-        <div className="grid md:grid-cols-2 gap-6">
-          {ACTION_CATEGORIES.map((category, catIdx) => (
-            <motion.div
-              key={category.name}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: catIdx * 0.1 }}
-            >
-              <JCard className="p-5 h-full">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className={cn("p-2 rounded-lg", category.bgColor)}>
-                    <category.icon className={cn("h-5 w-5", category.color)} />
-                  </div>
-                  <h3 className="font-semibold text-textPrimary">{category.name}</h3>
+            {/* Benefits */}
+            <div className="shrink-0 text-center md:text-right">
+              <p className="text-xs text-textSecondary mb-2">Bônus Atuais</p>
+              <div className="flex gap-4">
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-purple-400">+{currentLevel.rewards.xpBonus}%</p>
+                  <p className="text-xs text-textSecondary">XP</p>
                 </div>
-                
-                <div className="space-y-3">
-                  {category.actions.map(action => {
-                    const ActionIcon = ACTION_ICONS[action] || Star;
-                    const points = SEAL_POINTS[action];
-                    
-                    return (
-                      <div 
-                        key={action}
-                        className="flex items-center justify-between py-2 border-b border-borderSubtle last:border-0"
-                      >
-                        <div className="flex items-center gap-2">
-                          <ActionIcon className="h-4 w-4 text-textSecondary" />
-                          <span className="text-sm text-textPrimary">
-                            {ACTION_LABELS[action]}
-                          </span>
-                        </div>
-                        <JBadge variant="success" size="sm">
-                          +{points} pts
-                        </JBadge>
-                      </div>
-                    );
-                  })}
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-amber-400">+{currentLevel.rewards.jcBonus}%</p>
+                  <p className="text-xs text-textSecondary">JestCoin</p>
                 </div>
-              </JCard>
-            </motion.div>
-          ))}
-        </div>
-      </SectionBlock>
-
-      {/* Tips */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.5 }}
-        className="mt-8"
-      >
-        <JCard className="p-6 bg-gradient-to-r from-primary/5 to-purple-500/5 border-primary/20">
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-primary/10">
-              <Zap className="h-6 w-6 text-primary" />
+              </div>
             </div>
-            <div>
-              <h3 className="font-semibold text-textPrimary mb-2">
-                Dica para subir mais rápido
-              </h3>
-              <p className="text-textSecondary text-sm">
-                Complete seu perfil para ganhar até <strong className="text-primary">70 pontos</strong> imediatamente! 
-                Adicione foto, bio e links sociais. Depois, mantenha um streak de logins diários para 
-                acumular pontos bônus.
+          </div>
+        </GlassCard>
+
+        {/* Level Roadmap */}
+        <div>
+          <h3 className="text-lg font-semibold text-textPrimary mb-4 flex items-center gap-2">
+            <Star className="w-5 h-5 text-amber-400" />
+            Níveis do Selo
+          </h3>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            {SEAL_LEVELS.map((level, idx) => {
+              const isUnlocked = currentPoints >= level.points;
+              const isCurrent = level.level === currentLevel.level;
+
+              return (
+                <motion.div
+                  key={level.level}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.05 }}
+                >
+                  <GlassCard
+                    className={cn(
+                      "text-center transition-all",
+                      isCurrent && "ring-2 ring-primary",
+                      !isUnlocked && "opacity-50"
+                    )}
+                    padding="sm"
+                  >
+                    <div className={cn(
+                      "w-12 h-12 rounded-full mx-auto mb-2 flex items-center justify-center text-2xl",
+                      isUnlocked ? level.color.replace('text-', 'bg-').replace('400', '500/20') : 'bg-gray-500/20'
+                    )}>
+                      {isUnlocked ? level.icon : <Lock className="w-5 h-5 text-gray-500" />}
+                    </div>
+                    <p className={cn("font-semibold text-sm", isUnlocked ? level.color : "text-gray-500")}>
+                      {level.name}
+                    </p>
+                    <p className="text-xs text-textSecondary">{level.points} pts</p>
+                    {isUnlocked && level.rewards.xpBonus > 0 && (
+                      <p className="text-[10px] text-emerald-400 mt-1">+{level.rewards.xpBonus}% bônus</p>
+                    )}
+                  </GlassCard>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* How to Earn */}
+        <div>
+          <h3 className="text-lg font-semibold text-textPrimary mb-4 flex items-center gap-2">
+            <Zap className="w-5 h-5 text-emerald-400" />
+            Como Ganhar Pontos
+          </h3>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {EARNING_METHODS.map((method, idx) => {
+              const Icon = method.icon;
+              return (
+                <motion.div
+                  key={method.action}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: idx * 0.03 }}
+                >
+                  <GlassCard padding="sm" className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-textPrimary truncate">{method.label}</p>
+                    </div>
+                    <JBadge variant="success" size="sm">+{method.points}</JBadge>
+                  </GlassCard>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Recent History */}
+        {history.length > 0 && (
+          <div>
+            <h3 className="text-lg font-semibold text-textPrimary mb-4 flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-blue-400" />
+              Histórico Recente
+            </h3>
+            <GlassCard padding="none">
+              <div className="divide-y divide-borderSubtle">
+                {history.map((item, idx) => (
+                  <motion.div
+                    key={item.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: idx * 0.02 }}
+                    className="flex items-center justify-between p-4"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-emerald-500/20 flex items-center justify-center">
+                        <Award className="w-4 h-4 text-emerald-400" />
+                      </div>
+                      <div>
+                        <p className="text-textPrimary">{item.description}</p>
+                        <p className="text-xs text-textSecondary">
+                          {new Date(item.created_date).toLocaleDateString('pt-BR')}
+                        </p>
+                      </div>
+                    </div>
+                    <JBadge variant="success" size="sm">+{item.amount}</JBadge>
+                  </motion.div>
+                ))}
+              </div>
+            </GlassCard>
+          </div>
+        )}
+
+        {/* Benefits Preview */}
+        <GlassCard>
+          <h3 className="text-lg font-semibold text-textPrimary mb-4 flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-amber-400" />
+            Benefícios por Nível
+          </h3>
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
+              <Zap className="w-8 h-8 text-purple-400 mb-2" />
+              <h4 className="font-semibold text-purple-400">Bônus de XP</h4>
+              <p className="text-sm text-textSecondary mt-1">
+                Ganhe mais XP em todas as ações. Quanto maior seu selo, maior o bônus.
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20">
+              <Coins className="w-8 h-8 text-amber-400 mb-2" />
+              <h4 className="font-semibold text-amber-400">Bônus de JestCoin</h4>
+              <p className="text-sm text-textSecondary mt-1">
+                Receba mais JestCoins em recompensas, airdrops e staking.
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+              <Star className="w-8 h-8 text-emerald-400 mb-2" />
+              <h4 className="font-semibold text-emerald-400">Acesso Exclusivo</h4>
+              <p className="text-sm text-textSecondary mt-1">
+                Desbloqueie airdrops exclusivos e acesso antecipado a features.
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-pink-500/10 border border-pink-500/20">
+              <Award className="w-8 h-8 text-pink-400 mb-2" />
+              <h4 className="font-semibold text-pink-400">Badge Exclusivo</h4>
+              <p className="text-sm text-textSecondary mt-1">
+                Exiba seu selo no perfil e tenha destaque na comunidade.
               </p>
             </div>
           </div>
-        </JCard>
-      </motion.div>
+        </GlassCard>
+      </div>
     </PageShell>
   );
 }

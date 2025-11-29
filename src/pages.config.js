@@ -64,8 +64,6 @@ import AdminDemos from './pages/AdminDemos';
 import AdminResources from './pages/AdminResources';
 import AdminBookingRequests from './pages/AdminBookingRequests';
 import AdminBadges from './pages/AdminBadges';
-import AdminStore from './pages/AdminStore';
-import AdminCollections from './pages/AdminCollections';
 import __Layout from './Layout.jsx';
 
 
@@ -136,8 +134,6 @@ export const PAGES = {
     "AdminResources": AdminResources,
     "AdminBookingRequests": AdminBookingRequests,
     "AdminBadges": AdminBadges,
-    "AdminStore": AdminStore,
-    "AdminCollections": AdminCollections,
 }
 
 export const pagesConfig = {

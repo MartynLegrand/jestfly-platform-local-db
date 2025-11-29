@@ -1,772 +1,583 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from "@/api/base44Client";
-import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
-import {
-  Plus, Trash2, Save, Loader2, X, Layers, ChevronLeft, 
-  FileText, Grid3X3, Search, Pin, MoreHorizontal, Edit2
+import { 
+  Save, Play, Plus, Trash2, Settings, Layers, Zap, Bot, 
+  Calendar, MessageSquare, ShoppingBag, Gift, Music, 
+  ArrowRight, GripVertical, X, Check, Maximize2, Minimize2
 } from "lucide-react";
-import JButton from "@/components/ui/JButton";
-import { Input } from "@/components/ui/input";
+import { motion, AnimatePresence } from "framer-motion";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-import FlowNode, { NODE_CONFIG } from './FlowNode';
-import MiniMap from './MiniMap';
-import FriendlyNodeEditor from './FriendlyNodeEditor';
-import CanvasToolbar, { SHAPE_TYPES, COLORS, EMOJIS } from './CanvasToolbar';
-import UnifiedSidebar from './UnifiedSidebar';
-import MarkdownEditor from './MarkdownEditor';
+import GlassCard from "@/components/ui/GlassCard";
+import JButton from "@/components/ui/JButton";
+import JBadge from "@/components/ui/JBadge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
-// Connection line
-function ConnectionLine({ from, to, isTemp = false }) {
-  const dx = to.x - from.x;
-  const cpOffset = Math.min(Math.abs(dx) * 0.5, 150);
-  const path = `M ${from.x} ${from.y} C ${from.x + cpOffset} ${from.y}, ${to.x - cpOffset} ${to.y}, ${to.x} ${to.y}`;
+// Node type configurations
+const NODE_TYPES = {
+  trigger: {
+    label: 'Trigger',
+    icon: Zap,
+    color: 'emerald',
+    bgClass: 'bg-emerald-500/10 border-emerald-500/30',
+    iconClass: 'text-emerald-400',
+    description: 'Inicia o flow',
+  },
+  action: {
+    label: 'Ação',
+    icon: Play,
+    color: 'blue',
+    bgClass: 'bg-blue-500/10 border-blue-500/30',
+    iconClass: 'text-blue-400',
+    description: 'Executa uma ação',
+  },
+  llm: {
+    label: 'IA / LLM',
+    icon: Bot,
+    color: 'violet',
+    bgClass: 'bg-violet-500/10 border-violet-500/30',
+    iconClass: 'text-violet-400',
+    description: 'Processa com IA',
+  },
+  condition: {
+    label: 'Condição',
+    icon: ArrowRight,
+    color: 'amber',
+    bgClass: 'bg-amber-500/10 border-amber-500/30',
+    iconClass: 'text-amber-400',
+    description: 'Branch condicional',
+  },
+  schedule: {
+    label: 'Agendar',
+    icon: Calendar,
+    color: 'cyan',
+    bgClass: 'bg-cyan-500/10 border-cyan-500/30',
+    iconClass: 'text-cyan-400',
+    description: 'Agenda para data/hora',
+  },
+  notification: {
+    label: 'Notificar',
+    icon: MessageSquare,
+    color: 'pink',
+    bgClass: 'bg-pink-500/10 border-pink-500/30',
+    iconClass: 'text-pink-400',
+    description: 'Envia notificação',
+  },
+  store: {
+    label: 'Loja',
+    icon: ShoppingBag,
+    color: 'orange',
+    bgClass: 'bg-orange-500/10 border-orange-500/30',
+    iconClass: 'text-orange-400',
+    description: 'Cria/atualiza item',
+  },
+  airdrop: {
+    label: 'Airdrop',
+    icon: Gift,
+    color: 'purple',
+    bgClass: 'bg-purple-500/10 border-purple-500/30',
+    iconClass: 'text-purple-400',
+    description: 'Distribui rewards',
+  },
+  nft: {
+    label: 'NFT',
+    icon: Music,
+    color: 'rose',
+    bgClass: 'bg-rose-500/10 border-rose-500/30',
+    iconClass: 'text-rose-400',
+    description: 'Mint/transfer NFT',
+  },
+};
 
-  return (
-    <g>
-      <path d={path} fill="none" stroke="rgba(79, 70, 229, 0.15)" strokeWidth={8} />
-      <path d={path} fill="none" stroke={isTemp ? "rgba(79, 70, 229, 0.6)" : "rgba(99, 102, 241, 0.7)"} strokeWidth={isTemp ? 2 : 3} strokeDasharray={isTemp ? "8,4" : "none"} />
-      {!isTemp && <circle r="4" fill="#818cf8"><animateMotion dur="2s" repeatCount="indefinite" path={path} /></circle>}
-    </g>
-  );
-}
+export default function PlannerWorkspace({ flow, onBack }) {
+  const [nodes, setNodes] = useState(flow?.nodes || []);
+  const [selectedNode, setSelectedNode] = useState(null);
+  const [showNodePicker, setShowNodePicker] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hasChanges, setHasChanges] = useState(false);
 
-// Canvas Shape component
-function CanvasShape({ shape, isSelected, onSelect, onDragStart, onDelete, onTextChange, onResizeStart, onUpdateStyle }) {
-  const [showTextEditor, setShowTextEditor] = useState(false);
-  const { shapeType, x, y, width, height, color, text, emoji, fontSize, fontWeight, textAlign } = shape;
-  const fill = color || '#4F46E5';
-  const textStyle = {
-    fontSize: fontSize || 16,
-    fontWeight: fontWeight || 'normal',
-    textAlign: textAlign || 'left',
-    color: fill
+  const queryClient = useQueryClient();
+
+  // Save mutation
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      await base44.entities.PlannerFlow.update(flow.id, {
+        nodes,
+        updated_date: new Date().toISOString(),
+      });
+    },
+    onSuccess: () => {
+      setHasChanges(false);
+      queryClient.invalidateQueries(['planner-flows']);
+      toast.success('Flow salvo!');
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  // Run flow mutation
+  const runMutation = useMutation({
+    mutationFn: async () => {
+      // Simulated execution
+      await base44.entities.FlowExecution.create({
+        flow_id: flow.id,
+        flow_name: flow.title,
+        status: 'running',
+        started_at: new Date().toISOString(),
+        nodes_executed: 0,
+        total_nodes: nodes.length,
+      });
+    },
+    onSuccess: () => {
+      toast.success('Flow iniciado!');
+    },
+  });
+
+  // Track changes
+  useEffect(() => {
+    const originalNodes = JSON.stringify(flow?.nodes || []);
+    const currentNodes = JSON.stringify(nodes);
+    setHasChanges(originalNodes !== currentNodes);
+  }, [nodes, flow?.nodes]);
+
+  // Add node
+  const addNode = (type) => {
+    const typeConfig = NODE_TYPES[type];
+    const newNode = {
+      id: `node_${Date.now()}`,
+      type,
+      label: typeConfig.label,
+      description: '',
+      config: {},
+      position: nodes.length,
+    };
+    setNodes([...nodes, newNode]);
+    setShowNodePicker(false);
+    setSelectedNode(newNode.id);
+    setHasChanges(true);
   };
 
-  const renderShape = () => {
-    switch (shapeType) {
-      case 'rectangle':
-        return <div className="rounded-lg w-full h-full" style={{ backgroundColor: fill }} />;
-      case 'circle':
-        return <div className="rounded-full w-full h-full" style={{ backgroundColor: fill }} />;
-      case 'triangle':
-        return (
-          <svg width={width} height={height} viewBox="0 0 100 100">
-            <polygon points="50,10 90,90 10,90" fill={fill} />
-          </svg>
-        );
-      case 'star':
-        return (
-          <svg width={width} height={height} viewBox="0 0 100 100">
-            <polygon points="50,5 61,35 95,35 68,57 79,91 50,70 21,91 32,57 5,35 39,35" fill={fill} />
-          </svg>
-        );
-      case 'hexagon':
-        return (
-          <svg width={width} height={height} viewBox="0 0 100 100">
-            <polygon points="50,5 93,25 93,75 50,95 7,75 7,25" fill={fill} />
-          </svg>
-        );
-      case 'line':
-        return <div className="w-full" style={{ height: 4, backgroundColor: fill, marginTop: height / 2 - 2 }} />;
-      case 'arrow':
-        return (
-          <svg width={width} height={20} style={{ overflow: 'visible' }}>
-            <defs><marker id={`arrow-${shape.id}`} markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill={fill} /></marker></defs>
-            <line x1="0" y1="10" x2={width - 10} y2="10" stroke={fill} strokeWidth="3" markerEnd={`url(#arrow-${shape.id})`} />
-          </svg>
-        );
-      case 'text':
-        return (
-          <div 
-            className="w-full h-full flex items-center cursor-text select-none" 
-            style={textStyle}
-            onDoubleClick={() => setShowTextEditor(true)}
-          >
-            {text || 'Clique duplo para editar'}
-          </div>
-        );
-      case 'sticky':
-        return (
-          <div 
-            className="w-full h-full rounded-lg p-3 shadow-lg cursor-text" 
-            style={{ backgroundColor: fill, color: ['#FFFFFF', '#F59E0B', '#10B981'].includes(fill) ? '#000' : '#fff' }}
-            onDoubleClick={() => setShowTextEditor(true)}
-          >
-            <p className="text-sm whitespace-pre-wrap">{text || 'Clique duplo para editar...'}</p>
-          </div>
-        );
-      case 'emoji':
-        return <div className="flex items-center justify-center" style={{ fontSize: Math.min(width, height) * 0.8 }}>{emoji}</div>;
-      default:
-        return null;
-    }
+  // Update node
+  const updateNode = (nodeId, updates) => {
+    setNodes(nodes.map(n => n.id === nodeId ? { ...n, ...updates } : n));
+    setHasChanges(true);
+  };
+
+  // Delete node
+  const deleteNode = (nodeId) => {
+    setNodes(nodes.filter(n => n.id !== nodeId));
+    if (selectedNode === nodeId) setSelectedNode(null);
+    setHasChanges(true);
+  };
+
+  // Drag and drop
+  const handleDragEnd = (result) => {
+    if (!result.destination) return;
+    const items = Array.from(nodes);
+    const [reorderedItem] = items.splice(result.source.index, 1);
+    items.splice(result.destination.index, 0, reorderedItem);
+    setNodes(items);
+    setHasChanges(true);
   };
 
   return (
-    <>
-      <div
-        className={cn("absolute select-none", isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-transparent rounded-lg")}
-        style={{ left: x, top: y, width, height, zIndex: isSelected ? 50 : 5, cursor: 'move' }}
-        onMouseDown={(e) => { e.stopPropagation(); onSelect(shape.id); onDragStart(e, shape.id); }}
-      >
-        {renderShape()}
-        
-        {/* Invisible resize handles */}
-        <div className="absolute bottom-0 right-0 w-3 h-3 cursor-se-resize" onMouseDown={(e) => { e.stopPropagation(); onResizeStart?.(e, shape.id); }} />
-        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-8 cursor-e-resize" />
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-2 cursor-s-resize" />
-        
-        {isSelected && (
-          <button
-            className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center hover:bg-red-600 z-40"
-            onClick={(e) => { e.stopPropagation(); onDelete(shape.id); }}
-          >
-            <X className="w-3 h-3 text-white" />
-          </button>
-        )}
-      </div>
-
-      {/* Text Editor Popup */}
-      {showTextEditor && (shapeType === 'text' || shapeType === 'sticky') && (
-        <div 
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50"
-          onClick={() => setShowTextEditor(false)}
-        >
-          <div 
-            className="bg-gray-900 rounded-xl border border-gray-700 shadow-2xl p-4 min-w-[320px] max-w-md"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-white">Editar Texto</span>
-              <button onClick={() => setShowTextEditor(false)} className="text-gray-400 hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            
-            {shapeType === 'text' ? (
-              <input
-                autoFocus
-                value={text || ''}
-                onChange={(e) => onTextChange(shape.id, e.target.value)}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white mb-3"
-                placeholder="Digite seu texto..."
-              />
-            ) : (
-              <textarea
-                autoFocus
-                value={text || ''}
-                onChange={(e) => onTextChange(shape.id, e.target.value)}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white mb-3 resize-none"
-                rows={4}
-                placeholder="Digite seu texto..."
-              />
-            )}
-
-            {/* Typography controls */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-gray-500 w-16">Tamanho</span>
-                <div className="flex items-center gap-1 flex-1">
-                  {[12, 14, 16, 20, 24, 32, 48].map(size => (
-                    <button
-                      key={size}
-                      onClick={() => onUpdateStyle(shape.id, { fontSize: size })}
-                      className={cn(
-                        "px-2 py-1 text-xs rounded",
-                        (fontSize || 16) === size ? "bg-primary text-white" : "bg-gray-800 text-gray-400 hover:text-white"
-                      )}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-gray-500 w-16">Peso</span>
-                <div className="flex items-center gap-1">
-                  {[
-                    { value: 'normal', label: 'Regular' },
-                    { value: '500', label: 'Medium' },
-                    { value: 'bold', label: 'Bold' }
-                  ].map(w => (
-                    <button
-                      key={w.value}
-                      onClick={() => onUpdateStyle(shape.id, { fontWeight: w.value })}
-                      className={cn(
-                        "px-3 py-1 text-xs rounded",
-                        (fontWeight || 'normal') === w.value ? "bg-primary text-white" : "bg-gray-800 text-gray-400 hover:text-white"
-                      )}
-                      style={{ fontWeight: w.value }}
-                    >
-                      {w.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-gray-500 w-16">Cor</span>
-                <div className="flex items-center gap-1">
-                  {COLORS.map(c => (
-                    <button
-                      key={c}
-                      onClick={() => onUpdateStyle(shape.id, { color: c })}
-                      className={cn(
-                        "w-6 h-6 rounded border",
-                        fill === c ? "ring-2 ring-primary ring-offset-1 ring-offset-gray-900" : "border-gray-700"
-                      )}
-                      style={{ backgroundColor: c }}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <button 
-              onClick={() => setShowTextEditor(false)}
-              className="w-full mt-4 bg-primary text-white py-2 rounded-lg text-sm font-medium hover:bg-primary/90"
+    <div className={cn(
+      "flex h-full bg-[#030306]",
+      isFullscreen && "fixed inset-0 z-50"
+    )}>
+      {/* Main Canvas */}
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Toolbar */}
+        <div className="flex items-center justify-between px-4 py-2 border-b border-white/5 bg-white/[0.02]">
+          <div className="flex items-center gap-2">
+            <JButton 
+              variant="secondary" 
+              size="sm" 
+              onClick={() => setShowNodePicker(true)}
             >
-              Concluído
-            </button>
+              <Plus className="w-4 h-4 mr-1" />
+              Adicionar Nó
+            </JButton>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <JButton
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsFullscreen(!isFullscreen)}
+            >
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </JButton>
+            <JButton
+              variant="secondary"
+              size="sm"
+              onClick={() => saveMutation.mutate()}
+              disabled={!hasChanges || saveMutation.isPending}
+            >
+              <Save className="w-4 h-4 mr-1" />
+              {saveMutation.isPending ? 'Salvando...' : 'Salvar'}
+            </JButton>
+            <JButton
+              size="sm"
+              glow
+              onClick={() => runMutation.mutate()}
+              disabled={nodes.length === 0 || runMutation.isPending}
+            >
+              <Play className="w-4 h-4 mr-1" />
+              Executar
+            </JButton>
           </div>
         </div>
-      )}
-    </>
+
+        {/* Canvas */}
+        <div className="flex-1 overflow-auto p-6">
+          {nodes.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center">
+              <Layers className="w-16 h-16 text-gray-600 mb-4" />
+              <h3 className="text-lg font-semibold text-white mb-2">Canvas Vazio</h3>
+              <p className="text-gray-500 mb-4 max-w-sm">
+                Adicione nós para criar seu workflow visual
+              </p>
+              <JButton onClick={() => setShowNodePicker(true)}>
+                <Plus className="w-4 h-4 mr-1" />
+                Adicionar Primeiro Nó
+              </JButton>
+            </div>
+          ) : (
+            <DragDropContext onDragEnd={handleDragEnd}>
+              <Droppable droppableId="flow-nodes">
+                {(provided) => (
+                  <div
+                    {...provided.droppableProps}
+                    ref={provided.innerRef}
+                    className="max-w-2xl mx-auto space-y-2"
+                  >
+                    {nodes.map((node, index) => {
+                      const config = NODE_TYPES[node.type] || NODE_TYPES.action;
+                      const IconComponent = config.icon;
+
+                      return (
+                        <Draggable key={node.id} draggableId={node.id} index={index}>
+                          {(provided, snapshot) => (
+                            <div
+                              ref={provided.innerRef}
+                              {...provided.draggableProps}
+                              className="relative"
+                            >
+                              {/* Connection line */}
+                              {index < nodes.length - 1 && (
+                                <div className="absolute left-1/2 top-full w-px h-6 bg-gradient-to-b from-white/20 to-transparent -translate-x-1/2 z-0" />
+                              )}
+
+                              <motion.div
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                onClick={() => setSelectedNode(node.id)}
+                                className={cn(
+                                  "relative flex items-start gap-3 p-4 rounded-xl border-2 transition-all cursor-pointer",
+                                  config.bgClass,
+                                  selectedNode === node.id && "ring-2 ring-primary shadow-lg",
+                                  snapshot.isDragging && "shadow-2xl scale-105"
+                                )}
+                              >
+                                {/* Drag handle */}
+                                <div {...provided.dragHandleProps} className="mt-1 cursor-grab active:cursor-grabbing">
+                                  <GripVertical className="w-4 h-4 text-gray-500" />
+                                </div>
+
+                                {/* Icon */}
+                                <div className={cn("p-2 rounded-lg", config.bgClass)}>
+                                  <IconComponent className={cn("w-5 h-5", config.iconClass)} />
+                                </div>
+
+                                {/* Content */}
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <JBadge variant="secondary" size="sm">{config.label}</JBadge>
+                                    {node.config?.target && (
+                                      <JBadge variant="outline" size="sm">→ {node.config.target}</JBadge>
+                                    )}
+                                  </div>
+                                  <p className="font-medium text-white">{node.label}</p>
+                                  {node.description && (
+                                    <p className="text-sm text-gray-400 mt-0.5 line-clamp-1">
+                                      {node.description}
+                                    </p>
+                                  )}
+                                </div>
+
+                                {/* Delete */}
+                                <JButton
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    deleteNode(node.id);
+                                  }}
+                                >
+                                  <Trash2 className="w-4 h-4 text-red-400" />
+                                </JButton>
+                              </motion.div>
+
+                              {/* Arrow */}
+                              {index < nodes.length - 1 && (
+                                <div className="flex justify-center py-1">
+                                  <ArrowRight className="w-4 h-4 text-gray-600 rotate-90" />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </Draggable>
+                      );
+                    })}
+                    {provided.placeholder}
+                  </div>
+                )}
+              </Droppable>
+            </DragDropContext>
+          )}
+        </div>
+      </div>
+
+      {/* Properties Panel */}
+      <div className="w-80 border-l border-white/5 bg-white/[0.01] flex flex-col">
+        <div className="p-4 border-b border-white/5">
+          <h3 className="font-semibold text-white flex items-center gap-2">
+            <Settings className="w-4 h-4" />
+            Propriedades
+          </h3>
+        </div>
+
+        <div className="flex-1 overflow-auto p-4">
+          {selectedNode ? (
+            <NodeEditor
+              node={nodes.find(n => n.id === selectedNode)}
+              onUpdate={(updates) => updateNode(selectedNode, updates)}
+              onClose={() => setSelectedNode(null)}
+            />
+          ) : (
+            <div className="text-center text-gray-500 py-8">
+              <Settings className="w-8 h-8 mx-auto mb-2 opacity-30" />
+              <p className="text-sm">Selecione um nó para editar</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Node Picker Modal */}
+      <AnimatePresence>
+        {showNodePicker && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            onClick={() => setShowNodePicker(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[#0a0a12] border border-white/10 rounded-2xl p-6 max-w-2xl w-full max-h-[80vh] overflow-auto"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-lg font-semibold text-white">Adicionar Nó</h3>
+                <JButton variant="ghost" size="icon" onClick={() => setShowNodePicker(false)}>
+                  <X className="w-5 h-5" />
+                </JButton>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                {Object.entries(NODE_TYPES).map(([type, config]) => {
+                  const Icon = config.icon;
+                  return (
+                    <GlassCard
+                      key={type}
+                      hover
+                      className="cursor-pointer text-center p-4"
+                      onClick={() => addNode(type)}
+                    >
+                      <div className={cn("w-12 h-12 rounded-xl mx-auto mb-3 flex items-center justify-center", config.bgClass)}>
+                        <Icon className={cn("w-6 h-6", config.iconClass)} />
+                      </div>
+                      <h4 className="font-medium text-white mb-1">{config.label}</h4>
+                      <p className="text-xs text-gray-500">{config.description}</p>
+                    </GlassCard>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
-// Main workspace component with tabs for Canvas and Notes
-export default function PlannerWorkspace({ flow, onBack }) {
-  const queryClient = useQueryClient();
-  const canvasRef = useRef(null);
-  
-  // View mode: 'canvas' or 'notes'
-  const [viewMode, setViewMode] = useState('canvas');
-  const [selectedNote, setSelectedNote] = useState(null);
-  const [noteContent, setNoteContent] = useState('');
-  const [noteTitle, setNoteTitle] = useState('');
-  const [hasNoteChanges, setHasNoteChanges] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  
-  // Canvas state
-  const [nodes, setNodes] = useState(flow?.nodes || []);
-  const [edges, setEdges] = useState(flow?.edges || []);
-  const [shapes, setShapes] = useState(flow?.shapes || []);
-  const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ x: 100, y: 100 });
-  const [isPanning, setIsPanning] = useState(false);
-  const [panStart, setPanStart] = useState({ x: 0, y: 0 });
-  const [selectedNode, setSelectedNode] = useState(null);
-  const [selectedShape, setSelectedShape] = useState(null);
-  const [draggingNode, setDraggingNode] = useState(null);
-  const [draggingShape, setDraggingShape] = useState(null);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const [connecting, setConnecting] = useState(null);
-  const [tempConnection, setTempConnection] = useState(null);
-  const [isExecuting, setIsExecuting] = useState(false);
-  const [resizingShape, setResizingShape] = useState(null);
-  const [resizeStart, setResizeStart] = useState({ width: 0, height: 0, mouseX: 0, mouseY: 0 });
-  const [executionResults, setExecutionResults] = useState({});
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [tool, setTool] = useState('select');
-  const [activeColor, setActiveColor] = useState('#4F46E5');
-  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
-  const [history, setHistory] = useState([{ nodes: [], edges: [], shapes: [] }]);
-  const [historyIndex, setHistoryIndex] = useState(0);
-  const [isLocked, setIsLocked] = useState(false);
-  
-  // Fetch all notes for linking
-  const { data: allNotes = [] } = useQuery({
-    queryKey: ['planner-notes-all'],
-    queryFn: () => base44.entities.PlannerNote.list('-updated_date', 500),
-  });
-  
-  // Note mutations
-  const updateNoteMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.PlannerNote.update(id, data),
-    onSuccess: (updated) => {
-      queryClient.invalidateQueries(['planner-notes-all']);
-      setHasNoteChanges(false);
-      if (selectedNote?.id === updated.id) {
-        setSelectedNote(prev => ({ ...prev, ...updated }));
-      }
-      toast.success('Saved');
-    }
-  });
-  
-  // Handle note selection
-  const handleSelectNote = (note) => {
-    if (hasNoteChanges && selectedNote) {
-      if (confirm('Save changes before switching?')) {
-        handleSaveNote();
-      }
-    }
-    setSelectedNote(note);
-    setNoteContent(note.content || '');
-    setNoteTitle(note.title || '');
-    setHasNoteChanges(false);
-    setViewMode('notes');
-  };
-  
-  const handleSaveNote = () => {
-    if (!selectedNote) return;
-    
-    // Extract linked notes
-    const linkRegex = /\[\[([^\]]+)\]\]/g;
-    const linkedTitles = [];
-    let match;
-    while ((match = linkRegex.exec(noteContent)) !== null) {
-      linkedTitles.push(match[1]);
-    }
-    const linkedNoteIds = allNotes
-      .filter(n => linkedTitles.some(t => t.toLowerCase() === n.title?.toLowerCase()))
-      .map(n => n.id);
-    
-    updateNoteMutation.mutate({
-      id: selectedNote.id,
-      data: { 
-        title: noteTitle,
-        content: noteContent,
-        linked_notes: linkedNoteIds
-      }
-    });
-  };
-  
-  const handleDeleteNote = () => {
-    if (!selectedNote) return;
-    if (confirm(`Delete "${selectedNote.title}"?`)) {
-      base44.entities.PlannerNote.delete(selectedNote.id).then(() => {
-        queryClient.invalidateQueries(['planner-notes-all']);
-        setSelectedNote(null);
-        setNoteContent('');
-        setNoteTitle('');
-        toast.success('Deleted');
-      });
-    }
-  };
-  
-  const handleToggleNotePin = () => {
-    if (!selectedNote) return;
-    updateNoteMutation.mutate({
-      id: selectedNote.id,
-      data: { is_pinned: !selectedNote.is_pinned }
-    });
-  };
+function NodeEditor({ node, onUpdate, onClose }) {
+  if (!node) return null;
 
-
-
-  // Canvas size
-  useEffect(() => {
-    const updateSize = () => {
-      if (canvasRef.current) setCanvasSize({ width: canvasRef.current.offsetWidth, height: canvasRef.current.offsetHeight });
-    };
-    updateSize();
-    window.addEventListener('resize', updateSize);
-    return () => window.removeEventListener('resize', updateSize);
-  }, []);
-
-  // History
-  const saveHistory = useCallback((n, e, s) => {
-    const newHistory = history.slice(0, historyIndex + 1);
-    newHistory.push({ nodes: n, edges: e, shapes: s });
-    setHistory(newHistory.slice(-50));
-    setHistoryIndex(newHistory.length - 1);
-  }, [history, historyIndex]);
-
-  const undo = () => { if (historyIndex > 0) { const s = history[historyIndex - 1]; setNodes(s.nodes); setEdges(s.edges); setShapes(s.shapes || []); setHistoryIndex(historyIndex - 1); } };
-  const redo = () => { if (historyIndex < history.length - 1) { const s = history[historyIndex + 1]; setNodes(s.nodes); setEdges(s.edges); setShapes(s.shapes || []); setHistoryIndex(historyIndex + 1); } };
-
-  // Handle drop
-  const handleDrop = useCallback((e) => {
-    e.preventDefault();
-    if (isLocked) return;
-    const data = e.dataTransfer.getData('application/json');
-    if (!data) return;
-    const { type, label } = JSON.parse(data);
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left - offset.x) / scale;
-    const y = (e.clientY - rect.top - offset.y) / scale;
-    const newNode = { id: `node-${Date.now()}`, type, x, y, data: { title: label } };
-    const newNodes = [...nodes, newNode];
-    setNodes(newNodes);
-    setSelectedNode(newNode.id);
-    saveHistory(newNodes, edges, shapes);
-  }, [nodes, edges, shapes, offset, scale, saveHistory, isLocked]);
-
-  // Add shape
-  const addShape = (shapeType) => {
-    if (isLocked) return;
-    const config = SHAPE_TYPES[shapeType];
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = (rect.width / 2 - offset.x) / scale;
-    const y = (rect.height / 2 - offset.y) / scale;
-    const newShape = {
-      id: `shape-${Date.now()}`,
-      shapeType,
-      x, y,
-      width: config?.size?.w || 100,
-      height: config?.size?.h || 100,
-      color: activeColor,
-      text: shapeType === 'text' ? 'Text' : shapeType === 'sticky' ? '' : ''
-    };
-    const newShapes = [...shapes, newShape];
-    setShapes(newShapes);
-    setSelectedShape(newShape.id);
-    saveHistory(nodes, edges, newShapes);
-  };
-
-  const addEmoji = (emoji) => {
-    if (isLocked) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const newShape = { id: `shape-${Date.now()}`, shapeType: 'emoji', x: (rect.width / 2 - offset.x) / scale, y: (rect.height / 2 - offset.y) / scale, width: 60, height: 60, emoji };
-    setShapes([...shapes, newShape]);
-    saveHistory(nodes, edges, [...shapes, newShape]);
-  };
-
-  const updateShapeText = (id, text) => {
-    setShapes(prev => prev.map(s => s.id === id ? { ...s, text } : s));
-  };
-
-  const updateShapeStyle = (id, styles) => {
-    setShapes(prev => prev.map(s => s.id === id ? { ...s, ...styles } : s));
-  };
-
-  // Drag handlers
-  const handleDragStart = (e, id, isShape = false) => {
-    if (tool === 'pan' || isLocked) return;
-    const item = isShape ? shapes.find(s => s.id === id) : nodes.find(n => n.id === id);
-    if (!item) return;
-    if (isShape) { setDraggingShape(id); setSelectedShape(id); setSelectedNode(null); }
-    else { setDraggingNode(id); setSelectedNode(id); setSelectedShape(null); }
-    const rect = canvasRef.current.getBoundingClientRect();
-    setDragOffset({ x: (e.clientX - rect.left - offset.x) / scale - item.x, y: (e.clientY - rect.top - offset.y) / scale - item.y });
-  };
-
-  const handleMouseMove = useCallback((e) => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    if (draggingNode) { setNodes(prev => prev.map(n => n.id === draggingNode ? { ...n, x: (e.clientX - rect.left - offset.x) / scale - dragOffset.x, y: (e.clientY - rect.top - offset.y) / scale - dragOffset.y } : n)); }
-    if (draggingShape) { setShapes(prev => prev.map(s => s.id === draggingShape ? { ...s, x: (e.clientX - rect.left - offset.x) / scale - dragOffset.x, y: (e.clientY - rect.top - offset.y) / scale - dragOffset.y } : s)); }
-    if (isPanning) { setOffset({ x: e.clientX - panStart.x, y: e.clientY - panStart.y }); }
-    if (connecting) { setTempConnection({ x: (e.clientX - rect.left - offset.x) / scale, y: (e.clientY - rect.top - offset.y) / scale }); }
-    if (resizingShape) {
-      const deltaX = (e.clientX - resizeStart.mouseX) / scale;
-      const deltaY = (e.clientY - resizeStart.mouseY) / scale;
-      const newWidth = Math.max(40, resizeStart.width + deltaX);
-      const newHeight = Math.max(40, resizeStart.height + deltaY);
-      setShapes(prev => prev.map(s => s.id === resizingShape ? { ...s, width: newWidth, height: newHeight } : s));
-    }
-  }, [draggingNode, draggingShape, dragOffset, scale, offset, isPanning, panStart, connecting, resizingShape, resizeStart]);
-
-  const handleMouseUp = useCallback((e) => {
-    if (draggingNode || draggingShape || resizingShape) saveHistory(nodes, edges, shapes);
-    setDraggingNode(null);
-    setDraggingShape(null);
-    setIsPanning(false);
-    setResizingShape(null);
-    if (connecting && tempConnection) {
-      const rect = canvasRef.current?.getBoundingClientRect();
-      const mouseX = (e.clientX - rect.left - offset.x) / scale;
-      const mouseY = (e.clientY - rect.top - offset.y) / scale;
-      const targetNode = nodes.find(n => mouseX >= n.x - 20 && mouseX <= n.x + 30 && Math.abs(mouseY - (n.y + 50)) <= 40);
-      const targetShape = shapes.find(s => mouseX >= s.x && mouseX <= s.x + s.width && mouseY >= s.y && mouseY <= s.y + s.height);
-      const target = targetNode || targetShape;
-      if (target && target.id !== connecting.id) {
-        const exists = edges.some(ed => ed.source === connecting.id && ed.target === target.id);
-        if (!exists) {
-          const newEdges = [...edges, { id: `edge-${Date.now()}`, source: connecting.id, target: target.id }];
-          setEdges(newEdges);
-          saveHistory(nodes, newEdges, shapes);
-        }
-      }
-    }
-    setConnecting(null);
-    setTempConnection(null);
-  }, [draggingNode, draggingShape, isPanning, connecting, tempConnection, nodes, edges, shapes, offset, scale, saveHistory]);
-
-  useEffect(() => {
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-    return () => { window.removeEventListener('mousemove', handleMouseMove); window.removeEventListener('mouseup', handleMouseUp); };
-  }, [handleMouseMove, handleMouseUp]);
-
-  // Keyboard
-  useEffect(() => {
-    const handleKey = (e) => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !isLocked) {
-        if (selectedNode) deleteNode(selectedNode);
-        if (selectedShape) deleteShape(selectedShape);
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); handleSave(); }
-      if (e.key === 'v' || e.key === 'V') setTool('select');
-      if (e.key === 'h' || e.key === 'H') setTool('pan');
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [selectedNode, selectedShape, isLocked]);
-
-  const handleCanvasMouseDown = (e) => {
-    if (e.target === canvasRef.current || e.target.closest('svg')) {
-      setSelectedNode(null);
-      setSelectedShape(null);
-      if (tool === 'pan' || e.button === 1) { setIsPanning(true); setPanStart({ x: e.clientX - offset.x, y: e.clientY - offset.y }); }
-    }
-  };
-
-  // Operations
-  const updateNode = (id, updates) => setNodes(prev => prev.map(n => n.id === id ? { ...n, ...updates } : n));
-  const deleteNode = (id) => { setNodes(nodes.filter(n => n.id !== id)); setEdges(edges.filter(e => e.source !== id && e.target !== id)); setSelectedNode(null); saveHistory(nodes.filter(n => n.id !== id), edges.filter(e => e.source !== id && e.target !== id), shapes); };
-  const deleteShape = (id) => { setShapes(shapes.filter(s => s.id !== id)); setEdges(edges.filter(e => e.source !== id && e.target !== id)); setSelectedShape(null); saveHistory(nodes, edges.filter(e => e.source !== id && e.target !== id), shapes.filter(s => s.id !== id)); };
-
-  // Zoom
-  const handleWheel = useCallback((e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setScale(prev => Math.max(0.25, Math.min(2, prev + (e.deltaY > 0 ? -0.1 : 0.1)))); } }, []);
-  useEffect(() => { const c = canvasRef.current; if (c) { c.addEventListener('wheel', handleWheel, { passive: false }); return () => c.removeEventListener('wheel', handleWheel); } }, [handleWheel]);
-
-  // Save
-  const saveMutation = useMutation({
-    mutationFn: (data) => flow?.id ? base44.entities.PlannerFlow.update(flow.id, data) : base44.entities.PlannerFlow.create(data),
-    onSuccess: () => { queryClient.invalidateQueries(['planner-flows']); toast.success("Salvo!"); }
-  });
-  const handleSave = () => { saveMutation.mutate({ title: flow?.title || "Untitled", nodes, edges, shapes, status: "draft" }); };
-
-  // Execute
-  const executeFlow = async () => {
-    if (nodes.length === 0) return;
-    setIsExecuting(true);
-    for (const node of nodes) {
-      setExecutionResults(prev => ({ ...prev, [node.id]: { status: 'running' } }));
-      try {
-        let result = null;
-        if (node.type === 'llm' && node.data?.prompt) {
-          const r = await base44.integrations.Core.InvokeLLM({ prompt: node.data.prompt });
-          result = { output: r };
-        }
-        setExecutionResults(prev => ({ ...prev, [node.id]: { status: 'success', result } }));
-        await new Promise(r => setTimeout(r, 300));
-      } catch (err) {
-        setExecutionResults(prev => ({ ...prev, [node.id]: { status: 'error', error: err.message } }));
-      }
-    }
-    setIsExecuting(false);
-    toast.success("Flow executed!");
-  };
-
-  // Get edge positions
-  const getItemCenter = (id) => {
-    const node = nodes.find(n => n.id === id);
-    if (node) return { x: node.x + 240, y: node.y + 50 };
-    const shape = shapes.find(s => s.id === id);
-    if (shape) return { x: shape.x + shape.width, y: shape.y + shape.height / 2 };
-    return { x: 0, y: 0 };
-  };
-
-  const getItemInput = (id) => {
-    const node = nodes.find(n => n.id === id);
-    if (node) return { x: node.x, y: node.y + 50 };
-    const shape = shapes.find(s => s.id === id);
-    if (shape) return { x: shape.x, y: shape.y + shape.height / 2 };
-    return { x: 0, y: 0 };
-  };
-
-  const selectedNodeData = nodes.find(n => n.id === selectedNode);
-
-
+  const config = NODE_TYPES[node.type] || NODE_TYPES.action;
+  const Icon = config.icon;
 
   return (
-    <div className="flex h-full bg-gray-950 overflow-hidden">
-      {/* Unified Sidebar */}
-      <UnifiedSidebar
-        viewMode={viewMode}
-        setViewMode={setViewMode}
-        selectedNoteId={selectedNote?.id}
-        onSelectNote={handleSelectNote}
-        onAddNodeToCanvas={(node) => {
-          const newNode = { id: `node-${Date.now()}`, type: 'note', x: 200, y: 200, data: { title: node.title, content: node.content } };
-          setNodes([...nodes, newNode]);
-          setSelectedNode(newNode.id);
-          saveHistory([...nodes, newNode], edges, shapes);
-        }}
-        collapsed={!sidebarOpen}
-        onToggleCollapse={() => setSidebarOpen(!sidebarOpen)}
-      />
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col relative overflow-hidden">
-        {viewMode === 'canvas' ? (
-          <>
-            {/* Toolbar */}
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20">
-              <CanvasToolbar
-                tool={tool}
-                setTool={setTool}
-                scale={scale}
-                setScale={setScale}
-                setOffset={setOffset}
-                activeColor={activeColor}
-                setActiveColor={setActiveColor}
-                onUndo={undo}
-                onRedo={redo}
-                canUndo={historyIndex > 0}
-                canRedo={historyIndex < history.length - 1}
-                onAddShape={addShape}
-                onAddEmoji={addEmoji}
-                onSave={handleSave}
-                onExecute={executeFlow}
-                isSaving={saveMutation.isPending}
-                isExecuting={isExecuting}
-                hasNodes={nodes.length > 0}
-                isLocked={isLocked}
-                setIsLocked={setIsLocked}
-              />
-            </div>
-
-            {/* Canvas */}
-            <div 
-              ref={canvasRef}
-              className={cn("flex-1 relative", tool === 'pan' ? "cursor-grab active:cursor-grabbing" : "cursor-default")}
-              style={{ overflow: 'hidden' }}
-              onMouseDown={handleCanvasMouseDown}
-              onDrop={handleDrop}
-              onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
-            >
-              {/* Grid */}
-              <div className="absolute inset-0 pointer-events-none" style={{ 
-                backgroundImage: `radial-gradient(circle, rgba(99, 102, 241, 0.2) 1.5px, transparent 1.5px)`,
-                backgroundSize: `${24 * scale}px ${24 * scale}px`,
-                backgroundPosition: `${offset.x}px ${offset.y}px`
-              }} />
-
-              {/* SVG connections */}
-              <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: '0 0' }}>
-                {edges.map(edge => {
-                  const from = getItemCenter(edge.source);
-                  const to = getItemInput(edge.target);
-                  return <ConnectionLine key={edge.id} from={from} to={to} />;
-                })}
-                {connecting && tempConnection && (
-                  <ConnectionLine from={getItemCenter(connecting.id)} to={tempConnection} isTemp />
-                )}
-              </svg>
-
-              {/* Items */}
-              <div className="absolute inset-0" style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: '0 0' }}>
-                {shapes.map(shape => (
-                  <CanvasShape
-                    key={shape.id}
-                    shape={shape}
-                    isSelected={selectedShape === shape.id}
-                    onSelect={setSelectedShape}
-                    onDragStart={(e, id) => handleDragStart(e, id, true)}
-                    onDelete={deleteShape}
-                    onTextChange={updateShapeText}
-                    onUpdateStyle={updateShapeStyle}
-                    onResizeStart={(e, id) => {
-                      e.stopPropagation();
-                      const s = shapes.find(s => s.id === id);
-                      if (s) {
-                        setResizingShape(id);
-                        setResizeStart({ width: s.width, height: s.height, mouseX: e.clientX, mouseY: e.clientY });
-                      }
-                    }}
-                  />
-                ))}
-                {nodes.map(node => (
-                  <FlowNode
-                    key={node.id}
-                    node={node}
-                    isSelected={selectedNode === node.id}
-                    onSelect={setSelectedNode}
-                    onDragStart={(e, id) => handleDragStart(e, id, false)}
-                    onConnectionStart={(e, nodeId) => { e.stopPropagation(); setConnecting({ id: nodeId }); setTempConnection(getItemCenter(nodeId)); }}
-                    executionStatus={executionResults[node.id]}
-                    onDelete={deleteNode}
-                  />
-                ))}
-              </div>
-
-              {/* Empty state */}
-              {nodes.length === 0 && shapes.length === 0 && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <div className="text-center"><Layers className="w-16 h-16 text-gray-700 mx-auto mb-4" /><p className="text-gray-500">Arraste nodes da sidebar ou adicione formas</p></div>
-                </div>
-              )}
-            </div>
-
-            {/* Minimap */}
-            <div className="absolute bottom-4 right-4 z-10">
-              <MiniMap nodes={nodes} edges={edges} scale={scale} offset={offset} viewportBounds={canvasSize} onNavigate={setOffset} />
-            </div>
-
-            {/* Status */}
-            <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 text-xs text-gray-500 bg-gray-900/90 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-gray-800">
-              <span>{nodes.length} nodes</span>
-              <span className="w-px h-3 bg-gray-700" />
-              <span>{shapes.length} shapes</span>
-              <span className="w-px h-3 bg-gray-700" />
-              <span>{edges.length} connections</span>
-            </div>
-          </>
-        ) : (
-          /* Notes Editor - Markdown */
-          <div className="flex-1 flex flex-col">
-            {selectedNote && !selectedNote.is_folder ? (
-              <>
-                {/* Note Title */}
-                <div className="flex items-center gap-3 px-6 py-3 border-b border-gray-800">
-                  <FileText className="w-5 h-5 text-blue-400" />
-                  <input
-                    value={noteTitle}
-                    onChange={(e) => { setNoteTitle(e.target.value); setHasNoteChanges(true); }}
-                    className="flex-1 text-lg font-semibold bg-transparent text-white border-none focus:outline-none"
-                    placeholder="Note title..."
-                  />
-                  {hasNoteChanges && (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400">
-                      Unsaved
-                    </span>
-                  )}
-                </div>
-                
-                {/* Markdown Editor */}
-                <div className="flex-1 overflow-hidden">
-                  <MarkdownEditor
-                    note={selectedNote}
-                    content={noteContent}
-                    onChange={(c) => { setNoteContent(c); setHasNoteChanges(true); }}
-                    onSave={handleSaveNote}
-                    onDelete={handleDeleteNote}
-                    onTogglePin={handleToggleNotePin}
-                    notes={allNotes}
-                    onNavigateToNote={handleSelectNote}
-                    hasChanges={hasNoteChanges}
-                  />
-                </div>
-              </>
-            ) : (
-              <div className="flex-1 flex items-center justify-center text-gray-500">
-                <div className="text-center">
-                  <FileText className="w-16 h-16 mx-auto mb-4 opacity-30" />
-                  <p className="text-lg mb-2">No note selected</p>
-                  <p className="text-sm">Select a note from the sidebar</p>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <div className={cn("p-2 rounded-lg", config.bgClass)}>
+          <Icon className={cn("w-5 h-5", config.iconClass)} />
+        </div>
+        <div>
+          <JBadge variant="secondary" size="sm">{config.label}</JBadge>
+        </div>
       </div>
 
-      {/* Node editor - Only in canvas mode */}
-      <AnimatePresence>
-        {viewMode === 'canvas' && selectedNodeData && (
-          <FriendlyNodeEditor node={selectedNodeData} onUpdate={updateNode} onDelete={deleteNode} onClose={() => setSelectedNode(null)} />
-        )}
-      </AnimatePresence>
+      {/* Label */}
+      <div>
+        <Label className="text-gray-400">Nome</Label>
+        <Input
+          value={node.label}
+          onChange={(e) => onUpdate({ label: e.target.value })}
+          className="mt-1"
+        />
+      </div>
+
+      {/* Description */}
+      <div>
+        <Label className="text-gray-400">Descrição</Label>
+        <Textarea
+          value={node.description || ''}
+          onChange={(e) => onUpdate({ description: e.target.value })}
+          className="mt-1"
+          rows={2}
+        />
+      </div>
+
+      {/* Type-specific fields */}
+      {node.type === 'llm' && (
+        <>
+          <div>
+            <Label className="text-gray-400">Prompt Template</Label>
+            <Textarea
+              value={node.config?.prompt || ''}
+              onChange={(e) => onUpdate({ config: { ...node.config, prompt: e.target.value } })}
+              placeholder="Use {{variavel}} para variáveis"
+              className="mt-1"
+              rows={4}
+            />
+          </div>
+          <div>
+            <Label className="text-gray-400">Destino</Label>
+            <Input
+              value={node.config?.target || ''}
+              onChange={(e) => onUpdate({ config: { ...node.config, target: e.target.value } })}
+              placeholder="Ex: Twitter, Instagram"
+              className="mt-1"
+            />
+          </div>
+        </>
+      )}
+
+      {node.type === 'notification' && (
+        <>
+          <div>
+            <Label className="text-gray-400">Título</Label>
+            <Input
+              value={node.config?.title || ''}
+              onChange={(e) => onUpdate({ config: { ...node.config, title: e.target.value } })}
+              className="mt-1"
+            />
+          </div>
+          <div>
+            <Label className="text-gray-400">Mensagem</Label>
+            <Textarea
+              value={node.config?.message || ''}
+              onChange={(e) => onUpdate({ config: { ...node.config, message: e.target.value } })}
+              className="mt-1"
+              rows={3}
+            />
+          </div>
+          <div>
+            <Label className="text-gray-400">Destinatários</Label>
+            <Select
+              value={node.config?.recipients || 'all'}
+              onValueChange={(v) => onUpdate({ config: { ...node.config, recipients: v } })}
+            >
+              <SelectTrigger className="mt-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os fãs</SelectItem>
+                <SelectItem value="followers">Seguidores</SelectItem>
+                <SelectItem value="holders">NFT Holders</SelectItem>
+                <SelectItem value="specific">Específicos</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </>
+      )}
+
+      {node.type === 'schedule' && (
+        <>
+          <div>
+            <Label className="text-gray-400">Data/Hora</Label>
+            <Input
+              type="datetime-local"
+              value={node.config?.datetime || ''}
+              onChange={(e) => onUpdate({ config: { ...node.config, datetime: e.target.value } })}
+              className="mt-1"
+            />
+          </div>
+        </>
+      )}
+
+      {node.type === 'airdrop' && (
+        <>
+          <div>
+            <Label className="text-gray-400">Tipo de Reward</Label>
+            <Select
+              value={node.config?.rewardType || 'jestcoin'}
+              onValueChange={(v) => onUpdate({ config: { ...node.config, rewardType: v } })}
+            >
+              <SelectTrigger className="mt-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="jestcoin">JestCoin</SelectItem>
+                <SelectItem value="nft">NFT</SelectItem>
+                <SelectItem value="xp">XP</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-gray-400">Quantidade</Label>
+            <Input
+              type="number"
+              value={node.config?.amount || ''}
+              onChange={(e) => onUpdate({ config: { ...node.config, amount: parseInt(e.target.value) || 0 } })}
+              className="mt-1"
+            />
+          </div>
+        </>
+      )}
+
+      {/* Close button */}
+      <JButton variant="ghost" size="sm" className="w-full" onClick={onClose}>
+        <Check className="w-4 h-4 mr-1" />
+        Feito
+      </JButton>
     </div>
   );
 }
