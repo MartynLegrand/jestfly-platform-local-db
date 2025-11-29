@@ -15,9 +15,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
-import { FileTreePanel, MarkdownEditor } from './ObsidianNotes';
 import PlannerCanvas from './PlannerCanvas';
-import NodeSidebar, { NODE_CATEGORIES } from './NodeSidebar';
+import ObsidianNotes, { FileTreePanel, MarkdownEditor } from './ObsidianNotes';
 
 // ============ FLOW SELECTOR SIDEBAR ============
 function FlowSelector({ flows, selectedFlow, onSelectFlow, onCreateFlow, onDeleteFlow }) {
