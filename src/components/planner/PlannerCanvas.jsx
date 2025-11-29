@@ -974,6 +974,11 @@ export default function PlannerCanvas({ flow, onSave }) {
       setHistoryIndex(historyIndex + 1); 
     } 
   }, [history, historyIndex]);
+  
+  // Update keyboard handlers ref after functions are defined
+  useEffect(() => {
+    keyboardHandlers.current = { undo, redo };
+  }, [undo, redo]);
 
   // Handle drop
   const handleDrop = useCallback((e) => {
