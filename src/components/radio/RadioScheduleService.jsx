@@ -1,164 +1,266 @@
 /**
  * RadioScheduleService - Programação da rádio
+ * Horários, rotação, programas
  */
 
 import { base44 } from "@/api/base44Client";
 
+// Configuração de horários
+const SCHEDULE_SLOTS = {
+  morning: { start: 6, end: 12, label: 'Manhã', icon: 'Sun' },
+  afternoon: { start: 12, end: 18, label: 'Tarde', icon: 'CloudSun' },
+  evening: { start: 18, end: 22, label: 'Noite', icon: 'Moon' },
+  night: { start: 22, end: 6, label: 'Madrugada', icon: 'Stars' },
+};
+
 class RadioScheduleServiceClass {
   // Criar slot de programação
   async createScheduleSlot(data) {
-    const { day_of_week, start_time, end_time, title, dj_id, playlist_id, is_recurring } = data;
-
+    const user = await base44.auth.me();
+    
     // Verificar conflitos
-    const existingSlots = await base44.entities.RadioTrack.filter({
-      track_type: 'schedule_slot',
-      day_of_week,
+    const existing = await base44.entities.RadioTrack.filter({
+      is_scheduled: true,
+      schedule_day: data.day,
     });
 
-    const conflicting = existingSlots.find(slot => {
-      const slotStart = this.timeToMinutes(slot.start_time);
-      const slotEnd = this.timeToMinutes(slot.end_time);
-      const newStart = this.timeToMinutes(start_time);
-      const newEnd = this.timeToMinutes(end_time);
+    const hasConflict = existing.some(track => {
+      const existingStart = parseInt(track.schedule_start_hour);
+      const existingEnd = parseInt(track.schedule_end_hour);
+      const newStart = parseInt(data.startHour);
+      const newEnd = parseInt(data.endHour);
 
-      return (newStart < slotEnd && newEnd > slotStart);
+      // Verificar sobreposição
+      return (newStart < existingEnd && newEnd > existingStart);
     });
 
-    if (conflicting) {
-      return { success: false, error: 'Conflito de horário' };
+    if (hasConflict) {
+      throw new Error('Horário conflita com programação existente');
     }
 
-    // Get DJ profile
-    let djName = 'Auto DJ';
-    if (dj_id) {
-      const profiles = await base44.entities.Profile.filter({ created_by: dj_id });
-      djName = profiles[0]?.display_name || 'DJ';
+    // Criar track com schedule
+    const track = await base44.entities.RadioTrack.create({
+      ...data.track,
+      is_scheduled: true,
+      schedule_day: data.day,
+      schedule_start_hour: data.startHour,
+      schedule_end_hour: data.endHour,
+      schedule_priority: data.priority || 5,
+      added_by: user.email,
+    });
+
+    return track;
+  }
+
+  // Obter programação do dia
+  async getDaySchedule(day = null) {
+    if (!day) {
+      // Dia atual (0 = domingo, 1 = segunda, etc)
+      day = new Date().getDay();
     }
 
-    const slot = await base44.entities.RadioTrack.create({
-      track_type: 'schedule_slot',
-      title,
-      artist: djName,
-      day_of_week,
-      start_time,
-      end_time,
-      dj_id,
-      playlist_id,
-      is_recurring: is_recurring !== false,
+    const scheduled = await base44.entities.RadioTrack.filter({
+      is_scheduled: true,
+      schedule_day: day,
       is_active: true,
-    });
-
-    return { success: true, slot };
-  }
-
-  // Atualizar slot
-  async updateScheduleSlot(slotId, data) {
-    await base44.entities.RadioTrack.update(slotId, data);
-    return { success: true };
-  }
-
-  // Deletar slot
-  async deleteScheduleSlot(slotId) {
-    await base44.entities.RadioTrack.delete(slotId);
-    return { success: true };
-  }
-
-  // Obter programação da semana
-  async getWeeklySchedule() {
-    const slots = await base44.entities.RadioTrack.filter({
-      track_type: 'schedule_slot',
-      is_active: true,
-    });
-
-    // Organizar por dia
-    const schedule = {
-      0: [], // Domingo
-      1: [],
-      2: [],
-      3: [],
-      4: [],
-      5: [],
-      6: [], // Sábado
-    };
-
-    slots.forEach(slot => {
-      if (schedule[slot.day_of_week]) {
-        schedule[slot.day_of_week].push(slot);
-      }
     });
 
     // Ordenar por horário
-    Object.keys(schedule).forEach(day => {
-      schedule[day].sort((a, b) => 
-        this.timeToMinutes(a.start_time) - this.timeToMinutes(b.start_time)
-      );
-    });
+    return scheduled.sort((a, b) => 
+      parseInt(a.schedule_start_hour) - parseInt(b.schedule_start_hour)
+    );
+  }
+
+  // Obter programação da semana
+  async getWeekSchedule() {
+    const days = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    const schedule = {};
+
+    for (let i = 0; i < 7; i++) {
+      schedule[i] = {
+        day: days[i],
+        slots: await this.getDaySchedule(i),
+      };
+    }
 
     return schedule;
   }
 
-  // Obter programação de hoje
-  async getTodaySchedule() {
-    const today = new Date().getDay();
-    const schedule = await this.getWeeklySchedule();
-    return schedule[today] || [];
-  }
-
-  // Obter slot atual
-  async getCurrentSlot() {
-    const today = new Date().getDay();
+  // Obter track atual baseado no horário
+  async getCurrentScheduledTrack() {
     const now = new Date();
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    const day = now.getDay();
+    const hour = now.getHours();
 
-    const todaySlots = await this.getTodaySchedule();
+    const daySchedule = await this.getDaySchedule(day);
 
-    return todaySlots.find(slot => {
-      const startMinutes = this.timeToMinutes(slot.start_time);
-      const endMinutes = this.timeToMinutes(slot.end_time);
-      return currentMinutes >= startMinutes && currentMinutes < endMinutes;
-    }) || null;
-  }
+    // Encontrar track do horário atual
+    const currentTrack = daySchedule.find(track => {
+      const start = parseInt(track.schedule_start_hour);
+      const end = parseInt(track.schedule_end_hour);
+      return hour >= start && hour < end;
+    });
 
-  // Obter próximo slot
-  async getNextSlot() {
-    const today = new Date().getDay();
-    const now = new Date();
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-    const schedule = await this.getWeeklySchedule();
-    const todaySlots = schedule[today] || [];
-
-    // Procurar próximo slot hoje
-    const nextToday = todaySlots.find(slot => 
-      this.timeToMinutes(slot.start_time) > currentMinutes
-    );
-
-    if (nextToday) {
-      return { ...nextToday, is_today: true };
+    if (currentTrack) {
+      return {
+        type: 'scheduled',
+        track: currentTrack,
+        slot: this.getSlotInfo(hour),
+      };
     }
 
-    // Procurar nos próximos dias
-    for (let i = 1; i <= 7; i++) {
-      const nextDay = (today + i) % 7;
-      const daySlots = schedule[nextDay] || [];
-      if (daySlots.length > 0) {
-        return { ...daySlots[0], is_today: false, day: nextDay };
-      }
-    }
-
+    // Se não há programação, retornar null (usar rotação normal)
     return null;
   }
 
-  // Helpers
-  timeToMinutes(timeStr) {
-    if (!timeStr) return 0;
-    const [hours, minutes] = timeStr.split(':').map(Number);
-    return hours * 60 + minutes;
+  // Obter info do slot atual
+  getSlotInfo(hour) {
+    for (const [key, slot] of Object.entries(SCHEDULE_SLOTS)) {
+      if (slot.start <= hour && hour < slot.end) {
+        return { key, ...slot };
+      }
+      // Caso especial para madrugada (22-6)
+      if (key === 'night' && (hour >= 22 || hour < 6)) {
+        return { key, ...slot };
+      }
+    }
+    return SCHEDULE_SLOTS.morning;
   }
 
-  getDayName(dayNumber) {
-    const days = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-    return days[dayNumber] || '';
+  // Criar programa (conjunto de tracks)
+  async createProgram(data) {
+    const { name, description, tracks, schedule, hostId } = data;
+
+    // Buscar profile do host
+    const profiles = await base44.entities.Profile.filter({ created_by: hostId });
+    const hostName = profiles[0]?.display_name || hostId.split('@')[0];
+
+    // Criar entrada de programa (usando RadioTrack com metadados especiais)
+    const program = await base44.entities.RadioTrack.create({
+      title: name,
+      artist: hostName,
+      album: 'Programa de Rádio',
+      is_active: true,
+      is_featured: true,
+      is_program: true,
+      program_data: {
+        description,
+        host_id: hostId,
+        host_name: hostName,
+        host_avatar: profiles[0]?.avatar_url,
+        track_ids: tracks,
+        schedule,
+      },
+    });
+
+    return program;
+  }
+
+  // Obter programas
+  async getPrograms() {
+    const tracks = await base44.entities.RadioTrack.filter({ is_program: true });
+    return tracks.map(t => ({
+      id: t.id,
+      name: t.title,
+      host: t.artist,
+      ...t.program_data,
+    }));
+  }
+
+  // Atualizar rotação de track
+  async updateRotation(trackId, weight) {
+    await base44.entities.RadioTrack.update(trackId, {
+      rotation_weight: Math.max(0.1, Math.min(10, weight)),
+    });
+    return { success: true };
+  }
+
+  // Definir track como destaque
+  async setFeatured(trackId, featured = true) {
+    await base44.entities.RadioTrack.update(trackId, {
+      is_featured: featured,
+    });
+    return { success: true };
+  }
+
+  // Obter próximas tracks programadas
+  async getUpcoming(count = 5) {
+    const now = new Date();
+    const day = now.getDay();
+    const hour = now.getHours();
+
+    const upcoming = [];
+    let currentDay = day;
+    let currentHour = hour;
+    let daysChecked = 0;
+
+    while (upcoming.length < count && daysChecked < 7) {
+      const daySchedule = await this.getDaySchedule(currentDay);
+      
+      for (const track of daySchedule) {
+        const startHour = parseInt(track.schedule_start_hour);
+        
+        // Pular tracks que já passaram
+        if (currentDay === day && startHour <= currentHour) continue;
+        
+        upcoming.push({
+          ...track,
+          scheduledFor: this.getNextOccurrence(currentDay, startHour),
+        });
+
+        if (upcoming.length >= count) break;
+      }
+
+      currentDay = (currentDay + 1) % 7;
+      currentHour = 0;
+      daysChecked++;
+    }
+
+    return upcoming;
+  }
+
+  // Calcular próxima ocorrência de um horário
+  getNextOccurrence(day, hour) {
+    const now = new Date();
+    const result = new Date(now);
+    
+    // Calcular dias até o próximo dia especificado
+    let daysUntil = day - now.getDay();
+    if (daysUntil < 0 || (daysUntil === 0 && hour <= now.getHours())) {
+      daysUntil += 7;
+    }
+
+    result.setDate(result.getDate() + daysUntil);
+    result.setHours(hour, 0, 0, 0);
+
+    return result.toISOString();
+  }
+
+  // Obter stats de programação
+  async getScheduleStats() {
+    const allScheduled = await base44.entities.RadioTrack.filter({
+      is_scheduled: true,
+      is_active: true,
+    });
+
+    const byDay = [0, 0, 0, 0, 0, 0, 0];
+    const bySlot = { morning: 0, afternoon: 0, evening: 0, night: 0 };
+
+    allScheduled.forEach(track => {
+      byDay[track.schedule_day]++;
+      const hour = parseInt(track.schedule_start_hour);
+      const slot = Object.entries(SCHEDULE_SLOTS).find(([, s]) => 
+        hour >= s.start && hour < s.end
+      );
+      if (slot) bySlot[slot[0]]++;
+    });
+
+    return {
+      totalScheduled: allScheduled.length,
+      byDay,
+      bySlot,
+      coverage: Math.round((allScheduled.length / (7 * 24)) * 100), // % de horas cobertas
+    };
   }
 }
 
