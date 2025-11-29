@@ -70,6 +70,7 @@ import FAQ from './pages/FAQ';
 import Contact from './pages/Contact';
 import AdminPlanner from './pages/AdminPlanner';
 import NFTCollection from './pages/NFTCollection';
+import PublicLive from './pages/PublicLive';
 import __Layout from './Layout.jsx';
 
 
@@ -146,6 +147,7 @@ export const PAGES = {
     "Contact": Contact,
     "AdminPlanner": AdminPlanner,
     "NFTCollection": NFTCollection,
+    "PublicLive": PublicLive,
 }
 
 export const pagesConfig = {

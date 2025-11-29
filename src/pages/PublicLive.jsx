@@ -1,273 +1,337 @@
 import React, { useState } from 'react';
-import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { motion } from "framer-motion";
 import { 
-  Video, Users, Eye, Clock, Play, Lock,
-  Radio, Sparkles, ArrowRight
+  Radio, Users, Eye, Clock, Play, Lock, 
+  Sparkles, Calendar, ArrowRight, LogIn
 } from "lucide-react";
+import { motion } from "framer-motion";
+import moment from "moment";
 import { cn } from "@/lib/utils";
 
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
-import LoadingState from "@/components/ui/LoadingState";
-import EmptyState from "@/components/ui/EmptyState";
 import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 
 export default function PublicLive() {
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [filter, setFilter] = useState('all'); // all, live, scheduled
 
-  // Buscar lives ativas
+  // Fetch live streams
   const { data: streams = [], isLoading } = useQuery({
-    queryKey: ['public-lives'],
-    queryFn: () => base44.entities.LiveStream.filter({ status: 'live' }, '-viewers_count'),
+    queryKey: ['public-streams'],
+    queryFn: () => base44.entities.LiveStream.list('-created_date', 50),
   });
 
-  // Buscar lives agendadas
-  const { data: upcomingStreams = [] } = useQuery({
-    queryKey: ['upcoming-lives'],
-    queryFn: () => base44.entities.LiveStream.filter({ status: 'scheduled' }, 'scheduled_start'),
+  // Fetch profiles for artist info
+  const { data: profiles = [] } = useQuery({
+    queryKey: ['public-profiles-live'],
+    queryFn: () => base44.entities.Profile.list('-created_date', 200),
   });
 
-  const categories = ['all', 'music', 'dj', 'talk', 'gaming', 'tutorial'];
-
-  const filteredStreams = selectedCategory === 'all' 
-    ? streams 
-    : streams.filter(s => s.category === selectedCategory);
-
-  const handleWatchClick = (stream) => {
-    // Redirect to login with return to FanLive
-    base44.auth.redirectToLogin(createPageUrl('FanLive'));
+  const getProfile = (artistId) => {
+    return profiles.find(p => p.created_by === artistId) || {};
   };
+
+  const filteredStreams = streams.filter(s => {
+    if (filter === 'live') return s.status === 'live';
+    if (filter === 'scheduled') return s.status === 'scheduled';
+    return true;
+  });
+
+  const liveNow = streams.filter(s => s.status === 'live');
+  const upcoming = streams.filter(s => s.status === 'scheduled');
+  const ended = streams.filter(s => s.status === 'ended').slice(0, 8);
 
   return (
     <div className="min-h-screen bg-[#030306]">
       <PublicHeader />
 
       {/* Hero */}
-      <section className="relative py-20 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-red-500/10 via-transparent to-transparent" />
-        <div className="absolute top-20 left-1/4 w-96 h-96 bg-red-500/20 rounded-full blur-3xl" />
-        
-        <div className="relative max-w-7xl mx-auto px-4 md:px-6 text-center">
+      <section className="relative pt-24 pb-16 px-4 overflow-hidden">
+        {/* Background effects */}
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-red-500/20 rounded-full blur-[150px]" />
+          <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-purple-500/10 rounded-full blur-[100px]" />
+        </div>
+
+        <div className="max-w-6xl mx-auto relative z-10">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
+            className="text-center"
           >
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-red-500/20 border border-red-500/30 mb-6">
-              <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-              <span className="text-red-400 font-medium">{streams.length} Lives Ativas</span>
+              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+              <span className="text-red-400 text-sm font-medium">
+                {liveNow.length} ao vivo agora
+              </span>
             </div>
 
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6">
-              Assista <span className="text-red-500">Ao Vivo</span>
+            <h1 className="text-4xl md:text-6xl font-bold text-white mb-4">
+              Live Streaming
             </h1>
-            <p className="text-lg md:text-xl text-gray-400 max-w-2xl mx-auto mb-8">
-              Conecte-se com artistas em tempo real. Assista performances exclusivas, 
-              participe de chats e ganhe rewards.
+            <p className="text-xl text-gray-400 max-w-2xl mx-auto mb-8">
+              Assista performances ao vivo, participe do chat e interaja com seus artistas favoritos
             </p>
 
             <div className="flex flex-wrap justify-center gap-3">
-              <Link to={createPageUrl("Landing")}>
-                <JButton variant="secondary">
-                  Voltar ao Início
-                </JButton>
-              </Link>
-              <JButton glow onClick={() => base44.auth.redirectToLogin(createPageUrl('FanLive'))}>
-                <Play className="w-4 h-4 mr-2" />
+              <JButton 
+                onClick={() => base44.auth.redirectToLogin(window.location.href)}
+                glow
+              >
+                <LogIn className="h-5 w-5 mr-2" />
                 Entrar para Assistir
+              </JButton>
+              <JButton variant="secondary">
+                <Calendar className="h-5 w-5 mr-2" />
+                Ver Agenda
               </JButton>
             </div>
           </motion.div>
         </div>
       </section>
 
-      {/* Category Filter */}
-      <section className="max-w-7xl mx-auto px-4 md:px-6 mb-8">
-        <div className="flex flex-wrap gap-2">
-          {categories.map(cat => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={cn(
-                "px-4 py-2 rounded-full text-sm font-medium transition-all",
-                selectedCategory === cat
-                  ? "bg-red-500 text-white"
-                  : "bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white"
-              )}
-            >
-              {cat === 'all' ? 'Todas' : cat.charAt(0).toUpperCase() + cat.slice(1)}
-            </button>
-          ))}
-        </div>
-      </section>
+      {/* Live Now Section */}
+      {liveNow.length > 0 && (
+        <section className="py-12 px-4">
+          <div className="max-w-6xl mx-auto">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse" />
+              <h2 className="text-2xl font-bold text-white">Ao Vivo Agora</h2>
+            </div>
 
-      {/* Live Streams Grid */}
-      <section className="max-w-7xl mx-auto px-4 md:px-6 mb-16">
-        <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
-          <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
-          Ao Vivo Agora
-        </h2>
-
-        {isLoading ? (
-          <LoadingState message="Carregando lives..." />
-        ) : filteredStreams.length === 0 ? (
-          <EmptyState
-            icon={Video}
-            title="Nenhuma live no momento"
-            description="Volte mais tarde ou confira as lives agendadas abaixo"
-          />
-        ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredStreams.map((stream, index) => (
-              <motion.div
-                key={stream.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-              >
-                <GlassCard 
-                  hover 
-                  className="overflow-hidden group cursor-pointer"
-                  padding="none"
-                  onClick={() => handleWatchClick(stream)}
-                >
-                  {/* Thumbnail */}
-                  <div className="relative aspect-video overflow-hidden">
-                    {stream.thumbnail_url ? (
-                      <img 
-                        src={stream.thumbnail_url} 
-                        alt={stream.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-red-500/30 to-purple-500/30 flex items-center justify-center">
-                        <Video className="w-12 h-12 text-white/30" />
-                      </div>
-                    )}
-
-                    {/* Overlay */}
-                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <div className="flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur-sm rounded-full">
-                        <Lock className="w-4 h-4 text-white" />
-                        <span className="text-white text-sm font-medium">Entrar para assistir</span>
-                      </div>
-                    </div>
-
-                    {/* Live badge */}
-                    <div className="absolute top-3 left-3">
-                      <JBadge variant="danger" className="bg-red-500 text-white">
-                        <span className="w-2 h-2 bg-white rounded-full mr-1.5 animate-pulse" />
-                        LIVE
-                      </JBadge>
-                    </div>
-
-                    {/* Viewers */}
-                    <div className="absolute bottom-3 left-3 flex items-center gap-1 px-2 py-1 bg-black/60 rounded text-xs text-white">
-                      <Eye className="w-3 h-3" />
-                      {stream.viewers_count || 0}
-                    </div>
-                  </div>
-
-                  {/* Info */}
-                  <div className="p-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-full overflow-hidden shrink-0">
-                        {stream.host_avatar ? (
-                          <img src={stream.host_avatar} alt="" className="w-full h-full object-cover" />
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {liveNow.map((stream, idx) => {
+                const profile = getProfile(stream.artist_id);
+                
+                return (
+                  <motion.div
+                    key={stream.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.1 }}
+                  >
+                    <GlassCard hover className="overflow-hidden group cursor-pointer">
+                      {/* Thumbnail */}
+                      <div className="relative aspect-video">
+                        {stream.thumbnail_url ? (
+                          <img 
+                            src={stream.thumbnail_url}
+                            alt={stream.title}
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
-                          <div className="w-full h-full bg-gradient-to-br from-red-500 to-purple-500 flex items-center justify-center">
-                            <Radio className="w-4 h-4 text-white" />
+                          <div className="w-full h-full bg-gradient-to-br from-red-500/30 to-purple-500/30 flex items-center justify-center">
+                            <Radio className="h-12 w-12 text-white/30" />
                           </div>
                         )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold text-white truncate">{stream.title}</h3>
-                        <p className="text-sm text-gray-400 truncate">{stream.host_name || 'Jestfly'}</p>
-                        {stream.category && (
-                          <JBadge variant="outline" size="sm" className="mt-2">
-                            {stream.category}
-                          </JBadge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </GlassCard>
-              </motion.div>
-            ))}
-          </div>
-        )}
-      </section>
 
-      {/* Upcoming Lives */}
-      {upcomingStreams.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 md:px-6 mb-16">
-          <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
-            <Clock className="w-6 h-6 text-purple-400" />
-            Próximas Lives
-          </h2>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {upcomingStreams.slice(0, 6).map((stream, index) => (
-              <motion.div
-                key={stream.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-              >
-                <GlassCard hover className="p-4">
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0">
-                      {stream.thumbnail_url ? (
-                        <img src={stream.thumbnail_url} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-purple-500/30 to-blue-500/30 flex items-center justify-center">
-                          <Clock className="w-6 h-6 text-white/30" />
+                        {/* Overlay */}
+                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <div className="text-center">
+                            <Lock className="h-8 w-8 text-white mx-auto mb-2" />
+                            <p className="text-white text-sm">Entre para assistir</p>
+                          </div>
                         </div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-medium text-white truncate">{stream.title}</h3>
-                      <p className="text-sm text-gray-400">{stream.host_name}</p>
-                      {stream.scheduled_start && (
-                        <p className="text-xs text-purple-400 mt-1">
-                          {new Date(stream.scheduled_start).toLocaleDateString('pt-BR', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </GlassCard>
-              </motion.div>
-            ))}
+
+                        {/* Live Badge */}
+                        <div className="absolute top-3 left-3">
+                          <JBadge variant="danger" size="sm" className="gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                            AO VIVO
+                          </JBadge>
+                        </div>
+
+                        {/* Viewers */}
+                        <div className="absolute bottom-3 right-3 flex items-center gap-1.5 px-2 py-1 rounded-lg bg-black/60 backdrop-blur-sm">
+                          <Eye className="h-3 w-3 text-gray-300" />
+                          <span className="text-xs text-white">{stream.viewer_count || 0}</span>
+                        </div>
+                      </div>
+
+                      {/* Info */}
+                      <div className="p-4">
+                        <h3 className="font-semibold text-white truncate group-hover:text-red-400 transition-colors">
+                          {stream.title}
+                        </h3>
+                        <div className="flex items-center gap-2 mt-2">
+                          {profile.avatar_url ? (
+                            <img 
+                              src={profile.avatar_url}
+                              alt={stream.artist_name}
+                              className="w-6 h-6 rounded-full"
+                            />
+                          ) : (
+                            <div className="w-6 h-6 rounded-full bg-purple-500/30" />
+                          )}
+                          <span className="text-sm text-gray-400">
+                            {stream.artist_name || profile.display_name || 'Artista'}
+                          </span>
+                        </div>
+                      </div>
+                    </GlassCard>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Upcoming Streams */}
+      {upcoming.length > 0 && (
+        <section className="py-12 px-4 bg-white/[0.02]">
+          <div className="max-w-6xl mx-auto">
+            <div className="flex items-center gap-3 mb-6">
+              <Calendar className="h-6 w-6 text-purple-400" />
+              <h2 className="text-2xl font-bold text-white">Próximas Lives</h2>
+            </div>
+
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {upcoming.slice(0, 8).map((stream, idx) => {
+                const profile = getProfile(stream.artist_id);
+                
+                return (
+                  <motion.div
+                    key={stream.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.05 }}
+                  >
+                    <GlassCard hover className="p-4">
+                      <div className="flex items-center gap-3 mb-3">
+                        {profile.avatar_url ? (
+                          <img 
+                            src={profile.avatar_url}
+                            alt={stream.artist_name}
+                            className="w-10 h-10 rounded-full"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-purple-500/30 flex items-center justify-center">
+                            <Radio className="h-5 w-5 text-purple-400" />
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-white truncate">{stream.artist_name}</p>
+                          <p className="text-xs text-gray-500">
+                            {moment(stream.scheduled_start).format('DD/MM HH:mm')}
+                          </p>
+                        </div>
+                      </div>
+                      <h3 className="text-sm text-gray-300 line-clamp-2">{stream.title}</h3>
+                      <JBadge variant="secondary" size="sm" className="mt-3">
+                        <Clock className="h-3 w-3 mr-1" />
+                        {moment(stream.scheduled_start).fromNow()}
+                      </JBadge>
+                    </GlassCard>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Past Streams */}
+      {ended.length > 0 && (
+        <section className="py-12 px-4">
+          <div className="max-w-6xl mx-auto">
+            <div className="flex items-center gap-3 mb-6">
+              <Play className="h-6 w-6 text-gray-400" />
+              <h2 className="text-2xl font-bold text-white">Replays Disponíveis</h2>
+            </div>
+
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {ended.map((stream, idx) => {
+                const profile = getProfile(stream.artist_id);
+                
+                return (
+                  <motion.div
+                    key={stream.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.05 }}
+                  >
+                    <GlassCard hover className="overflow-hidden group cursor-pointer">
+                      <div className="relative aspect-video">
+                        {stream.thumbnail_url ? (
+                          <img 
+                            src={stream.thumbnail_url}
+                            alt={stream.title}
+                            className="w-full h-full object-cover opacity-70"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-gray-500/30 to-gray-700/30" />
+                        )}
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                            <Lock className="h-5 w-5 text-white" />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="p-3">
+                        <h3 className="text-sm font-medium text-white truncate">{stream.title}</h3>
+                        <p className="text-xs text-gray-500 mt-1">{stream.artist_name}</p>
+                      </div>
+                    </GlassCard>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Empty State */}
+      {streams.length === 0 && !isLoading && (
+        <section className="py-24 px-4">
+          <div className="max-w-xl mx-auto text-center">
+            <div className="w-20 h-20 rounded-2xl bg-purple-500/20 flex items-center justify-center mx-auto mb-6">
+              <Radio className="h-10 w-10 text-purple-400" />
+            </div>
+            <h2 className="text-2xl font-bold text-white mb-4">Nenhuma Live Programada</h2>
+            <p className="text-gray-400 mb-8">
+              Ainda não há lives agendadas. Entre na plataforma para ser notificado quando novas lives forem anunciadas.
+            </p>
+            <JButton onClick={() => base44.auth.redirectToLogin()} glow>
+              <LogIn className="h-5 w-5 mr-2" />
+              Criar Conta Grátis
+            </JButton>
           </div>
         </section>
       )}
 
       {/* CTA */}
-      <section className="max-w-7xl mx-auto px-4 md:px-6 mb-16">
-        <GlassCard className="text-center py-12 px-6">
-          <Sparkles className="w-12 h-12 text-purple-400 mx-auto mb-4" />
-          <h2 className="text-2xl md:text-3xl font-bold text-white mb-4">
-            Quer participar das lives?
-          </h2>
-          <p className="text-gray-400 max-w-xl mx-auto mb-6">
-            Crie sua conta gratuita para assistir lives, participar do chat, 
-            enviar tips e ganhar rewards exclusivos.
-          </p>
-          <JButton glow size="lg" onClick={() => base44.auth.redirectToLogin(createPageUrl('FanLive'))}>
-            Criar Conta Grátis
-            <ArrowRight className="w-4 h-4 ml-2" />
-          </JButton>
-        </GlassCard>
+      <section className="py-16 px-4">
+        <div className="max-w-4xl mx-auto">
+          <GlassCard className="p-8 md:p-12 text-center relative overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-red-500/20 via-purple-500/10 to-transparent pointer-events-none" />
+            
+            <div className="relative z-10">
+              <Sparkles className="h-12 w-12 text-red-400 mx-auto mb-4" />
+              <h2 className="text-3xl font-bold text-white mb-4">
+                Quer assistir às lives exclusivas?
+              </h2>
+              <p className="text-gray-400 mb-8 max-w-lg mx-auto">
+                Crie sua conta gratuita e tenha acesso a lives exclusivas, chat em tempo real, 
+                envie tips para seus artistas favoritos e muito mais!
+              </p>
+              <JButton 
+                onClick={() => base44.auth.redirectToLogin()}
+                glow
+                size="lg"
+              >
+                <LogIn className="h-5 w-5 mr-2" />
+                Entrar Agora
+                <ArrowRight className="h-5 w-5 ml-2" />
+              </JButton>
+            </div>
+          </GlassCard>
+        </div>
       </section>
 
       <PublicFooter />
