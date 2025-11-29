@@ -521,4 +521,4 @@ function ObsidianNotes({ isOpen, onClose, onAddToCanvas }) {
 }
 
 export default ObsidianNotes;
-export { FileTreePanel, MarkdownEditor };
+export { FileTreePanel };
