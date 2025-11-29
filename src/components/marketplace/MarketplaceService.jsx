@@ -226,24 +226,22 @@ class MarketplaceServiceClass {
     await gamificationEngine.awardXP(buyerId, 50, 'nft_purchase', 'Comprou um NFT');
 
     // Notifications
-    await NotificationService.create({
-      userId: buyerId,
+    await NotificationService.create(buyerId, {
       type: 'nft',
       title: 'NFT Adquirido!',
       message: `Você comprou ${nft.name} por ${listing.price} JC`,
       icon: 'ShoppingBag',
       color: 'purple',
-      actionUrl: '/NFTMarketplace',
+      action_url: '/nft-marketplace',
     });
 
-    await NotificationService.create({
-      userId: listing.seller_id,
+    await NotificationService.create(listing.seller_id, {
       type: 'transaction',
       title: 'NFT Vendido!',
       message: `${nft.name} foi vendido por ${listing.price} JC`,
       icon: 'Coins',
-      color: 'green',
-      actionUrl: '/Wallet',
+      color: 'emerald',
+      action_url: '/wallet',
     });
 
     return { 
@@ -315,8 +313,7 @@ class MarketplaceServiceClass {
     });
 
     // Notify seller
-    await NotificationService.create({
-      userId: listing.seller_id,
+    await NotificationService.create(listing.seller_id, {
       type: 'nft',
       title: 'Novo Lance!',
       message: `${bidderProfile?.display_name || 'Alguém'} ofereceu ${bidAmount} JC por ${listing.token_name}`,
@@ -326,12 +323,11 @@ class MarketplaceServiceClass {
 
     // Notify previous highest bidder
     if (listing.highest_bidder_id && listing.highest_bidder_id !== bidderId) {
-      await NotificationService.create({
-        userId: listing.highest_bidder_id,
+      await NotificationService.create(listing.highest_bidder_id, {
         type: 'nft',
         title: 'Lance Superado',
         message: `Seu lance de ${listing.highest_bid} JC foi superado`,
-        icon: 'AlertTriangle',
+        icon: 'AlertCircle',
         color: 'red',
       });
     }

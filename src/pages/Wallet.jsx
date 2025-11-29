@@ -27,7 +27,7 @@ import WalletButton from "@/components/wallet/WalletButton";
 import ConnectWalletModal from "@/components/wallet/ConnectWalletModal";
 import { Web3Service } from "@/components/wallet/Web3Service";
 import { 
-  walletService, getOrCreateWallet, formatJC, jcToBRL, jcToUSD, JESTCOIN_TO_BRL 
+  walletService, formatJestCoin, jestCoinToBRL, jestCoinToUSD
 } from "@/components/wallet/WalletService";
 import { TransactionService } from "@/components/services/TransactionService";
 import { toast } from "sonner";
@@ -76,7 +76,7 @@ export default function WalletPage() {
   // Comprar JestCoins (simulado) using TransactionService
   const buyMutation = useMutation({
     mutationFn: async (amount) => {
-      await TransactionService.credit(user.email, amount, 'reward', `Compra de ${formatJC(amount)}`);
+      await walletService.addBalance(user.email, amount, 'admin_grant', `Compra de ${formatJestCoin(amount)}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['user-wallet']);
@@ -87,20 +87,15 @@ export default function WalletPage() {
     }
   });
 
-  // Enviar JestCoins using TransactionService
+  // Enviar JestCoins
   const sendMutation = useMutation({
     mutationFn: async ({ amount, toAddress }) => {
-      // Find destination user by wallet address
-      const destWallets = await base44.entities.Wallet.filter({ address: toAddress });
-      if (!destWallets.length) {
-        throw new Error('Carteira não encontrada');
-      }
-      
-      await TransactionService.transfer(
+      // Find destination user by email (simplificado)
+      await walletService.transferBalance(
         user.email, 
-        destWallets[0].user_id, 
+        toAddress, 
         amount, 
-        `Transferência para ${toAddress.slice(0, 10)}...`
+        'Transferência'
       );
     },
     onSuccess: () => {
@@ -209,10 +204,10 @@ export default function WalletPage() {
                               "font-medium",
                               tx.type === 'earn' ? "text-emerald-400" : "text-red-400"
                             )}>
-                              {tx.type === 'earn' ? '+' : '-'}{formatJC(tx.amount)}
+                              {tx.type === 'earn' ? '+' : '-'}{formatJestCoin(tx.amount)}
                             </p>
                             <p className="text-xs text-textSecondary">
-                              {jcToBRL(tx.amount)}
+                              {jestCoinToBRL(tx.amount)}
                             </p>
                           </div>
                         </div>
@@ -348,11 +343,11 @@ export default function WalletPage() {
             <div className="p-4 rounded-lg bg-backgroundAlt">
               <div className="flex justify-between mb-2">
                 <span className="text-textSecondary">Valor em BRL</span>
-                <span className="font-bold text-textPrimary">{jcToBRL(buyAmount)}</span>
+                <span className="font-bold text-textPrimary">{jestCoinToBRL(buyAmount)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-textSecondary">Valor em USD</span>
-                <span className="font-bold text-textPrimary">{jcToUSD(buyAmount)}</span>
+                <span className="font-bold text-textPrimary">{jestCoinToUSD(buyAmount)}</span>
               </div>
             </div>
             <JButton 
@@ -389,7 +384,7 @@ export default function WalletPage() {
               <Input
                 value={sendAddress}
                 onChange={(e) => setSendAddress(e.target.value)}
-                placeholder="0x..."
+                placeholder="email@exemplo.com"
                 className="mt-1 font-mono text-sm"
               />
             </div>
@@ -403,13 +398,13 @@ export default function WalletPage() {
                 className="mt-1"
               />
               <p className="text-xs text-textSecondary mt-1">
-                Saldo disponível: {formatJC(wallet?.jestcoin_balance || 0)}
+                Saldo disponível: {formatJestCoin(wallet?.jestcoin_balance || 0)}
               </p>
             </div>
             <div className="p-4 rounded-lg bg-backgroundAlt">
               <div className="flex justify-between">
                 <span className="text-textSecondary">Valor</span>
-                <span className="font-bold text-textPrimary">{jcToBRL(sendAmount)}</span>
+                <span className="font-bold text-textPrimary">{jestCoinToBRL(sendAmount)}</span>
               </div>
             </div>
             <JButton 
