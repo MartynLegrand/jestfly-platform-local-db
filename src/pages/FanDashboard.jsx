@@ -6,7 +6,7 @@ import { createPageUrl } from "@/utils";
 import { 
   Sparkles, TrendingUp, Gift, Users, Activity, Zap,
   Coins, Trophy, Lock, Calendar, MessageCircle, Star,
-  Play, ArrowRight
+  Play, ArrowRight, ShoppingBag
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -188,7 +188,7 @@ export default function FanDashboard() {
               </div>
               <div className="space-y-4">
                 {posts.map(post => (
-                  <PostCard key={post.id} post={post} compact />
+                  <PostCard key={post.id} post={post} currentUserId={user?.email} compact />
                 ))}
               </div>
             </div>

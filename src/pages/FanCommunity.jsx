@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
-  Users, TrendingUp, Sparkles, Plus, Flame, Star
+  Users, TrendingUp, Sparkles, Plus, Flame, Star, BarChart2
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -20,19 +20,28 @@ import SuggestionsWidget from "@/components/social/SuggestionsWidget";
 
 export default function FanCommunity() {
   const [user, setUser] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
   const [showCreatePost, setShowCreatePost] = useState(false);
   const [filter, setFilter] = useState('all');
   const [sortBy, setSortBy] = useState('recent');
 
+  const queryClient = useQueryClient();
+
   useEffect(() => {
-    base44.auth.me().then(setUser).catch(() => {});
+    base44.auth.me().then(async (u) => {
+      setUser(u);
+      if (u?.email) {
+        const profiles = await base44.entities.Profile.filter({ created_by: u.email });
+        setUserProfile(profiles[0] || null);
+      }
+    }).catch(() => {});
   }, []);
 
   // Buscar posts
   const { data: posts = [], isLoading } = useQuery({
-    queryKey: ['community-posts', filter, sortBy],
+    queryKey: ['community-posts', filter, sortBy, user?.email],
     queryFn: async () => {
-      let posts;
+      let postsResult = [];
       
       if (filter === 'following' && user?.email) {
         // Posts de quem você segue
@@ -40,27 +49,26 @@ export default function FanCommunity() {
         const followingIds = follows.map(f => f.following_id);
         
         const allPosts = await base44.entities.CommunityPost.list('-created_date', 100);
-        posts = allPosts.filter(p => followingIds.includes(p.author_id));
+        postsResult = allPosts.filter(p => followingIds.includes(p.author_id));
       } else if (filter === 'artists') {
         // Posts de artistas
-        const allPosts = await base44.entities.CommunityPost.filter({ author_persona: 'artist' }, '-created_date', 100);
-        posts = allPosts;
+        postsResult = await base44.entities.CommunityPost.filter({ author_persona: 'artist' }, '-created_date', 100);
       } else {
-        // Todos os posts públicos
-        posts = await base44.entities.CommunityPost.filter({ visibility: 'public' }, '-created_date', 100);
+        // Todos os posts
+        postsResult = await base44.entities.CommunityPost.list('-created_date', 100);
       }
 
       // Sorting
       if (sortBy === 'trending') {
-        posts.sort((a, b) => 
+        postsResult.sort((a, b) => 
           ((b.likes_count || 0) + (b.comments_count || 0) * 2) - 
           ((a.likes_count || 0) + (a.comments_count || 0) * 2)
         );
       } else if (sortBy === 'popular') {
-        posts.sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0));
+        postsResult.sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0));
       }
 
-      return posts;
+      return postsResult;
     },
     refetchInterval: 30000,
   });
@@ -68,8 +76,16 @@ export default function FanCommunity() {
   // Buscar featured posts
   const { data: featuredPosts = [] } = useQuery({
     queryKey: ['featured-posts'],
-    queryFn: () => base44.entities.CommunityPost.filter({ is_featured: true }, '-created_date', 3),
+    queryFn: () => base44.entities.CommunityPost.filter({ is_pinned: true }, '-created_date', 3),
   });
+
+  // Calcular stats
+  const stats = useMemo(() => ({
+    totalPosts: posts.length,
+    totalLikes: posts.reduce((sum, p) => sum + (p.likes_count || 0), 0),
+    totalComments: posts.reduce((sum, p) => sum + (p.comments_count || 0), 0),
+    totalViews: posts.reduce((sum, p) => sum + (p.views_count || 0), 0),
+  }), [posts]);
 
   return (
     <PageShell
@@ -96,9 +112,10 @@ export default function FanCommunity() {
           />
 
           {/* Create Post */}
-          {showCreatePost && (
+          {showCreatePost && user && (
             <CreatePostForm
-              onCancel={() => setShowCreatePost(false)}
+              userId={user.email}
+              userProfile={userProfile}
               onSuccess={() => {
                 setShowCreatePost(false);
                 queryClient.invalidateQueries(['community-posts']);
@@ -115,7 +132,7 @@ export default function FanCommunity() {
               </h3>
               <GlassCard className="border-amber-500/20 bg-amber-500/5">
                 {featuredPosts.slice(0, 1).map(post => (
-                  <PostCard key={post.id} post={post} featured />
+                  <PostCard key={post.id} post={post} currentUserId={user?.email} />
                 ))}
               </GlassCard>
             </div>
@@ -153,7 +170,7 @@ export default function FanCommunity() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.05 }}
                 >
-                  <PostCard post={post} />
+                  <PostCard post={post} currentUserId={user?.email} />
                 </motion.div>
               ))}
             </div>
