@@ -1210,7 +1210,7 @@ export default function PlannerCanvas({ flow, onSave }) {
 
   const getItemInput = (id) => {
     const node = nodes.find(n => n.id === id);
-    if (node) return { x: node.x, y: node.y + 50 };
+    if (node) return { x: node.x - 8, y: node.y + 50 };
     const shape = shapes.find(s => s.id === id);
     if (shape) return { x: shape.x, y: shape.y + shape.height / 2 };
     return { x: 0, y: 0 };
