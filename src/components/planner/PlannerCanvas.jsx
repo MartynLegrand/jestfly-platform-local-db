@@ -953,8 +953,25 @@ export default function PlannerCanvas({ flow, onSave }) {
     setHistoryIndex(newHistory.length - 1);
   }, [history, historyIndex]);
 
-  const undo = () => { if (historyIndex > 0) { const s = history[historyIndex - 1]; setNodes(s.nodes); setEdges(s.edges); setShapes(s.shapes || []); setHistoryIndex(historyIndex - 1); } };
-  const redo = () => { if (historyIndex < history.length - 1) { const s = history[historyIndex + 1]; setNodes(s.nodes); setEdges(s.edges); setShapes(s.shapes || []); setHistoryIndex(historyIndex + 1); } };
+  const undo = useCallback(() => { 
+    if (historyIndex > 0) { 
+      const s = history[historyIndex - 1]; 
+      setNodes(s.nodes); 
+      setEdges(s.edges); 
+      setShapes(s.shapes || []); 
+      setHistoryIndex(historyIndex - 1); 
+    } 
+  }, [history, historyIndex]);
+  
+  const redo = useCallback(() => { 
+    if (historyIndex < history.length - 1) { 
+      const s = history[historyIndex + 1]; 
+      setNodes(s.nodes); 
+      setEdges(s.edges); 
+      setShapes(s.shapes || []); 
+      setHistoryIndex(historyIndex + 1); 
+    } 
+  }, [history, historyIndex]);
 
   // Handle drop
   const handleDrop = useCallback((e) => {
