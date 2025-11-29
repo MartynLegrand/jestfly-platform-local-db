@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { messagingService } from './MessagingService';
+import { base44 } from '@/api/base44Client';
 
 export default function NewConversationModal({ isOpen, onClose, userId, userProfile, onConversationCreated }) {
   const [search, setSearch] = useState('');
@@ -33,7 +34,21 @@ export default function NewConversationModal({ isOpen, onClose, userId, userProf
 
     setIsSearching(true);
     try {
-      const results = await MessagingService.searchUsers(query, userId);
+      const profiles = await base44.entities.Profile.list();
+      const results = profiles
+        .filter(p => 
+          p.created_by !== userId &&
+          (p.display_name?.toLowerCase().includes(query.toLowerCase()) ||
+           p.created_by.toLowerCase().includes(query.toLowerCase()))
+        )
+        .slice(0, 10)
+        .map(p => ({
+          user_id: p.created_by,
+          user_name: p.display_name || p.created_by.split('@')[0],
+          user_avatar: p.avatar_url,
+          user_persona: p.persona_type,
+          is_official_artist: p.is_official_artist,
+        }));
       setSearchResults(results.filter(u => !selectedUsers.some(s => s.user_id === u.user_id)));
     } catch (err) {
       console.error(err);
@@ -75,8 +90,15 @@ export default function NewConversationModal({ isOpen, onClose, userId, userProf
         })),
       ];
 
-      const type = selectedUsers.length === 1 ? 'direct' : 'group';
-      return MessagingService.createConversation(userId, participants, type);
+      if (selectedUsers.length === 1) {
+        return messagingService.getOrCreateConversation(userId, selectedUsers[0].user_id);
+      } else {
+        const { groupChatService } = await import('./GroupChatService');
+        return groupChatService.createGroup(userId, {
+          name: selectedUsers.map(u => u.user_name).join(', '),
+          member_ids: selectedUsers.map(u => u.user_id),
+        });
+      }
     },
     onSuccess: (conversation) => {
       toast.success('Conversa criada!');
