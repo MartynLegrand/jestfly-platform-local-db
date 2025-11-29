@@ -1,399 +1,409 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { 
-  Search, Filter, Star, Sparkles, ShoppingCart, Store,
-  Grid3X3, LayoutList, SlidersHorizontal, Loader2, Check, Package
+  Store, ShoppingCart, Star, Search, Filter, Package,
+  Coins, Heart, Eye, Plus, Minus, X, Check
 } from "lucide-react";
-import JCard from "@/components/ui/JCard";
-import JButton from "@/components/ui/JButton";
-import JInput from "@/components/ui/JInput";
-import JBadge from "@/components/ui/JBadge";
-import GlassBanner from "@/components/ui/GlassBanner";
-import GlassCard from "@/components/ui/GlassCard";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SlideUp } from "@/components/ui/FadeIn";
+import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import { PageLoading, CardSkeleton } from "@/components/ui/LoadingState";
-import { PageError } from "@/components/ui/ErrorState";
-import EmptyState from "@/components/ui/EmptyState";
-import { AuditService } from "@/components/services/AuditService";
-import { TransactionService } from "@/components/services/TransactionService";
-import { NotificationService } from "@/components/services/NotificationService";
-import { XPService } from "@/components/services/XPService";
-import ProductDetailModal from "@/components/store/ProductDetailModal";
+import { cn } from "@/lib/utils";
+
+import PageShell from "@/components/ui/PageShell";
+import GlassCard from "@/components/ui/GlassCard";
+import GlassBanner from "@/components/ui/GlassBanner";
+import JButton from "@/components/ui/JButton";
+import JBadge from "@/components/ui/JBadge";
+import JAvatar from "@/components/ui/JAvatar";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { CartService } from "@/components/store/CartService";
-import NFTMediaRenderer from "@/components/media/NFTMediaRenderer";
-import NFTStoreCard from "@/components/store/NFTStoreCard";
 
+const CATEGORIES = [
+  { value: 'all', label: 'Todos' },
+  { value: 'merch', label: 'Merchandise' },
+  { value: 'music', label: 'Música' },
+  { value: 'access', label: 'Acesso' },
+  { value: 'digital', label: 'Digital' },
+];
 
-
-const rarityColors = {
-  common: "text-gray-400",
-  uncommon: "text-emerald-400",
-  rare: "text-blue-400",
-  epic: "text-purple-400",
-  legendary: "text-amber-400"
-};
-
-const FanStore = () => {
-  const [view, setView] = useState("grid");
-  const [typeFilter, setTypeFilter] = useState("all");
-  const [priceSort, setPriceSort] = useState("featured");
-  const [searchQuery, setSearchQuery] = useState("");
+export default function FanStore() {
   const [user, setUser] = useState(null);
-  const [userProfile, setUserProfile] = useState(null);
-  const [purchasingId, setPurchasingId] = useState(null);
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [isAddingToCart, setIsAddingToCart] = useState(false);
-  const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
-    const loadUser = async () => {
-      try {
-        const userData = await base44.auth.me();
-        setUser(userData);
-        const profiles = await base44.entities.Profile.filter({ created_by: userData.email });
-        if (profiles[0]) setUserProfile(profiles[0]);
-      } catch (e) {}
-    };
-    loadUser();
+    base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  const { data: items = [], isLoading, isError, refetch } = useQuery({
+  const queryClient = useQueryClient();
+
+  // Buscar items
+  const { data: items = [], isLoading } = useQuery({
     queryKey: ['store-items'],
-    queryFn: () => base44.entities.StoreItem.filter({ status: 'active' }, '-created_date', 50),
+    queryFn: () => base44.entities.StoreItem.filter({ is_available: true }, '-created_date'),
   });
 
-  // Purchase mutation using TransactionService
-  const purchaseMutation = useMutation({
-    mutationFn: async (item) => {
-      if (!userProfile) throw new Error("Profile not found");
-      if ((userProfile.jestcoin_balance || 0) < item.price) {
-        throw new Error("Insufficient JestCoin balance");
-      }
-
-      // Use TransactionService for atomic purchase
-      const result = await TransactionService.purchaseItem(user.email, item.id);
-
-      // Award XP for purchase
-      await XPService.awardXP(user.email, 'purchase_item');
-
-      // Notify user
-      await NotificationService.notifyPurchase(user.email, item.title, item.price);
-
-      // Notify artist if applicable
-      if (item.artist_id) {
-        await NotificationService.notifySale(
-          item.artist_id, 
-          item.title, 
-          item.price, 
-          user.full_name || 'A fan'
-        );
-      }
-
-      return { item, newBalance: result.newBalance };
-    },
-    onSuccess: ({ item, newBalance }) => {
-      queryClient.invalidateQueries(['store-items']);
-      setUserProfile(prev => ({ ...prev, jestcoin_balance: newBalance }));
-      toast.success(`Successfully purchased ${item.title}!`);
-      setPurchasingId(null);
-    },
-    onError: (err) => {
-      toast.error(err.message);
-      setPurchasingId(null);
-    }
+  // Buscar carrinho
+  const { data: cart = [] } = useQuery({
+    queryKey: ['cart', user?.email],
+    queryFn: () => base44.entities.CartItem.filter({ user_id: user.email }),
+    enabled: !!user?.email,
   });
 
-  const handlePurchase = (item) => {
-    if (!user) {
-      toast.error("Please log in to purchase");
-      return;
+  // Buscar wallet
+  const { data: wallet } = useQuery({
+    queryKey: ['wallet', user?.email],
+    queryFn: async () => {
+      const wallets = await base44.entities.Wallet.filter({ user_id: user.email });
+      return wallets[0];
+    },
+    enabled: !!user?.email,
+  });
+
+  // Add to cart
+  const addToCartMutation = useMutation({
+    mutationFn: async ({ itemId, quantity }) => {
+      return CartService.addToCart(user.email, itemId, quantity);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['cart']);
+      toast.success('Adicionado ao carrinho!');
+      setSelectedItem(null);
+      setQuantity(1);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  // Filtrar items
+  const filteredItems = items.filter(item => {
+    if (category !== 'all' && item.category !== category) return false;
+    if (search) {
+      const q = search.toLowerCase();
+      if (!item.name?.toLowerCase().includes(q) && 
+          !item.artist_name?.toLowerCase().includes(q)) {
+        return false;
+      }
     }
-    setPurchasingId(item.id);
-    purchaseMutation.mutate(item);
+    return true;
+  });
+
+  const featuredItems = filteredItems.filter(i => i.is_featured);
+  const regularItems = filteredItems.filter(i => !i.is_featured);
+
+  const handleAddToCart = () => {
+    if (!selectedItem) return;
+    addToCartMutation.mutate({ itemId: selectedItem.id, quantity });
   };
 
-  const handleOpenProductDetail = (item) => {
-    setSelectedProduct(item);
-  };
-
-  const handleAddToCart = async (item) => {
-    if (!user) {
-      toast.error("Please log in to add to cart");
-      return;
-    }
-    setIsAddingToCart(true);
-    try {
-      await CartService.addToCart(user.email, item);
-      toast.success(`${item.title} adicionado ao carrinho!`);
-      queryClient.invalidateQueries(['cart-items']);
-    } catch (err) {
-      toast.error("Erro ao adicionar ao carrinho");
-    }
-    setIsAddingToCart(false);
-  };
-
-  const handleModalPurchase = (item) => {
-    setSelectedProduct(null);
-    handlePurchase(item);
-  };
-
-  const displayItems = items
-    .filter(item => typeFilter === "all" || item.type === typeFilter)
-    .filter(item => 
-      searchQuery === "" || 
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.artist_name?.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-    .sort((a, b) => {
-      if (priceSort === "low") return a.price - b.price;
-      if (priceSort === "high") return b.price - a.price;
-      return 0;
-    });
-
-  const getRarity = (tags) => {
-    if (tags?.includes("legendary")) return "legendary";
-    if (tags?.includes("epic")) return "epic";
-    if (tags?.includes("rare")) return "rare";
-    if (tags?.includes("uncommon")) return "uncommon";
-    return "common";
-  };
+  const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <div className="min-h-screen bg-[#050509] p-4 md:p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <PageShell
+      title="Loja"
+      subtitle="Produtos exclusivos dos seus artistas favoritos"
+      actions={
+        cartCount > 0 && (
+          <JButton className="relative">
+            <ShoppingCart className="w-4 h-4 mr-2" />
+            Carrinho
+            <span className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 rounded-full text-xs flex items-center justify-center">
+              {cartCount}
+            </span>
+          </JButton>
+        )
+      }
+    >
+      <div className="space-y-6">
+        {/* Banner */}
         <GlassBanner
           icon={Store}
-          title="Loja"
-          subtitle="Descubra conteúdos exclusivos e colecionáveis"
-          gradient="from-emerald-500/20 via-teal-500/10 to-transparent"
-          iconColor="text-emerald-400"
-          iconBg="bg-emerald-500/20"
+          title="Loja Jestfly"
+          subtitle="Merch exclusivo, música, acesso e muito mais"
+          gradient="from-blue-500/20 via-cyan-500/10 to-transparent"
+          iconColor="text-blue-400"
+          iconBg="bg-blue-500/20"
         />
 
         {/* Filters */}
         <div className="flex flex-col md:flex-row gap-4">
-          <div className="flex-1">
-            <JInput
-              placeholder="Search items, artists..."
-              icon={Search}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-textSecondary" />
+            <Input
+              placeholder="Buscar produtos..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10"
             />
           </div>
-          <div className="flex items-center gap-3">
-            <Tabs value={typeFilter} onValueChange={setTypeFilter}>
-              <TabsList className="bg-surface border border-borderSubtle">
-                <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  All
-                </TabsTrigger>
-                <TabsTrigger value="nft" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  NFTs
-                </TabsTrigger>
-                <TabsTrigger value="digital" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  Digital
-                </TabsTrigger>
-                <TabsTrigger value="merch" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  Merch
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-            
-            <Select value={priceSort} onValueChange={setPriceSort}>
-              <SelectTrigger className="w-[140px] bg-surface border-borderSubtle text-textPrimary">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-surface border-borderSubtle">
-                <SelectItem value="featured">Featured</SelectItem>
-                <SelectItem value="low">Price: Low</SelectItem>
-                <SelectItem value="high">Price: High</SelectItem>
-              </SelectContent>
-            </Select>
+          <Select value={category} onValueChange={setCategory}>
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CATEGORIES.map(cat => (
+                <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-            <div className="flex items-center border border-borderSubtle rounded-lg overflow-hidden">
-              <button
-                onClick={() => setView("grid")}
-                className={`p-2 ${view === "grid" ? "bg-primary text-white" : "bg-surface text-textSecondary hover:text-textPrimary"}`}
-              >
-                <Grid3X3 className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setView("list")}
-                className={`p-2 ${view === "list" ? "bg-primary text-white" : "bg-surface text-textSecondary hover:text-textPrimary"}`}
-              >
-                <LayoutList className="h-4 w-4" />
-              </button>
+        {/* Featured */}
+        {featuredItems.length > 0 && (
+          <div className="space-y-4">
+            <h3 className="text-lg font-semibold text-textPrimary flex items-center gap-2">
+              <Star className="w-5 h-5 text-amber-400" />
+              Em Destaque
+            </h3>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {featuredItems.map((item, idx) => (
+                <StoreItemCard
+                  key={item.id}
+                  item={item}
+                  index={idx}
+                  onClick={() => setSelectedItem(item)}
+                />
+              ))}
             </div>
           </div>
-        </div>
+        )}
 
-        {/* Items Grid */}
-      <div className={view === "grid" 
-        ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-12"
-        : "space-y-4"
-      }>
-        {displayItems.map((item, idx) => {
-          const rarity = getRarity(item.tags);
-          const isNFTWithDesign = item.type === 'nft' && (item.metadata?.linked_nft_id || item.metadata?.card_data);
-          const hasPhysical = item.metadata?.has_physical;
-          
-          if (view === "list") {
-            return (
-              <SlideUp key={item.id} delay={idx * 0.03}>
-                <JCard className="flex items-center gap-4 p-4">
-                  <img 
-                    src={item.image_url}
-                    alt={item.title}
-                    className="w-20 h-20 rounded-lg object-cover"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-semibold text-textPrimary">{item.title}</h3>
-                      <JBadge variant="outline" size="sm">{item.type}</JBadge>
-                    </div>
-                    <p className="text-sm text-textSecondary">{item.artist_name}</p>
-                    <p className="text-xs text-textSecondary mt-1">{item.description}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-lg font-semibold text-primary">{item.price} JC</p>
-                    {item.stock > 0 && item.stock < 100 && (
-                      <p className="text-xs text-textSecondary">{item.stock} left</p>
-                    )}
-                  </div>
-                  <JButton 
-                    onClick={() => handlePurchase(item)}
-                    disabled={purchasingId === item.id}
-                  >
-                    {purchasingId === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buy'}
-                  </JButton>
-                </JCard>
-              </SlideUp>
-            );
-          }
-
-          // NFT with 3D card design - use special component
-          if (isNFTWithDesign) {
-            return (
-              <SlideUp key={item.id} delay={idx * 0.03}>
-                <NFTStoreCard
-                  item={item}
-                  cardDesign={item.metadata?.card_data ? { card_data: item.metadata.card_data, template_id: item.metadata.card_template } : null}
-                  onPurchase={handlePurchase}
-                  onOpenDetail={handleOpenProductDetail}
-                  isPurchasing={purchasingId === item.id}
-                />
-              </SlideUp>
-            );
-          }
-
-          // Regular product card
-          return (
-            <SlideUp key={item.id} delay={idx * 0.03}>
-              <motion.div
-                whileHover={{ y: -4 }}
-                className="bg-surface border border-borderSubtle rounded-xl overflow-hidden cursor-pointer group"
-                onClick={() => handleOpenProductDetail(item)}
-              >
-                <div className="aspect-square overflow-hidden relative">
-                  <img 
-                    src={item.image_url}
-                    alt={item.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute top-2 right-2 flex gap-1">
-                    {item.type === "nft" && (
-                      <JBadge variant="info" size="sm">
-                        <Sparkles className="h-3 w-3 mr-1" />
-                        NFT
-                      </JBadge>
-                    )}
-                    {hasPhysical && (
-                      <JBadge variant="success" size="sm">
-                        <Package className="h-3 w-3" />
-                      </JBadge>
-                    )}
-                  </div>
-                </div>
-                <div className="p-4">
-                  <div className="flex items-start justify-between mb-1">
-                    <h3 className="font-semibold text-textPrimary truncate">{item.title}</h3>
-                  </div>
-                  <p className="text-sm text-textSecondary mb-2">{item.artist_name}</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-primary font-semibold">{item.price} JC</span>
-                    <div className="flex items-center gap-1">
-                      <Star className={`h-3 w-3 fill-current ${rarityColors[rarity]}`} />
-                      <span className={`text-xs capitalize ${rarityColors[rarity]}`}>{rarity}</span>
-                    </div>
-                  </div>
-                  {item.stock > 0 && item.stock < 100 && (
-                    <p className="text-xs text-textSecondary mt-2">{item.stock} remaining</p>
-                  )}
-                  <JButton 
-                    className="w-full mt-3" 
-                    size="sm"
-                    onClick={(e) => { e.stopPropagation(); handlePurchase(item); }}
-                    disabled={purchasingId === item.id}
-                  >
-                    {purchasingId === item.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <ShoppingCart className="h-3 w-3 mr-1" />
-                        Buy Now
-                      </>
-                    )}
-                  </JButton>
-                </div>
-              </motion.div>
-            </SlideUp>
-          );
-        })}
-      </div>
-
-      {isLoading && (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <CardSkeleton key={i} className="aspect-square" />
-          ))}
-        </div>
-      )}
-
-      {isError && (
-        <PageError 
-          title="Failed to load store"
-          message="We couldn't load the store items. Please try again."
-          onRetry={refetch}
-        />
-      )}
-
-        {!isLoading && !isError && displayItems.length === 0 && (
-          <GlassCard padding="lg" className="text-center">
-            <ShoppingCart className="w-12 h-12 text-gray-600 mx-auto mb-4" />
-            <p className="text-gray-500">
-              {searchQuery ? `Nenhum resultado para "${searchQuery}"` : "Nenhum item disponível nesta categoria"}
-            </p>
+        {/* Regular Items */}
+        {isLoading ? (
+          <div className="grid md:grid-cols-3 lg:grid-cols-4 gap-4">
+            {[1,2,3,4].map(i => (
+              <div key={i} className="h-64 bg-surface animate-pulse rounded-xl" />
+            ))}
+          </div>
+        ) : regularItems.length === 0 && featuredItems.length === 0 ? (
+          <GlassCard className="text-center py-12">
+            <Store className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+            <p className="text-textSecondary">Nenhum produto disponível</p>
           </GlassCard>
+        ) : regularItems.length > 0 && (
+          <div className="grid md:grid-cols-3 lg:grid-cols-4 gap-4">
+            {regularItems.map((item, idx) => (
+              <StoreItemCard
+                key={item.id}
+                item={item}
+                index={idx + featuredItems.length}
+                onClick={() => setSelectedItem(item)}
+              />
+            ))}
+          </div>
         )}
 
         {/* Product Detail Modal */}
-        <ProductDetailModal
-          product={selectedProduct}
-          isOpen={!!selectedProduct}
-          onClose={() => setSelectedProduct(null)}
-          onPurchase={handleModalPurchase}
-          onAddToCart={handleAddToCart}
-          userBalance={userProfile?.jestcoin_balance || 0}
-          isPurchasing={purchasingId === selectedProduct?.id}
-          isAddingToCart={isAddingToCart}
-        />
-      </div>
-    </div>
-  );
-};
+        <Dialog open={!!selectedItem} onOpenChange={() => setSelectedItem(null)}>
+          <DialogContent className="bg-surface border-borderSubtle max-w-2xl">
+            {selectedItem && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="text-textPrimary">{selectedItem.name}</DialogTitle>
+                </DialogHeader>
 
-export default FanStore;
+                <div className="grid md:grid-cols-2 gap-6 mt-4">
+                  {/* Image */}
+                  <div className="aspect-square rounded-xl bg-surfaceAlt overflow-hidden">
+                    {selectedItem.image_url ? (
+                      <img src={selectedItem.image_url} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <Package className="w-16 h-16 text-gray-600" />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Info */}
+                  <div className="flex flex-col">
+                    <div className="flex items-center gap-3 mb-4">
+                      <JAvatar
+                        src={selectedItem.artist_avatar}
+                        fallback={selectedItem.artist_name}
+                        size="sm"
+                      />
+                      <span className="text-sm text-textSecondary">{selectedItem.artist_name}</span>
+                    </div>
+
+                    <p className="text-textSecondary mb-4">{selectedItem.description}</p>
+
+                    <div className="flex items-center gap-2 mb-4">
+                      <JBadge variant="secondary">{selectedItem.category}</JBadge>
+                      {selectedItem.is_digital && (
+                        <JBadge variant="info" size="sm">Digital</JBadge>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-4 mb-4 text-sm text-textSecondary">
+                      <span className="flex items-center gap-1">
+                        <ShoppingCart className="w-4 h-4" />
+                        {selectedItem.sales_count || 0} vendidos
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Eye className="w-4 h-4" />
+                        {selectedItem.views_count || 0} visualizações
+                      </span>
+                    </div>
+
+                    <div className="flex-1" />
+
+                    {/* Quantity selector */}
+                    <div className="mb-4">
+                      <Label className="mb-2 block">Quantidade</Label>
+                      <div className="flex items-center gap-3">
+                        <JButton
+                          variant="secondary"
+                          size="icon"
+                          onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                        >
+                          <Minus className="w-4 h-4" />
+                        </JButton>
+                        <span className="text-lg font-bold text-textPrimary w-12 text-center">
+                          {quantity}
+                        </span>
+                        <JButton
+                          variant="secondary"
+                          size="icon"
+                          onClick={() => setQuantity(Math.min(selectedItem.stock || 99, quantity + 1))}
+                          disabled={quantity >= (selectedItem.stock || 0)}
+                        >
+                          <Plus className="w-4 h-4" />
+                        </JButton>
+                      </div>
+                      <p className="text-xs text-textSecondary mt-1">
+                        {selectedItem.stock || 0} disponíveis
+                      </p>
+                    </div>
+
+                    {/* Price & Add */}
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1">
+                        <p className="text-2xl font-bold text-amber-400">
+                          {(selectedItem.price * quantity).toLocaleString()} JC
+                        </p>
+                        <p className="text-xs text-textSecondary">
+                          {selectedItem.price} JC cada
+                        </p>
+                      </div>
+                      <JButton
+                        glow
+                        onClick={handleAddToCart}
+                        disabled={addToCartMutation.isPending || (selectedItem.stock || 0) < quantity}
+                      >
+                        <ShoppingCart className="w-4 h-4 mr-2" />
+                        Adicionar
+                      </JButton>
+                    </div>
+
+                    {(wallet?.jestcoin_balance || 0) < (selectedItem.price * quantity) && (
+                      <p className="text-xs text-red-400 mt-2">
+                        Saldo insuficiente
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+      </div>
+    </PageShell>
+  );
+}
+
+function StoreItemCard({ item, index, onClick }) {
+  const isOutOfStock = (item.stock || 0) <= 0;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.05 }}
+    >
+      <GlassCard 
+        hover 
+        className={cn("cursor-pointer", isOutOfStock && "opacity-60")}
+        onClick={onClick}
+      >
+        {/* Image */}
+        <div className="relative aspect-square rounded-lg bg-surface overflow-hidden mb-3 group">
+          {item.image_url ? (
+            <img src={item.image_url} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <Package className="w-12 h-12 text-gray-600" />
+            </div>
+          )}
+          
+          {item.is_featured && (
+            <Star className="absolute top-2 right-2 w-5 h-5 text-amber-400 fill-amber-400" />
+          )}
+
+          {isOutOfStock && (
+            <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+              <JBadge variant="secondary">Esgotado</JBadge>
+            </div>
+          )}
+
+          {item.discount_percentage > 0 && (
+            <div className="absolute top-2 left-2 px-2 py-1 bg-red-500 rounded-full text-white text-xs font-bold">
+              -{item.discount_percentage}%
+            </div>
+          )}
+        </div>
+
+        {/* Info */}
+        <div className="mb-2">
+          <h4 className="font-semibold text-textPrimary truncate group-hover:text-primary transition-colors">
+            {item.name}
+          </h4>
+          <p className="text-xs text-textSecondary truncate">{item.artist_name}</p>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-lg font-bold text-amber-400">{item.price} JC</p>
+            {item.original_price && item.original_price > item.price && (
+              <p className="text-xs text-gray-500 line-through">{item.original_price} JC</p>
+            )}
+          </div>
+          <JBadge variant="secondary" size="sm">{item.category}</JBadge>
+        </div>
+
+        {/* Stats */}
+        <div className="flex items-center gap-3 mt-3 pt-3 border-t border-borderSubtle text-xs text-textSecondary">
+          <span className="flex items-center gap-1">
+            <ShoppingCart className="w-3 h-3" />
+            {item.sales_count || 0}
+          </span>
+          <span className="flex items-center gap-1">
+            <Eye className="w-3 h-3" />
+            {item.views_count || 0}
+          </span>
+          {item.rating > 0 && (
+            <span className="flex items-center gap-1 text-amber-400">
+              <Star className="w-3 h-3 fill-current" />
+              {item.rating.toFixed(1)}
+            </span>
+          )}
+        </div>
+      </GlassCard>
+    </motion.div>
+  );
+}
