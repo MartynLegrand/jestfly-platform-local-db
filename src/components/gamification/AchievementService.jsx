@@ -118,6 +118,10 @@ class AchievementServiceClass {
       case 'nfts_owned':
         return userStats.nftsOwned >= requirement_value;
 
+      case 'nft_rarity':
+        // Verificar se possui NFT de determinada raridade
+        return userStats.nftsByRarity?.[achievement.metadata?.rarity] >= requirement_value;
+
       case 'posts_count':
         return userStats.postsCount >= requirement_value;
 
@@ -131,13 +135,16 @@ class AchievementServiceClass {
         return userStats.transactionsCount >= requirement_value;
 
       case 'streak_days':
-        return userLevel?.streak_count >= requirement_value;
+        return userLevel?.login_streak >= requirement_value;
 
       case 'bookings_completed':
         return userStats.bookingsCompleted >= requirement_value;
 
       case 'challenges_completed':
         return userStats.challengesCompleted >= requirement_value;
+
+      case 'flow_count':
+        return userStats.flowsCreated >= requirement_value;
 
       case 'manual':
         // Requer atribuição manual
@@ -162,42 +169,73 @@ class AchievementServiceClass {
   async _getUserStats(userId) {
     const stats = {
       nftsOwned: 0,
+      nftsByRarity: {},
       postsCount: 0,
       followersCount: 0,
+      followingCount: 0,
       referralsCount: 0,
       transactionsCount: 0,
       bookingsCompleted: 0,
-      challengesCompleted: 0
+      challengesCompleted: 0,
+      flowsCreated: 0,
+      missionsCompleted: 0,
+      totalJCEarned: 0,
+      totalJCSpent: 0,
+      likesReceived: 0,
+      commentsReceived: 0,
     };
 
     try {
-      // NFTs owned
+      // NFTs owned with rarity breakdown
       const nfts = await base44.entities.JestToken.filter({ owner_id: userId });
       stats.nftsOwned = nfts.length;
+      stats.nftsByRarity = nfts.reduce((acc, nft) => {
+        acc[nft.rarity] = (acc[nft.rarity] || 0) + 1;
+        return acc;
+      }, {});
 
       // Posts
       const posts = await base44.entities.CommunityPost.filter({ author_id: userId });
       stats.postsCount = posts.length;
+      stats.likesReceived = posts.reduce((sum, p) => sum + (p.likes_count || 0), 0);
+      stats.commentsReceived = posts.reduce((sum, p) => sum + (p.comments_count || 0), 0);
 
-      // Followers
+      // Followers / Following
       const followers = await base44.entities.UserFollow.filter({ following_id: userId });
       stats.followersCount = followers.length;
+      const following = await base44.entities.UserFollow.filter({ follower_id: userId });
+      stats.followingCount = following.length;
 
       // Referrals
-      const referrals = await base44.entities.Referral.filter({ referrer_id: userId, status: 'completed' });
+      const referrals = await base44.entities.Referral.filter({ referrer_id: userId, status: 'rewarded' });
       stats.referralsCount = referrals.length;
 
-      // Transactions
+      // Transactions with totals
       const transactions = await base44.entities.Transaction.filter({ user_id: userId });
       stats.transactionsCount = transactions.length;
+      stats.totalJCEarned = transactions
+        .filter(t => t.type === 'earn')
+        .reduce((sum, t) => sum + (t.amount || 0), 0);
+      stats.totalJCSpent = transactions
+        .filter(t => t.type === 'spend')
+        .reduce((sum, t) => sum + (t.amount || 0), 0);
 
-      // Bookings completed
-      const bookings = await base44.entities.Booking.filter({ fan_id: userId, status: 'completed' });
-      stats.bookingsCompleted = bookings.length;
+      // Bookings completed (as fan and artist)
+      const bookingsFan = await base44.entities.Booking.filter({ requester_id: userId, status: 'completed' });
+      const bookingsArtist = await base44.entities.Booking.filter({ artist_id: userId, status: 'completed' });
+      stats.bookingsCompleted = bookingsFan.length + bookingsArtist.length;
 
       // Challenges completed
       const challenges = await base44.entities.ChallengeProgress.filter({ user_id: userId, status: 'completed' });
       stats.challengesCompleted = challenges.length;
+
+      // Flows created
+      const flows = await base44.entities.PlannerFlow.filter({ created_by: userId });
+      stats.flowsCreated = flows.length;
+
+      // Missions completed
+      const missions = await base44.entities.UserMissionProgress.filter({ user_id: userId, completed: true });
+      stats.missionsCompleted = missions.length;
 
     } catch (error) {
       console.error('Erro ao buscar stats:', error);

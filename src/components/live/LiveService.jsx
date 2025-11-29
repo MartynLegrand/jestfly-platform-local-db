@@ -261,6 +261,164 @@ class LiveService {
       topTracks: tracks.sort((a, b) => (b.play_count || 0) - (a.play_count || 0)).slice(0, 5),
     };
   }
+
+  // ============== CHAT MANAGEMENT ==============
+
+  // Enviar mensagem no chat da live
+  async sendChatMessage(streamId, content, replyTo = null) {
+    const user = await base44.auth.me();
+    const profiles = await base44.entities.Profile.filter({ created_by: user.email });
+    const profile = profiles[0];
+
+    const message = await base44.entities.Message.create({
+      conversation_id: `stream_${streamId}`,
+      sender_id: user.email,
+      sender_name: profile?.display_name || user.full_name,
+      sender_avatar: profile?.avatar_url,
+      content,
+      message_type: 'text',
+      reply_to: replyTo,
+      metadata: {
+        stream_id: streamId,
+        is_live_chat: true,
+      },
+    });
+
+    // Atualizar contagem de mensagens da stream
+    const stream = await base44.entities.LiveStream.get(streamId);
+    if (stream) {
+      await base44.entities.LiveStream.update(streamId, {
+        chat_messages_count: (stream.chat_messages_count || 0) + 1,
+      });
+    }
+
+    return message;
+  }
+
+  // Buscar mensagens do chat da live
+  async getChatMessages(streamId, limit = 50) {
+    return base44.entities.Message.filter(
+      { conversation_id: `stream_${streamId}` },
+      '-created_date',
+      limit
+    );
+  }
+
+  // Destacar mensagem (pin)
+  async pinChatMessage(messageId) {
+    await base44.entities.Message.update(messageId, {
+      is_pinned: true,
+    });
+  }
+
+  // Enviar tip durante live
+  async sendLiveTip(streamId, amount, message = '') {
+    const user = await base44.auth.me();
+    const stream = await base44.entities.LiveStream.get(streamId);
+    if (!stream) throw new Error('Stream não encontrada');
+
+    // Buscar wallet do usuário
+    const wallets = await base44.entities.Wallet.filter({ user_id: user.email });
+    const wallet = wallets[0];
+    if (!wallet || wallet.jestcoin_balance < amount) {
+      throw new Error('Saldo insuficiente');
+    }
+
+    // Debitar do usuário
+    await base44.entities.Wallet.update(wallet.id, {
+      jestcoin_balance: wallet.jestcoin_balance - amount,
+      total_spent: (wallet.total_spent || 0) + amount,
+    });
+
+    // Creditar ao artista
+    const artistWallets = await base44.entities.Wallet.filter({ user_id: stream.artist_id });
+    if (artistWallets[0]) {
+      await base44.entities.Wallet.update(artistWallets[0].id, {
+        jestcoin_balance: (artistWallets[0].jestcoin_balance || 0) + amount,
+        total_earned: (artistWallets[0].total_earned || 0) + amount,
+      });
+    }
+
+    // Registrar transações
+    await base44.entities.Transaction.create({
+      user_id: user.email,
+      type: 'spend',
+      amount,
+      source: 'live_tip',
+      description: `Tip na live: ${stream.title}`,
+      related_user_id: stream.artist_id,
+      related_entity_type: 'LiveStream',
+      related_entity_id: streamId,
+    });
+
+    await base44.entities.Transaction.create({
+      user_id: stream.artist_id,
+      type: 'earn',
+      amount,
+      source: 'live_tip',
+      description: `Tip recebido de ${user.full_name}`,
+      related_user_id: user.email,
+      related_entity_type: 'LiveStream',
+      related_entity_id: streamId,
+    });
+
+    // Atualizar total de tips da stream
+    await base44.entities.LiveStream.update(streamId, {
+      total_tips: (stream.total_tips || 0) + amount,
+      tips_count: (stream.tips_count || 0) + 1,
+    });
+
+    // Enviar mensagem especial no chat
+    const profiles = await base44.entities.Profile.filter({ created_by: user.email });
+    await base44.entities.Message.create({
+      conversation_id: `stream_${streamId}`,
+      sender_id: user.email,
+      sender_name: profiles[0]?.display_name || user.full_name,
+      sender_avatar: profiles[0]?.avatar_url,
+      content: message || `💰 Enviou ${amount} JC!`,
+      message_type: 'tip',
+      metadata: {
+        stream_id: streamId,
+        is_live_chat: true,
+        tip_amount: amount,
+      },
+    });
+
+    // Notificar artista
+    await base44.entities.Notification.create({
+      user_id: stream.artist_id,
+      type: 'transaction',
+      title: '💰 Tip Recebido!',
+      message: `${user.full_name} enviou ${amount} JC na sua live`,
+      icon: 'Coins',
+      color: 'emerald',
+      entity_type: 'LiveStream',
+      entity_id: streamId,
+    });
+
+    return { success: true, amount };
+  }
+
+  // Obter analytics da stream
+  async getStreamAnalytics(streamId) {
+    const stream = await base44.entities.LiveStream.get(streamId);
+    if (!stream) return null;
+
+    const messages = await this.getChatMessages(streamId, 1000);
+    const uniqueChatters = new Set(messages.map(m => m.sender_id)).size;
+
+    return {
+      totalViews: stream.total_views || 0,
+      peakViewers: stream.peak_viewers || 0,
+      currentViewers: stream.viewer_count || 0,
+      durationMinutes: stream.duration_minutes || 0,
+      chatMessages: stream.chat_messages_count || messages.length,
+      uniqueChatters,
+      totalTips: stream.total_tips || 0,
+      tipsCount: stream.tips_count || 0,
+      avgTipAmount: stream.tips_count > 0 ? Math.round(stream.total_tips / stream.tips_count) : 0,
+    };
+  }
 }
 
 export const liveService = new LiveService();
