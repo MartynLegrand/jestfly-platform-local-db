@@ -30,7 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { StakingService } from "@/components/staking/StakingService";
+import { stakingService } from "@/components/staking/StakingService";
 
 const LOCK_OPTIONS = [
   { value: 'flexible', label: 'Flexível', days: 0, multiplier: '1x', color: 'text-gray-400' },
@@ -64,7 +64,7 @@ export default function NFTStakingPage() {
   // Buscar stakes do usuário
   const { data: stakes = [], isLoading: loadingStakes } = useQuery({
     queryKey: ['user-stakes', user?.email],
-    queryFn: () => StakingService.getUserStakes(user.email),
+    queryFn: () => stakingService.getUserStakes(user.email),
     enabled: !!user?.email,
     refetchInterval: 60000, // Atualizar rewards a cada minuto
   });
@@ -72,81 +72,79 @@ export default function NFTStakingPage() {
   // Buscar estatísticas
   const { data: stats } = useQuery({
     queryKey: ['staking-stats', user?.email],
-    queryFn: () => StakingService.getStakingStats(user.email),
+    queryFn: () => stakingService.getUserStakingStats(user.email),
     enabled: !!user?.email,
   });
 
   // Buscar NFTs disponíveis para stake
   const { data: availableNFTs = [] } = useQuery({
     queryKey: ['available-nfts', user?.email],
-    queryFn: () => StakingService.getAvailableNFTsForStaking(user.email),
+    queryFn: async () => {
+      const nfts = await base44.entities.JestToken.filter({ owner_id: user.email });
+      return nfts.filter(n => !n.is_staked && !n.is_listed);
+    },
     enabled: !!user?.email,
   });
 
   // Buscar pools
   const { data: pools = [] } = useQuery({
     queryKey: ['staking-pools'],
-    queryFn: () => StakingService.getPools(),
+    queryFn: () => stakingService.getStakingPools(),
   });
 
   // Mutation: Stake NFT
   const stakeMutation = useMutation({
     mutationFn: ({ nftId, stakeType }) => 
-      StakingService.stakeNFT(user.email, nftId, stakeType),
-    onSuccess: (result) => {
-      if (result.success) {
-        queryClient.invalidateQueries(['user-stakes']);
-        queryClient.invalidateQueries(['available-nfts']);
-        queryClient.invalidateQueries(['staking-stats']);
-        setShowStakeModal(false);
-        setSelectedNFT(null);
-        toast.success(`NFT em stake! Ganhando ${result.dailyRate.toFixed(2)} JC/dia`);
-      } else {
-        toast.error(result.error);
-      }
+      stakingService.stakeNFT(user.email, nftId, stakeType),
+    onSuccess: (stake) => {
+      queryClient.invalidateQueries(['user-stakes']);
+      queryClient.invalidateQueries(['available-nfts']);
+      queryClient.invalidateQueries(['staking-stats']);
+      setShowStakeModal(false);
+      setSelectedNFT(null);
+      toast.success(`NFT em stake! Ganhando ${stake.effective_daily_rate?.toFixed(2)} JC/dia`);
     },
     onError: (err) => toast.error(err.message),
   });
 
   // Mutation: Unstake NFT
   const unstakeMutation = useMutation({
-    mutationFn: (stakeId) => StakingService.unstakeNFT(user.email, stakeId),
+    mutationFn: (stakeId) => stakingService.unstakeNFT(user.email, stakeId),
     onSuccess: (result) => {
-      if (result.success) {
-        queryClient.invalidateQueries(['user-stakes']);
-        queryClient.invalidateQueries(['available-nfts']);
-        queryClient.invalidateQueries(['staking-stats']);
-        toast.success(`NFT retirado! Total ganho: ${result.totalEarned.toFixed(2)} JC`);
-      } else {
-        toast.error(result.error);
-      }
+      queryClient.invalidateQueries(['user-stakes']);
+      queryClient.invalidateQueries(['available-nfts']);
+      queryClient.invalidateQueries(['staking-stats']);
+      toast.success(`NFT retirado! Total ganho: ${result.totalEarned?.toFixed(2)} JC`);
     },
     onError: (err) => toast.error(err.message),
   });
 
   // Mutation: Claim rewards
   const claimMutation = useMutation({
-    mutationFn: (stakeId) => StakingService.claimRewards(user.email, stakeId),
+    mutationFn: (stakeId) => stakingService.claimRewards(user.email, stakeId),
     onSuccess: (result) => {
-      if (result.success) {
-        queryClient.invalidateQueries(['user-stakes']);
-        queryClient.invalidateQueries(['staking-stats']);
-        toast.success(`Coletou ${result.amount.toFixed(2)} JC!`);
-      } else {
-        toast.error(result.error);
-      }
+      queryClient.invalidateQueries(['user-stakes']);
+      queryClient.invalidateQueries(['staking-stats']);
+      toast.success(`Coletou ${result.amount?.toFixed(2)} JC!`);
     },
   });
 
   // Mutation: Claim all rewards
   const claimAllMutation = useMutation({
-    mutationFn: () => StakingService.claimAllRewards(user.email),
-    onSuccess: (result) => {
-      if (result.success) {
-        queryClient.invalidateQueries(['user-stakes']);
-        queryClient.invalidateQueries(['staking-stats']);
-        toast.success(`Coletou ${result.totalClaimed.toFixed(2)} JC total!`);
+    mutationFn: async () => {
+      let totalClaimed = 0;
+      for (const stake of activeStakes) {
+        if ((stake.pendingRewards || 0) > 0) {
+          const result = await stakingService.claimRewards(user.email, stake.id);
+          totalClaimed += result.amount || 0;
+        }
       }
+      return { totalClaimed };
+    },
+    onSuccess: (result) => {
+      queryClient.invalidateQueries(['user-stakes']);
+      queryClient.invalidateQueries(['staking-stats']);
+      toast.success(`Coletou ${result.totalClaimed.toFixed(2)} JC total!`);
     },
   });
 
