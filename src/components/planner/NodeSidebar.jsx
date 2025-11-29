@@ -324,10 +324,11 @@ export default function NodeSidebar({ collapsed = false, onDragStart, onAddNote,
 
         {/* Notes Tab */}
         <TabsContent value="notes" className="flex-1 m-0 overflow-hidden">
-          <NotesManager 
-            onAddNoteToCanvas={onAddNote}
-            onEditNote={onEditNote}
-          />
+          <div className="h-full flex flex-col p-3">
+            <p className="text-xs text-gray-500 text-center py-4">
+              Use o Planner integrado para gerenciar notas
+            </p>
+          </div>
         </TabsContent>
       </Tabs>
     </div>
