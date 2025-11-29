@@ -1,326 +1,297 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from "react-router-dom";
-import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 import { 
-  Coins, Sparkles, Users, Gift, TrendingUp, ArrowRight,
-  Music, Calendar, Star, Clock, Trophy, Zap, Flame
+  Sparkles, TrendingUp, Gift, Users, Activity, Zap,
+  Coins, Trophy, Lock, Calendar, MessageCircle, Star,
+  Play, ArrowRight
 } from "lucide-react";
-import { XPService } from "@/components/services/XPService";
-import StatCard from "@/components/ui/StatCard";
+import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
+
+import PageShell from "@/components/ui/PageShell";
+import GlassCard from "@/components/ui/GlassCard";
+import GlassBanner from "@/components/ui/GlassBanner";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
-import JAvatar from "@/components/ui/JAvatar";
-import JAvatar3D from "@/components/ui/JAvatar3D";
-import { SlideUp } from "@/components/ui/FadeIn";
-import CoinBalanceCard from "@/components/economy/CoinBalanceCard";
-import TransactionList from "@/components/economy/TransactionList";
-import ArtistBadge from "@/components/ui/ArtistBadge";
-import GlassBanner from "@/components/ui/GlassBanner";
-import GlassCard from "@/components/ui/GlassCard";
+import { Progress } from "@/components/ui/progress";
+import PostCard from "@/components/community/PostCard";
 import DailyMissionsCard from "@/components/gamification/DailyMissionsCard";
 import LevelProgressCard from "@/components/gamification/LevelProgressCard";
-import StreakCard from "@/components/gamification/StreakCard";
 import ActivityFeedWidget from "@/components/activity/ActivityFeedWidget";
-import ReferralCard from "@/components/referral/ReferralCard";
-import SuggestionsWidget from "@/components/social/SuggestionsWidget";
 
-const FanDashboard = () => {
+export default function FanDashboard() {
   const [user, setUser] = useState(null);
 
-  const [xpProgress, setXpProgress] = useState(null);
-
   useEffect(() => {
-    const loadUser = async () => {
-      try {
-        const userData = await base44.auth.me();
-        setUser(userData);
-        
-        // Claim daily login XP
-        const dailyResult = await XPService.claimDailyLogin(userData.email);
-        if (dailyResult.success && dailyResult.streak > 1) {
-          // Show streak notification
-        }
-        
-        // Load XP progress
-        const progress = await XPService.getUserProgress(userData.email);
-        setXpProgress(progress);
-      } catch (e) {}
-    };
-    loadUser();
+    base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  const { data: airdrops = [] } = useQuery({
-    queryKey: ['fan-airdrops'],
-    queryFn: () => base44.entities.AirdropCampaign.filter({ status: 'active' }, '-created_date', 3),
+  // Buscar dados
+  const { data: wallet } = useQuery({
+    queryKey: ['wallet', user?.email],
+    queryFn: async () => {
+      const wallets = await base44.entities.Wallet.filter({ user_id: user?.email });
+      return wallets[0];
+    },
+    enabled: !!user?.email,
   });
 
-  const { data: tokens = [] } = useQuery({
-    queryKey: ['fan-tokens'],
-    queryFn: () => base44.entities.JestToken.list('-created_date', 4),
+  const { data: userLevel } = useQuery({
+    queryKey: ['user-level', user?.email],
+    queryFn: async () => {
+      const levels = await base44.entities.UserLevel.filter({ user_id: user?.email });
+      return levels[0] || { current_level: 1, current_xp: 0, xp_to_next_level: 100 };
+    },
+    enabled: !!user?.email,
   });
 
   const { data: profile } = useQuery({
-    queryKey: ['user-profile', user?.email],
-    queryFn: () => base44.entities.Profile.filter({ created_by: user?.email }),
-    enabled: !!user?.email
+    queryKey: ['profile', user?.email],
+    queryFn: async () => {
+      const profiles = await base44.entities.Profile.filter({ created_by: user?.email });
+      return profiles[0];
+    },
+    enabled: !!user?.email,
   });
 
-  const { data: transactions = [] } = useQuery({
-    queryKey: ['user-transactions', user?.email],
-    queryFn: () => base44.entities.Transaction.filter({ user_id: user?.email }, '-created_date', 5),
-    enabled: !!user?.email
+  const { data: airdrops = [] } = useQuery({
+    queryKey: ['active-airdrops'],
+    queryFn: () => base44.entities.AirdropCampaign.filter({ status: 'active' }, '-created_date', 3),
   });
 
-  const userProfile = profile?.[0];
+  const { data: liveStreams = [] } = useQuery({
+    queryKey: ['live-now'],
+    queryFn: () => base44.entities.LiveStream.filter({ status: 'live' }),
+    refetchInterval: 60000,
+  });
 
+  const { data: posts = [] } = useQuery({
+    queryKey: ['feed-posts'],
+    queryFn: () => base44.entities.CommunityPost.filter({ visibility: 'public' }, '-created_date', 3),
+  });
+
+  const { data: achievements = [] } = useQuery({
+    queryKey: ['recent-achievements', user?.email],
+    queryFn: async () => {
+      const userAchievements = await base44.entities.UserAchievement.filter({ user_id: user?.email }, '-unlocked_at', 3);
+      return userAchievements;
+    },
+    enabled: !!user?.email,
+  });
+
+  // Quick stats
   const stats = {
-    jestcoin: userProfile?.jestcoin_balance || 0,
-    tokens: tokens.length,
-    following: 0,
-    rewards: airdrops.length
+    balance: wallet?.jestcoin_balance || 0,
+    nftsOwned: wallet?.nfts_owned?.length || 0,
+    stakingYield: wallet?.staking_info?.daily_yield || 0,
+    sealPoints: profile?.seal_points || 0,
   };
 
   return (
-    <div className="min-h-screen w-full px-4 md:px-6 lg:px-8 py-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header with 3D Avatar */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 mb-6">
-          <SlideUp>
-            <JAvatar3D
-              src={userProfile?.avatar_url}
-              fallback={user?.full_name}
-              size="2xl"
-              status="online"
-              showGlow={true}
-              glowColor="primary"
-            />
-          </SlideUp>
-          <div className="flex-1">
-            <GlassBanner
-              icon={Sparkles}
-              title={`Bem-vindo de volta${user?.full_name ? `, ${user.full_name.split(' ')[0]}` : ''}!`}
-              subtitle="Confira as novidades no seu mundo Jestfly"
-              gradient="from-emerald-500/20 via-blue-500/10 to-transparent"
-              iconColor="text-emerald-400"
-              iconBg="bg-emerald-500/20"
-            />
-          </div>
+    <PageShell
+      title="Dashboard"
+      subtitle={`Bem-vindo de volta, ${user?.full_name?.split(' ')[0] || 'JestFlyer'}!`}
+    >
+      <div className="space-y-6">
+        {/* Welcome Banner */}
+        <GlassBanner
+          icon={Sparkles}
+          title="Seu Hub Jestfly"
+          subtitle="Tudo o que está acontecendo na plataforma"
+          gradient="from-purple-500/20 via-pink-500/10 to-transparent"
+          iconColor="text-purple-400"
+          iconBg="bg-purple-500/20"
+        />
+
+        {/* Quick Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Link to={createPageUrl("Wallet")}>
+            <GlassCard hover className="text-center">
+              <Coins className="w-8 h-8 text-amber-400 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-textPrimary">{stats.balance.toLocaleString()}</p>
+              <p className="text-xs text-textSecondary">JestCoins</p>
+            </GlassCard>
+          </Link>
+
+          <Link to={createPageUrl("NFTMarketplace")}>
+            <GlassCard hover className="text-center">
+              <Sparkles className="w-8 h-8 text-purple-400 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-textPrimary">{stats.nftsOwned}</p>
+              <p className="text-xs text-textSecondary">NFTs</p>
+            </GlassCard>
+          </Link>
+
+          <Link to={createPageUrl("NFTStaking")}>
+            <GlassCard hover className="text-center">
+              <Lock className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-textPrimary">{stats.stakingYield.toFixed(1)}</p>
+              <p className="text-xs text-textSecondary">JC/dia staking</p>
+            </GlassCard>
+          </Link>
+
+          <Link to={createPageUrl("SealProgress")}>
+            <GlassCard hover className="text-center">
+              <Trophy className="w-8 h-8 text-pink-400 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-textPrimary">{stats.sealPoints}</p>
+              <p className="text-xs text-textSecondary">Pontos de Selo</p>
+            </GlassCard>
+          </Link>
         </div>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Coins className="w-5 h-5 text-emerald-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{stats.jestcoin.toLocaleString()} JC</p>
-                <p className="text-xs text-gray-500">Saldo JestCoin</p>
-              </div>
-            </div>
-          </GlassCard>
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Sparkles className="w-5 h-5 text-purple-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{stats.tokens}</p>
-                <p className="text-xs text-gray-500">JestTokens</p>
-              </div>
-            </div>
-          </GlassCard>
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Users className="w-5 h-5 text-blue-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{stats.following}</p>
-                <p className="text-xs text-gray-500">Seguindo</p>
-              </div>
-            </div>
-          </GlassCard>
-          <GlassCard padding="default">
-            <div className="flex items-center gap-3">
-              <Gift className="w-5 h-5 text-amber-400" />
-              <div>
-                <p className="text-2xl font-bold text-white">{stats.rewards}</p>
-                <p className="text-xs text-gray-500">Recompensas</p>
-              </div>
-            </div>
-          </GlassCard>
-        </div>
-
-        {/* XP Progress Bar */}
-        {xpProgress && (
-          <SlideUp delay={0.05}>
-            <GlassCard padding="default">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <Trophy className="w-5 h-5 text-amber-400" />
-                  <span className="font-medium text-white">Nível {xpProgress.currentLevel}</span>
-                  <JBadge variant="outline" size="sm" className="capitalize">{xpProgress.sealType}</JBadge>
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Main Column */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Live Now */}
+            {liveStreams.length > 0 && (
+              <GlassCard className="border-red-500/20 bg-gradient-to-r from-red-500/5 to-pink-500/5">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                    <h3 className="font-semibold text-red-400">AO VIVO AGORA</h3>
+                  </div>
+                  <Link to={createPageUrl("FanLive")}>
+                    <JButton size="sm" variant="ghost">Ver todas</JButton>
+                  </Link>
                 </div>
-                <span className="text-sm text-gray-400">
-                  {xpProgress.isMaxLevel ? 'MAX' : `${xpProgress.xpForNextLevel} XP para próximo nível`}
-                </span>
+                {liveStreams.slice(0, 2).map(stream => (
+                  <div key={stream.id} className="flex items-center gap-4 p-3 rounded-lg hover:bg-white/5 cursor-pointer">
+                    <div className="w-16 h-16 rounded-lg bg-gradient-to-br from-red-500/30 to-pink-500/30" />
+                    <div className="flex-1">
+                      <h4 className="font-medium text-white">{stream.title}</h4>
+                      <p className="text-sm text-textSecondary">{stream.artist_name}</p>
+                    </div>
+                    <JButton size="sm">
+                      <Play className="w-4 h-4 mr-1" />
+                      Assistir
+                    </JButton>
+                  </div>
+                ))}
+              </GlassCard>
+            )}
+
+            {/* Level Progress */}
+            <LevelProgressCard userLevel={userLevel} />
+
+            {/* Recent Feed */}
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-textPrimary flex items-center gap-2">
+                  <Activity className="w-5 h-5 text-blue-400" />
+                  Feed da Comunidade
+                </h3>
+                <Link to={createPageUrl("FanCommunity")}>
+                  <JButton variant="ghost" size="sm">Ver mais</JButton>
+                </Link>
               </div>
-              <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-gradient-to-r from-amber-500 to-yellow-400 rounded-full transition-all duration-500"
-                  style={{ width: `${xpProgress.progressPercent}%` }}
-                />
+              <div className="space-y-4">
+                {posts.map(post => (
+                  <PostCard key={post.id} post={post} compact />
+                ))}
               </div>
-              <div className="flex items-center justify-between mt-1">
-                <span className="text-xs text-gray-500">{xpProgress.currentXP} XP</span>
-                <Link to={createPageUrl("SealProgress")}>
-                  <JButton variant="ghost" size="sm">
-                    <Zap className="h-3 w-3 mr-1" />
-                    Ver Detalhes
+            </div>
+          </div>
+
+          {/* Sidebar */}
+          <div className="space-y-6">
+            {/* Daily Missions */}
+            <DailyMissionsCard />
+
+            {/* Active Airdrops */}
+            {airdrops.length > 0 && (
+              <GlassCard>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-semibold text-textPrimary flex items-center gap-2">
+                    <Gift className="w-5 h-5 text-emerald-400" />
+                    Airdrops Ativos
+                  </h3>
+                  <Link to={createPageUrl("FanAirdrop")}>
+                    <JButton variant="ghost" size="sm">Ver todos</JButton>
+                  </Link>
+                </div>
+                <div className="space-y-3">
+                  {airdrops.map(airdrop => (
+                    <Link key={airdrop.id} to={createPageUrl("FanAirdrop")}>
+                      <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors cursor-pointer">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="font-medium text-white text-sm">{airdrop.title}</h4>
+                          <JBadge variant="success" size="sm">
+                            {airdrop.reward_amount} JC
+                          </JBadge>
+                        </div>
+                        <p className="text-xs text-textSecondary line-clamp-1">
+                          {airdrop.description}
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </GlassCard>
+            )}
+
+            {/* Recent Achievements */}
+            {achievements.length > 0 && (
+              <GlassCard>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-semibold text-textPrimary flex items-center gap-2">
+                    <Trophy className="w-5 h-5 text-amber-400" />
+                    Conquistas Recentes
+                  </h3>
+                  <Link to={createPageUrl("Achievements")}>
+                    <JButton variant="ghost" size="sm">Ver todas</JButton>
+                  </Link>
+                </div>
+                <div className="space-y-2">
+                  {achievements.map(achievement => (
+                    <div key={achievement.id} className="flex items-center gap-3 p-2 rounded-lg bg-amber-500/10">
+                      <span className="text-2xl">{achievement.achievement_icon}</span>
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-amber-400">{achievement.achievement_name}</p>
+                        <p className="text-xs text-textSecondary">
+                          {new Date(achievement.unlocked_at).toLocaleDateString('pt-BR')}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </GlassCard>
+            )}
+
+            {/* Quick Links */}
+            <GlassCard>
+              <h3 className="font-semibold text-textPrimary mb-4">Links Rápidos</h3>
+              <div className="space-y-2">
+                <Link to={createPageUrl("NFTMarketplace")}>
+                  <JButton variant="secondary" size="sm" className="w-full justify-start">
+                    <Sparkles className="w-4 h-4 mr-2" />
+                    NFT Marketplace
+                  </JButton>
+                </Link>
+                <Link to={createPageUrl("FanStore")}>
+                  <JButton variant="secondary" size="sm" className="w-full justify-start">
+                    <ShoppingBag className="w-4 h-4 mr-2" />
+                    Loja
+                  </JButton>
+                </Link>
+                <Link to={createPageUrl("Leaderboard")}>
+                  <JButton variant="secondary" size="sm" className="w-full justify-start">
+                    <Trophy className="w-4 h-4 mr-2" />
+                    Ranking
+                  </JButton>
+                </Link>
+                <Link to={createPageUrl("Referral")}>
+                  <JButton variant="secondary" size="sm" className="w-full justify-start">
+                    <Users className="w-4 h-4 mr-2" />
+                    Indique & Ganhe
                   </JButton>
                 </Link>
               </div>
             </GlassCard>
-          </SlideUp>
-        )}
-
-        <div className="grid lg:grid-cols-3 gap-6">
-          {/* Active Airdrops */}
-          <div className="lg:col-span-2 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white">Airdrops Ativos</h3>
-              <Link to={createPageUrl("FanAirdrop")}>
-                <JButton variant="ghost" size="sm">
-                  Ver Todos <ArrowRight className="ml-1 h-4 w-4" />
-                </JButton>
-              </Link>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {airdrops.length === 0 ? (
-                <GlassCard padding="lg" className="sm:col-span-2 text-center">
-                  <Gift className="h-8 w-8 text-gray-600 mx-auto mb-2" />
-                  <p className="text-gray-500">Nenhum airdrop ativo no momento</p>
-                </GlassCard>
-              ) : airdrops.map((drop, idx) => (
-                <SlideUp key={drop.id} delay={idx * 0.05}>
-                  <GlassCard padding="default" hover glow glowColor="amber" className="group cursor-pointer">
-                    <div className="flex items-start justify-between mb-3">
-                      <JBadge variant={drop.reward_type === 'nft' ? 'info' : 'success'} size="sm">
-                        {drop.reward_type === 'nft' ? 'NFT' : `${drop.reward_amount} JC`}
-                      </JBadge>
-                      <span className="text-xs text-gray-500">{drop.claimed_count}/{drop.max_claims}</span>
-                    </div>
-                    <h4 className="font-semibold text-white group-hover:text-emerald-400 transition-colors">
-                      {drop.title}
-                    </h4>
-                    <p className="text-sm text-gray-400 mt-1">by {drop.artist_name}</p>
-                    <div className="mt-4">
-                      <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all"
-                          style={{ width: `${(drop.claimed_count / drop.max_claims) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  </GlassCard>
-                </SlideUp>
-              ))}
-            </div>
-
-            {/* Featured NFTs */}
-            <div className="flex items-center justify-between mt-6">
-              <h3 className="text-lg font-semibold text-white">JestTokens em Destaque</h3>
-              <Link to={createPageUrl("FanStore")}>
-                <JButton variant="ghost" size="sm">
-                  Ver Loja <ArrowRight className="ml-1 h-4 w-4" />
-                </JButton>
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mt-4">
-              {tokens.length === 0 ? (
-                <GlassCard padding="lg" className="col-span-2 md:col-span-4 text-center">
-                  <Sparkles className="h-8 w-8 text-gray-600 mx-auto mb-2" />
-                  <p className="text-gray-500">Nenhum token disponível ainda</p>
-                </GlassCard>
-              ) : tokens.map((token, idx) => (
-                <SlideUp key={token.id} delay={idx * 0.05}>
-                  <motion.div whileHover={{ y: -4 }}>
-                    <GlassCard padding="none" hover className="overflow-hidden cursor-pointer group">
-                      <div className="aspect-square overflow-hidden">
-                        <img src={token.image_url} alt={token.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                      </div>
-                      <div className="p-3">
-                        <p className="font-medium text-white text-sm truncate">{token.name}</p>
-                        <p className="text-xs text-gray-400">{token.artist_name}</p>
-                        <div className="flex items-center justify-between mt-2">
-                          <span className="text-xs text-emerald-400 font-medium">{token.price} JC</span>
-                          <JBadge variant="outline" size="sm" className="capitalize">{token.rarity}</JBadge>
-                        </div>
-                      </div>
-                    </GlassCard>
-                  </motion.div>
-                </SlideUp>
-              ))}
-            </div>
-        </div>
-
-        {/* Sidebar */}
-        <div className="space-y-6">
-          {/* Level Progress */}
-          <SlideUp delay={0.05}>
-            <LevelProgressCard userId={user?.email} />
-          </SlideUp>
-
-          {/* Streak Card */}
-          <SlideUp delay={0.1}>
-            <StreakCard userId={user?.email} />
-          </SlideUp>
-
-          {/* Daily Missions */}
-          <SlideUp delay={0.15}>
-            <DailyMissionsCard userId={user?.email} />
-          </SlideUp>
-
-          {/* JestCoin Balance Card */}
-          <SlideUp delay={0.2}>
-            <CoinBalanceCard 
-              balance={stats.jestcoin}
-              change={120}
-              changeType="earn"
-            />
-          </SlideUp>
-
-          {/* Transaction History */}
-          <SlideUp delay={0.25}>
-            <TransactionList 
-              transactions={transactions}
-              limit={5}
-            />
-          </SlideUp>
-
-          {/* Artist Suggestions */}
-          <SlideUp delay={0.3}>
-            <SuggestionsWidget userId={user?.email} type="artists" limit={4} />
-          </SlideUp>
-
-          {/* Referral Card */}
-          <SlideUp delay={0.35}>
-            <ReferralCard userId={user?.email} compact />
-          </SlideUp>
-
-          {/* Activity Feed */}
-          <SlideUp delay={0.35}>
-            <ActivityFeedWidget 
-              userId={user?.email}
-              feedType="public"
-              limit={8}
-              compact
-            />
-          </SlideUp>
+          </div>
         </div>
       </div>
-      </div>
-    </div>
+    </PageShell>
   );
-};
-
-export default FanDashboard;
+}

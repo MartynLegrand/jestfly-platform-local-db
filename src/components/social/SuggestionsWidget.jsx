@@ -1,119 +1,99 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { createPageUrl } from '@/utils';
+import { base44 } from "@/api/base44Client";
+import { UserPlus, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { Users, Sparkles, ChevronRight, Music } from 'lucide-react';
-import { cn } from '@/lib/utils';
-
 import GlassCard from '@/components/ui/GlassCard';
+import JButton from '@/components/ui/JButton';
+import JAvatar from '@/components/ui/JAvatar';
 import JBadge from '@/components/ui/JBadge';
-import FollowButton from './FollowButton';
 import { FollowService } from './FollowService';
+import { toast } from 'sonner';
 
-export default function SuggestionsWidget({ 
-  userId, 
-  type = 'all', // 'all' or 'artists'
-  limit = 5,
-  className 
-}) {
-  const { data: suggestions = [], isLoading } = useQuery({
-    queryKey: ['follow-suggestions', userId, type, limit],
-    queryFn: () => type === 'artists' 
-      ? FollowService.getArtistSuggestions(userId, limit)
-      : FollowService.getSuggestions(userId, limit),
-    enabled: !!userId,
+export default function SuggestionsWidget() {
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
+
+  const { data: suggestions = [] } = useQuery({
+    queryKey: ['user-suggestions', user?.email],
+    queryFn: async () => {
+      // Buscar artistas oficiais que o usuário ainda não segue
+      const profiles = await base44.entities.Profile.filter({ is_official_artist: true });
+      
+      // Buscar quem já segue
+      const following = await base44.entities.UserFollow.filter({ follower_id: user.email });
+      const followingIds = new Set(following.map(f => f.following_id));
+
+      // Filtrar e limitar
+      return profiles
+        .filter(p => !followingIds.has(p.created_by) && p.created_by !== user.email)
+        .slice(0, 5);
+    },
+    enabled: !!user?.email,
   });
 
-  if (isLoading) {
-    return (
-      <GlassCard className={cn("animate-pulse", className)}>
-        <div className="h-8 bg-white/5 rounded mb-4" />
-        <div className="space-y-3">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="h-14 bg-white/5 rounded-lg" />
-          ))}
-        </div>
-      </GlassCard>
-    );
-  }
+  const [following, setFollowing] = useState(new Set());
 
-  if (suggestions.length === 0) {
-    return null;
-  }
+  const handleFollow = async (targetId, targetName) => {
+    if (!user) return;
+    
+    try {
+      await FollowService.follow(user.email, targetId);
+      setFollowing(prev => new Set(prev).add(targetId));
+      toast.success(`Agora você segue ${targetName}!`);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  if (suggestions.length === 0) return null;
 
   return (
-    <GlassCard className={className}>
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <div className={cn(
-            "p-2 rounded-lg",
-            type === 'artists' ? "bg-pink-500/20" : "bg-purple-500/20"
-          )}>
-            {type === 'artists' ? (
-              <Music className="h-4 w-4 text-pink-400" />
-            ) : (
-              <Users className="h-4 w-4 text-purple-400" />
-            )}
-          </div>
-          <h3 className="font-semibold text-white">
-            {type === 'artists' ? 'Artistas para Seguir' : 'Sugestões'}
-          </h3>
-        </div>
-      </div>
-
+    <GlassCard>
+      <h3 className="font-semibold text-textPrimary mb-4 flex items-center gap-2">
+        <Users className="w-5 h-5 text-blue-400" />
+        Sugestões para Seguir
+      </h3>
       <div className="space-y-3">
-        {suggestions.map((user, idx) => (
+        {suggestions.map((profile, idx) => (
           <motion.div
-            key={user.userId}
+            key={profile.created_by}
             initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: idx * 0.05 }}
             className="flex items-center gap-3"
           >
-            <Link to={createPageUrl(`PublicProfile?id=${user.userId}`)}>
-              <img
-                src={user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.userId}`}
-                alt={user.displayName}
-                className="w-10 h-10 rounded-full border border-white/10 hover:border-purple-500/50 transition-colors"
-              />
-            </Link>
-
-            <div className="flex-1 min-w-0">
-              <Link to={createPageUrl(`PublicProfile?id=${user.userId}`)}>
-                <p className="text-sm font-medium text-white hover:text-purple-400 truncate">
-                  {user.displayName}
-                </p>
-              </Link>
-              <div className="flex items-center gap-2">
-                {user.isArtist && (
-                  <JBadge variant="info" size="sm">Artista</JBadge>
-                )}
-                <span className="text-xs text-gray-500">
-                  {user.followers || 0} seguidores
-                </span>
-              </div>
-            </div>
-
-            <FollowButton
-              currentUserId={userId}
-              targetUserId={user.userId}
+            <JAvatar
+              src={profile.avatar_url}
+              fallback={profile.display_name}
               size="sm"
-              showDropdown={false}
             />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-textPrimary truncate">
+                {profile.display_name}
+              </p>
+              {profile.is_official_artist && (
+                <JBadge variant="outline" size="sm">🎵 Artista</JBadge>
+              )}
+            </div>
+            <JButton
+              variant="secondary"
+              size="sm"
+              onClick={() => handleFollow(profile.created_by, profile.display_name)}
+              disabled={following.has(profile.created_by)}
+            >
+              {following.has(profile.created_by) ? (
+                <>✓ Seguindo</>
+              ) : (
+                <><UserPlus className="w-3 h-3 mr-1" />Seguir</>
+              )}
+            </JButton>
           </motion.div>
         ))}
       </div>
-
-      {suggestions.length >= limit && (
-        <Link 
-          to={createPageUrl('FanCommunity')}
-          className="flex items-center justify-center gap-1 mt-4 text-sm text-purple-400 hover:text-purple-300 transition-colors"
-        >
-          Ver mais
-          <ChevronRight className="h-4 w-4" />
-        </Link>
-      )}
     </GlassCard>
   );
 }
