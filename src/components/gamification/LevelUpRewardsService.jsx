@@ -1,188 +1,232 @@
 /**
  * LevelUpRewardsService - Recompensas ao subir de nível
+ * Integrado 100% ao DB
  */
 
 import { base44 } from "@/api/base44Client";
-import { NotificationService } from '@/components/notifications/NotificationService';
+import { NotificationService } from "@/components/notifications/NotificationService";
 
-// Configuração de recompensas por nível
+// Configuração de rewards por nível
 const LEVEL_REWARDS = {
-  5: { jestcoin: 50, badge_id: null, title: 'Iniciante' },
-  10: { jestcoin: 100, badge_id: 'level_10', title: 'Explorador' },
-  15: { jestcoin: 150, badge_id: null, title: null },
-  20: { jestcoin: 200, badge_id: 'level_20', title: 'Veterano' },
-  25: { jestcoin: 300, badge_id: null, title: null },
-  30: { jestcoin: 400, badge_id: 'level_30', title: 'Mestre' },
-  40: { jestcoin: 500, badge_id: 'level_40', title: 'Lenda' },
-  50: { jestcoin: 1000, badge_id: 'level_50', title: 'Ícone', special_nft: true },
-  75: { jestcoin: 2000, badge_id: 'level_75', title: 'Divindade' },
-  100: { jestcoin: 5000, badge_id: 'level_100', title: 'Transcendente', special_nft: true },
+  5: { jestcoin: 100, badge_id: 'level_5_badge', title: 'Primeiro Marco' },
+  10: { jestcoin: 250, badge_id: 'level_10_badge', title: 'Dedicado' },
+  15: { jestcoin: 400, badge_id: null, title: null },
+  20: { jestcoin: 600, badge_id: 'level_20_badge', title: 'Veterano' },
+  25: { jestcoin: 800, badge_id: null, title: null },
+  30: { jestcoin: 1000, badge_id: 'level_30_badge', title: 'Experiente' },
+  40: { jestcoin: 1500, badge_id: null, title: null },
+  50: { jestcoin: 2500, badge_id: 'level_50_badge', title: 'Mestre' },
+  75: { jestcoin: 5000, badge_id: 'level_75_badge', title: 'Lenda' },
+  100: { jestcoin: 10000, badge_id: 'level_100_badge', title: 'Ascendido' },
 };
 
-// Bônus para níveis específicos
-const MILESTONE_BONUSES = {
-  10: { xp_multiplier: 1.05, duration_days: 7 },
-  25: { xp_multiplier: 1.10, duration_days: 7 },
-  50: { xp_multiplier: 1.15, duration_days: 14 },
-  100: { xp_multiplier: 1.25, duration_days: 30 },
+// Rewards padrão por nível
+const DEFAULT_REWARD_PER_LEVEL = {
+  jestcoin: 10, // JC base por nível
+  xp_multiplier_boost: 0, // Nenhum boost por padrão
 };
 
 class LevelUpRewardsServiceClass {
-  // Processar level up e distribuir recompensas
-  async processLevelUp(userId, newLevel, oldLevel) {
+  // Processar level up e dar rewards
+  async processLevelUp(userId, oldLevel, newLevel) {
     const rewards = [];
 
-    // Verificar cada nível entre old e new
     for (let level = oldLevel + 1; level <= newLevel; level++) {
-      const levelReward = LEVEL_REWARDS[level];
+      const levelReward = await this._getRewardForLevel(level);
       if (levelReward) {
-        const awarded = await this._awardLevelReward(userId, level, levelReward);
-        rewards.push({ level, ...awarded });
-      }
-
-      const milestone = MILESTONE_BONUSES[level];
-      if (milestone) {
-        await this._applyMilestoneBonus(userId, level, milestone);
-      }
-    }
-
-    // Notificação especial para níveis importantes
-    if (LEVEL_REWARDS[newLevel]) {
-      await NotificationService.create(userId, {
-        type: 'level_up',
-        title: `🎉 Nível ${newLevel}!`,
-        message: `Parabéns! Você alcançou o nível ${newLevel} e ganhou recompensas especiais!`,
-        icon: 'Star',
-        color: 'amber',
-        priority: 'high',
-      });
-    }
-
-    return { success: true, rewards };
-  }
-
-  // Award level reward
-  async _awardLevelReward(userId, level, reward) {
-    const awarded = { level };
-
-    // JestCoin
-    if (reward.jestcoin) {
-      const wallets = await base44.entities.Wallet.filter({ user_id: userId });
-      if (wallets[0]) {
-        await base44.entities.Wallet.update(wallets[0].id, {
-          jestcoin_balance: (wallets[0].jestcoin_balance || 0) + reward.jestcoin,
-          total_earned: (wallets[0].total_earned || 0) + reward.jestcoin,
+        rewards.push({
+          level,
+          ...levelReward,
         });
-
-        await base44.entities.Transaction.create({
-          user_id: userId,
-          type: 'earn',
-          amount: reward.jestcoin,
-          source: 'level_up',
-          description: `Recompensa nível ${level}`,
-          status: 'completed',
-        });
-
-        awarded.jestcoin = reward.jestcoin;
       }
     }
 
-    // Badge
-    if (reward.badge_id) {
-      const existingBadge = await base44.entities.UserBadge.filter({
-        user_id: userId,
-        badge_id: reward.badge_id,
-      });
+    // Aplicar todos os rewards
+    let totalJestcoin = 0;
+    const badges = [];
+    const titles = [];
 
-      if (existingBadge.length === 0) {
-        await base44.entities.UserBadge.create({
-          user_id: userId,
-          badge_id: reward.badge_id,
-          earned_at: new Date().toISOString(),
-          source: 'level_up',
-        });
-        awarded.badge_id = reward.badge_id;
+    for (const reward of rewards) {
+      if (reward.jestcoin > 0) {
+        totalJestcoin += reward.jestcoin;
+      }
+      if (reward.badge_id) {
+        badges.push(reward.badge_id);
+      }
+      if (reward.title) {
+        titles.push(reward.title);
       }
     }
 
-    // Title
-    if (reward.title) {
-      const profiles = await base44.entities.Profile.filter({ created_by: userId });
-      if (profiles[0]) {
-        const availableTitles = profiles[0].available_titles || [];
-        if (!availableTitles.includes(reward.title)) {
-          await base44.entities.Profile.update(profiles[0].id, {
-            available_titles: [...availableTitles, reward.title],
-          });
-          awarded.title = reward.title;
-        }
-      }
+    // Creditar JestCoin
+    if (totalJestcoin > 0) {
+      await this._creditJestcoin(userId, totalJestcoin, `Recompensa de subir para nível ${newLevel}`);
     }
 
-    return awarded;
+    // Dar badges
+    for (const badgeId of badges) {
+      await this._awardBadge(userId, badgeId);
+    }
+
+    // Atualizar título do perfil
+    if (titles.length > 0) {
+      await this._updateTitle(userId, titles[titles.length - 1]);
+    }
+
+    // Verificar milestones especiais
+    await this._checkMilestoneRewards(userId, newLevel);
+
+    return {
+      rewards,
+      totalJestcoin,
+      badges,
+      titles,
+    };
   }
 
-  // Apply milestone bonus
-  async _applyMilestoneBonus(userId, level, bonus) {
-    const expiresAt = new Date(Date.now() + bonus.duration_days * 24 * 60 * 60 * 1000);
-
-    const levels = await base44.entities.UserLevel.filter({ user_id: userId });
-    if (levels[0]) {
-      await base44.entities.UserLevel.update(levels[0].id, {
-        xp_multiplier: bonus.xp_multiplier,
-        multiplier_expires_at: expiresAt.toISOString(),
-        multiplier_source: `Nível ${level}`,
-      });
-    }
-  }
-
-  // Verificar recompensas pendentes
-  async getPendingRewards(userId) {
-    const levels = await base44.entities.UserLevel.filter({ user_id: userId });
-    const currentLevel = levels[0]?.current_level || 1;
-
-    const pending = [];
-
-    for (const [level, reward] of Object.entries(LEVEL_REWARDS)) {
-      if (parseInt(level) <= currentLevel) {
-        // Verificar se já recebeu
-        if (reward.badge_id) {
-          const hasBadge = await base44.entities.UserBadge.filter({
-            user_id: userId,
-            badge_id: reward.badge_id,
-          });
-          if (hasBadge.length === 0) {
-            pending.push({ level: parseInt(level), ...reward });
-          }
-        }
-      }
-    }
-
-    return pending;
-  }
-
-  // Obter próxima recompensa
-  getNextReward(currentLevel) {
-    const levels = Object.keys(LEVEL_REWARDS).map(Number).sort((a, b) => a - b);
-    const nextLevel = levels.find(l => l > currentLevel);
-    
-    if (nextLevel) {
+  // Obter reward específico para um nível
+  async _getRewardForLevel(level) {
+    // Verificar se há reward especial configurado
+    if (LEVEL_REWARDS[level]) {
       return {
-        level: nextLevel,
-        reward: LEVEL_REWARDS[nextLevel],
-        levelsAway: nextLevel - currentLevel,
+        ...DEFAULT_REWARD_PER_LEVEL,
+        ...LEVEL_REWARDS[level],
       };
     }
-    
-    return null;
+
+    // Reward padrão
+    return {
+      jestcoin: DEFAULT_REWARD_PER_LEVEL.jestcoin * level,
+      badge_id: null,
+      title: null,
+    };
   }
 
-  // Listar todas as recompensas de nível
-  getAllLevelRewards() {
-    return Object.entries(LEVEL_REWARDS).map(([level, reward]) => ({
-      level: parseInt(level),
-      ...reward,
-    }));
+  // Creditar JestCoin
+  async _creditJestcoin(userId, amount, description) {
+    const wallets = await base44.entities.Wallet.filter({ user_id: userId });
+    
+    if (wallets[0]) {
+      await base44.entities.Wallet.update(wallets[0].id, {
+        jestcoin_balance: (wallets[0].jestcoin_balance || 0) + amount,
+        total_earned: (wallets[0].total_earned || 0) + amount,
+      });
+
+      await base44.entities.Transaction.create({
+        user_id: userId,
+        type: 'earn',
+        amount,
+        source: 'level_up_reward',
+        description,
+        status: 'completed',
+      });
+    }
+  }
+
+  // Dar badge
+  async _awardBadge(userId, badgeId) {
+    // Verificar se badge existe
+    const badges = await base44.entities.Badge.filter({ badge_key: badgeId });
+    if (badges.length === 0) return;
+
+    const badge = badges[0];
+
+    // Verificar se já possui
+    const existing = await base44.entities.UserBadge.filter({
+      user_id: userId,
+      badge_id: badge.id,
+    });
+
+    if (existing.length > 0) return;
+
+    // Dar badge
+    await base44.entities.UserBadge.create({
+      user_id: userId,
+      badge_id: badge.id,
+      badge_name: badge.name,
+      badge_icon: badge.icon,
+      badge_color: badge.color,
+      earned_at: new Date().toISOString(),
+    });
+
+    // Notificar
+    await NotificationService.create(userId, {
+      type: 'badge',
+      title: '🎖️ Nova Badge!',
+      message: `Você ganhou a badge "${badge.name}"`,
+      icon: badge.icon || 'Award',
+      color: badge.color || 'amber',
+    });
+  }
+
+  // Atualizar título
+  async _updateTitle(userId, title) {
+    const profiles = await base44.entities.Profile.filter({ created_by: userId });
+    if (profiles[0]) {
+      await base44.entities.Profile.update(profiles[0].id, {
+        title,
+        available_titles: [...(profiles[0].available_titles || []), title],
+      });
+    }
+  }
+
+  // Verificar milestones especiais
+  async _checkMilestoneRewards(userId, level) {
+    // A cada 10 níveis, dar bônus especial
+    if (level % 10 === 0) {
+      const bonus = level * 50; // 500 JC no nível 10, 1000 no 20, etc.
+      await this._creditJestcoin(userId, bonus, `Bônus de milestone - Nível ${level}`);
+
+      // Ativar multiplicador temporário de XP
+      const userLevels = await base44.entities.UserLevel.filter({ user_id: userId });
+      if (userLevels[0]) {
+        const boostHours = Math.min(24, level / 10 * 4); // 4h no nível 10, 8h no 20, etc.
+        await base44.entities.UserLevel.update(userLevels[0].id, {
+          xp_multiplier: 2,
+          multiplier_expires_at: new Date(Date.now() + boostHours * 60 * 60 * 1000).toISOString(),
+        });
+
+        await NotificationService.create(userId, {
+          type: 'boost',
+          title: '⚡ XP Boost Ativado!',
+          message: `2x XP por ${boostHours}h como bônus de milestone!`,
+          icon: 'Zap',
+          color: 'purple',
+          priority: 'high',
+        });
+      }
+    }
+  }
+
+  // Obter preview de rewards para próximos níveis
+  async getUpcomingRewards(currentLevel, count = 5) {
+    const upcoming = [];
+    let level = currentLevel + 1;
+
+    while (upcoming.length < count && level <= 100) {
+      const reward = await this._getRewardForLevel(level);
+      if (reward && (reward.jestcoin > 0 || reward.badge_id || reward.title)) {
+        upcoming.push({
+          level,
+          ...reward,
+        });
+      }
+      level++;
+    }
+
+    return upcoming;
+  }
+
+  // Obter histórico de rewards recebidos
+  async getRewardHistory(userId) {
+    const transactions = await base44.entities.Transaction.filter({
+      user_id: userId,
+      source: 'level_up_reward',
+    });
+
+    return transactions.sort((a, b) => 
+      new Date(b.created_date) - new Date(a.created_date)
+    );
   }
 }
 
