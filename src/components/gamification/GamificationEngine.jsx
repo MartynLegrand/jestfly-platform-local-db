@@ -1,578 +1,435 @@
-import { base44 } from '@/api/base44Client';
-
 /**
- * GamificationEngine - Motor central de gamificação
- * Gerencia XP, níveis, achievements, challenges, streaks e leaderboards
+ * GamificationEngine - Motor de gamificação completo
+ * XP, níveis, streaks, achievements, missões diárias
  */
-class GamificationEngine {
-  // ============== XP & LEVEL SYSTEM ==============
 
-  // XP required for each level (exponential curve)
-  getLevelXPRequirement(level) {
-    return Math.floor(100 * Math.pow(1.5, level - 1));
+import { base44 } from "@/api/base44Client";
+import { NotificationService } from "@/components/notifications/NotificationService";
+
+// Configuração de níveis
+const LEVEL_CONFIG = {
+  baseXP: 100,
+  multiplier: 1.5, // XP necessário aumenta 50% por nível
+  maxLevel: 100,
+};
+
+// Tiers de rank
+const RANK_TIERS = {
+  1: { tier: 'bronze', title: 'JestFlyer Iniciante' },
+  5: { tier: 'bronze', title: 'JestFlyer Bronze' },
+  10: { tier: 'silver', title: 'JestFlyer Prata' },
+  20: { tier: 'gold', title: 'JestFlyer Ouro' },
+  35: { tier: 'platinum', title: 'JestFlyer Platina' },
+  50: { tier: 'diamond', title: 'JestFlyer Diamante' },
+  75: { tier: 'master', title: 'JestFlyer Mestre' },
+  100: { tier: 'legend', title: 'JestFlyer Lenda' },
+};
+
+// XP por ação
+const XP_ACTIONS = {
+  login: 5,
+  daily_bonus: 10,
+  post: 15,
+  comment: 5,
+  like: 2,
+  follow: 3,
+  nft_mint: 50,
+  nft_purchase: 30,
+  nft_sale: 40,
+  nft_stake: 20,
+  airdrop_claim: 25,
+  booking_complete: 50,
+  referral: 100,
+  achievement: 0, // Definido pelo achievement
+  store_purchase: 15,
+  profile_complete: 50,
+};
+
+class GamificationEngineClass {
+
+  // Calcular XP necessário para um nível
+  getXPForLevel(level) {
+    return Math.floor(LEVEL_CONFIG.baseXP * Math.pow(LEVEL_CONFIG.multiplier, level - 1));
   }
 
-  // Get level from total XP
-  getLevelFromXP(totalXP) {
+  // Calcular nível a partir do XP total
+  getLevelFromTotalXP(totalXP) {
     let level = 1;
-    let xpNeeded = 0;
-    while (xpNeeded + this.getLevelXPRequirement(level) <= totalXP) {
-      xpNeeded += this.getLevelXPRequirement(level);
+    let xpAccumulated = 0;
+    
+    while (level < LEVEL_CONFIG.maxLevel) {
+      const xpNeeded = this.getXPForLevel(level);
+      if (xpAccumulated + xpNeeded > totalXP) break;
+      xpAccumulated += xpNeeded;
       level++;
     }
+    
     return {
       level,
-      currentXP: totalXP - xpNeeded,
-      xpToNext: this.getLevelXPRequirement(level),
-      progress: ((totalXP - xpNeeded) / this.getLevelXPRequirement(level)) * 100,
+      currentXP: totalXP - xpAccumulated,
+      xpToNext: this.getXPForLevel(level),
     };
   }
 
-  // Get rank title based on level
-  getRankTitle(level) {
-    const ranks = [
-      { min: 1, title: 'Novato', tier: 'bronze' },
-      { min: 5, title: 'Iniciante', tier: 'bronze' },
-      { min: 10, title: 'Aprendiz', tier: 'silver' },
-      { min: 15, title: 'Explorador', tier: 'silver' },
-      { min: 20, title: 'Aventureiro', tier: 'gold' },
-      { min: 30, title: 'Veterano', tier: 'gold' },
-      { min: 40, title: 'Expert', tier: 'platinum' },
-      { min: 50, title: 'Mestre', tier: 'platinum' },
-      { min: 75, title: 'Lenda', tier: 'diamond' },
-      { min: 100, title: 'Mítico', tier: 'master' },
-      { min: 150, title: 'Transcendente', tier: 'legend' },
-    ];
-    const rank = [...ranks].reverse().find(r => level >= r.min) || ranks[0];
+  // Obter rank tier para um nível
+  getRankForLevel(level) {
+    let rank = RANK_TIERS[1];
+    
+    Object.entries(RANK_TIERS)
+      .sort((a, b) => parseInt(a[0]) - parseInt(b[0]))
+      .forEach(([lvl, info]) => {
+        if (level >= parseInt(lvl)) rank = info;
+      });
+    
     return rank;
   }
 
-  // Get or create user level data
+  // Buscar ou criar UserLevel
   async getUserLevel(userId) {
-    const levels = await base44.entities.UserLevel.filter({ user_id: userId });
-    if (levels.length > 0) return levels[0];
-
-    // Create new level record
-    const newLevel = await base44.entities.UserLevel.create({
-      user_id: userId,
-      current_level: 1,
-      current_xp: 0,
-      total_xp: 0,
-      xp_to_next_level: 100,
-      level_progress_percentage: 0,
-      rank_title: 'Novato',
-      rank_tier: 'bronze',
-      weekly_xp: 0,
-      monthly_xp: 0,
-      xp_multiplier: 1,
-      level_up_history: [],
-    });
-    return newLevel;
+    let levels = await base44.entities.UserLevel.filter({ user_id: userId });
+    
+    if (levels.length === 0) {
+      // Criar novo registro
+      const newLevel = await base44.entities.UserLevel.create({
+        user_id: userId,
+        current_level: 1,
+        current_xp: 0,
+        total_xp: 0,
+        xp_to_next_level: this.getXPForLevel(1),
+        rank_tier: 'bronze',
+        rank_title: 'JestFlyer Iniciante',
+        xp_multiplier: 1,
+        login_streak: 0,
+        max_streak: 0,
+        weekly_xp: 0,
+        monthly_xp: 0,
+      });
+      return newLevel;
+    }
+    
+    return levels[0];
   }
 
-  // Award XP to user
-  async awardXP(userId, amount, source, description = '') {
+  // Dar XP ao usuário
+  async awardXP(userId, amount, action, description = '') {
     const userLevel = await this.getUserLevel(userId);
-    const multiplier = this.getActiveMultiplier(userLevel);
-    const finalAmount = Math.floor(amount * multiplier);
-
+    
+    // Aplicar multiplicador
+    const finalAmount = Math.floor(amount * (userLevel.xp_multiplier || 1));
+    
+    // Calcular novos valores
     const newTotalXP = (userLevel.total_xp || 0) + finalAmount;
-    const levelInfo = this.getLevelFromXP(newTotalXP);
-    const rankInfo = this.getRankTitle(levelInfo.level);
+    const levelInfo = this.getLevelFromTotalXP(newTotalXP);
+    const rank = this.getRankForLevel(levelInfo.level);
+    
     const leveledUp = levelInfo.level > userLevel.current_level;
-
-    const levelUpHistory = userLevel.level_up_history || [];
-    if (leveledUp) {
-      levelUpHistory.push({
-        level: levelInfo.level,
-        reached_at: new Date().toISOString(),
-      });
-    }
-
+    
+    // Atualizar
     await base44.entities.UserLevel.update(userLevel.id, {
       current_level: levelInfo.level,
       current_xp: levelInfo.currentXP,
       total_xp: newTotalXP,
       xp_to_next_level: levelInfo.xpToNext,
-      level_progress_percentage: levelInfo.progress,
-      rank_title: rankInfo.title,
-      rank_tier: rankInfo.tier,
+      rank_tier: rank.tier,
+      rank_title: rank.title,
       weekly_xp: (userLevel.weekly_xp || 0) + finalAmount,
       monthly_xp: (userLevel.monthly_xp || 0) + finalAmount,
-      last_xp_gain: new Date().toISOString(),
-      level_up_history: levelUpHistory,
     });
 
-    // Update leaderboard
-    await this.updateLeaderboard(userId, 'xp', finalAmount);
+    // Notificar level up
+    if (leveledUp) {
+      await this._handleLevelUp(userId, levelInfo.level, rank);
+    }
 
     return {
-      awarded: finalAmount,
-      multiplier,
-      leveledUp,
+      xpAwarded: finalAmount,
       newLevel: levelInfo.level,
-      newRank: rankInfo,
+      leveledUp,
       totalXP: newTotalXP,
     };
   }
 
-  getActiveMultiplier(userLevel) {
-    if (!userLevel.multiplier_expires_at) return userLevel.xp_multiplier || 1;
-    if (new Date(userLevel.multiplier_expires_at) > new Date()) {
-      return userLevel.xp_multiplier || 1;
-    }
-    return 1;
-  }
-
-  // Set temporary XP multiplier
-  async setMultiplier(userId, multiplier, hours) {
+  // Processar login diário
+  async processLogin(userId) {
     const userLevel = await this.getUserLevel(userId);
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + hours);
-
-    await base44.entities.UserLevel.update(userLevel.id, {
-      xp_multiplier: multiplier,
-      multiplier_expires_at: expiresAt.toISOString(),
-    });
-
-    return { multiplier, expiresAt };
-  }
-
-  // ============== DAILY MISSIONS ==============
-
-  async getDailyMissions(userId) {
     const today = new Date().toISOString().split('T')[0];
-    const progress = await base44.entities.UserMissionProgress.filter({
-      user_id: userId,
-      date: today,
-    });
-
-    if (progress.length > 0) return progress[0];
-
-    // Generate new daily missions
-    const allMissions = await base44.entities.DailyMission.filter({ is_active: true });
-    const selectedMissions = this.selectRandomMissions(allMissions, 3);
-
-    const newProgress = await base44.entities.UserMissionProgress.create({
-      user_id: userId,
-      date: today,
-      missions: selectedMissions.map(m => ({
-        mission_id: m.id,
-        title: m.title,
-        action: m.action,
-        target_count: m.target_count,
-        current_count: 0,
-        status: 'pending',
-        rewards: m.rewards,
-      })),
-      total_completed: 0,
-      total_claimed: 0,
-      bonus_claimed: false,
-    });
-
-    return newProgress;
-  }
-
-  selectRandomMissions(missions, count) {
-    const weighted = missions.flatMap(m => Array(m.weight || 1).fill(m));
-    const shuffled = weighted.sort(() => Math.random() - 0.5);
-    const selected = [];
-    const usedIds = new Set();
-
-    for (const m of shuffled) {
-      if (!usedIds.has(m.id) && selected.length < count) {
-        selected.push(m);
-        usedIds.add(m.id);
-      }
+    
+    // Verificar se já logou hoje
+    if (userLevel.last_login_date === today) {
+      return { already_logged: true, streak: userLevel.login_streak };
     }
-    return selected;
-  }
 
-  // Update mission progress
-  async updateMissionProgress(userId, action, increment = 1) {
-    const progress = await this.getDailyMissions(userId);
-    let updated = false;
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    
+    let newStreak = 1;
+    if (userLevel.last_login_date === yesterday) {
+      // Continua streak
+      newStreak = (userLevel.login_streak || 0) + 1;
+    }
 
-    const missions = progress.missions.map(m => {
-      if (m.action === action && m.status === 'pending') {
-        const newCount = Math.min(m.current_count + increment, m.target_count);
-        const completed = newCount >= m.target_count;
-        updated = true;
-        return {
-          ...m,
-          current_count: newCount,
-          status: completed ? 'completed' : 'pending',
-          completed_at: completed ? new Date().toISOString() : null,
-        };
-      }
-      return m;
+    // Calcular bônus de streak
+    const streakBonus = Math.min(newStreak * 2, 20); // Máximo 20 XP bônus
+    const totalXP = XP_ACTIONS.login + XP_ACTIONS.daily_bonus + streakBonus;
+
+    // Atualizar
+    await base44.entities.UserLevel.update(userLevel.id, {
+      login_streak: newStreak,
+      last_login_date: today,
+      max_streak: Math.max(userLevel.max_streak || 0, newStreak),
     });
 
-    if (updated) {
-      const totalCompleted = missions.filter(m => m.status !== 'pending').length;
-      await base44.entities.UserMissionProgress.update(progress.id, {
-        missions,
-        total_completed: totalCompleted,
+    // Dar XP
+    await this.awardXP(userId, totalXP, 'login', 'Login diário');
+
+    return {
+      streak: newStreak,
+      xp_earned: totalXP,
+      streak_bonus: streakBonus,
+    };
+  }
+
+  // Rastrear ação para missões
+  async trackAction(userId, action, count = 1) {
+    const today = new Date().toISOString().split('T')[0];
+    
+    // Buscar missões do dia que requerem essa ação
+    const dailyMissions = await base44.entities.DailyMission.filter({
+      action,
+      is_active: true,
+    });
+
+    for (const mission of dailyMissions) {
+      // Buscar ou criar progresso
+      let progress = await base44.entities.UserMissionProgress.filter({
+        user_id: userId,
+        mission_id: mission.id,
+        date: today,
       });
-    }
 
-    return { updated, missions };
-  }
+      if (progress.length === 0) {
+        // Criar progresso
+        progress = [await base44.entities.UserMissionProgress.create({
+          user_id: userId,
+          mission_id: mission.id,
+          date: today,
+          current_count: 0,
+          completed: false,
+          claimed: false,
+        })];
+      }
 
-  // Claim mission reward
-  async claimMissionReward(userId, missionId) {
-    const progress = await this.getDailyMissions(userId);
-    const mission = progress.missions.find(m => m.mission_id === missionId);
+      const currentProgress = progress[0];
+      
+      if (currentProgress.completed) continue;
 
-    if (!mission || mission.status !== 'completed') {
-      throw new Error('Missão não completada');
-    }
+      // Atualizar progresso
+      const newCount = (currentProgress.current_count || 0) + count;
+      const completed = newCount >= mission.target_count;
 
-    const rewards = mission.rewards || {};
-
-    // Award rewards
-    if (rewards.xp > 0) {
-      await this.awardXP(userId, rewards.xp, 'daily_mission', mission.title);
-    }
-    if (rewards.jestcoin > 0) {
-      const { walletService } = await import('@/components/wallet/WalletService');
-      await walletService.addBalance(userId, rewards.jestcoin, 'daily_mission', mission.title);
-    }
-    if (rewards.seal_points > 0) {
-      await this.addSealPoints(userId, rewards.seal_points, 'daily_mission');
-    }
-
-    // Update mission status
-    const missions = progress.missions.map(m =>
-      m.mission_id === missionId
-        ? { ...m, status: 'claimed', claimed_at: new Date().toISOString() }
-        : m
-    );
-
-    await base44.entities.UserMissionProgress.update(progress.id, {
-      missions,
-      total_claimed: missions.filter(m => m.status === 'claimed').length,
-    });
-
-    return { rewards };
-  }
-
-  // ============== CHALLENGES ==============
-
-  async getChallengeProgress(userId, challengeId) {
-    const progress = await base44.entities.ChallengeProgress.filter({
-      user_id: userId,
-      challenge_id: challengeId,
-    });
-    return progress[0] || null;
-  }
-
-  async startChallenge(userId, challengeId) {
-    const challenge = await base44.entities.Challenge.filter({ id: challengeId });
-    if (!challenge[0]) throw new Error('Desafio não encontrado');
-
-    const existing = await this.getChallengeProgress(userId, challengeId);
-    if (existing) return existing;
-
-    const progress = await base44.entities.ChallengeProgress.create({
-      user_id: userId,
-      challenge_id: challengeId,
-      status: 'in_progress',
-      current_progress: 0,
-      target_progress: challenge[0].requirements?.target_count || 1,
-      progress_percentage: 0,
-      started_at: new Date().toISOString(),
-      expires_at: challenge[0].end_date,
-    });
-
-    return progress;
-  }
-
-  async updateChallengeProgress(userId, action, increment = 1, metadata = {}) {
-    // Find active challenges matching this action
-    const allProgress = await base44.entities.ChallengeProgress.filter({
-      user_id: userId,
-      status: 'in_progress',
-    });
-
-    for (const progress of allProgress) {
-      const challenges = await base44.entities.Challenge.filter({ id: progress.challenge_id });
-      const challenge = challenges[0];
-      if (!challenge || challenge.requirements?.action !== action) continue;
-
-      const newProgress = progress.current_progress + increment;
-      const target = progress.target_progress;
-      const completed = newProgress >= target;
-
-      await base44.entities.ChallengeProgress.update(progress.id, {
-        current_progress: Math.min(newProgress, target),
-        progress_percentage: Math.min((newProgress / target) * 100, 100),
-        status: completed ? 'completed' : 'in_progress',
+      await base44.entities.UserMissionProgress.update(currentProgress.id, {
+        current_count: newCount,
+        completed,
         completed_at: completed ? new Date().toISOString() : null,
       });
 
-      // Award rewards if completed
+      // Notificar se completou
       if (completed) {
-        await this.awardChallengeRewards(userId, challenge);
+        await NotificationService.create(userId, {
+          type: 'achievement',
+          title: '✅ Missão Completada!',
+          message: `Você completou "${mission.title}"`,
+          icon: 'Target',
+          color: 'emerald',
+        });
       }
     }
   }
 
-  async awardChallengeRewards(userId, challenge) {
-    const rewards = challenge.rewards || {};
-
-    if (rewards.xp > 0) {
-      await this.awardXP(userId, rewards.xp, 'challenge', challenge.title);
-    }
-    if (rewards.jestcoin > 0) {
-      const { walletService } = await import('@/components/wallet/WalletService');
-      await walletService.addBalance(userId, rewards.jestcoin, 'challenge', challenge.title);
-    }
-    if (rewards.seal_points > 0) {
-      await this.addSealPoints(userId, rewards.seal_points, 'challenge');
-    }
-
-    // Update challenge completion count
-    await base44.entities.Challenge.update(challenge.id, {
-      current_completions: (challenge.current_completions || 0) + 1,
+  // Claim de rewards de missão
+  async claimMissionRewards(userId, missionId) {
+    const today = new Date().toISOString().split('T')[0];
+    
+    // Buscar progresso
+    const progress = await base44.entities.UserMissionProgress.filter({
+      user_id: userId,
+      mission_id: missionId,
+      date: today,
     });
+
+    if (progress.length === 0) {
+      throw new Error('Missão não encontrada');
+    }
+
+    const missionProgress = progress[0];
+    
+    if (!missionProgress.completed) {
+      throw new Error('Missão não completada');
+    }
+    
+    if (missionProgress.claimed) {
+      throw new Error('Rewards já resgatados');
+    }
+
+    // Buscar missão
+    const missions = await base44.entities.DailyMission.filter({ id: missionId });
+    const mission = missions[0];
+    
+    if (!mission) throw new Error('Missão não encontrada');
+
+    // Dar rewards
+    const rewards = mission.rewards || {};
+    
+    if (rewards.xp > 0) {
+      await this.awardXP(userId, rewards.xp, 'mission', mission.title);
+    }
+
+    if (rewards.jestcoin > 0) {
+      // Atualizar wallet
+      const wallets = await base44.entities.Wallet.filter({ user_id: userId });
+      if (wallets[0]) {
+        await base44.entities.Wallet.update(wallets[0].id, {
+          jestcoin_balance: (wallets[0].jestcoin_balance || 0) + rewards.jestcoin,
+        });
+      }
+    }
+
+    if (rewards.seal_points > 0) {
+      // Atualizar profile
+      const profiles = await base44.entities.Profile.filter({ created_by: userId });
+      if (profiles[0]) {
+        await base44.entities.Profile.update(profiles[0].id, {
+          seal_points: (profiles[0].seal_points || 0) + rewards.seal_points,
+        });
+      }
+    }
+
+    // Marcar como claimed
+    await base44.entities.UserMissionProgress.update(missionProgress.id, {
+      claimed: true,
+      claimed_at: new Date().toISOString(),
+    });
+
+    return { success: true, rewards };
   }
 
-  // ============== ACHIEVEMENTS ==============
-
-  async checkAchievement(userId, code, currentValue) {
-    const achievements = await base44.entities.Achievement.filter({ code, is_active: true });
-    const achievement = achievements[0];
-    if (!achievement) return null;
-
+  // Verificar e dar achievement
+  async checkAchievement(userId, achievementId) {
+    // Verificar se já tem
     const existing = await base44.entities.UserAchievement.filter({
       user_id: userId,
-      achievement_code: code,
+      achievement_id: achievementId,
     });
 
-    if (existing.length > 0 && existing[0].is_unlocked) return existing[0];
+    if (existing.length > 0) return null;
 
-    const target = achievement.requirements?.target || 1;
-    const unlocked = currentValue >= target;
+    // Buscar achievement
+    const achievements = await base44.entities.Achievement.filter({ id: achievementId });
+    const achievement = achievements[0];
+    
+    if (!achievement) return null;
 
-    if (existing.length > 0) {
-      await base44.entities.UserAchievement.update(existing[0].id, {
-        progress: currentValue,
-        is_unlocked: unlocked,
-        unlocked_at: unlocked ? new Date().toISOString() : null,
-      });
-    } else {
-      await base44.entities.UserAchievement.create({
-        user_id: userId,
-        achievement_id: achievement.id,
-        achievement_code: code,
-        progress: currentValue,
-        target,
-        is_unlocked: unlocked,
-        unlocked_at: unlocked ? new Date().toISOString() : null,
-      });
+    // Criar UserAchievement
+    await base44.entities.UserAchievement.create({
+      user_id: userId,
+      achievement_id: achievement.id,
+      achievement_name: achievement.name,
+      achievement_icon: achievement.icon,
+      achievement_rarity: achievement.rarity,
+      unlocked_at: new Date().toISOString(),
+      xp_rewarded: achievement.xp_reward || 0,
+      jestcoin_rewarded: achievement.jestcoin_reward || 0,
+    });
+
+    // Dar rewards
+    if (achievement.xp_reward > 0) {
+      await this.awardXP(userId, achievement.xp_reward, 'achievement', achievement.name);
     }
 
-    if (unlocked) {
-      await base44.entities.Achievement.update(achievement.id, {
-        unlock_count: (achievement.unlock_count || 0) + 1,
-      });
+    if (achievement.jestcoin_reward > 0) {
+      const wallets = await base44.entities.Wallet.filter({ user_id: userId });
+      if (wallets[0]) {
+        await base44.entities.Wallet.update(wallets[0].id, {
+          jestcoin_balance: (wallets[0].jestcoin_balance || 0) + achievement.jestcoin_reward,
+        });
+      }
     }
 
-    return { unlocked, achievement };
+    // Notificar
+    await NotificationService.notifyAchievement(userId, achievement);
+
+    return achievement;
   }
 
-  // ============== SEAL SYSTEM ==============
+  // Handle level up
+  async _handleLevelUp(userId, newLevel, rank) {
+    // Rewards por level up
+    const jcReward = newLevel * 10; // 10 JC por nível
 
-  async addSealPoints(userId, points, source) {
-    const profiles = await base44.entities.Profile.filter({ created_by: userId });
-    if (!profiles[0]) return;
-
-    const profile = profiles[0];
-    const newPoints = (profile.seal_points || 0) + points;
-    const newLevel = this.getSealLevel(newPoints);
-    const newType = this.getSealType(newLevel);
-
-    await base44.entities.Profile.update(profile.id, {
-      seal_points: newPoints,
-      seal_level: newLevel,
-      seal_type: newType,
-    });
-
-    return { newPoints, newLevel, newType };
-  }
-
-  getSealLevel(points) {
-    const thresholds = [0, 100, 300, 600, 1000, 1500, 2500, 4000, 6000, 10000];
-    return thresholds.findIndex((t, i) => points < (thresholds[i + 1] || Infinity)) + 1;
-  }
-
-  getSealType(level) {
-    const types = [
-      'newcomer', 'newcomer', 'active', 'active',
-      'engaged', 'engaged', 'contributor', 'contributor',
-      'influencer', 'ambassador', 'legend'
-    ];
-    return types[level - 1] || 'newcomer';
-  }
-
-  // ============== STREAKS ==============
-
-  async updateLoginStreak(userId) {
-    const profiles = await base44.entities.Profile.filter({ created_by: userId });
-    if (!profiles[0]) return;
-
-    const profile = profiles[0];
-    const today = new Date().toISOString().split('T')[0];
-    const lastLogin = profile.last_daily_login?.split('T')[0];
-
-    if (lastLogin === today) return { streak: profile.login_streak, isNew: false };
-
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split('T')[0];
-
-    const newStreak = lastLogin === yesterdayStr ? (profile.login_streak || 0) + 1 : 1;
-
-    await base44.entities.Profile.update(profile.id, {
-      last_daily_login: new Date().toISOString(),
-      login_streak: newStreak,
-    });
-
-    // Award XP for streak
-    const bonusXP = Math.min(newStreak * 5, 50); // Max 50 XP bonus
-    await this.awardXP(userId, 10 + bonusXP, 'daily_login', `Login diário (${newStreak} dias)`);
-
-    // Update streak leaderboard
-    await this.updateLeaderboard(userId, 'streak', newStreak, true);
-
-    // Check streak achievements
-    await this.checkAchievement(userId, 'STREAK_7', newStreak);
-    await this.checkAchievement(userId, 'STREAK_30', newStreak);
-    await this.checkAchievement(userId, 'STREAK_100', newStreak);
-
-    return { streak: newStreak, isNew: true, bonusXP };
-  }
-
-  // ============== LEADERBOARD ==============
-
-  async updateLeaderboard(userId, type, value, isAbsolute = false) {
-    const profiles = await base44.entities.Profile.filter({ created_by: userId });
-    const profile = profiles[0];
-    const userName = profile?.display_name || userId.split('@')[0];
-    const userAvatar = profile?.avatar_url;
-
-    // Update weekly leaderboard
-    const weeklyKey = this.getWeekKey();
-    await this.updateLeaderboardEntry(userId, type, 'weekly', weeklyKey, value, isAbsolute, userName, userAvatar);
-
-    // Update monthly leaderboard
-    const monthlyKey = this.getMonthKey();
-    await this.updateLeaderboardEntry(userId, type, 'monthly', monthlyKey, value, isAbsolute, userName, userAvatar);
-
-    // Update all-time leaderboard
-    await this.updateLeaderboardEntry(userId, type, 'all_time', 'all_time', value, isAbsolute, userName, userAvatar);
-  }
-
-  async updateLeaderboardEntry(userId, type, period, periodKey, value, isAbsolute, userName, userAvatar) {
-    const boards = await base44.entities.Leaderboard.filter({
-      type,
-      period,
-    });
-
-    let board = boards[0];
-    if (!board) {
-      board = await base44.entities.Leaderboard.create({
-        type,
-        period,
-        entries: [],
-        total_participants: 0,
-        is_active: true,
-        last_updated: new Date().toISOString(),
+    // Atualizar wallet
+    const wallets = await base44.entities.Wallet.filter({ user_id: userId });
+    if (wallets[0]) {
+      await base44.entities.Wallet.update(wallets[0].id, {
+        jestcoin_balance: (wallets[0].jestcoin_balance || 0) + jcReward,
       });
     }
 
-    const entries = board.entries || [];
-    const existingIdx = entries.findIndex(e => e.user_id === userId);
-
-    if (existingIdx >= 0) {
-      entries[existingIdx].score = isAbsolute ? value : entries[existingIdx].score + value;
-      entries[existingIdx].user_name = userName;
-      entries[existingIdx].user_avatar = userAvatar;
-    } else {
-      entries.push({
-        user_id: userId,
-        user_name: userName,
-        user_avatar: userAvatar,
-        score: value,
-        change: 0,
-      });
-    }
-
-    // Sort and rank
-    entries.sort((a, b) => b.score - a.score);
-    entries.forEach((e, i) => {
-      const oldRank = e.rank || i + 1;
-      e.rank = i + 1;
-      e.change = oldRank - e.rank;
+    // Notificar
+    await NotificationService.notifyLevelUp(userId, newLevel, {
+      jestcoin: jcReward,
+      rank: rank.title,
     });
 
-    await base44.entities.Leaderboard.update(board.id, {
-      entries: entries.slice(0, 100), // Keep top 100
-      total_participants: entries.length,
-      last_updated: new Date().toISOString(),
+    // Verificar achievements de nível
+    await this._checkLevelAchievements(userId, newLevel);
+  }
+
+  async _checkLevelAchievements(userId, level) {
+    // Buscar achievements de nível
+    const levelAchievements = await base44.entities.Achievement.filter({
+      requirement_type: 'level',
+      is_active: true,
     });
+
+    for (const achievement of levelAchievements) {
+      if (level >= (achievement.requirement_value || 0)) {
+        await this.checkAchievement(userId, achievement.id);
+      }
+    }
   }
 
-  getWeekKey() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const weekNum = Math.ceil((now.getDate() + new Date(year, now.getMonth(), 1).getDay()) / 7);
-    return `${year}-W${weekNum.toString().padStart(2, '0')}`;
+  // Obter leaderboard
+  async getLeaderboard(type = 'xp', limit = 50) {
+    const levels = await base44.entities.UserLevel.list('-total_xp', limit);
+    
+    // Enriquecer com dados do perfil
+    const profiles = await base44.entities.Profile.list();
+    const profileMap = {};
+    profiles.forEach(p => { profileMap[p.created_by] = p; });
+
+    return levels.map((level, idx) => ({
+      rank: idx + 1,
+      userId: level.user_id,
+      name: profileMap[level.user_id]?.display_name || level.user_id.split('@')[0],
+      avatar: profileMap[level.user_id]?.avatar_url,
+      level: level.current_level,
+      totalXP: level.total_xp,
+      rankTier: level.rank_tier,
+      rankTitle: level.rank_title,
+    }));
   }
 
-  getMonthKey() {
-    const now = new Date();
-    return `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
-  }
+  // Ativar multiplicador de XP
+  async activateXPMultiplier(userId, multiplier, durationHours) {
+    const userLevel = await this.getUserLevel(userId);
+    
+    await base44.entities.UserLevel.update(userLevel.id, {
+      xp_multiplier: multiplier,
+      multiplier_expires_at: new Date(Date.now() + durationHours * 60 * 60 * 1000).toISOString(),
+    });
 
-  // ============== ACTION TRACKING ==============
-
-  // Call this when user performs an action
-  async trackAction(userId, action, metadata = {}) {
-    // Update daily missions
-    await this.updateMissionProgress(userId, action);
-
-    // Update challenge progress
-    await this.updateChallengeProgress(userId, action, 1, metadata);
-
-    // Action-specific XP
-    const actionXP = {
-      login: 10,
-      post: 15,
-      like: 2,
-      comment: 5,
-      share: 10,
-      purchase: 25,
-      visit_page: 1,
-      watch_content: 5,
-      interact_nft: 10,
-      refer_friend: 50,
-    };
-
-    if (actionXP[action]) {
-      await this.awardXP(userId, actionXP[action], action, `Ação: ${action}`);
-    }
-
-    // Update leaderboards based on action
-    if (action === 'purchase' && metadata.amount) {
-      await this.updateLeaderboard(userId, 'jestcoin', metadata.amount);
-    }
-    if (action === 'refer_friend') {
-      await this.updateLeaderboard(userId, 'referrals', 1);
-    }
+    return { success: true };
   }
 }
 
-export const gamificationEngine = new GamificationEngine();
+export const gamificationEngine = new GamificationEngineClass();
 export default gamificationEngine;
