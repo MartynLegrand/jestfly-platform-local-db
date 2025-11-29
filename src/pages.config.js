@@ -68,6 +68,8 @@ import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import FAQ from './pages/FAQ';
 import Contact from './pages/Contact';
+import NFTCollection from './pages/NFTCollection';
+import PublicLive from './pages/PublicLive';
 import AdminPlanner from './pages/AdminPlanner';
 import __Layout from './Layout.jsx';
 
@@ -143,6 +145,8 @@ export const PAGES = {
     "Privacy": Privacy,
     "FAQ": FAQ,
     "Contact": Contact,
+    "NFTCollection": NFTCollection,
+    "PublicLive": PublicLive,
     "AdminPlanner": AdminPlanner,
 }
 
