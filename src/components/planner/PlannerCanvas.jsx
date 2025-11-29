@@ -975,9 +975,10 @@ export default function PlannerCanvas({ flow, onSave }) {
     } 
   }, [history, historyIndex]);
   
-  // Update keyboard handlers ref after functions are defined
+  // Update keyboard handlers ref - will be completed after all functions are defined
   useEffect(() => {
-    keyboardHandlers.current = { undo, redo };
+    keyboardHandlers.current.undo = undo;
+    keyboardHandlers.current.redo = redo;
   }, [undo, redo]);
 
   // Handle drop
