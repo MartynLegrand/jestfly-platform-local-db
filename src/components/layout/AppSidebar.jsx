@@ -152,7 +152,8 @@ const getNavItems = (persona, isOfficialArtist = false) => {
     },
     { group: "Gamification", items: [
       { id: "challenges", label: "Challenges", icon: "Target", path: "AdminChallenges" },
-      { id: "achievements-admin", label: "Achievements", icon: "Trophy", path: "AdminAchievements" }]
+      { id: "achievements-admin", label: "Achievements", icon: "Trophy", path: "AdminAchievements" },
+      { id: "booking-requests", label: "Booking Requests", icon: "Calendar", path: "AdminBookingRequests" }]
     },
     { group: "Media", items: [
       { id: "radio", label: "Jestfly Radio", icon: "Radio", path: "AdminRadio" },
