@@ -19,6 +19,8 @@ export function RadioProvider({ children }) {
   const [shuffleMode, setShuffleMode] = useState(false);
   const [playHistory, setPlayHistory] = useState([]);
   const [listenersCount, setListenersCount] = useState(0);
+  const [favorites, setFavorites] = useState([]);
+  const [recentlyPlayed, setRecentlyPlayed] = useState([]);
 
   // Initialize audio element
   useEffect(() => {
@@ -220,6 +222,70 @@ export function RadioProvider({ children }) {
     }
   }, []);
 
+  // Add to favorites
+  const addToFavorites = useCallback(async (track) => {
+    if (!track || favorites.some(f => f.id === track.id)) return;
+    setFavorites(prev => [...prev, track]);
+    
+    // Persist to user profile if logged in
+    try {
+      const user = await base44.auth.me();
+      if (user) {
+        const profiles = await base44.entities.Profile.filter({ created_by: user.email });
+        if (profiles[0]) {
+          const currentFavs = profiles[0].favorite_tracks || [];
+          if (!currentFavs.includes(track.id)) {
+            await base44.entities.Profile.update(profiles[0].id, {
+              favorite_tracks: [...currentFavs, track.id],
+            });
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Could not persist favorite:', e);
+    }
+  }, [favorites]);
+
+  // Remove from favorites
+  const removeFromFavorites = useCallback(async (trackId) => {
+    setFavorites(prev => prev.filter(f => f.id !== trackId));
+    
+    try {
+      const user = await base44.auth.me();
+      if (user) {
+        const profiles = await base44.entities.Profile.filter({ created_by: user.email });
+        if (profiles[0]) {
+          const currentFavs = profiles[0].favorite_tracks || [];
+          await base44.entities.Profile.update(profiles[0].id, {
+            favorite_tracks: currentFavs.filter(id => id !== trackId),
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('Could not remove favorite:', e);
+    }
+  }, []);
+
+  // Load favorites on mount
+  useEffect(() => {
+    const loadFavorites = async () => {
+      try {
+        const user = await base44.auth.me();
+        if (user) {
+          const profiles = await base44.entities.Profile.filter({ created_by: user.email });
+          if (profiles[0]?.favorite_tracks?.length > 0) {
+            const tracks = await base44.entities.RadioTrack.list();
+            const favTracks = tracks.filter(t => profiles[0].favorite_tracks.includes(t.id));
+            setFavorites(favTracks);
+          }
+        }
+      } catch (e) {
+        // Not logged in
+      }
+    };
+    loadFavorites();
+  }, []);
+
   const value = {
     // State
     currentTrack,
@@ -236,6 +302,8 @@ export function RadioProvider({ children }) {
     shuffleMode,
     playHistory,
     listenersCount,
+    favorites,
+    recentlyPlayed,
 
     // Actions
     play,
@@ -254,6 +322,8 @@ export function RadioProvider({ children }) {
     toggleShuffle,
     likeCurrentTrack,
     loadRadioPlaylist,
+    addToFavorites,
+    removeFromFavorites,
   };
 
   return (
