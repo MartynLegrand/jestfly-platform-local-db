@@ -1202,7 +1202,7 @@ export default function PlannerCanvas({ flow, onSave }) {
   // Get edge positions
   const getItemCenter = (id) => {
     const node = nodes.find(n => n.id === id);
-    if (node) return { x: node.x + 240, y: node.y + 50 };
+    if (node) return { x: node.x + 248, y: node.y + 50 };
     const shape = shapes.find(s => s.id === id);
     if (shape) return { x: shape.x + shape.width, y: shape.y + shape.height / 2 };
     return { x: 0, y: 0 };
