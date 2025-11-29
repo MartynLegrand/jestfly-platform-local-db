@@ -22,6 +22,8 @@ import NFTShowcase3D from "@/components/landing/NFTShowcase3D";
 import FeatureCards3D from "@/components/landing/FeatureCards3D";
 import PersonaSelector from "@/components/landing/PersonaSelector";
 import CTASection from "@/components/landing/CTASection";
+import ParallaxScene3D from "@/components/landing/ParallaxScene3D";
+import StatsCounter from "@/components/landing/StatsCounter";
 
 const Landing = () => {
   const { t } = useLocale();
@@ -128,6 +130,32 @@ const Landing = () => {
         subtitle="JestTokens are more than collectibles—they're keys to exclusive experiences. Own a piece of your favorite artist's journey."
         onCta={() => window.location.href = createPageUrl("FanStore")}
       />
+
+      {/* Stats Section */}
+      <section className="relative py-20 overflow-hidden">
+        <ParallaxScene3D className="opacity-50" />
+        <div className="relative z-10 max-w-6xl mx-auto px-6">
+          <div className="text-center mb-12">
+            <SlideUp>
+              <JBadge className="mb-4">Números que Importam</JBadge>
+              <h2 className="text-3xl lg:text-4xl font-bold text-white mb-4">
+                Comunidade em Crescimento
+              </h2>
+              <p className="text-gray-400 max-w-2xl mx-auto">
+                Junte-se a milhares de artistas e fãs construindo o futuro do entretenimento
+              </p>
+            </SlideUp>
+          </div>
+          <StatsCounter 
+            stats={[
+              { icon: Users, label: 'JestFlyers', value: 12500, suffix: '+', color: 'purple', iconColor: '#8B5CF6', change: 15 },
+              { icon: Music, label: 'JestCreators', value: 850, suffix: '+', color: 'green', iconColor: '#10B981', change: 8 },
+              { icon: Sparkles, label: 'JestTokens', value: 45000, suffix: '+', color: 'blue', iconColor: '#3B82F6', change: 22 },
+              { icon: Gift, label: 'JC Distribuídos', value: 2500000, prefix: '', suffix: '', color: 'amber', iconColor: '#F59E0B', change: 35 },
+            ]}
+          />
+        </div>
+      </section>
 
       {/* CTA Section - Gradient */}
       <CTASection
