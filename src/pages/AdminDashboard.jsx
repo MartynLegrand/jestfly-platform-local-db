@@ -130,10 +130,15 @@ const AdminDashboard = () => {
         }))
       ].slice(0, 4);
 
+  const pendingBookingRequests = bookingRequests.filter(r => r.status === 'pending_review').length;
+  const pendingDemos = demos.filter(d => d.status === 'pending').length;
+  const activeResources = resources.filter(r => r.status === 'active').length;
+
   const alerts = [
-    activeAirdrops > 10 && { type: "warning", message: `${activeAirdrops} active airdrops running`, time: "now" },
-    profiles.filter(p => !p.display_name).length > 0 && { type: "info", message: `${profiles.filter(p => !p.display_name).length} profiles need completion`, time: "now" },
-    { type: "success", message: `${totalUsers} total users registered`, time: "now" },
+    pendingBookingRequests > 0 && { type: "warning", message: `${pendingBookingRequests} booking requests aguardando`, time: "now" },
+    pendingDemos > 0 && { type: "warning", message: `${pendingDemos} demos para revisar`, time: "now" },
+    activeAirdrops > 10 && { type: "info", message: `${activeAirdrops} airdrops ativos`, time: "now" },
+    { type: "success", message: `${totalUsers} usuários, ${activeResources} recursos ativos`, time: "now" },
   ].filter(Boolean);
 
   if (isLoading) {
