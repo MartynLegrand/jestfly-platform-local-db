@@ -1074,8 +1074,16 @@ export default function PlannerCanvas({ flow, onSave }) {
       const rect = canvasRef.current?.getBoundingClientRect();
       const mouseX = (e.clientX - rect.left - offset.x) / scale;
       const mouseY = (e.clientY - rect.top - offset.y) / scale;
-      // Check nodes
-      const targetNode = nodes.find(n => mouseX >= n.x - 20 && mouseX <= n.x + 30 && Math.abs(mouseY - (n.y + 50)) <= 40);
+      // Check nodes - expanded hit area for input handle (left side)
+      const targetNode = nodes.find(n => {
+        const nodeWidth = 240;
+        const nodeHeight = 100;
+        // Check if mouse is near the input handle (left side of node)
+        const nearInputHandle = mouseX >= n.x - 20 && mouseX <= n.x + 40 && mouseY >= n.y && mouseY <= n.y + nodeHeight;
+        // Also check if mouse is anywhere on the node
+        const onNode = mouseX >= n.x && mouseX <= n.x + nodeWidth && mouseY >= n.y && mouseY <= n.y + nodeHeight;
+        return nearInputHandle || onNode;
+      });
       // Check shapes
       const targetShape = shapes.find(s => mouseX >= s.x && mouseX <= s.x + s.width && mouseY >= s.y && mouseY <= s.y + s.height);
       const target = targetNode || targetShape;
