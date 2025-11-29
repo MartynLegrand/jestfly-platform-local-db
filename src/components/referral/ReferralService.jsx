@@ -12,6 +12,12 @@ const REFERRAL_TIERS = [
   { count: 100, jestcoin: 300, xp: 500, referredBonus: 100 },
 ];
 
+// Multi-tier referral config (tier 2, tier 3 rewards)
+const MULTI_TIER_CONFIG = {
+  tier2: { jestcoin: 10, xp: 20 }, // Referral of referral
+  tier3: { jestcoin: 5, xp: 10 },  // Third level
+};
+
 class ReferralService {
   // ============== CODE GENERATION ==============
 
@@ -150,6 +156,9 @@ class ReferralService {
 
     // Update leaderboard
     await gamificationEngine.updateLeaderboard(referral.referrer_id, 'referrals', 1);
+
+    // Process multi-tier rewards
+    await this.processMultiTierRewards(referredUserId);
 
     return { success: true, referral };
   }
@@ -305,6 +314,96 @@ class ReferralService {
     const link = this.getReferralLink(code);
     await navigator.clipboard.writeText(link);
     return link;
+  }
+
+  // ============== MULTI-TIER REFERRAL ==============
+
+  // Process multi-tier rewards (called when a referral completes)
+  async processMultiTierRewards(referredUserId) {
+    // Get config to check if multi-tier is enabled
+    try {
+      const { platformConfigService } = await import('@/components/config/PlatformConfigService');
+      const config = await platformConfigService.getReferralConfig();
+      
+      if (!config.multi_tier_enabled) return;
+
+      const tierLevels = config.tier_levels || 1;
+      if (tierLevels < 2) return;
+
+      // Find who referred this user
+      const referral = (await base44.entities.Referral.filter({
+        referred_id: referredUserId,
+        status: 'rewarded',
+      }))[0];
+
+      if (!referral) return;
+
+      // Award tier 2 rewards to the original referrer's referrer
+      const tier1ReferrerProfile = (await base44.entities.Profile.filter({ 
+        created_by: referral.referrer_id 
+      }))[0];
+
+      if (tier1ReferrerProfile?.referred_by) {
+        // Find tier 2 referrer
+        const tier2ReferrerProfiles = await base44.entities.Profile.filter({ 
+          referral_code: tier1ReferrerProfile.referred_by 
+        });
+        
+        if (tier2ReferrerProfiles.length > 0) {
+          const tier2ReferrerId = tier2ReferrerProfiles[0].created_by;
+          
+          // Award tier 2 rewards
+          if (MULTI_TIER_CONFIG.tier2.jestcoin > 0) {
+            await walletService.addBalance(
+              tier2ReferrerId, 
+              MULTI_TIER_CONFIG.tier2.jestcoin, 
+              'referral', 
+              'Bônus de indicação Tier 2'
+            );
+          }
+          
+          if (MULTI_TIER_CONFIG.tier2.xp > 0) {
+            await gamificationEngine.awardXP(
+              tier2ReferrerId, 
+              MULTI_TIER_CONFIG.tier2.xp, 
+              'referral', 
+              'Tier 2 Referral'
+            );
+          }
+
+          // Process tier 3 if enabled
+          if (tierLevels >= 3 && tier2ReferrerProfiles[0]?.referred_by) {
+            const tier3ReferrerProfiles = await base44.entities.Profile.filter({ 
+              referral_code: tier2ReferrerProfiles[0].referred_by 
+            });
+            
+            if (tier3ReferrerProfiles.length > 0) {
+              const tier3ReferrerId = tier3ReferrerProfiles[0].created_by;
+              
+              if (MULTI_TIER_CONFIG.tier3.jestcoin > 0) {
+                await walletService.addBalance(
+                  tier3ReferrerId, 
+                  MULTI_TIER_CONFIG.tier3.jestcoin, 
+                  'referral', 
+                  'Bônus de indicação Tier 3'
+                );
+              }
+              
+              if (MULTI_TIER_CONFIG.tier3.xp > 0) {
+                await gamificationEngine.awardXP(
+                  tier3ReferrerId, 
+                  MULTI_TIER_CONFIG.tier3.xp, 
+                  'referral', 
+                  'Tier 3 Referral'
+                );
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Multi-tier referral processing error:', e);
+    }
   }
 }
 
