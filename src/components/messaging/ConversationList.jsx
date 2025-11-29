@@ -9,14 +9,14 @@ import JAvatar from '@/components/ui/JAvatar';
 import JButton from '@/components/ui/JButton';
 import JBadge from '@/components/ui/JBadge';
 import { Input } from '@/components/ui/input';
-import { MessagingService } from './MessagingService';
+import { messagingService } from './MessagingService';
 
 export default function ConversationList({ userId, selectedId, onSelect, onNewConversation }) {
   const [search, setSearch] = React.useState('');
 
   const { data: conversations = [], isLoading } = useQuery({
     queryKey: ['conversations', userId],
-    queryFn: () => MessagingService.getUserConversations(userId),
+    queryFn: () => messagingService.getUserConversations(userId),
     enabled: !!userId,
     refetchInterval: 30000,
   });

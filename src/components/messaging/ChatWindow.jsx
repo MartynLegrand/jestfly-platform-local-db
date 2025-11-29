@@ -19,7 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MessagingService } from './MessagingService';
+import { messagingService } from './MessagingService';
 import { base44 } from '@/api/base44Client';
 
 export default function ChatWindow({ conversation, userId, userProfile, onBack }) {
@@ -33,7 +33,7 @@ export default function ChatWindow({ conversation, userId, userProfile, onBack }
   // Buscar mensagens
   const { data: messages = [], isLoading } = useQuery({
     queryKey: ['messages', conversation.id],
-    queryFn: () => MessagingService.getMessages(conversation.id, 100),
+    queryFn: () => messagingService.getMessages(conversation.id, 100),
     enabled: !!conversation.id,
     refetchInterval: 5000, // Polling a cada 5s
   });
@@ -41,7 +41,7 @@ export default function ChatWindow({ conversation, userId, userProfile, onBack }
   // Marcar como lida ao abrir
   useEffect(() => {
     if (conversation.id && userId) {
-      MessagingService.markAsRead(conversation.id, userId);
+      messagingService.markAsRead(conversation.id, userId);
       queryClient.invalidateQueries(['conversations']);
     }
   }, [conversation.id, userId, messages.length]);
@@ -53,11 +53,9 @@ export default function ChatWindow({ conversation, userId, userProfile, onBack }
 
   // Enviar mensagem
   const sendMutation = useMutation({
-    mutationFn: (content) => MessagingService.sendMessage(
+    mutationFn: (content) => messagingService.sendMessage(
       conversation.id,
-      userId,
-      content,
-      'text'
+      content
     ),
     onSuccess: () => {
       queryClient.invalidateQueries(['messages', conversation.id]);
@@ -71,12 +69,10 @@ export default function ChatWindow({ conversation, userId, userProfile, onBack }
   const uploadMutation = useMutation({
     mutationFn: async (file) => {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      return MessagingService.sendMessage(
+      return messagingService.sendMessage(
         conversation.id,
-        userId,
         file.name,
-        'image',
-        { media_url: file_url, media_metadata: { filename: file.name, size: file.size } }
+        { type: 'image', attachments: [{ url: file_url, name: file.name, size: file.size }] }
       );
     },
     onSuccess: () => {
@@ -87,7 +83,7 @@ export default function ChatWindow({ conversation, userId, userProfile, onBack }
 
   // Toggle pin
   const pinMutation = useMutation({
-    mutationFn: () => MessagingService.togglePin(conversation.id),
+    mutationFn: () => messagingService.archiveConversation(conversation.id, userId),
     onSuccess: () => {
       queryClient.invalidateQueries(['conversations']);
       toast.success(conversation.is_pinned ? 'Conversa desafixada' : 'Conversa fixada');
@@ -96,7 +92,7 @@ export default function ChatWindow({ conversation, userId, userProfile, onBack }
 
   // Toggle archive
   const archiveMutation = useMutation({
-    mutationFn: () => MessagingService.toggleArchive(conversation.id, userId),
+    mutationFn: () => messagingService.archiveConversation(conversation.id, userId),
     onSuccess: () => {
       queryClient.invalidateQueries(['conversations']);
       toast.success(conversation.is_archived ? 'Conversa desarquivada' : 'Conversa arquivada');
