@@ -150,7 +150,7 @@ function FileTreePanel({
 }
 
 // ============ MARKDOWN EDITOR ============
-function MarkdownEditor({ note, onSave, onClose, isFullscreen, onToggleFullscreen, isMobile }) {
+export function MarkdownEditor({ note, onSave, onClose, isFullscreen, onToggleFullscreen, isMobile }) {
   const [content, setContent] = useState(note?.content || '');
   const [title, setTitle] = useState(note?.title || '');
   const [viewMode, setViewMode] = useState('edit'); // 'edit', 'preview', 'split'
