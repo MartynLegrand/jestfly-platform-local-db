@@ -6,7 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { Menu, LogOut, User, Settings, Wallet } from "lucide-react";
 import JAvatar from "@/components/ui/JAvatar";
 import { useQuery } from "@tanstack/react-query";
-import { formatJC, getOrCreateWallet } from "@/components/wallet/WalletService";
+import { formatJestCoin, walletService } from "@/components/wallet/WalletService";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import GlobalSearch from "@/components/layout/GlobalSearch";
 import WalletButton from "@/components/wallet/WalletButton";
@@ -39,7 +39,7 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton, isAdmin, viewMode, onVi
   // Buscar carteira para mostrar saldo
   const { data: wallet } = useQuery({
     queryKey: ['topbar-wallet', user?.email],
-    queryFn: () => getOrCreateWallet(user.email),
+    queryFn: () => walletService.getOrCreateWallet(user.email),
     enabled: !!user?.email,
     staleTime: 30000,
   });
@@ -87,7 +87,7 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton, isAdmin, viewMode, onVi
           >
             <Wallet className="h-4 w-4 text-amber-500" />
             <span className="text-sm font-medium text-amber-400">
-              {formatJC(wallet.jestcoin_balance)}
+              {formatJestCoin(wallet.jestcoin_balance)}
             </span>
           </Link>
         )}
