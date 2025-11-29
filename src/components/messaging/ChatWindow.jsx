@@ -140,11 +140,11 @@ export default function ChatWindow({ conversation, userId, userProfile, onBack }
 
   // Get other participant for direct chats
   const otherParticipant = conversation.type === 'direct' 
-    ? conversation.participants?.find(p => p.user_id !== userId)
+    ? conversation.participants?.find(p => (p.id || p.user_id) !== userId)
     : null;
 
-  const chatName = conversation.title || otherParticipant?.user_name || 'Grupo';
-  const chatAvatar = conversation.avatar_url || otherParticipant?.user_avatar;
+  const chatName = conversation.name || conversation.title || otherParticipant?.name || otherParticipant?.user_name || 'Grupo';
+  const chatAvatar = conversation.avatar_url || otherParticipant?.avatar || otherParticipant?.user_avatar;
 
   return (
     <div className="flex flex-col h-full">
@@ -158,7 +158,7 @@ export default function ChatWindow({ conversation, userId, userProfile, onBack }
         
         <div className="flex-1 min-w-0">
           <h3 className="font-semibold text-white truncate">{chatName}</h3>
-          {otherParticipant?.user_persona === 'artist' && (
+          {(otherParticipant?.user_persona === 'artist' || otherParticipant?.persona === 'artist') && (
             <JBadge variant="outline" size="sm">🎵 Artista</JBadge>
           )}
         </div>
