@@ -1,547 +1,517 @@
-/**
- * FlowExecutionEngine - Executa flows do Planner como um workflow engine
- * Inspirado no n8n, processa nodes sequencialmente com suporte a:
- * - Condicionais
- * - Loops
- * - Chamadas LLM
- * - Integrações externas
- * - Paralelismo
- */
-
+import React from 'react';
 import { base44 } from "@/api/base44Client";
+import { toast } from "sonner";
 
-class FlowExecutionEngineClass {
-  constructor() {
-    this.executionContext = {};
-    this.nodeResults = {};
-    this.abortController = null;
+// Flow Execution Engine - Executes nodes in real-time and persists results
+export class FlowExecutionEngine {
+  constructor(flow, options = {}) {
+    this.flow = flow;
+    this.nodes = flow.nodes || [];
+    this.edges = flow.edges || [];
+    this.onNodeStart = options.onNodeStart || (() => {});
+    this.onNodeComplete = options.onNodeComplete || (() => {});
+    this.onNodeError = options.onNodeError || (() => {});
+    this.onComplete = options.onComplete || (() => {});
+    this.onProgress = options.onProgress || (() => {});
+    
+    this.context = {};
+    this.executionLog = [];
+    this.notesCreated = [];
+    this.isRunning = false;
+    this.executionId = null;
   }
 
-  // ============== EXECUTION ==============
-
-  async executeFlow(flowId, inputData = {}, options = {}) {
-    const { onProgress, onNodeComplete, dryRun = false } = options;
-
-    // Fetch flow
-    const flows = await base44.entities.PlannerFlow.filter({ id: flowId });
-    const flow = flows[0];
-
-    if (!flow) throw new Error('Flow não encontrado');
-    if (!flow.nodes || flow.nodes.length === 0) {
-      return { success: true, results: {}, message: 'Flow vazio' };
-    }
-
-    // Initialize context
-    this.executionContext = {
-      flowId,
-      flowTitle: flow.title,
-      startedAt: new Date().toISOString(),
-      inputData,
-      variables: { ...inputData },
-      nodeResults: {},
-    };
-    this.nodeResults = {};
-    this.abortController = new AbortController();
-
-    // Create execution record
-    let execution = null;
-    if (!dryRun) {
-      execution = await base44.entities.FlowExecution.create({
-        flow_id: flowId,
-        flow_title: flow.title,
-        status: 'running',
-        started_at: new Date().toISOString(),
-        input_data: inputData,
-        node_results: {},
-      });
-    }
-
-    try {
-      // Build execution order (topological sort based on edges)
-      const executionOrder = this._getExecutionOrder(flow.nodes, flow.edges || []);
-
-      // Execute each node
-      for (let i = 0; i < executionOrder.length; i++) {
-        const node = executionOrder[i];
-
-        // Check for abort
-        if (this.abortController.signal.aborted) {
-          throw new Error('Execução cancelada');
-        }
-
-        // Report progress
-        if (onProgress) {
-          onProgress({
-            currentNode: node.id,
-            currentIndex: i,
-            totalNodes: executionOrder.length,
-            percentage: Math.round((i / executionOrder.length) * 100),
-          });
-        }
-
-        // Execute node
-        const result = await this._executeNode(node, flow.edges || []);
-        this.nodeResults[node.id] = result;
-        this.executionContext.nodeResults[node.id] = result;
-
-        // Callback
-        if (onNodeComplete) {
-          onNodeComplete(node.id, result);
-        }
-
-        // Check for conditional break
-        if (result.status === 'skip_rest') {
-          break;
-        }
-      }
-
-      // Update execution record
-      if (execution) {
-        await base44.entities.FlowExecution.update(execution.id, {
-          status: 'completed',
-          completed_at: new Date().toISOString(),
-          node_results: this.nodeResults,
-          output_data: this.executionContext.variables,
-        });
-      }
-
-      return {
-        success: true,
-        executionId: execution?.id,
-        results: this.nodeResults,
-        output: this.executionContext.variables,
-      };
-
-    } catch (error) {
-      // Update execution record with error
-      if (execution) {
-        await base44.entities.FlowExecution.update(execution.id, {
-          status: 'failed',
-          completed_at: new Date().toISOString(),
-          error_message: error.message,
-          node_results: this.nodeResults,
-        });
-      }
-
-      return {
-        success: false,
-        executionId: execution?.id,
-        error: error.message,
-        results: this.nodeResults,
-      };
-    }
+  // Find nodes with no incoming edges (start nodes)
+  getStartNodes() {
+    const targetNodes = new Set(this.edges.map(e => e.target));
+    return this.nodes.filter(n => !targetNodes.has(n.id));
   }
 
-  // Abort current execution
-  abort() {
-    if (this.abortController) {
-      this.abortController.abort();
-    }
+  // Get outgoing edges from a node
+  getOutgoingEdges(nodeId) {
+    return this.edges.filter(e => e.source === nodeId);
   }
 
-  // ============== NODE EXECUTION ==============
+  // Get next nodes to execute
+  getNextNodes(nodeId, conditionResult = true) {
+    const outgoingEdges = this.getOutgoingEdges(nodeId);
+    return outgoingEdges
+      .filter(edge => {
+        // For condition nodes, filter by branch
+        if (edge.handleType === 'true' && !conditionResult) return false;
+        if (edge.handleType === 'false' && conditionResult) return false;
+        return true;
+      })
+      .map(edge => this.nodes.find(n => n.id === edge.target))
+      .filter(Boolean);
+  }
 
-  async _executeNode(node, edges) {
+  // Execute a single node
+  async executeNode(node, input = null) {
     const startTime = Date.now();
-    const nodeType = node.type;
-    const nodeData = node.data || {};
-
+    this.onNodeStart(node.id);
+    
     try {
       let output = null;
+      const data = node.data || {};
 
-      switch (nodeType) {
-        case 'trigger':
-          output = await this._executeTrigger(node);
-          break;
-
+      switch (node.type) {
+        // AI/LLM Nodes
         case 'llm':
-          output = await this._executeLLM(node);
+        case 'analyzer':
+        case 'summarizer':
+          if (data.prompt) {
+            const prompt = this.interpolate(data.prompt, input);
+            const response = await base44.integrations.Core.InvokeLLM({ 
+              prompt,
+              response_json_schema: data.response_schema
+            });
+            output = typeof response === 'string' ? { text: response } : response;
+          }
           break;
 
-        case 'action':
-          output = await this._executeAction(node);
+        case 'translator':
+          if (data.prompt) {
+            const text = this.interpolate(data.prompt, input);
+            const response = await base44.integrations.Core.InvokeLLM({
+              prompt: `Translate the following to ${data.target_language || 'English'}: ${text}`
+            });
+            output = { translated: response };
+          }
           break;
 
+        case 'image_gen':
+          if (data.prompt) {
+            const prompt = this.interpolate(data.prompt, input);
+            const response = await base44.integrations.Core.GenerateImage({ prompt });
+            output = response;
+          }
+          break;
+
+        // Entity Nodes - Create real records
+        case 'note':
+          const noteTitle = data.title || 'Flow Generated Note';
+          const noteContent = this.interpolate(data.content || '', input);
+          const note = await base44.entities.PlannerNote.create({
+            title: noteTitle,
+            content: noteContent,
+            flow_id: this.flow.id,
+            tags: ['auto-generated', 'flow-output']
+          });
+          this.notesCreated.push(note.id);
+          output = { note_id: note.id, title: noteTitle };
+          break;
+
+        case 'store_item':
+          const item = await base44.entities.StoreItem.create({
+            title: data.title || 'New Item',
+            description: data.description,
+            price: data.price || 0,
+            type: data.item_type || 'digital',
+            image_url: data.image_url || input?.url,
+            stock: data.stock ?? -1,
+            status: 'draft'
+          });
+          output = { item_id: item.id };
+          break;
+
+        case 'nft':
+          const nft = await base44.entities.JestToken.create({
+            name: data.title || 'New NFT',
+            description: data.description,
+            image_url: data.image_url || input?.url,
+            token_type: data.token_type || 'collectible',
+            rarity: data.rarity || 'common',
+            price: data.price,
+            total_editions: data.total_editions || 1,
+            is_for_sale: false
+          });
+          output = { nft_id: nft.id };
+          break;
+
+        case 'airdrop':
+          const campaign = await base44.entities.AirdropCampaign.create({
+            title: data.title || 'New Airdrop',
+            description: data.description,
+            reward_type: data.reward_type || 'jestcoin',
+            reward_amount: data.reward_amount || 10,
+            max_claims: data.max_claims || 100,
+            claimed_count: 0,
+            status: 'draft'
+          });
+          output = { campaign_id: campaign.id };
+          break;
+
+        case 'community_post':
+          const post = await base44.entities.CommunityPost.create({
+            content: this.interpolate(data.content || '', input),
+            post_type: data.post_type || 'general'
+          });
+          output = { post_id: post.id };
+          break;
+
+        case 'booking':
+          const booking = await base44.entities.Booking.create({
+            title: data.title || 'New Booking',
+            description: data.description,
+            booking_type: data.booking_type || 'consultation',
+            date: data.date,
+            time_slot: data.time_slot,
+            duration_minutes: data.duration_minutes || 60,
+            status: 'pending'
+          });
+          output = { booking_id: booking.id };
+          break;
+
+        // Communication Nodes
+        case 'email':
+          if (data.to) {
+            await base44.integrations.Core.SendEmail({
+              to: this.interpolate(data.to, input),
+              subject: this.interpolate(data.subject || 'Notification', input),
+              body: this.interpolate(data.body || '', input)
+            });
+            output = { sent: true, to: data.to };
+          }
+          break;
+
+        case 'user_notify':
+          await base44.entities.Notification.create({
+            user_id: this.interpolate(data.user_target, input),
+            title: 'Flow Notification',
+            message: this.interpolate(data.message || '', input),
+            type: 'system'
+          });
+          output = { notified: true };
+          break;
+
+        case 'user_reward':
+          const targetUser = this.interpolate(data.user_target, input);
+          const profiles = await base44.entities.Profile.filter({ created_by: targetUser });
+          if (profiles[0]) {
+            await base44.entities.Profile.update(profiles[0].id, {
+              jestcoin_balance: (profiles[0].jestcoin_balance || 0) + (data.reward_amount || 0)
+            });
+            await base44.entities.Transaction.create({
+              user_id: targetUser,
+              amount: data.reward_amount || 0,
+              type: 'earn',
+              source: 'reward',
+              description: 'Flow reward'
+            });
+          }
+          output = { rewarded: true, amount: data.reward_amount };
+          break;
+
+        // Logic Nodes
         case 'condition':
-          output = await this._executeCondition(node, edges);
-          break;
-
-        case 'loop':
-          output = await this._executeLoop(node, edges);
-          break;
-
-        case 'http':
-          output = await this._executeHTTP(node);
-          break;
-
-        case 'entity':
-          output = await this._executeEntity(node);
-          break;
-
-        case 'transform':
-          output = await this._executeTransform(node);
+          const condition = this.interpolate(data.condition || 'true', input);
+          try {
+            output = { result: eval(condition), condition };
+          } catch {
+            output = { result: false, condition };
+          }
           break;
 
         case 'delay':
-          output = await this._executeDelay(node);
+          const seconds = data.delay_seconds || 5;
+          const unit = data.delay_unit || 'seconds';
+          let ms = seconds * 1000;
+          if (unit === 'minutes') ms = seconds * 60 * 1000;
+          if (unit === 'hours') ms = seconds * 60 * 60 * 1000;
+          await new Promise(r => setTimeout(r, Math.min(ms, 30000))); // Max 30s delay
+          output = { delayed: seconds, unit };
           break;
 
-        case 'notification':
-          output = await this._executeNotification(node);
+        case 'transform':
+          try {
+            const transformFn = new Function('input', `return ${data.transform || 'input'}`);
+            output = transformFn(input);
+          } catch (e) {
+            output = input;
+          }
+          break;
+
+        case 'code':
+          try {
+            const codeFn = new Function('input', 'context', data.code || 'return input');
+            output = codeFn(input, this.context);
+          } catch (e) {
+            output = { error: e.message };
+          }
+          break;
+
+        case 'log':
+          const logMessage = this.interpolate(data.message || '{{input}}', input);
+          console.log('[Flow Log]', logMessage);
+          output = { logged: logMessage };
+          break;
+
+        // Pass-through nodes
+        case 'text_input':
+        case 'file_input':
+          output = input || data.default_value;
           break;
 
         default:
-          output = { message: `Node type ${nodeType} executed (no-op)` };
+          output = input;
       }
 
-      return {
+      // Store in context
+      this.context[node.id] = output;
+
+      const logEntry = {
+        node_id: node.id,
+        node_type: node.type,
         status: 'success',
         output,
-        duration: Date.now() - startTime,
-        executedAt: new Date().toISOString(),
+        timestamp: new Date().toISOString(),
+        duration_ms: Date.now() - startTime
       };
+      this.executionLog.push(logEntry);
+      this.onNodeComplete(node.id, output);
 
+      return { success: true, output };
     } catch (error) {
-      return {
+      const logEntry = {
+        node_id: node.id,
+        node_type: node.type,
         status: 'error',
         error: error.message,
-        duration: Date.now() - startTime,
-        executedAt: new Date().toISOString(),
+        timestamp: new Date().toISOString(),
+        duration_ms: Date.now() - startTime
       };
+      this.executionLog.push(logEntry);
+      this.onNodeError(node.id, error);
+      
+      return { success: false, error: error.message };
     }
   }
 
-  // ============== NODE TYPE HANDLERS ==============
-
-  async _executeTrigger(node) {
-    // Trigger nodes just pass through input data
-    return {
-      triggered: true,
-      data: this.executionContext.inputData,
-    };
-  }
-
-  async _executeLLM(node) {
-    const { prompt, jsonSchema, addContext } = node.data || {};
-
-    if (!prompt) {
-      return { error: 'Prompt não definido' };
-    }
-
-    // Replace variables in prompt
-    const processedPrompt = this._replaceVariables(prompt);
-
-    const response = await base44.integrations.Core.InvokeLLM({
-      prompt: processedPrompt,
-      response_json_schema: jsonSchema,
-      add_context_from_internet: addContext || false,
+  // Interpolate variables in strings
+  interpolate(template, input) {
+    if (!template) return template;
+    let result = template;
+    
+    // Replace {{input}} with input value
+    result = result.replace(/\{\{input\}\}/g, 
+      typeof input === 'object' ? JSON.stringify(input) : String(input || '')
+    );
+    
+    // Replace {{context.nodeId}} with node outputs
+    result = result.replace(/\{\{context\.([^}]+)\}\}/g, (_, key) => {
+      const value = this.context[key];
+      return typeof value === 'object' ? JSON.stringify(value) : String(value || '');
     });
-
-    // Store in variables
-    if (node.data?.outputVariable) {
-      this.executionContext.variables[node.data.outputVariable] = response;
-    }
-
-    return { response };
-  }
-
-  async _executeAction(node) {
-    const { actionType, actionConfig } = node.data || {};
-
-    switch (actionType) {
-      case 'create_entity':
-        const created = await base44.entities[actionConfig.entity].create(actionConfig.data);
-        return { created };
-
-      case 'update_entity':
-        await base44.entities[actionConfig.entity].update(actionConfig.id, actionConfig.data);
-        return { updated: true };
-
-      case 'send_email':
-        await base44.integrations.Core.SendEmail({
-          to: this._replaceVariables(actionConfig.to),
-          subject: this._replaceVariables(actionConfig.subject),
-          body: this._replaceVariables(actionConfig.body),
-        });
-        return { sent: true };
-
-      case 'generate_image':
-        const image = await base44.integrations.Core.GenerateImage({
-          prompt: this._replaceVariables(actionConfig.prompt),
-        });
-        return { imageUrl: image.url };
-
-      default:
-        return { message: `Action ${actionType} executed` };
-    }
-  }
-
-  async _executeCondition(node, edges) {
-    const { condition, operator, value } = node.data || {};
-
-    // Get the value to check from variables
-    const actualValue = this._getVariable(condition);
-
-    let result = false;
-
-    switch (operator) {
-      case 'equals':
-        result = actualValue === value;
-        break;
-      case 'not_equals':
-        result = actualValue !== value;
-        break;
-      case 'contains':
-        result = String(actualValue).includes(value);
-        break;
-      case 'greater_than':
-        result = Number(actualValue) > Number(value);
-        break;
-      case 'less_than':
-        result = Number(actualValue) < Number(value);
-        break;
-      case 'exists':
-        result = actualValue !== undefined && actualValue !== null;
-        break;
-      case 'is_empty':
-        result = !actualValue || (Array.isArray(actualValue) && actualValue.length === 0);
-        break;
-      default:
-        result = Boolean(actualValue);
-    }
-
-    return { 
-      condition: result,
-      branch: result ? 'true' : 'false',
-    };
-  }
-
-  async _executeLoop(node, edges) {
-    const { loopType, items, maxIterations = 10 } = node.data || {};
-    const results = [];
-
-    let itemsToLoop = [];
-
-    if (loopType === 'forEach') {
-      itemsToLoop = this._getVariable(items) || [];
-    } else if (loopType === 'count') {
-      itemsToLoop = Array.from({ length: Math.min(items, maxIterations) }, (_, i) => i);
-    }
-
-    for (let i = 0; i < Math.min(itemsToLoop.length, maxIterations); i++) {
-      this.executionContext.variables.$index = i;
-      this.executionContext.variables.$item = itemsToLoop[i];
-      results.push({ index: i, item: itemsToLoop[i] });
-    }
-
-    return { iterations: results.length, results };
-  }
-
-  async _executeHTTP(node) {
-    const { url, method = 'GET', headers = {}, body } = node.data || {};
-
-    const response = await fetch(this._replaceVariables(url), {
-      method,
-      headers: JSON.parse(this._replaceVariables(JSON.stringify(headers))),
-      body: body ? this._replaceVariables(JSON.stringify(body)) : undefined,
-    });
-
-    const data = await response.json().catch(() => response.text());
-
-    return { 
-      status: response.status,
-      data,
-    };
-  }
-
-  async _executeEntity(node) {
-    const { operation, entityName, filter, data, id } = node.data || {};
-
-    switch (operation) {
-      case 'list':
-        const items = await base44.entities[entityName].filter(filter || {});
-        this.executionContext.variables[`${entityName}_list`] = items;
-        return { items, count: items.length };
-
-      case 'create':
-        const created = await base44.entities[entityName].create(
-          JSON.parse(this._replaceVariables(JSON.stringify(data)))
-        );
-        return { created };
-
-      case 'update':
-        await base44.entities[entityName].update(id, 
-          JSON.parse(this._replaceVariables(JSON.stringify(data)))
-        );
-        return { updated: true };
-
-      case 'delete':
-        await base44.entities[entityName].delete(id);
-        return { deleted: true };
-
-      default:
-        return { error: 'Unknown operation' };
-    }
-  }
-
-  async _executeTransform(node) {
-    const { transformType, input, expression } = node.data || {};
-    const inputValue = this._getVariable(input);
-
-    let result;
-
-    switch (transformType) {
-      case 'map':
-        result = Array.isArray(inputValue) 
-          ? inputValue.map(item => eval(`(${expression})`)(item))
-          : inputValue;
-        break;
-
-      case 'filter':
-        result = Array.isArray(inputValue)
-          ? inputValue.filter(item => eval(`(${expression})`)(item))
-          : inputValue;
-        break;
-
-      case 'join':
-        result = Array.isArray(inputValue) ? inputValue.join(expression || ', ') : inputValue;
-        break;
-
-      case 'split':
-        result = typeof inputValue === 'string' ? inputValue.split(expression || ',') : inputValue;
-        break;
-
-      case 'json_parse':
-        result = typeof inputValue === 'string' ? JSON.parse(inputValue) : inputValue;
-        break;
-
-      case 'json_stringify':
-        result = JSON.stringify(inputValue);
-        break;
-
-      default:
-        result = inputValue;
-    }
-
-    if (node.data?.outputVariable) {
-      this.executionContext.variables[node.data.outputVariable] = result;
-    }
-
-    return { result };
-  }
-
-  async _executeDelay(node) {
-    const { delayMs = 1000 } = node.data || {};
-    await new Promise(resolve => setTimeout(resolve, delayMs));
-    return { delayed: delayMs };
-  }
-
-  async _executeNotification(node) {
-    const { userId, title, message, type = 'system' } = node.data || {};
-
-    await base44.entities.Notification.create({
-      user_id: this._replaceVariables(userId),
-      type,
-      title: this._replaceVariables(title),
-      message: this._replaceVariables(message),
-      icon: 'Zap',
-      color: 'purple',
-    });
-
-    return { sent: true };
-  }
-
-  // ============== HELPERS ==============
-
-  _getExecutionOrder(nodes, edges) {
-    // Simple topological sort - nodes without incoming edges first
-    const inDegree = {};
-    const adjacency = {};
-
-    nodes.forEach(n => {
-      inDegree[n.id] = 0;
-      adjacency[n.id] = [];
-    });
-
-    edges.forEach(e => {
-      if (inDegree[e.target] !== undefined) {
-        inDegree[e.target]++;
+    
+    // Replace {{input.field}} with input fields
+    result = result.replace(/\{\{input\.([^}]+)\}\}/g, (_, key) => {
+      if (input && typeof input === 'object') {
+        return String(input[key] || '');
       }
-      if (adjacency[e.source]) {
-        adjacency[e.source].push(e.target);
-      }
+      return '';
     });
-
-    const queue = nodes.filter(n => inDegree[n.id] === 0);
-    const result = [];
-
-    while (queue.length > 0) {
-      const node = queue.shift();
-      result.push(node);
-
-      for (const neighbor of adjacency[node.id] || []) {
-        inDegree[neighbor]--;
-        if (inDegree[neighbor] === 0) {
-          const neighborNode = nodes.find(n => n.id === neighbor);
-          if (neighborNode) queue.push(neighborNode);
-        }
-      }
-    }
-
-    // Add any remaining nodes not in graph
-    const resultIds = new Set(result.map(n => n.id));
-    nodes.forEach(n => {
-      if (!resultIds.has(n.id)) result.push(n);
-    });
-
+    
     return result;
   }
 
-  _replaceVariables(text) {
-    if (typeof text !== 'string') return text;
-
-    return text.replace(/\{\{(\w+(?:\.\w+)*)\}\}/g, (match, path) => {
-      const value = this._getVariable(path);
-      return value !== undefined ? String(value) : match;
-    });
-  }
-
-  _getVariable(path) {
-    if (!path) return undefined;
-
-    const parts = path.split('.');
-    let value = this.executionContext.variables;
-
-    for (const part of parts) {
-      if (value === undefined || value === null) return undefined;
-      value = value[part];
+  // Main execution method
+  async execute(initialInput = null) {
+    if (this.isRunning) {
+      throw new Error('Execution already in progress');
     }
+    
+    this.isRunning = true;
+    this.executionLog = [];
+    this.notesCreated = [];
+    this.context = { input: initialInput };
+    
+    // Create execution record
+    const execution = await base44.entities.FlowExecution.create({
+      flow_id: this.flow.id,
+      flow_title: this.flow.title,
+      status: 'running',
+      started_at: new Date().toISOString(),
+      total_nodes: this.nodes.length,
+      executed_nodes: 0,
+      failed_nodes: 0
+    });
+    this.executionId = execution.id;
 
-    return value;
+    try {
+      const startNodes = this.getStartNodes();
+      if (startNodes.length === 0 && this.nodes.length > 0) {
+        startNodes.push(this.nodes[0]);
+      }
+
+      const executionQueue = startNodes.map(n => ({ node: n, input: initialInput }));
+      const executed = new Set();
+      let executedCount = 0;
+      let failedCount = 0;
+
+      while (executionQueue.length > 0) {
+        const { node, input } = executionQueue.shift();
+        
+        if (executed.has(node.id)) continue;
+        executed.add(node.id);
+        
+        const result = await this.executeNode(node, input);
+        executedCount++;
+        
+        if (!result.success) {
+          failedCount++;
+        }
+        
+        // Update progress
+        this.onProgress(executedCount, this.nodes.length);
+        
+        // Get next nodes
+        const nextNodes = this.getNextNodes(node.id, result.output?.result);
+        for (const nextNode of nextNodes) {
+          if (!executed.has(nextNode.id)) {
+            executionQueue.push({ node: nextNode, input: result.output });
+          }
+        }
+        
+        // Small delay between nodes
+        await new Promise(r => setTimeout(r, 100));
+      }
+
+      // Update execution record
+      await base44.entities.FlowExecution.update(this.executionId, {
+        status: failedCount > 0 ? 'completed' : 'completed',
+        completed_at: new Date().toISOString(),
+        executed_nodes: executedCount,
+        failed_nodes: failedCount,
+        execution_log: this.executionLog,
+        notes_created: this.notesCreated,
+        outputs: this.context
+      });
+
+      this.isRunning = false;
+      this.onComplete({
+        success: true,
+        executedCount,
+        failedCount,
+        notesCreated: this.notesCreated
+      });
+
+      return {
+        success: true,
+        executionId: this.executionId,
+        log: this.executionLog,
+        notesCreated: this.notesCreated
+      };
+
+    } catch (error) {
+      await base44.entities.FlowExecution.update(this.executionId, {
+        status: 'failed',
+        completed_at: new Date().toISOString(),
+        error_message: error.message,
+        execution_log: this.executionLog
+      });
+
+      this.isRunning = false;
+      this.onComplete({ success: false, error: error.message });
+
+      return {
+        success: false,
+        error: error.message,
+        executionId: this.executionId
+      };
+    }
   }
 
-  // ============== EXECUTION HISTORY ==============
-
-  async getExecutionHistory(flowId, limit = 20) {
-    return base44.entities.FlowExecution.filter(
-      { flow_id: flowId },
-      '-started_at',
-      limit
-    );
-  }
-
-  async getExecution(executionId) {
-    const executions = await base44.entities.FlowExecution.filter({ id: executionId });
-    return executions[0] || null;
-  }
-
-  async retryExecution(executionId) {
-    const execution = await this.getExecution(executionId);
-    if (!execution) throw new Error('Execução não encontrada');
-
-    return this.executeFlow(execution.flow_id, execution.input_data);
+  // Cancel execution
+  async cancel() {
+    if (this.executionId) {
+      await base44.entities.FlowExecution.update(this.executionId, {
+        status: 'cancelled',
+        completed_at: new Date().toISOString()
+      });
+    }
+    this.isRunning = false;
   }
 }
 
-export const FlowExecutionEngine = new FlowExecutionEngineClass();
+// Hook for using the engine in React components
+export function useFlowExecution(flow) {
+  const [isExecuting, setIsExecuting] = React.useState(false);
+  const [executionResults, setExecutionResults] = React.useState({});
+  const [executionPath, setExecutionPath] = React.useState([]);
+  const [currentNode, setCurrentNode] = React.useState(null);
+  const [progress, setProgress] = React.useState({ current: 0, total: 0 });
+  const engineRef = React.useRef(null);
+
+  const execute = React.useCallback(async (initialInput = null) => {
+    if (!flow) return;
+    
+    setIsExecuting(true);
+    setExecutionResults({});
+    setExecutionPath([]);
+    setCurrentNode(null);
+    
+    const engine = new FlowExecutionEngine(flow, {
+      onNodeStart: (nodeId) => {
+        setCurrentNode(nodeId);
+        setExecutionPath(prev => [...prev, nodeId]);
+        setExecutionResults(prev => ({ ...prev, [nodeId]: { status: 'running' } }));
+      },
+      onNodeComplete: (nodeId, output) => {
+        setExecutionResults(prev => ({ 
+          ...prev, 
+          [nodeId]: { status: 'success', result: output } 
+        }));
+      },
+      onNodeError: (nodeId, error) => {
+        setExecutionResults(prev => ({ 
+          ...prev, 
+          [nodeId]: { status: 'error', error: error.message } 
+        }));
+      },
+      onProgress: (current, total) => {
+        setProgress({ current, total });
+      },
+      onComplete: (result) => {
+        setIsExecuting(false);
+        setCurrentNode(null);
+        if (result.success) {
+          toast.success(`Flow executed! ${result.notesCreated?.length || 0} notes created.`);
+        } else {
+          toast.error(`Flow failed: ${result.error}`);
+        }
+      }
+    });
+    
+    engineRef.current = engine;
+    return await engine.execute(initialInput);
+  }, [flow]);
+
+  const cancel = React.useCallback(async () => {
+    if (engineRef.current) {
+      await engineRef.current.cancel();
+    }
+    setIsExecuting(false);
+    setCurrentNode(null);
+  }, []);
+
+  const reset = React.useCallback(() => {
+    setExecutionResults({});
+    setExecutionPath([]);
+    setCurrentNode(null);
+    setProgress({ current: 0, total: 0 });
+  }, []);
+
+  return {
+    isExecuting,
+    executionResults,
+    executionPath,
+    currentNode,
+    progress,
+    execute,
+    cancel,
+    reset
+  };
+}
+
 export default FlowExecutionEngine;
