@@ -6,7 +6,7 @@ import { createPageUrl } from '@/utils';
 import { toast } from 'sonner';
 
 import JButton from '@/components/ui/JButton';
-import { MessagingService } from './MessagingService';
+import { messagingService } from './MessagingService';
 
 export default function MessageButton({ 
   targetUserId, 
@@ -33,10 +33,9 @@ export default function MessageButton({
 
     setIsLoading(true);
     try {
-      const conversation = await MessagingService.getOrCreateDirectConversation(
+      const conversation = await messagingService.getOrCreateConversation(
         currentUserId,
-        targetUserId,
-        targetUserProfile
+        targetUserId
       );
       navigate(createPageUrl(`Messages?conversation=${conversation.id}`));
     } catch (err) {
