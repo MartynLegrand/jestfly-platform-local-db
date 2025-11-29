@@ -24,26 +24,30 @@ export default function ConversationList({ userId, selectedId, onSelect, onNewCo
   const filteredConversations = conversations.filter(conv => {
     if (!search) return true;
     const query = search.toLowerCase();
-    const otherNames = conv.other_participants?.map(p => p.user_name?.toLowerCase()).join(' ') || '';
-    const title = conv.title?.toLowerCase() || '';
-    return otherNames.includes(query) || title.includes(query);
+    // Handle both old and new participant format
+    const participantNames = conv.participants?.map(p => (p.name || p.user_name || '').toLowerCase()).join(' ') || '';
+    const title = (conv.name || conv.title || '').toLowerCase();
+    return participantNames.includes(query) || title.includes(query);
   });
 
   const pinnedConversations = filteredConversations.filter(c => c.is_pinned);
   const regularConversations = filteredConversations.filter(c => !c.is_pinned);
 
   const getConversationName = (conv) => {
-    if (conv.title) return conv.title;
-    if (conv.type === 'direct' && conv.other_participants?.length > 0) {
-      return conv.other_participants[0].user_name;
+    if (conv.name || conv.title) return conv.name || conv.title;
+    // For direct chats, show the other participant's name
+    const otherParticipants = conv.participants?.filter(p => p.id !== userId) || [];
+    if (conv.type === 'direct' && otherParticipants.length > 0) {
+      return otherParticipants[0].name || otherParticipants[0].user_name || 'Usuário';
     }
-    return conv.other_participants?.map(p => p.user_name).join(', ') || 'Conversa';
+    return otherParticipants.map(p => p.name || p.user_name).join(', ') || 'Conversa';
   };
 
   const getConversationAvatar = (conv) => {
     if (conv.avatar_url) return conv.avatar_url;
-    if (conv.type === 'direct' && conv.other_participants?.length > 0) {
-      return conv.other_participants[0].user_avatar;
+    const otherParticipants = conv.participants?.filter(p => p.id !== userId) || [];
+    if (conv.type === 'direct' && otherParticipants.length > 0) {
+      return otherParticipants[0].avatar || otherParticipants[0].user_avatar;
     }
     return null;
   };
@@ -123,6 +127,7 @@ export default function ConversationList({ userId, selectedId, onSelect, onNewCo
                     getAvatar={getConversationAvatar}
                     formatTime={formatTime}
                     index={idx}
+                    userId={userId}
                   />
                 ))}
               </div>
@@ -139,6 +144,7 @@ export default function ConversationList({ userId, selectedId, onSelect, onNewCo
                 getAvatar={getConversationAvatar}
                 formatTime={formatTime}
                 index={idx}
+                userId={userId}
               />
             ))}
           </>
@@ -148,10 +154,11 @@ export default function ConversationList({ userId, selectedId, onSelect, onNewCo
   );
 }
 
-function ConversationItem({ conversation, isSelected, onClick, getName, getAvatar, formatTime, index }) {
+function ConversationItem({ conversation, isSelected, onClick, getName, getAvatar, formatTime, index, userId }) {
   const conv = conversation;
-  const unreadCount = conv.unread_count || 0;
-  const lastMessage = conv.last_message;
+  // unread_count is an object mapping user_id -> count
+  const unreadCount = typeof conv.unread_count === 'object' ? (conv.unread_count?.[userId] || 0) : (conv.unread_count || 0);
+  const lastMessageText = conv.last_message;
 
   return (
     <motion.div
@@ -196,7 +203,7 @@ function ConversationItem({ conversation, isSelected, onClick, getName, getAvata
             "text-xs shrink-0 ml-2",
             unreadCount > 0 ? "text-primary" : "text-gray-500"
           )}>
-            {formatTime(lastMessage?.sent_at)}
+            {formatTime(conv.last_message_at)}
           </span>
         </div>
         <div className="flex items-center justify-between mt-0.5">
@@ -204,7 +211,7 @@ function ConversationItem({ conversation, isSelected, onClick, getName, getAvata
             "text-sm truncate",
             unreadCount > 0 ? "text-gray-300" : "text-gray-500"
           )}>
-            {lastMessage?.content || 'Sem mensagens'}
+            {lastMessageText || 'Sem mensagens'}
           </p>
           {unreadCount > 0 && (
             <span className="shrink-0 ml-2 min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">
