@@ -1153,7 +1153,7 @@ export default function PlannerCanvas({ flow, onSave }) {
   }, [handleSave]);
 
   // Execute with real engine (creates entities, persists notes, etc.)
-  const executeFlow = async () => {
+  const executeFlow = useCallback(async () => {
     if (nodes.length === 0) return;
     
     // Use the real execution engine
@@ -1164,7 +1164,12 @@ export default function PlannerCanvas({ flow, onSave }) {
     if (result?.notesCreated?.length > 0) {
       queryClient.invalidateQueries(['planner-notes']);
     }
-  };
+  }, [nodes.length, flowExecution, queryClient]);
+  
+  // Update keyboard handler for execute
+  useEffect(() => {
+    keyboardHandlers.current.executeFlow = executeFlow;
+  }, [executeFlow]);
   
   const resetExecution = () => {
     flowExecution.reset();
