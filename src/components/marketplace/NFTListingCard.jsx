@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Coins, Clock, TrendingUp, Eye, Heart, Gavel } from 'lucide-react';
+import { Coins, Clock, TrendingUp, Eye, Heart, Gavel, HandCoins } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -43,6 +43,7 @@ export default function NFTListingCard({
   listing, 
   onBuy, 
   onBid,
+  onMakeOffer,
   isOwner = false,
   compact = false 
 }) {
@@ -182,26 +183,38 @@ export default function NFTListingCard({
             )}
           </div>
 
-          {/* Action */}
+          {/* Actions */}
           {!isOwner && (
-            <JButton 
-              className="w-full gap-2" 
-              onClick={() => isAuction ? onBid?.(listing) : onBuy?.(listing)}
-              disabled={auctionEnded}
-              glow
-            >
-              {isAuction ? (
-                <>
-                  <Gavel className="h-4 w-4" />
-                  {auctionEnded ? 'Encerrado' : 'Fazer Lance'}
-                </>
-              ) : (
-                <>
-                  <Coins className="h-4 w-4" />
-                  Comprar Agora
-                </>
+            <div className="flex gap-2">
+              <JButton 
+                className="flex-1 gap-2" 
+                onClick={() => isAuction ? onBid?.(listing) : onBuy?.(listing)}
+                disabled={auctionEnded}
+                glow
+              >
+                {isAuction ? (
+                  <>
+                    <Gavel className="h-4 w-4" />
+                    {auctionEnded ? 'Encerrado' : 'Lance'}
+                  </>
+                ) : (
+                  <>
+                    <Coins className="h-4 w-4" />
+                    Comprar
+                  </>
+                )}
+              </JButton>
+              {!isAuction && (
+                <JButton 
+                  variant="outline"
+                  onClick={() => onMakeOffer?.(listing)}
+                  className="gap-1"
+                  title="Fazer Oferta"
+                >
+                  <HandCoins className="h-4 w-4" />
+                </JButton>
               )}
-            </JButton>
+            </div>
           )}
         </div>
       </GlassCard>
