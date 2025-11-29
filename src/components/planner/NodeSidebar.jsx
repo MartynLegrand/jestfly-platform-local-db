@@ -13,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import NotesManager from './NotesManager';
+import { FileTreePanel } from './ObsidianNotes';
 
 // Complete node categories
 const NODE_CATEGORIES = {
