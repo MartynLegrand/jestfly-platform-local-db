@@ -895,15 +895,17 @@ export default function PlannerCanvas({ flow, onSave }) {
     debounceMs: 3000
   });
   
-  // Keyboard shortcuts
+  // Keyboard shortcuts - handlers defined later, use refs
+  const keyboardHandlers = useRef({});
+  
   useKeyboardShortcuts({
-    onUndo: undo,
-    onRedo: redo,
-    onSave: handleSave,
-    onExecute: executeFlow,
+    onUndo: () => keyboardHandlers.current.undo?.(),
+    onRedo: () => keyboardHandlers.current.redo?.(),
+    onSave: () => keyboardHandlers.current.handleSave?.(),
+    onExecute: () => keyboardHandlers.current.executeFlow?.(),
     onDelete: () => {
-      if (selectedNode) deleteNode(selectedNode);
-      if (selectedShape) deleteShape(selectedShape);
+      if (selectedNode) keyboardHandlers.current.deleteNode?.(selectedNode);
+      if (selectedShape) keyboardHandlers.current.deleteShape?.(selectedShape);
     },
     onSelectTool: () => setTool('select'),
     onPanTool: () => setTool('pan'),
