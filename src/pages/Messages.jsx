@@ -1,61 +1,76 @@
 import React, { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
-import { MessageCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
+import { MessageCircle, Plus, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-import GlassCard from '@/components/ui/GlassCard';
-import ConversationList from '@/components/messaging/ConversationList';
-import ChatWindow from '@/components/messaging/ChatWindow';
-import NewConversationModal from '@/components/messaging/NewConversationModal';
-import { MessagingService } from '@/components/messaging/MessagingService';
+import PageShell from "@/components/ui/PageShell";
+import GlassCard from "@/components/ui/GlassCard";
+import GlassBanner from "@/components/ui/GlassBanner";
+import JButton from "@/components/ui/JButton";
+import { Input } from "@/components/ui/input";
+
+import ConversationList from "@/components/messaging/ConversationList";
+import ChatWindow from "@/components/messaging/ChatWindow";
+import NewConversationModal from "@/components/messaging/NewConversationModal";
+import MessagingService from "@/components/messaging/MessagingService";
 
 export default function Messages() {
   const [user, setUser] = useState(null);
   const [selectedConversation, setSelectedConversation] = useState(null);
-  const [showNewModal, setShowNewModal] = useState(false);
+  const [showNewConversation, setShowNewConversation] = useState(false);
+  const [search, setSearch] = useState('');
 
-  // Load user
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  // Get user profile
-  const { data: profiles = [] } = useQuery({
-    queryKey: ['user-profile', user?.email],
-    queryFn: () => base44.entities.Profile.filter({ created_by: user?.email }),
-    enabled: !!user?.email,
-  });
-  const userProfile = profiles[0];
-
-  // Check URL for conversation param
+  // Parse URL params for conversation
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const convId = params.get('conversation');
-    if (convId && user) {
-      MessagingService.getConversation(convId).then(conv => {
+    const conversationId = params.get('conversation');
+    if (conversationId && user) {
+      MessagingService.getConversation(conversationId).then(conv => {
         if (conv) setSelectedConversation(conv);
       });
     }
   }, [user]);
 
-  const handleSelectConversation = (conv) => {
+  // Fetch conversations
+  const { data: conversations = [], isLoading } = useQuery({
+    queryKey: ['user-conversations', user?.email],
+    queryFn: () => MessagingService.getUserConversations(user.email),
+    enabled: !!user?.email,
+    refetchInterval: 10000, // Poll every 10s
+  });
+
+  // Fetch unread count
+  const { data: unreadCount = 0 } = useQuery({
+    queryKey: ['unread-messages', user?.email],
+    queryFn: () => MessagingService.getUnreadCount(user.email),
+    enabled: !!user?.email,
+    refetchInterval: 10000,
+  });
+
+  // Filter conversations
+  const filteredConversations = conversations.filter(conv => {
+    if (!search) return true;
+    const query = search.toLowerCase();
+    
+    if (conv.type === 'direct') {
+      const otherParticipant = conv.participants?.find(p => p.user_id !== user?.email);
+      return otherParticipant?.user_name?.toLowerCase().includes(query);
+    } else {
+      return conv.title?.toLowerCase().includes(query);
+    }
+  });
+
+  const handleConversationSelect = (conv) => {
     setSelectedConversation(conv);
-    // Update URL
-    const url = new URL(window.location.href);
-    url.searchParams.set('conversation', conv.id);
-    window.history.pushState({}, '', url);
-  };
-
-  const handleBack = () => {
-    setSelectedConversation(null);
-    const url = new URL(window.location.href);
-    url.searchParams.delete('conversation');
-    window.history.pushState({}, '', url);
-  };
-
-  const handleNewConversation = (conv) => {
-    handleSelectConversation(conv);
+    // Mark as read
+    if (user) {
+      MessagingService.markAsRead(conv.id, user.email);
+    }
   };
 
   if (!user) {
@@ -71,57 +86,98 @@ export default function Messages() {
   }
 
   return (
-    <div className="h-[calc(100vh-4rem)] p-4 md:p-6">
-      <GlassCard padding="none" className="h-full overflow-hidden">
-        <div className="flex h-full">
-          {/* Conversation List - Hidden on mobile when chat is open */}
+    <div className="min-h-screen bg-background">
+      <div className="h-screen flex flex-col">
+        {/* Header - Mobile only */}
+        <div className="lg:hidden border-b border-borderSubtle bg-surface/50 backdrop-blur-sm">
+          <div className="p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h1 className="text-xl font-bold text-textPrimary">Mensagens</h1>
+              <JButton size="sm" onClick={() => setShowNewConversation(true)}>
+                <Plus className="w-4 h-4" />
+              </JButton>
+            </div>
+            {unreadCount > 0 && (
+              <p className="text-sm text-textSecondary">
+                {unreadCount} mensage{unreadCount > 1 ? 'ns' : 'm'} não lida{unreadCount > 1 ? 's' : ''}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Main Content */}
+        <div className="flex-1 flex overflow-hidden">
+          {/* Sidebar - Desktop */}
           <div className={cn(
-            "w-full lg:w-80 border-r border-white/5 flex-shrink-0",
-            selectedConversation && "hidden lg:block"
+            "w-full lg:w-80 border-r border-borderSubtle bg-surface/30 backdrop-blur-sm flex flex-col",
+            selectedConversation && "hidden lg:flex"
           )}>
-            <ConversationList
-              userId={user.email}
-              selectedId={selectedConversation?.id}
-              onSelect={handleSelectConversation}
-              onNewConversation={() => setShowNewModal(true)}
-            />
+            {/* Sidebar Header */}
+            <div className="hidden lg:block p-4 border-b border-borderSubtle">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-bold text-textPrimary">Mensagens</h2>
+                <JButton size="sm" onClick={() => setShowNewConversation(true)}>
+                  <Plus className="w-4 h-4" />
+                </JButton>
+              </div>
+              
+              {/* Search */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-textSecondary" />
+                <Input
+                  placeholder="Buscar conversas..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-10 bg-surface border-borderSubtle"
+                />
+              </div>
+            </div>
+
+            {/* Conversations List */}
+            <div className="flex-1 overflow-y-auto">
+              <ConversationList
+                conversations={filteredConversations}
+                currentUserId={user.email}
+                selectedId={selectedConversation?.id}
+                onSelect={handleConversationSelect}
+                isLoading={isLoading}
+              />
+            </div>
           </div>
 
-          {/* Chat Window */}
+          {/* Chat Area */}
           <div className={cn(
-            "flex-1",
+            "flex-1 flex flex-col",
             !selectedConversation && "hidden lg:flex"
           )}>
             {selectedConversation ? (
               <ChatWindow
                 conversation={selectedConversation}
-                userId={user.email}
-                userProfile={userProfile}
-                onBack={handleBack}
+                currentUser={user}
+                onBack={() => setSelectedConversation(null)}
               />
             ) : (
-              <div className="flex flex-col items-center justify-center h-full text-center p-6">
-                <div className="w-24 h-24 rounded-full bg-purple-500/20 flex items-center justify-center mb-4">
-                  <MessageCircle className="h-10 w-10 text-purple-400" />
+              <div className="hidden lg:flex flex-1 items-center justify-center">
+                <div className="text-center">
+                  <MessageCircle className="w-16 h-16 text-gray-600 mx-auto mb-4" />
+                  <p className="text-textSecondary">Selecione uma conversa</p>
                 </div>
-                <h3 className="text-xl font-semibold text-white mb-2">Suas Mensagens</h3>
-                <p className="text-gray-400 max-w-sm">
-                  Selecione uma conversa ou inicie uma nova para começar a trocar mensagens
-                </p>
               </div>
             )}
           </div>
         </div>
-      </GlassCard>
 
-      {/* New Conversation Modal */}
-      <NewConversationModal
-        isOpen={showNewModal}
-        onClose={() => setShowNewModal(false)}
-        userId={user.email}
-        userProfile={userProfile}
-        onConversationCreated={handleNewConversation}
-      />
+        {/* New Conversation Modal */}
+        <NewConversationModal
+          isOpen={showNewConversation}
+          onClose={() => setShowNewConversation(false)}
+          currentUserId={user.email}
+          onConversationCreated={(conv) => {
+            setSelectedConversation(conv);
+            setShowNewConversation(false);
+          }}
+        />
+      </div>
     </div>
   );
 }

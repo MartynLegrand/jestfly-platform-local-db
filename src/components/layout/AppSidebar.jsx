@@ -144,7 +144,8 @@ const getNavItems = (persona, isOfficialArtist = false) => {
       { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" }]
     },
     { group: "Economy", items: [
-      { id: "store", label: "Store Config", icon: "Store", path: "ArtistStore" },
+      { id: "store", label: "Store Config", icon: "Store", path: "AdminStore" },
+      { id: "collections", label: "Collections", icon: "Layers", path: "AdminCollections" },
       { id: "airdrop", label: "Airdrops Config", icon: "Gift", path: "ArtistAirdrop" },
       { id: "nft", label: "NFT Manager", icon: "Sparkles", path: "ArtistNFT" },
       { id: "nftlab", label: "NFT Card Lab", icon: "Wand2", path: "NftCardLab" },
