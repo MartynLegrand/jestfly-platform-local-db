@@ -5,8 +5,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   FileText, Layers, Plus, X, Menu, ChevronLeft, ChevronRight, ChevronDown,
-  PanelLeftClose, PanelLeftOpen, Settings, Maximize2, Minimize2,
-  FolderOpen, Save, Play, MoreHorizontal, Trash2, Edit3, Search
+  PanelLeftClose, PanelLeftOpen, Maximize2, Minimize2,
+  FolderOpen, MoreHorizontal, Trash2, Search
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import PlannerCanvas from './PlannerCanvas';
 import { MarkdownEditor } from './ObsidianNotes';
 
-// ============ FLOW SELECTOR SIDEBAR ============
+// ============ FLOW SELECTOR ============
 function FlowSelector({ flows, selectedFlow, onSelectFlow, onCreateFlow, onDeleteFlow }) {
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [newFlowTitle, setNewFlowTitle] = useState('');
@@ -100,8 +100,8 @@ function FlowSelector({ flows, selectedFlow, onSelectFlow, onCreateFlow, onDelet
   );
 }
 
-// ============ NOTES FILE TREE INLINE ============
-function NotesFileTree({ notes, selectedNote, onSelectNote, onCreateNote, onCreateFolder, onDeleteNote, onRenameNote, isMobile }) {
+// ============ NOTES FILE TREE ============
+function NotesFileTree({ notes, selectedNote, onSelectNote, onCreateNote, onCreateFolder, onDeleteNote }) {
   const [search, setSearch] = useState('');
   const [expandedFolders, setExpandedFolders] = useState(new Set());
   const [showNewDialog, setShowNewDialog] = useState(false);
@@ -174,7 +174,7 @@ function NotesFileTree({ notes, selectedNote, onSelectNote, onCreateNote, onCrea
           )}
           
           {item.is_folder ? (
-            isExpanded ? <FolderOpen className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" /> : <FolderOpen className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+            <FolderOpen className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
           ) : (
             <FileText className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
           )}
@@ -227,7 +227,6 @@ function NotesFileTree({ notes, selectedNote, onSelectNote, onCreateNote, onCrea
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
-        <div className="flex-1" />
       </div>
 
       {/* Search */}
@@ -299,120 +298,6 @@ function NotesFileTree({ notes, selectedNote, onSelectNote, onCreateNote, onCrea
   );
 }
 
-// ============ UNIFIED SIDEBAR ============
-function UnifiedSidebar({
-  activeTab,
-  onTabChange,
-  notes,
-  selectedNote,
-  onSelectNote,
-  onCreateNote,
-  onCreateFolder,
-  onDeleteNote,
-  onRenameNote,
-  flows,
-  selectedFlow,
-  onSelectFlow,
-  onCreateFlow,
-  onDeleteFlow,
-  isCollapsed,
-  onToggleCollapse,
-  isMobile,
-  onClose
-}) {
-  if (isCollapsed && !isMobile) {
-    return (
-      <div className="w-11 bg-gray-900/95 border-r border-gray-800 flex flex-col items-center py-2 gap-1">
-        <button onClick={onToggleCollapse} className="p-1.5 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white">
-          <PanelLeftOpen className="w-4 h-4" />
-        </button>
-        <div className="w-6 h-px bg-gray-800 my-1" />
-        <button
-          onClick={() => { onToggleCollapse(); onTabChange('notes'); }}
-          className={cn("p-1.5 rounded-lg", activeTab === 'notes' ? "bg-primary/20 text-primary" : "text-gray-400 hover:bg-white/10")}
-          title="Notas"
-        >
-          <FileText className="w-4 h-4" />
-        </button>
-        <button
-          onClick={() => { onToggleCollapse(); onTabChange('flows'); }}
-          className={cn("p-1.5 rounded-lg", activeTab === 'flows' ? "bg-primary/20 text-primary" : "text-gray-400 hover:bg-white/10")}
-          title="Flows"
-        >
-          <Layers className="w-4 h-4" />
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className={cn(
-      "bg-gray-900/95 border-r border-gray-800 flex flex-col h-full",
-      isMobile ? "w-full" : "w-56 lg:w-64"
-    )}>
-      {/* Header */}
-      <div className="flex items-center gap-1 p-2 border-b border-gray-800 flex-shrink-0">
-        {!isMobile && (
-          <button onClick={onToggleCollapse} className="p-1.5 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white">
-            <PanelLeftClose className="w-4 h-4" />
-          </button>
-        )}
-        {isMobile && (
-          <button onClick={onClose} className="p-1.5 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white">
-            <X className="w-4 h-4" />
-          </button>
-        )}
-        <h3 className="font-semibold text-white text-sm flex-1">Planner</h3>
-      </div>
-
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={onTabChange} className="flex flex-col flex-1 overflow-hidden">
-        <TabsList className="grid grid-cols-2 mx-2 mt-2 p-0.5 bg-gray-800/80 border border-gray-700 rounded-lg flex-shrink-0">
-          <TabsTrigger
-            value="notes"
-            className="text-xs font-medium rounded-md py-1.5 data-[state=active]:bg-primary data-[state=active]:text-white"
-          >
-            <FileText className="w-3.5 h-3.5 mr-1" />
-            Notas
-          </TabsTrigger>
-          <TabsTrigger
-            value="flows"
-            className="text-xs font-medium rounded-md py-1.5 data-[state=active]:bg-primary data-[state=active]:text-white"
-          >
-            <Layers className="w-3.5 h-3.5 mr-1" />
-            Flows
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Notes Tab */}
-        <TabsContent value="notes" className="flex-1 overflow-hidden m-0 mt-1">
-          <NotesFileTree
-            notes={notes}
-            selectedNote={selectedNote}
-            onSelectNote={onSelectNote}
-            onCreateNote={onCreateNote}
-            onCreateFolder={onCreateFolder}
-            onDeleteNote={onDeleteNote}
-            onRenameNote={onRenameNote}
-            isMobile={isMobile}
-          />
-        </TabsContent>
-
-        {/* Flows Tab */}
-        <TabsContent value="flows" className="flex-1 overflow-y-auto m-0 mt-1 p-2">
-          <FlowSelector
-            flows={flows}
-            selectedFlow={selectedFlow}
-            onSelectFlow={onSelectFlow}
-            onCreateFlow={onCreateFlow}
-            onDeleteFlow={onDeleteFlow}
-          />
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
-}
-
 // ============ MAIN INTEGRATED PLANNER ============
 export default function IntegratedPlanner({ artistId }) {
   const queryClient = useQueryClient();
@@ -429,7 +314,7 @@ export default function IntegratedPlanner({ artistId }) {
 
   // Check mobile
   useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 1024);
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
     checkMobile();
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
@@ -555,10 +440,6 @@ export default function IntegratedPlanner({ artistId }) {
     }
   };
 
-  const handleRenameNote = (id, newTitle) => {
-    updateNoteMutation.mutate({ id, data: { title: newTitle } });
-  };
-
   const handleSaveNote = async (id, data) => {
     await updateNoteMutation.mutateAsync({ id, data });
     toast.success('Nota salva!');
@@ -580,85 +461,89 @@ export default function IntegratedPlanner({ artistId }) {
     }
   };
 
-  return (
-    <div className={cn(
-      "h-[calc(100vh-64px)] flex bg-gray-950 overflow-hidden",
-      isFullscreen && "fixed inset-0 z-50 h-screen"
-    )}>
-      {/* Sidebar */}
-      {(!isMobile || showMobileSidebar) && (
-        <UnifiedSidebar
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          notes={notes}
-          selectedNote={selectedNote}
-          onSelectNote={handleSelectNote}
-          onCreateNote={handleCreateNote}
-          onCreateFolder={handleCreateFolder}
-          onDeleteNote={handleDeleteNote}
-          onRenameNote={handleRenameNote}
-          flows={flows}
-          selectedFlow={selectedFlow}
-          onSelectFlow={handleSelectFlow}
-          onCreateFlow={handleCreateFlow}
-          onDeleteFlow={handleDeleteFlow}
-          isCollapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-          isMobile={isMobile}
-          onClose={() => setShowMobileSidebar(false)}
-        />
-      )}
+  // Mobile: show sidebar OR content, not both
+  if (isMobile) {
+    return (
+      <div className={cn(
+        "h-[calc(100vh-56px)] flex flex-col bg-gray-950 overflow-hidden",
+        isFullscreen && "fixed inset-0 z-50 h-screen"
+      )}>
+        {showMobileSidebar ? (
+          // Mobile Sidebar
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="flex items-center gap-2 p-3 border-b border-gray-800 bg-gray-900/80">
+              <h3 className="font-semibold text-white text-base flex-1">Planner</h3>
+            </div>
+            
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col flex-1 overflow-hidden">
+              <TabsList className="grid grid-cols-2 mx-3 mt-3 p-0.5 bg-gray-800/80 border border-gray-700 rounded-lg flex-shrink-0">
+                <TabsTrigger
+                  value="notes"
+                  className="text-sm font-medium rounded-md py-2 data-[state=active]:bg-primary data-[state=active]:text-white"
+                >
+                  <FileText className="w-4 h-4 mr-1.5" />
+                  Notas
+                </TabsTrigger>
+                <TabsTrigger
+                  value="flows"
+                  className="text-sm font-medium rounded-md py-2 data-[state=active]:bg-primary data-[state=active]:text-white"
+                >
+                  <Layers className="w-4 h-4 mr-1.5" />
+                  Flows
+                </TabsTrigger>
+              </TabsList>
 
-      {/* Main Content */}
-      {(!isMobile || !showMobileSidebar) && (
-        <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Empty State */}
-          {mainView === 'empty' && (
-            <div className="flex-1 flex items-center justify-center">
-              <div className="text-center max-w-md px-6">
-                <div className="w-20 h-20 bg-gray-800/50 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                  <Layers className="w-10 h-10 text-gray-600" />
-                </div>
-                <h2 className="text-xl font-semibold text-white mb-2">Bem-vindo ao Planner</h2>
-                <p className="text-gray-400 mb-6">
-                  Crie notas em Markdown ou construa flows visuais para automatizar sua carreira.
-                </p>
-                <div className="flex justify-center gap-3">
-                  <Button
-                    variant="outline"
-                    onClick={() => { setActiveTab('notes'); handleCreateNote('Nova Nota'); }}
-                    className="border-gray-700 text-white hover:bg-white/10"
-                  >
-                    <FileText className="w-4 h-4 mr-2" /> Nova Nota
-                  </Button>
-                  <Button
-                    onClick={() => { setActiveTab('flows'); handleCreateFlow('Novo Flow'); }}
-                  >
-                    <Layers className="w-4 h-4 mr-2" /> Novo Flow
+              <TabsContent value="notes" className="flex-1 overflow-hidden m-0 mt-2">
+                <NotesFileTree
+                  notes={notes}
+                  selectedNote={selectedNote}
+                  onSelectNote={handleSelectNote}
+                  onCreateNote={handleCreateNote}
+                  onCreateFolder={handleCreateFolder}
+                  onDeleteNote={handleDeleteNote}
+                />
+              </TabsContent>
+
+              <TabsContent value="flows" className="flex-1 overflow-y-auto m-0 mt-2 p-3">
+                <FlowSelector
+                  flows={flows}
+                  selectedFlow={selectedFlow}
+                  onSelectFlow={handleSelectFlow}
+                  onCreateFlow={handleCreateFlow}
+                  onDeleteFlow={handleDeleteFlow}
+                />
+              </TabsContent>
+            </Tabs>
+          </div>
+        ) : (
+          // Mobile Content
+          <div className="flex-1 flex flex-col overflow-hidden">
+            {mainView === 'empty' && (
+              <div className="flex-1 flex items-center justify-center p-6">
+                <div className="text-center">
+                  <Layers className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+                  <p className="text-gray-400">Selecione uma nota ou flow</p>
+                  <Button variant="ghost" className="mt-4" onClick={handleBackToSidebar}>
+                    <ChevronLeft className="w-4 h-4 mr-1" /> Voltar
                   </Button>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Note Editor */}
-          {mainView === 'note' && selectedNote && (
-            <MarkdownEditor
-              note={selectedNote}
-              onSave={handleSaveNote}
-              onClose={handleBackToSidebar}
-              isFullscreen={isFullscreen}
-              onToggleFullscreen={() => setIsFullscreen(!isFullscreen)}
-              isMobile={isMobile}
-            />
-          )}
+            {mainView === 'note' && selectedNote && (
+              <MarkdownEditor
+                note={selectedNote}
+                onSave={handleSaveNote}
+                onClose={handleBackToSidebar}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={() => setIsFullscreen(!isFullscreen)}
+                isMobile={true}
+              />
+            )}
 
-          {/* Flow Canvas */}
-          {mainView === 'flow' && selectedFlow && (
-            <div className="flex-1 flex flex-col overflow-hidden">
-              {/* Flow Header */}
-              {isMobile && (
-                <div className="flex items-center gap-2 px-4 py-2 border-b border-gray-800 bg-gray-900/50 flex-shrink-0">
+            {mainView === 'flow' && selectedFlow && (
+              <div className="flex-1 flex flex-col overflow-hidden">
+                <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-800 bg-gray-900/80 flex-shrink-0">
                   <button onClick={handleBackToSidebar} className="p-2 hover:bg-white/10 rounded-lg text-gray-400">
                     <ChevronLeft className="w-5 h-5" />
                   </button>
@@ -667,14 +552,145 @@ export default function IntegratedPlanner({ artistId }) {
                     {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                   </button>
                 </div>
-              )}
-              <div className="flex-1 overflow-hidden">
-                <PlannerCanvas flow={selectedFlow} />
+                <div className="flex-1 overflow-hidden">
+                  <PlannerCanvas flow={selectedFlow} />
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Desktop Layout
+  return (
+    <div className={cn(
+      "h-[calc(100vh-56px)] flex bg-gray-950 overflow-hidden",
+      isFullscreen && "fixed inset-0 z-50 h-screen"
+    )}>
+      {/* Sidebar */}
+      {sidebarCollapsed ? (
+        <div className="w-12 bg-gray-900/95 border-r border-gray-800 flex flex-col items-center py-2 gap-1 flex-shrink-0">
+          <button onClick={() => setSidebarCollapsed(false)} className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white">
+            <PanelLeftOpen className="w-4 h-4" />
+          </button>
+          <div className="w-6 h-px bg-gray-800 my-1" />
+          <button
+            onClick={() => { setSidebarCollapsed(false); setActiveTab('notes'); }}
+            className={cn("p-2 rounded-lg", activeTab === 'notes' ? "bg-primary/20 text-primary" : "text-gray-400 hover:bg-white/10")}
+            title="Notas"
+          >
+            <FileText className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => { setSidebarCollapsed(false); setActiveTab('flows'); }}
+            className={cn("p-2 rounded-lg", activeTab === 'flows' ? "bg-primary/20 text-primary" : "text-gray-400 hover:bg-white/10")}
+            title="Flows"
+          >
+            <Layers className="w-4 h-4" />
+          </button>
+        </div>
+      ) : (
+        <div className="w-60 bg-gray-900/95 border-r border-gray-800 flex flex-col flex-shrink-0">
+          <div className="flex items-center gap-2 p-3 border-b border-gray-800">
+            <button onClick={() => setSidebarCollapsed(true)} className="p-1.5 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white">
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+            <h3 className="font-semibold text-white text-sm flex-1">Planner</h3>
+          </div>
+          
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col flex-1 overflow-hidden">
+            <TabsList className="grid grid-cols-2 mx-2 mt-2 p-0.5 bg-gray-800/80 border border-gray-700 rounded-lg flex-shrink-0">
+              <TabsTrigger
+                value="notes"
+                className="text-xs font-medium rounded-md py-1.5 data-[state=active]:bg-primary data-[state=active]:text-white"
+              >
+                <FileText className="w-3.5 h-3.5 mr-1" />
+                Notas
+              </TabsTrigger>
+              <TabsTrigger
+                value="flows"
+                className="text-xs font-medium rounded-md py-1.5 data-[state=active]:bg-primary data-[state=active]:text-white"
+              >
+                <Layers className="w-3.5 h-3.5 mr-1" />
+                Flows
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="notes" className="flex-1 overflow-hidden m-0 mt-1">
+              <NotesFileTree
+                notes={notes}
+                selectedNote={selectedNote}
+                onSelectNote={handleSelectNote}
+                onCreateNote={handleCreateNote}
+                onCreateFolder={handleCreateFolder}
+                onDeleteNote={handleDeleteNote}
+              />
+            </TabsContent>
+
+            <TabsContent value="flows" className="flex-1 overflow-y-auto m-0 mt-1 p-2">
+              <FlowSelector
+                flows={flows}
+                selectedFlow={selectedFlow}
+                onSelectFlow={handleSelectFlow}
+                onCreateFlow={handleCreateFlow}
+                onDeleteFlow={handleDeleteFlow}
+              />
+            </TabsContent>
+          </Tabs>
         </div>
       )}
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+        {mainView === 'empty' && (
+          <div className="flex-1 flex items-center justify-center">
+            <div className="text-center max-w-md px-6">
+              <div className="w-16 h-16 bg-gray-800/50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <Layers className="w-8 h-8 text-gray-600" />
+              </div>
+              <h2 className="text-lg font-semibold text-white mb-2">Bem-vindo ao Planner</h2>
+              <p className="text-gray-400 text-sm mb-4">
+                Crie notas em Markdown ou construa flows visuais.
+              </p>
+              <div className="flex justify-center gap-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setActiveTab('notes'); handleCreateNote('Nova Nota'); }}
+                  className="border-gray-700 text-white hover:bg-white/10"
+                >
+                  <FileText className="w-4 h-4 mr-1.5" /> Nova Nota
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => { setActiveTab('flows'); handleCreateFlow('Novo Flow'); }}
+                >
+                  <Layers className="w-4 h-4 mr-1.5" /> Novo Flow
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {mainView === 'note' && selectedNote && (
+          <MarkdownEditor
+            note={selectedNote}
+            onSave={handleSaveNote}
+            onClose={handleBackToSidebar}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={() => setIsFullscreen(!isFullscreen)}
+            isMobile={false}
+          />
+        )}
+
+        {mainView === 'flow' && selectedFlow && (
+          <div className="flex-1 overflow-hidden">
+            <PlannerCanvas flow={selectedFlow} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
