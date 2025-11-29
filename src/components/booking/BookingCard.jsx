@@ -12,6 +12,7 @@ import GlassCard from '@/components/ui/GlassCard';
 import JButton from '@/components/ui/JButton';
 import JBadge from '@/components/ui/JBadge';
 import JAvatar from '@/components/ui/JAvatar';
+import CalendarSyncButton from '@/components/booking/CalendarSyncButton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -210,7 +211,7 @@ export default function BookingCard({
         </div>
 
         {/* Actions */}
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           {booking.status === 'accepted' && booking.meeting_link && (
             <a 
               href={booking.meeting_link} 
@@ -224,6 +225,11 @@ export default function BookingCard({
                 <ExternalLink className="h-3 w-3" />
               </JButton>
             </a>
+          )}
+
+          {/* Google Calendar Sync Button */}
+          {isArtistView && booking.status === 'accepted' && !booking.calendar_synced && (
+            <CalendarSyncButton booking={booking} />
           )}
 
           {isArtistView && booking.status === 'pending' && (

@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Calendar, Clock, Users, CheckCircle, XCircle, Plus,
-  Settings, TrendingUp, Coins, MessageSquare
+  Settings, TrendingUp, Coins, MessageSquare, RefreshCw
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format, addDays } from 'date-fns';
@@ -34,6 +34,7 @@ import {
 import BookingCalendar from '@/components/booking/BookingCalendar';
 import BookingCard from '@/components/booking/BookingCard';
 import { bookingService } from '@/components/services/BookingService';
+import { toast } from 'sonner';
 
 export default function ArtistBookings() {
   const [user, setUser] = useState(null);
@@ -99,7 +100,10 @@ export default function ArtistBookings() {
   // Accept booking mutation
   const acceptMutation = useMutation({
     mutationFn: (booking) => bookingService.acceptBooking(booking.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['artist-bookings'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['artist-bookings'] });
+      toast.success('Booking aceito! Não esqueça de sincronizar com o calendário.');
+    },
   });
 
   // Reject booking mutation
