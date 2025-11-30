@@ -260,11 +260,16 @@ export class FlowExecutionEngine {
       // Store in context
       this.context[node.id] = output;
 
+      // Ensure output is always an object for the log
+      const safeOutput = output === null || output === undefined 
+        ? {} 
+        : (typeof output === 'object' ? output : { value: output });
+
       const logEntry = {
         node_id: node.id,
         node_type: node.type,
         status: 'success',
-        output,
+        output: safeOutput,
         timestamp: new Date().toISOString(),
         duration_ms: Date.now() - startTime
       };
