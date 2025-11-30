@@ -255,7 +255,7 @@ export class FlowExecutionEngine {
           break;
 
         default:
-          output = input;
+          output = input && typeof input === 'object' ? input : { value: input };
       }
 
       // Store in context
