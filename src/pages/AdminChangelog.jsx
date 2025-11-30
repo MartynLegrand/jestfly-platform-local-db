@@ -1,25 +1,44 @@
 import React, { useState } from 'react';
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   FileText, Map, Sparkles, Loader2, Code, Users, Calendar,
-  TrendingUp, CheckCircle2, Clock, AlertCircle
+  TrendingUp, CheckCircle2, Clock, AlertCircle, Plus, Search,
+  Filter, LayoutGrid, List, Target, ExternalLink
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 import moment from 'moment';
 import GlassBanner from "@/components/ui/GlassBanner";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
+import RoadmapKanbanBoard from "@/components/roadmap/RoadmapKanbanBoard";
+import RoadmapItemCard, { STATUS_CONFIG } from "@/components/roadmap/RoadmapItemCard";
+import RoadmapItemForm from "@/components/roadmap/RoadmapItemForm";
+import { roadmapService } from "@/components/roadmap/RoadmapService";
+import { toast } from "sonner";
+
+const MODULES = ['all', 'core', 'auth', 'wallet', 'nft', 'gamification', 'community', 'store', 'planner', 'admin', 'radio', 'airdrop', 'booking', 'marketplace', 'live', 'referral'];
 
 const AdminChangelog = () => {
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('changelog');
   const [viewMode, setViewMode] = useState('dev');
+  const [roadmapViewMode, setRoadmapViewMode] = useState('kanban');
+  const [filterModule, setFilterModule] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showForm, setShowForm] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
 
   const { data: roadmapItems = [], isLoading: loadingRoadmap } = useQuery({
     queryKey: ['roadmap-items'],
-    queryFn: () => base44.entities.RoadmapItem.list('-created_date', 500),
+    queryFn: () => base44.entities.RoadmapItem.filter({ record_status: 'active' }, '-created_date', 500),
   });
 
   const { data: changelogEntries = [], isLoading: loadingChangelog } = useQuery({
@@ -28,6 +47,67 @@ const AdminChangelog = () => {
   });
 
   const isLoading = loadingRoadmap || loadingChangelog;
+
+  // Mutations
+  const createMutation = useMutation({
+    mutationFn: async (data) => {
+      const user = await base44.auth.me();
+      return roadmapService.createItem(data, user?.email);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['roadmap-items']);
+      setShowForm(false);
+      setEditingItem(null);
+      toast.success('Item criado!');
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }) => {
+      const user = await base44.auth.me();
+      return roadmapService.updateItem(id, data, user?.email);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['roadmap-items']);
+      setShowForm(false);
+      setEditingItem(null);
+      toast.success('Item atualizado!');
+    }
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, status }) => {
+      const user = await base44.auth.me();
+      return roadmapService.updateStatus(id, status, user?.email);
+    },
+    onSuccess: () => queryClient.invalidateQueries(['roadmap-items'])
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: async (id) => {
+      const user = await base44.auth.me();
+      return roadmapService.archiveItem(id, user?.email);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['roadmap-items']);
+      toast.success('Item arquivado');
+    }
+  });
+
+  // Filtered items
+  const filteredRoadmapItems = roadmapItems.filter(item => {
+    if (filterModule !== 'all' && item.module !== filterModule) return false;
+    if (searchQuery && !item.title.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    return true;
+  });
+
+  const handleSave = (formData) => {
+    if (editingItem) {
+      updateMutation.mutate({ id: editingItem.id, data: formData });
+    } else {
+      createMutation.mutate(formData);
+    }
+  };
 
   const lastUpdate = [...roadmapItems, ...changelogEntries]
     .map(i => i.updated_date || i.created_date)
@@ -173,42 +253,110 @@ const AdminChangelog = () => {
           </TabsContent>
 
           {/* Roadmap Tab */}
-          <TabsContent value="roadmap" className="mt-0">
-            <div className="grid md:grid-cols-3 gap-4">
-              {['planned', 'in_progress', 'completed'].map(status => {
-                const items = roadmapItems.filter(i => i.status === status);
-                const statusConfig = {
-                  planned: { label: 'Planejado', color: 'text-blue-400', bg: 'bg-blue-500/20' },
-                  in_progress: { label: 'Em Progresso', color: 'text-amber-400', bg: 'bg-amber-500/20' },
-                  completed: { label: 'Concluído', color: 'text-emerald-400', bg: 'bg-emerald-500/20' },
-                }[status];
+          <TabsContent value="roadmap" className="mt-0 space-y-4">
+            {/* Roadmap Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3 flex-wrap flex-1">
+                <div className="relative flex-1 max-w-xs">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Buscar..."
+                    className="pl-9 bg-gray-800 border-gray-700"
+                  />
+                </div>
+                <Select value={filterModule} onValueChange={setFilterModule}>
+                  <SelectTrigger className="w-36 bg-gray-800 border-gray-700">
+                    <SelectValue placeholder="Módulo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MODULES.map(mod => (
+                      <SelectItem key={mod} value={mod}>
+                        {mod === 'all' ? 'Todos' : mod}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-                return (
-                  <div key={status}>
-                    <div className={cn("flex items-center gap-2 mb-3 px-3 py-2 rounded-lg", statusConfig.bg)}>
-                      <div className={cn("w-2 h-2 rounded-full", statusConfig.color.replace('text-', 'bg-'))} />
-                      <span className={cn("font-medium text-sm", statusConfig.color)}>{statusConfig.label}</span>
-                      <span className="text-xs text-gray-500 ml-auto">{items.length}</span>
-                    </div>
-                    <div className="space-y-2">
-                      {items.slice(0, 10).map(item => (
-                        <GlassCard key={item.id} padding="sm" hover>
-                          <h4 className="text-sm font-medium text-white">{item.title}</h4>
-                          {item.description && (
-                            <p className="text-xs text-gray-500 mt-1 line-clamp-2">{item.description}</p>
-                          )}
-                        </GlassCard>
-                      ))}
-                      {items.length === 0 && (
-                        <p className="text-xs text-gray-600 text-center py-4">Nenhum item</p>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 bg-gray-800 rounded-lg p-1">
+                  <button
+                    onClick={() => setRoadmapViewMode('kanban')}
+                    className={cn(
+                      "p-2 rounded-md transition-colors",
+                      roadmapViewMode === 'kanban' ? "bg-primary text-white" : "text-gray-500 hover:text-white"
+                    )}
+                  >
+                    <LayoutGrid className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setRoadmapViewMode('list')}
+                    className={cn(
+                      "p-2 rounded-md transition-colors",
+                      roadmapViewMode === 'list' ? "bg-primary text-white" : "text-gray-500 hover:text-white"
+                    )}
+                  >
+                    <List className="w-4 h-4" />
+                  </button>
+                </div>
+                <JButton size="sm" onClick={() => { setEditingItem(null); setShowForm(true); }}>
+                  <Plus className="w-4 h-4 mr-1" /> Novo
+                </JButton>
+                <Link to={createPageUrl('Roadmap')}>
+                  <JButton variant="outline" size="sm">
+                    <ExternalLink className="w-4 h-4 mr-1" /> Abrir Completo
+                  </JButton>
+                </Link>
+              </div>
             </div>
+
+            {/* Roadmap Content */}
+            {roadmapViewMode === 'kanban' ? (
+              <RoadmapKanbanBoard
+                items={filteredRoadmapItems}
+                onStatusChange={(id, status) => statusMutation.mutate({ id, status })}
+                onEdit={(item) => { setEditingItem(item); setShowForm(true); }}
+                onArchive={(id) => archiveMutation.mutate(id)}
+                onAddItem={(status) => { setEditingItem(null); setShowForm(true); }}
+              />
+            ) : (
+              <div className="space-y-3">
+                {filteredRoadmapItems.length === 0 ? (
+                  <GlassCard padding="lg" className="text-center py-12">
+                    <Target className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+                    <p className="text-gray-500">Nenhum item encontrado</p>
+                  </GlassCard>
+                ) : (
+                  filteredRoadmapItems.slice(0, 20).map(item => (
+                    <RoadmapItemCard
+                      key={item.id}
+                      item={item}
+                      onEdit={(item) => { setEditingItem(item); setShowForm(true); }}
+                      onArchive={(id) => archiveMutation.mutate(id)}
+                      onStatusChange={(id, status) => statusMutation.mutate({ id, status })}
+                      showProgress
+                    />
+                  ))
+                )}
+              </div>
+            )}
           </TabsContent>
         </Tabs>
+
+        {/* Create/Edit Dialog */}
+        <Dialog open={showForm} onOpenChange={setShowForm}>
+          <DialogContent className="p-0 bg-transparent border-none max-w-2xl">
+            <RoadmapItemForm
+              item={editingItem}
+              itemType="task"
+              onSave={handleSave}
+              onCancel={() => { setShowForm(false); setEditingItem(null); }}
+              isLoading={createMutation.isPending || updateMutation.isPending}
+            />
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
