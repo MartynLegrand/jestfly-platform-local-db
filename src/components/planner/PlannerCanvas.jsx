@@ -32,6 +32,8 @@ import OnboardingTutorial, { useTutorial } from './OnboardingTutorial';
 import { useAutoSave, AutoSaveIndicator } from './AutoSave';
 import { validateNode, validateFlow, ValidationBadge } from './NodeValidation';
 import { FlowExecutionEngine, useFlowExecution } from './FlowExecutionEngine';
+import ExecutionViewer from './ExecutionViewer';
+import FlowResultPage from './FlowResultPage';
 
 // Quill config
 const quillModules = {
@@ -870,6 +872,8 @@ export default function PlannerCanvas({ flow, onSave }) {
   const [showHistory, setShowHistory] = useState(false); // Execution history panel
   const [showShortcuts, setShowShortcuts] = useState(false); // Keyboard shortcuts
   const [executionHistory, setExecutionHistory] = useState([]); // Past executions
+  const [showResultsPage, setShowResultsPage] = useState(false); // Full results page
+  const [lastExecutionId, setLastExecutionId] = useState(null); // Last execution ID
   
   // Tutorial
   const { showTutorial, setShowTutorial, resetTutorial } = useTutorial();
@@ -1163,12 +1167,16 @@ export default function PlannerCanvas({ flow, onSave }) {
   // Execute with real engine (creates entities, persists notes, etc.)
   const executeFlow = useCallback(async () => {
     if (nodes.length === 0) return;
-    
+
     // Use the real execution engine
     setIsExecuting(true);
     const result = await flowExecution.execute();
     setIsExecuting(false);
-    
+
+    if (result?.executionId) {
+      setLastExecutionId(result.executionId);
+    }
+
     if (result?.notesCreated?.length > 0) {
       queryClient.invalidateQueries(['planner-notes']);
     }
@@ -1363,17 +1371,17 @@ export default function PlannerCanvas({ flow, onSave }) {
           />
         )}
         
-        {/* Execution Mode Panel */}
-        {(flowExecution.isExecuting || flowExecution.executionPath.length > 0) && (
-          <ExecutionMode
-            isExecuting={flowExecution.isExecuting}
-            executionPath={flowExecution.executionPath}
-            executionResults={flowExecution.executionResults}
-            currentNodeId={flowExecution.currentNode}
-            onReset={resetExecution}
-            totalNodes={nodes.length}
-          />
-        )}
+        {/* Execution Viewer - Enhanced execution panel */}
+        <ExecutionViewer
+          isExecuting={flowExecution.isExecuting}
+          executionPath={flowExecution.executionPath}
+          executionResults={flowExecution.executionResults}
+          currentNodeId={flowExecution.currentNode}
+          nodes={nodes}
+          onReset={resetExecution}
+          executionId={lastExecutionId}
+          flowId={flow?.id}
+        />
         
         {/* Collaboration Chat */}
         <CollaborationChat flowId={flow?.id} />
