@@ -250,7 +250,8 @@ export class FlowExecutionEngine {
         // Pass-through nodes
         case 'text_input':
         case 'file_input':
-          output = input || data.default_value;
+          const passValue = input || data.default_value;
+          output = passValue && typeof passValue === 'object' ? passValue : { value: passValue };
           break;
 
         default:
