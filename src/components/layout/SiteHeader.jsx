@@ -4,40 +4,77 @@ import { createPageUrl } from "@/utils";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { 
-  Home, Store, Users, Gift, ChevronUp, X, Calendar
-} from "lucide-react";
+import { ChevronUp } from "lucide-react";
 
-// Asset URLs
-const HAT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/93cd3997f_jestfly1.png";
-const TEXT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/9353b42ef_jestfly2.png";
+// Asset URLs - cartola com asas conectada ao dock
+const HAT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/08c42110a_CARTOLAEFEITOS.png";
+const TEXT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/0018d42ed_NOMEEFEITO1.png";
 
-// Spade icon component
+// Dark theme colors matching reference
+const DOCK_BG = "#0d0d0d";
+const ITEM_BG = "#1a1a1a";
+const ITEM_BG_HOVER = "#252525";
+const ICON_COLOR = "#808080";
+const ICON_COLOR_LIGHT = "#b0b0b0";
+
+// Icons matching the reference exactly
+const HomeIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
+    <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+  </svg>
+);
+
+const TerminalIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
+    <path d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+  </svg>
+);
+
+const GridIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
+    <rect x="4" y="4" width="6" height="6" rx="1"/>
+    <rect x="14" y="4" width="6" height="6" rx="1"/>
+    <rect x="4" y="14" width="6" height="6" rx="1"/>
+    <rect x="14" y="14" width="6" height="6" rx="1"/>
+  </svg>
+);
+
 const SpadeIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
     <path d="M12 2C12 2 4 10 4 14c0 2.5 2 4.5 4.5 4.5 1.5 0 2.8-.7 3.5-1.8v3.3h-2v2h4v-2h-2v-3.3c.7 1.1 2 1.8 3.5 1.8 2.5 0 4.5-2 4.5-4.5C20 10 12 2 12 2z"/>
   </svg>
 );
 
-// User icon
+const LinkIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
+    <path d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+  </svg>
+);
+
+const XIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+    <path d="M6 18L18 6M6 6l12 12"/>
+  </svg>
+);
+
 const UserIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
     <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
   </svg>
 );
 
-// Navigation items - 7 items with center being special
+// Navigation items - 7 items, center has hat on hover
 const navItems = [
-  { id: 'home', icon: Home, href: 'Landing', label: 'Home' },
-  { id: 'store', icon: Store, href: 'PublicStore', label: 'Store' },
-  { id: 'community', icon: Users, href: 'PublicCommunity', label: 'Community' },
+  { id: 'home', icon: HomeIcon, href: 'Landing', label: 'Home' },
+  { id: 'terminal', icon: TerminalIcon, href: 'PublicStore', label: 'Products' },
+  { id: 'grid', icon: GridIcon, href: 'PublicCommunity', label: 'Components' },
   { id: 'center', icon: SpadeIcon, href: null, label: 'Jestfly', isCenter: true },
-  { id: 'airdrop', icon: Gift, href: 'PublicAirdrop', label: 'Airdrops' },
-  { id: 'bookings', icon: Calendar, href: 'PublicBookings', label: 'Bookings' },
+  { id: 'link', icon: LinkIcon, href: 'PublicAirdrop', label: 'Changelog' },
+  { id: 'x', icon: XIcon, href: 'PublicBookings', label: 'Twitter' },
   { id: 'user', icon: UserIcon, href: null, label: 'Login', isLogin: true },
 ];
 
-// Desktop Dock Item with magnification (macOS style)
+// Desktop Dock Item with magnification
 const DockItem = ({ item, mouseX, onCenterHover, isCenterHovered }) => {
   const ref = useRef(null);
   const [isHovered, setIsHovered] = useState(false);
@@ -47,17 +84,17 @@ const DockItem = ({ item, mouseX, onCenterHover, isCenterHovered }) => {
     return val - bounds.x - bounds.width / 2;
   });
 
-  // Magnification effect like macOS dock
-  const baseSize = 40;
-  const maxSize = 80;
+  // Magnification - center item is bigger
+  const baseSize = item.isCenter ? 56 : 44;
+  const maxSize = item.isCenter ? 80 : 72;
+  
   const widthSync = useTransform(distance, [-150, 0, 150], [baseSize, maxSize, baseSize]);
   const heightSync = useTransform(distance, [-150, 0, 150], [baseSize, maxSize, baseSize]);
   
   const width = useSpring(widthSync, { mass: 0.1, stiffness: 150, damping: 12 });
   const height = useSpring(heightSync, { mass: 0.1, stiffness: 150, damping: 12 });
 
-  // Icon size scales with container
-  const iconSizeSync = useTransform(distance, [-150, 0, 150], [20, 40, 20]);
+  const iconSizeSync = useTransform(distance, [-150, 0, 150], [baseSize * 0.45, maxSize * 0.45, baseSize * 0.45]);
   const iconSize = useSpring(iconSizeSync, { mass: 0.1, stiffness: 150, damping: 12 });
 
   const handleClick = () => {
@@ -85,27 +122,46 @@ const DockItem = ({ item, mouseX, onCenterHover, isCenterHovered }) => {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
-      className={cn(
-        "relative flex items-center justify-center rounded-full cursor-pointer",
-        "bg-gray-200 dark:bg-neutral-800"
-      )}
+      className="relative flex items-center justify-center rounded-full cursor-pointer transition-colors"
+      initial={false}
     >
-      {/* Icon with dynamic size */}
+      {/* Background circle with subtle gradient/reflection */}
+      <div 
+        className="absolute inset-0 rounded-full"
+        style={{
+          background: item.isCenter 
+            ? `radial-gradient(ellipse at 30% 20%, ${ITEM_BG_HOVER} 0%, ${ITEM_BG} 50%, #121212 100%)`
+            : `radial-gradient(ellipse at 30% 20%, ${ITEM_BG_HOVER} 0%, ${ITEM_BG} 70%)`,
+          boxShadow: item.isCenter 
+            ? 'inset 0 2px 4px rgba(255,255,255,0.05), inset 0 -2px 4px rgba(0,0,0,0.3)'
+            : 'inset 0 1px 2px rgba(255,255,255,0.03), inset 0 -1px 2px rgba(0,0,0,0.2)',
+        }}
+      />
+      
+      {/* Icon */}
       <motion.div
         style={{ width: iconSize, height: iconSize }}
-        className="flex items-center justify-center"
+        className="flex items-center justify-center relative z-10"
       >
-        <Icon className="w-full h-full text-neutral-500 dark:text-neutral-300" />
+        <Icon 
+          className="w-full h-full" 
+          style={{ color: item.isCenter ? ICON_COLOR_LIGHT : ICON_COLOR }}
+        />
       </motion.div>
       
-      {/* Tooltip */}
+      {/* Tooltip - only when not center and not on hover state showing hat */}
       <AnimatePresence>
-        {isHovered && (
+        {isHovered && !item.isCenter && (
           <motion.div
-            initial={{ opacity: 0, y: 10, x: "-50%" }}
+            initial={{ opacity: 0, y: 8, x: "-50%" }}
             animate={{ opacity: 1, y: 0, x: "-50%" }}
-            exit={{ opacity: 0, y: 2, x: "-50%" }}
-            className="absolute -top-8 left-1/2 w-fit rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-xs whitespace-pre text-neutral-700 dark:border-neutral-900 dark:bg-neutral-800 dark:text-white z-50"
+            exit={{ opacity: 0, y: 4, x: "-50%" }}
+            className="absolute -top-8 left-1/2 px-2 py-1 rounded text-[10px] whitespace-nowrap z-50"
+            style={{
+              backgroundColor: ITEM_BG,
+              color: ICON_COLOR,
+              border: `1px solid ${ITEM_BG_HOVER}`,
+            }}
           >
             {item.label}
           </motion.div>
@@ -127,7 +183,7 @@ const DesktopDock = ({ isVisible }) => {
 
   return (
     <motion.div 
-      className="hidden md:block relative"
+      className="hidden md:flex flex-col items-center"
       initial={{ y: -100, opacity: 0 }}
       animate={{ 
         y: isVisible ? 0 : -100, 
@@ -135,49 +191,37 @@ const DesktopDock = ({ isVisible }) => {
       }}
       transition={{ type: "spring", stiffness: 200, damping: 25 }}
     >
-      {/* Hat Logo - appears on center hover */}
+      {/* Hat Logo - appears on center hover, connected to center ball */}
       <AnimatePresence>
         {isCenterHovered && (
           <motion.div
-            initial={{ opacity: 0, y: 15, scale: 0.7 }}
+            initial={{ opacity: 0, y: 20, scale: 0.8 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.8 }}
-            transition={{ type: "spring", stiffness: 300, damping: 20 }}
-            className="absolute left-1/2 -translate-x-1/2 -top-[80px] z-30 pointer-events-none"
+            exit={{ opacity: 0, y: 15, scale: 0.9 }}
+            transition={{ type: "spring", stiffness: 400, damping: 25 }}
+            className="pointer-events-none z-20 mb-[-24px]"
           >
             <img 
               src={HAT_LOGO_URL} 
               alt="Jestfly"
-              className="h-24 w-auto object-contain drop-shadow-[0_0_30px_rgba(99,102,241,0.6)]"
+              className="h-[100px] w-auto object-contain"
+              style={{
+                filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.4))',
+              }}
             />
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Text Logo - appears on center hover */}
-      <AnimatePresence>
-        {isCenterHovered && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ type: "spring", stiffness: 300, damping: 20, delay: 0.03 }}
-            className="absolute left-1/2 -translate-x-1/2 -bottom-10 z-30 pointer-events-none"
-          >
-            <img 
-              src={TEXT_LOGO_URL} 
-              alt="JESTFLY"
-              className="h-7 w-auto object-contain drop-shadow-[0_0_20px_rgba(99,102,241,0.5)]"
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Dock Bar - macOS style */}
+      {/* Dock Bar */}
       <motion.div
         onMouseMove={(e) => mouseX.set(e.pageX)}
         onMouseLeave={() => mouseX.set(Infinity)}
-        className="mx-auto h-16 flex items-end gap-4 rounded-2xl bg-gray-50 dark:bg-neutral-900 px-4 pb-3"
+        className="flex items-end gap-3 px-4 py-3 rounded-2xl"
+        style={{
+          backgroundColor: DOCK_BG,
+          boxShadow: '0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.02)',
+        }}
       >
         {navItems.map((item) => (
           <DockItem 
@@ -189,6 +233,48 @@ const DesktopDock = ({ isVisible }) => {
           />
         ))}
       </motion.div>
+
+      {/* Text Logo - appears on center hover, below dock */}
+      <AnimatePresence>
+        {isCenterHovered && (
+          <motion.div
+            initial={{ opacity: 0, y: -8, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 400, damping: 25, delay: 0.02 }}
+            className="pointer-events-none z-20 mt-3"
+          >
+            <img 
+              src={TEXT_LOGO_URL} 
+              alt="JESTFLY"
+              className="h-6 w-auto object-contain"
+              style={{
+                filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Static small logo when not hovering center */}
+      <AnimatePresence>
+        {!isCenterHovered && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="mt-2"
+          >
+            <span 
+              className="text-[10px] font-medium tracking-wider"
+              style={{ color: ICON_COLOR }}
+            >
+              JESTFLY
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 };
@@ -203,7 +289,7 @@ const MobileDock = ({ isVisible }) => {
 
   return (
     <motion.div 
-      className="md:hidden relative"
+      className="md:hidden relative flex flex-col items-center"
       initial={{ y: -100, opacity: 0 }}
       animate={{ 
         y: isVisible ? 0 : -100, 
@@ -211,15 +297,19 @@ const MobileDock = ({ isVisible }) => {
       }}
       transition={{ type: "spring", stiffness: 200, damping: 25 }}
     >
-      {/* Center button */}
+      {/* Center button with hat */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 dark:bg-neutral-800"
+        className="flex h-12 w-12 items-center justify-center rounded-full"
+        style={{
+          background: `radial-gradient(ellipse at 30% 20%, ${ITEM_BG_HOVER} 0%, ${ITEM_BG} 70%)`,
+          boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+        }}
       >
         <img
           src={HAT_LOGO_URL}
           alt="Menu"
-          className="h-8 w-8 object-contain"
+          className="h-10 w-10 object-contain"
         />
       </button>
 
@@ -243,17 +333,23 @@ const MobileDock = ({ isVisible }) => {
                   {item.isLogin ? (
                     <button
                       onClick={() => { handleLogin(); setIsOpen(false); }}
-                      className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 dark:bg-neutral-900"
+                      className="flex h-10 w-10 items-center justify-center rounded-full"
+                      style={{
+                        background: `radial-gradient(ellipse at 30% 20%, ${ITEM_BG_HOVER} 0%, ${ITEM_BG} 70%)`,
+                      }}
                     >
-                      <Icon className="h-4 w-4 text-neutral-500 dark:text-neutral-300" />
+                      <Icon className="h-4 w-4" style={{ color: ICON_COLOR }} />
                     </button>
                   ) : (
                     <Link
                       to={createPageUrl(item.href)}
                       onClick={() => setIsOpen(false)}
-                      className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 dark:bg-neutral-900"
+                      className="flex h-10 w-10 items-center justify-center rounded-full"
+                      style={{
+                        background: `radial-gradient(ellipse at 30% 20%, ${ITEM_BG_HOVER} 0%, ${ITEM_BG} 70%)`,
+                      }}
                     >
-                      <Icon className="h-4 w-4 text-neutral-500 dark:text-neutral-300" />
+                      <Icon className="h-4 w-4" style={{ color: ICON_COLOR }} />
                     </Link>
                   )}
                 </motion.div>
@@ -266,7 +362,7 @@ const MobileDock = ({ isVisible }) => {
   );
 };
 
-// Back to top button
+// Back to top button - subtle
 const BackToTopButton = ({ show }) => {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -277,17 +373,18 @@ const BackToTopButton = ({ show }) => {
       {show && (
         <motion.button
           initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
+          animate={{ opacity: 0.5, y: 0 }}
           exit={{ opacity: 0, y: 20 }}
+          whileHover={{ opacity: 1 }}
           onClick={scrollToTop}
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-10 h-10 rounded-full bg-[#0a0a10]/80 backdrop-blur-xl border border-[#1a1a24] flex items-center justify-center hover:bg-[#12121a] transition-colors"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-8 h-8 rounded-full flex items-center justify-center transition-opacity"
           style={{
-            boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
+            backgroundColor: DOCK_BG,
+            border: `1px solid ${ITEM_BG}`,
           }}
-          whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.95 }}
         >
-          <ChevronUp className="w-5 h-5 text-gray-400" />
+          <ChevronUp className="w-4 h-4" style={{ color: ICON_COLOR }} />
         </motion.button>
       )}
     </AnimatePresence>
@@ -303,20 +400,15 @@ const SiteHeader = () => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
       
-      // Show/hide header based on scroll direction
       if (currentScrollY < 50) {
         setIsVisible(true);
-      } else if (currentScrollY > lastScrollY.current) {
-        // Scrolling down
+      } else if (currentScrollY > lastScrollY.current + 5) {
         setIsVisible(false);
-      } else {
-        // Scrolling up
+      } else if (currentScrollY < lastScrollY.current - 5) {
         setIsVisible(true);
       }
       
-      // Show back to top button when scrolled down
-      setShowBackToTop(currentScrollY > 300);
-      
+      setShowBackToTop(currentScrollY > 400);
       lastScrollY.current = currentScrollY;
     };
 
