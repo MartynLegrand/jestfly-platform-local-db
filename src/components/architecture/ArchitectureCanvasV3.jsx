@@ -981,8 +981,9 @@ export default function ArchitectureCanvasV3() {
           )}
         </div>
 
-        {/* Toolbar */}
-        <CanvasToolbar
+        {/* Toolbar - Hidden on mobile */}
+        {!isMobile && (
+          <CanvasToolbar
           activeTool={activeTool}
           setActiveTool={setActiveTool}
           scale={scale}
@@ -1012,13 +1013,16 @@ export default function ArchitectureCanvasV3() {
           selectedColor={selectedColor}
           setSelectedColor={setSelectedColor}
         />
+        )}
 
-        {/* Category Legend */}
+        {/* Category Legend - Hidden on mobile */}
+        {!isMobile && (
         <CategoryLegend
           nodes={nodes}
           visibleCategories={visibleCategories}
           toggleCategory={(cat) => setVisibleCategories(prev => ({ ...prev, [cat]: prev[cat] !== false ? false : true }))}
         />
+        )}
 
         {/* Canvas Area */}
         <div
