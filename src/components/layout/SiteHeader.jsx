@@ -16,6 +16,11 @@ const ITEM_BG = "rgba(25,25,35,0.9)";
 const ICON_COLOR = "#707080";
 const ICON_COLOR_LIGHT = "#a0a0b0";
 
+// Gradient glow colors (matching logo purple/blue tones)
+const GLOW_PRIMARY = "rgba(139, 92, 246, 0.5)"; // Purple
+const GLOW_SECONDARY = "rgba(59, 130, 246, 0.4)"; // Blue
+const GLOW_ACCENT = "rgba(168, 85, 247, 0.35)"; // Violet
+
 // Icons - Home
 const HomeIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
