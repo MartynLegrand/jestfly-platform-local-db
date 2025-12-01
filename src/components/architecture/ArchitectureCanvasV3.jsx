@@ -783,13 +783,13 @@ export default function ArchitectureCanvasV3() {
   const getNodeOutput = (nodeId) => {
     const node = nodeMap[nodeId];
     if (!node) return { x: 0, y: 0 };
-    return { x: (node.position_x || 100) + 220, y: (node.position_y || 100) + 45 };
+    return { x: (node.position_x || 100) + 200, y: (node.position_y || 100) + 40 };
   };
 
   const getNodeInput = (nodeId) => {
     const node = nodeMap[nodeId];
     if (!node) return { x: 0, y: 0 };
-    return { x: node.position_x || 100, y: (node.position_y || 100) + 45 };
+    return { x: node.position_x || 100, y: (node.position_y || 100) + 40 };
   };
 
   const stats = {
