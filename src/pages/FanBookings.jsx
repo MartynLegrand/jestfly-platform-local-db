@@ -1,200 +1,249 @@
 import React, { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
-  Calendar, Clock, Users, CheckCircle, XCircle, 
-  Search, Filter, MessageSquare
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/lib/utils';
-import { createPageUrl } from '@/utils';
+  Calendar, Clock, Video, X, CheckCircle, XCircle,
+  AlertCircle, ExternalLink, Loader2
+} from "lucide-react";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import moment from 'moment';
 
-import GlassBanner from '@/components/ui/GlassBanner';
-import GlassCard from '@/components/ui/GlassCard';
-import JButton from '@/components/ui/JButton';
-import JBadge from '@/components/ui/JBadge';
-import { Input } from '@/components/ui/input';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import PageShell from "@/components/ui/PageShell";
+import GlassCard from "@/components/ui/GlassCard";
+import GlassBanner from "@/components/ui/GlassBanner";
+import JButton from "@/components/ui/JButton";
+import JBadge from "@/components/ui/JBadge";
+import JAvatar from "@/components/ui/JAvatar";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { bookingService } from "@/components/services/BookingService";
 
-import BookingCard from '@/components/booking/BookingCard';
-import { bookingService } from '@/components/services/BookingService';
+const STATUS_CONFIG = {
+  pending: { label: 'Pendente', color: 'warning', icon: Clock },
+  accepted: { label: 'Confirmado', color: 'success', icon: CheckCircle },
+  rejected: { label: 'Recusado', color: 'danger', icon: XCircle },
+  completed: { label: 'Concluído', color: 'info', icon: CheckCircle },
+  cancelled: { label: 'Cancelado', color: 'secondary', icon: X },
+};
 
 export default function FanBookings() {
   const [user, setUser] = useState(null);
-  const [tab, setTab] = useState('all');
-  const [search, setSearch] = useState('');
-  const [selectedBooking, setSelectedBooking] = useState(null);
-
   const queryClient = useQueryClient();
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  // Get user's bookings
   const { data: bookings = [], isLoading } = useQuery({
     queryKey: ['fan-bookings', user?.email],
-    queryFn: () => bookingService.getUserBookings(user.email),
+    queryFn: () => bookingService.getBookingsForFan(user.email),
     enabled: !!user?.email,
   });
 
-  // Cancel booking mutation
   const cancelMutation = useMutation({
-    mutationFn: (booking) => bookingService.cancelBooking(booking.id, true),
+    mutationFn: (bookingId) => bookingService.cancelBooking(bookingId, user.email, 'Cancelado pelo fã'),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['fan-bookings'] });
-      setSelectedBooking(null);
+      queryClient.invalidateQueries(['fan-bookings']);
+      queryClient.invalidateQueries(['wallet']);
+      toast.success('Booking cancelado e reembolso processado');
     },
+    onError: (err) => toast.error(err.message),
   });
 
-  // Filter bookings
-  const filteredBookings = bookings.filter(booking => {
-    const matchSearch = !search || 
-      booking.title?.toLowerCase().includes(search.toLowerCase()) ||
-      booking.artist_name?.toLowerCase().includes(search.toLowerCase());
-    
-    const matchTab = tab === 'all' || booking.status === tab;
+  const upcomingBookings = bookings.filter(b => 
+    b.status === 'accepted' && new Date(b.date) >= new Date()
+  );
 
-    return matchSearch && matchTab;
-  });
+  const pastBookings = bookings.filter(b => 
+    b.status === 'completed' || (b.status === 'accepted' && new Date(b.date) < new Date())
+  );
 
-  // Stats
-  const stats = {
-    total: bookings.length,
-    pending: bookings.filter(b => b.status === 'pending').length,
-    accepted: bookings.filter(b => b.status === 'accepted').length,
-    completed: bookings.filter(b => b.status === 'completed').length,
-  };
-
-  const handleCancel = (booking) => {
-    if (confirm('Tem certeza que deseja cancelar esta reserva?')) {
-      cancelMutation.mutate(booking);
-    }
-  };
-
-  const handleMessage = (booking) => {
-    // Navigate to messages with this artist
-    window.location.href = createPageUrl(`Messages?user=${booking.artist_id}`);
-  };
+  const pendingBookings = bookings.filter(b => b.status === 'pending');
+  const cancelledBookings = bookings.filter(b => ['cancelled', 'rejected'].includes(b.status));
 
   return (
-    <div className="min-h-screen w-full px-4 md:px-6 lg:px-8 py-6">
-      <div className="max-w-6xl mx-auto space-y-6">
-        {/* Header */}
+    <PageShell
+      title="Meus Bookings"
+      subtitle="Agende e gerencie seus encontros com artistas"
+    >
+      <div className="space-y-6">
         <GlassBanner
           icon={Calendar}
-          title="Minhas Reservas"
-          subtitle="Gerencie suas reservas com artistas da plataforma Jestfly"
-          gradient="from-blue-500/20 via-purple-500/10 to-transparent"
+          title="Seus Agendamentos"
+          subtitle={`${bookings.length} bookings no total`}
+          gradient="from-blue-500/20 via-cyan-500/10 to-transparent"
           iconColor="text-blue-400"
           iconBg="bg-blue-500/20"
-          action={
-            <JButton onClick={() => window.location.href = createPageUrl('PublicBookings')} className="gap-2">
-              <Calendar className="h-4 w-4" />
-              Agendar Novo
-            </JButton>
-          }
         />
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[
-            { label: 'Total', value: stats.total, icon: Calendar, color: 'text-purple-400', bg: 'bg-purple-500/20' },
-            { label: 'Pendentes', value: stats.pending, icon: Clock, color: 'text-amber-400', bg: 'bg-amber-500/20' },
-            { label: 'Confirmadas', value: stats.accepted, icon: CheckCircle, color: 'text-green-400', bg: 'bg-green-500/20' },
-            { label: 'Concluídas', value: stats.completed, icon: CheckCircle, color: 'text-blue-400', bg: 'bg-blue-500/20' },
-          ].map((stat, idx) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.05 }}
-            >
-              <GlassCard className="text-center">
-                <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2", stat.bg)}>
-                  <stat.icon className={cn("h-5 w-5", stat.color)} />
-                </div>
-                <p className="text-xs text-gray-500">{stat.label}</p>
-                <p className={cn("text-xl font-bold", stat.color)}>{stat.value}</p>
+        <Tabs defaultValue="upcoming">
+          <TabsList className="bg-surface border border-borderSubtle">
+            <TabsTrigger value="upcoming">
+              <Calendar className="w-4 h-4 mr-2" />
+              Próximos ({upcomingBookings.length})
+            </TabsTrigger>
+            <TabsTrigger value="pending">
+              <Clock className="w-4 h-4 mr-2" />
+              Pendentes ({pendingBookings.length})
+            </TabsTrigger>
+            <TabsTrigger value="past">
+              <CheckCircle className="w-4 h-4 mr-2" />
+              Anteriores ({pastBookings.length})
+            </TabsTrigger>
+            <TabsTrigger value="cancelled">
+              <XCircle className="w-4 h-4 mr-2" />
+              Cancelados ({cancelledBookings.length})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="upcoming" className="mt-4">
+            {upcomingBookings.length === 0 ? (
+              <GlassCard className="text-center py-12">
+                <Calendar className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+                <p className="text-textSecondary">Nenhum booking próximo</p>
               </GlassCard>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Filters */}
-        <GlassCard>
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <Tabs value={tab} onValueChange={setTab}>
-              <TabsList className="bg-white/5">
-                <TabsTrigger value="all">Todas</TabsTrigger>
-                <TabsTrigger value="pending">Pendentes</TabsTrigger>
-                <TabsTrigger value="accepted">Confirmadas</TabsTrigger>
-                <TabsTrigger value="completed">Concluídas</TabsTrigger>
-                <TabsTrigger value="cancelled">Canceladas</TabsTrigger>
-              </TabsList>
-            </Tabs>
-
-            <div className="relative w-full md:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
-              <Input
-                placeholder="Buscar reservas..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 bg-white/5 border-white/10"
-              />
-            </div>
-          </div>
-        </GlassCard>
-
-        {/* Bookings List */}
-        {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[1, 2, 3, 4].map(i => (
-              <div key={i} className="h-48 bg-white/5 rounded-xl animate-pulse" />
-            ))}
-          </div>
-        ) : filteredBookings.length === 0 ? (
-          <GlassCard className="text-center py-16">
-            <Calendar className="h-16 w-16 text-gray-700 mx-auto mb-4" />
-            <h4 className="text-lg font-medium text-white mb-2">
-              {tab === 'all' ? 'Nenhuma reserva encontrada' : `Nenhuma reserva ${tab}`}
-            </h4>
-            <p className="text-gray-500 mb-6">
-              Explore artistas e faça sua primeira reserva
-            </p>
-            <JButton onClick={() => window.location.href = createPageUrl('PublicBookings')}>
-              Explorar Artistas
-            </JButton>
-          </GlassCard>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AnimatePresence>
-              {filteredBookings.map((booking, idx) => (
-                <motion.div
-                  key={booking.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ delay: idx * 0.03 }}
-                >
+            ) : (
+              <div className="space-y-3">
+                {upcomingBookings.map(booking => (
                   <BookingCard
+                    key={booking.id}
                     booking={booking}
-                    isArtistView={false}
-                    onCancel={handleCancel}
-                    onMessage={handleMessage}
+                    onCancel={() => cancelMutation.mutate(booking.id)}
+                    showCancel
                   />
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-        )}
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="pending" className="mt-4">
+            {pendingBookings.length === 0 ? (
+              <GlassCard className="text-center py-12">
+                <Clock className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+                <p className="text-textSecondary">Nenhum booking pendente</p>
+              </GlassCard>
+            ) : (
+              <div className="space-y-3">
+                {pendingBookings.map(booking => (
+                  <BookingCard
+                    key={booking.id}
+                    booking={booking}
+                    onCancel={() => cancelMutation.mutate(booking.id)}
+                    showCancel
+                  />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="past" className="mt-4">
+            {pastBookings.length === 0 ? (
+              <GlassCard className="text-center py-12">
+                <CheckCircle className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+                <p className="text-textSecondary">Nenhum booking anterior</p>
+              </GlassCard>
+            ) : (
+              <div className="space-y-3">
+                {pastBookings.map(booking => (
+                  <BookingCard key={booking.id} booking={booking} isPast />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="cancelled" className="mt-4">
+            {cancelledBookings.length === 0 ? (
+              <GlassCard className="text-center py-12">
+                <XCircle className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+                <p className="text-textSecondary">Nenhum booking cancelado</p>
+              </GlassCard>
+            ) : (
+              <div className="space-y-3">
+                {cancelledBookings.map(booking => (
+                  <BookingCard key={booking.id} booking={booking} />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
       </div>
-    </div>
+    </PageShell>
+  );
+}
+
+function BookingCard({ booking, onCancel, showCancel, isPast }) {
+  const statusConfig = STATUS_CONFIG[booking.status] || STATUS_CONFIG.pending;
+  const Icon = statusConfig.icon;
+
+  return (
+    <GlassCard hover>
+      <div className="flex items-start gap-4">
+        <JAvatar
+          src={booking.artist_avatar}
+          fallback={booking.artist_name}
+          size="lg"
+        />
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-3 mb-2">
+            <div>
+              <h4 className="font-semibold text-textPrimary">{booking.title}</h4>
+              <p className="text-sm text-textSecondary">com {booking.artist_name}</p>
+            </div>
+            <JBadge variant={statusConfig.color} className="shrink-0">
+              <Icon className="w-3 h-3 mr-1" />
+              {statusConfig.label}
+            </JBadge>
+          </div>
+
+          <div className="flex flex-wrap gap-3 text-sm text-textSecondary mb-3">
+            <span className="flex items-center gap-1">
+              <Calendar className="w-4 h-4" />
+              {moment(booking.date).format('DD/MM/YYYY')}
+            </span>
+            <span className="flex items-center gap-1">
+              <Clock className="w-4 h-4" />
+              {booking.start_time} - {booking.end_time}
+            </span>
+            {booking.price > 0 && (
+              <span className="text-amber-400 font-medium">
+                {booking.price} JC
+              </span>
+            )}
+          </div>
+
+          {booking.description && (
+            <p className="text-sm text-textSecondary mb-3">{booking.description}</p>
+          )}
+
+          {booking.meeting_link && booking.status === 'accepted' && (
+            <a
+              href={booking.meeting_link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-sm text-primary hover:underline mb-2"
+            >
+              <Video className="w-4 h-4" />
+              Link da reunião
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+
+          {showCancel && !isPast && (
+            <div className="flex gap-2 mt-3">
+              <JButton
+                variant="danger"
+                size="sm"
+                onClick={onCancel}
+              >
+                <X className="w-4 h-4 mr-1" />
+                Cancelar Booking
+              </JButton>
+            </div>
+          )}
+        </div>
+      </div>
+    </GlassCard>
   );
 }
