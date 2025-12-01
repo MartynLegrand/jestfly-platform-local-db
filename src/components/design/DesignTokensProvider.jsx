@@ -112,10 +112,16 @@ export function DesignTokensProvider({ children }) {
   const { data: savedTokens } = useQuery({
     queryKey: ['design-tokens'],
     queryFn: async () => {
-      const results = await base44.entities.DesignTokens.filter({ config_key: 'main', is_active: true });
-      return results[0] || null;
+      try {
+        const results = await base44.entities.DesignTokens.filter({ config_key: 'main', is_active: true });
+        return results[0] || null;
+      } catch (e) {
+        console.warn('Design tokens not found, using defaults');
+        return null;
+      }
     },
-    staleTime: 1000 * 60 * 5 // Cache for 5 minutes
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
+    retry: false,
   });
 
   useEffect(() => {
