@@ -1260,6 +1260,8 @@ export default function ArchitectureCanvasV3() {
               setEdgeFromNode(selectedNodeData);
               setShowEdgeModal(true);
             }}
+            onGenerateCode={handleGenerateCode}
+            isGeneratingCode={generatingCode === selectedNodeData?.id}
           />
         )}
       </AnimatePresence>
