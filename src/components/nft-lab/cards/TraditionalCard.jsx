@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
  * Clean design with proper suit symbols and holographic effects
  */
 const TraditionalCard = ({
-  name = "As de Espadas",
+  name = "Ace of Spades",
   collection = "Royal Deck",
   rarity = "Rare",
   price = "750 JC",
@@ -423,7 +423,7 @@ const TraditionalCard = ({
                   className="inline-block px-4 py-1.5 rounded-md mb-2"
                   style={{ background: holoGradient }}
                 >
-                  <span className="text-[10px] font-bold tracking-widest text-white">CERTIFICADO DE AUTENTICIDADE</span>
+                  <span className="text-[10px] font-bold tracking-widest text-white">CERTIFICADO</span>
                 </div>
                 <h3 
                   className="text-lg font-bold"
@@ -444,9 +444,9 @@ const TraditionalCard = ({
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: 'Token ID', value: certificate.tokenId || '#00001' },
-                    { label: 'Edicao', value: edition },
+                    { label: 'Edição', value: edition },
                     { label: 'Rede', value: certificate.blockchain || 'Ethereum' },
-                    { label: 'Criacao', value: certificate.createdAt || '2025' },
+                    { label: 'Criado', value: certificate.createdAt || '2025' },
                   ].map((item, i) => (
                     <div 
                       key={i} 

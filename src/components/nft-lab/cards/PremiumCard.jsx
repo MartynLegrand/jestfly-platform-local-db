@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
  * Inspired by physical trading cards with premium metal finishes
  */
 const PremiumCard = ({
-  name = "Coroa Real #001",
+  name = "Royal Crown #001",
   collection = "Premium Vault",
   rarity = "Legendary",
   price = "2500 JC",
@@ -593,7 +593,7 @@ const PremiumCard = ({
                   }}
                 >
                   <div>
-                    <p className="text-xs text-gray-400">Valor</p>
+                    <p className="text-xs text-gray-400">Valor Exclusivo</p>
                     <p 
                       className="text-2xl font-bold"
                       style={{ 

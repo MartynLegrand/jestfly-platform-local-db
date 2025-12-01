@@ -29,16 +29,11 @@ import BasicCard from "@/components/nft-lab/cards/BasicCard";
 import HolographicCard from "@/components/nft-lab/cards/HolographicCard";
 import PremiumCard from "@/components/nft-lab/cards/PremiumCard";
 import TraditionalCard from "@/components/nft-lab/cards/TraditionalCard";
-import ExperienceCard from "@/components/nft-lab/cards/ExperienceCard";
+import PassTicket from "@/components/nft-lab/cards/PassTicket";
 import MansionAccessCard from "@/components/nft-lab/cards/MansionAccessCard";
 
-// Coins - 3 separate coins
-import GoldCoin3D from "@/components/nft-lab/coins/GoldCoin3D";
-import SilverCoin3D from "@/components/nft-lab/coins/SilverCoin3D";
-import DiamondCoin3D from "@/components/nft-lab/coins/DiamondCoin3D";
-
-// Border styles
-import { BORDER_STYLES, getBorderStyleNames } from "@/components/nft-lab/BorderStyles";
+// Coins
+import CoinToken3D from "@/components/nft-lab/coins/CoinToken3D";
 
 // Sistema de Selos - Raridade customizável (nome + cor)
 // Não mais fixo, usuário define o nome e cor do selo
@@ -71,7 +66,7 @@ const NftCardLab = () => {
   
   const [cardData, setCardData] = useState({
     // Basic info
-    name: 'Explorador Cosmico #4721',
+    name: 'Cosmic Explorer #4721',
     collection: 'Space Odyssey Collection',
     rarity: 'Legendary',
     rarityColor: '#F59E0B', // Cor customizável do selo
@@ -142,18 +137,14 @@ const NftCardLab = () => {
     innerItemUrl: '',
     cubeSize: 60,
     cubeRotation: true,
-    // Experience controls (was Pass)
-    experienceType: 'vip',
-    textureType: 'metallic',
-    borderStyle: 'cyberNeon',
+    // Pass controls
+    passType: 'vip',
     neonIntensity: 70,
     scanlineEffect: true,
+    perforationStyle: 'circles',
     orientation: 'vertical',
     eventDate: '25 DEZ 2025',
     venue: 'Arena Premium',
-    // Mansion crystal photo
-    crystalPhotoUrl: '',
-    crystalFacets: 8,
     // Certificate
     certificate: {
       tokenId: '#00001',
@@ -363,17 +354,13 @@ const NftCardLab = () => {
           crystalColor: cardData.crystalColor || '#8B5CF6',
           crystalSecondary: cardData.crystalSecondary || '#3B82F6',
           crystalOpacity: cardData.crystalOpacity || 70,
-          crystalFacets: cardData.crystalFacets || 8,
-          crystalPhotoUrl: cardData.crystalPhotoUrl || '',
-          borderStyle: cardData.mansionBorderStyle || 'crystalFacets',
-          editable: true,
-          onCrystalPhotoChange: async (file) => {
-            const { file_url } = await base44.integrations.Core.UploadFile({ file });
-            updateField('crystalPhotoUrl', file_url);
-          },
+          crystalDensity: cardData.crystalDensity || 30,
+          keyImageUrl: cardData.keyImageUrl || '',
+          keyScale: cardData.keyScale || 100,
+          keyGlow: cardData.keyGlow !== false,
         };
-      case 'experience':
-        return { ...base, experienceType: cardData.experienceType, textureType: cardData.textureType, borderStyle: cardData.borderStyle, neonIntensity: cardData.neonIntensity, scanlineEffect: cardData.scanlineEffect, orientation: cardData.orientation, eventDate: cardData.eventDate, venue: cardData.venue };
+      case 'pass':
+        return { ...base, passType: cardData.passType, neonIntensity: cardData.neonIntensity, scanlineEffect: cardData.scanlineEffect, perforationStyle: cardData.perforationStyle, orientation: cardData.orientation, eventDate: cardData.eventDate, venue: cardData.venue };
       default:
         return base;
     }
@@ -384,11 +371,9 @@ const NftCardLab = () => {
     holographic: HolographicCard,
     premium: PremiumCard,
     traditional: TraditionalCard,
-    experience: ExperienceCard,
+    pass: PassTicket,
     mansion: MansionAccessCard,
-    goldcoin: null,
-    silvercoin: null,
-    diamondcoin: null,
+    coin: null, // Handled separately
   }[activeStyle];
 
   return (
@@ -438,31 +423,28 @@ const NftCardLab = () => {
               {/* Standard Preview */}
               {previewMode === 'standard' && (
                 <>
-                  {activeStyle === 'goldcoin' ? (
+                  {activeStyle === 'coin' ? (
                     <div className="flex flex-col items-center gap-6">
-                      <GoldCoin3D 
+                      <CoinToken3D 
                         size={220}
+                        metalType={cardData.coinMetalType || 'gold'}
+                        centerImageUrl={cardData.coinCenterImage || ''}
+                        centerIcon={cardData.coinIcon || '✦'}
+                        symbol={cardData.coinSymbol || 'JC'}
+                        label={cardData.coinLabel || 'JESTCOIN'}
                         amount={cardData.coinAmount || 1000}
-                        label="GOLD COIN"
-                        symbol="JC"
-                      />
-                    </div>
-                  ) : activeStyle === 'silvercoin' ? (
-                    <div className="flex flex-col items-center gap-6">
-                      <SilverCoin3D 
-                        size={220}
-                        amount={cardData.coinAmount || 1000}
-                        label="SILVER COIN"
-                        symbol="JC"
-                      />
-                    </div>
-                  ) : activeStyle === 'diamondcoin' ? (
-                    <div className="flex flex-col items-center gap-6">
-                      <DiamondCoin3D 
-                        size={220}
-                        amount={cardData.coinAmount || 1000}
-                        label="DIAMOND COIN"
-                        symbol="JC"
+                        glowIntensity={cardData.coinGlow || 100}
+                        holoIntensity={cardData.coinHoloIntensity || 100}
+                        holoEnabled={cardData.coinHolo !== false}
+                        animate={cardData.coinAnimate !== false}
+                        rimDepth={cardData.coinRimDepth || 8}
+                        edgeNotches={cardData.coinEdgeNotches || 120}
+                        interactive={true}
+                        editable={true}
+                        onCenterImageUpload={async (file) => {
+                          const { file_url } = await base44.integrations.Core.UploadFile({ file });
+                          updateField('coinCenterImage', file_url);
+                        }}
                       />
                     </div>
                   ) : CardComponent ? (
@@ -532,16 +514,14 @@ const NftCardLab = () => {
               </h2>
 
               <Tabs value={activeStyle} onValueChange={setActiveStyle}>
-                <TabsList className="grid w-full grid-cols-9 bg-[#0a0a0f] text-xs">
-                  <TabsTrigger value="basic">Basico</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-7 bg-[#0a0a0f]">
+                  <TabsTrigger value="basic">Básico</TabsTrigger>
                   <TabsTrigger value="holographic">Holo</TabsTrigger>
                   <TabsTrigger value="premium">Premium</TabsTrigger>
                   <TabsTrigger value="traditional">Baralho</TabsTrigger>
-                  <TabsTrigger value="experience">Experience</TabsTrigger>
+                  <TabsTrigger value="pass">Pass</TabsTrigger>
                   <TabsTrigger value="mansion">Mansion</TabsTrigger>
-                  <TabsTrigger value="goldcoin">Gold</TabsTrigger>
-                  <TabsTrigger value="silvercoin">Silver</TabsTrigger>
-                  <TabsTrigger value="diamondcoin">Diamond</TabsTrigger>
+                  <TabsTrigger value="coin">Coins</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="basic" className="mt-4">
@@ -580,11 +560,11 @@ const NftCardLab = () => {
                   </div>
                 </TabsContent>
 
-                <TabsContent value="experience" className="mt-4">
-                  <div className="p-4 bg-[#0a0a0f] rounded-lg border border-purple-800/50">
-                    <h3 className="font-bold text-purple-400 mb-2">🎫 Experience Card</h3>
+                <TabsContent value="pass" className="mt-4">
+                  <div className="p-4 bg-[#0a0a0f] rounded-lg border border-gray-800">
+                    <h3 className="font-bold text-white mb-2">Pass VIP / Ingresso</h3>
                     <p className="text-sm text-gray-400">
-                      Card de experiencia premium com 10 estilos de borda e 10 texturas. Perfeito para eventos e acessos.
+                      Formato de ingresso premium com efeitos neon. Perfeito para eventos e acesso VIP.
                     </p>
                   </div>
                 </TabsContent>
@@ -598,29 +578,11 @@ const NftCardLab = () => {
                   </div>
                 </TabsContent>
 
-                <TabsContent value="goldcoin" className="mt-4">
-                  <div className="p-4 bg-[#0a0a0f] rounded-lg border border-amber-800/50">
-                    <h3 className="font-bold text-amber-400 mb-2">🥇 Gold Coin 3D</h3>
+                <TabsContent value="coin" className="mt-4">
+                  <div className="p-4 bg-[#0a0a0f] rounded-lg border border-purple-800/50">
+                    <h3 className="font-bold text-purple-400 mb-2">💰 Token Coin 3D</h3>
                     <p className="text-sm text-gray-400">
-                      Moeda de ouro 3D ultra-realista com Three.js. Reflexos metalicos e rotacao interativa.
-                    </p>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="silvercoin" className="mt-4">
-                  <div className="p-4 bg-[#0a0a0f] rounded-lg border border-gray-600/50">
-                    <h3 className="font-bold text-gray-300 mb-2">⬜ Silver Coin 3D</h3>
-                    <p className="text-sm text-gray-400">
-                      Moeda de prata 3D com brilho intenso e reflexos cristainos.
-                    </p>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="diamondcoin" className="mt-4">
-                  <div className="p-4 bg-[#0a0a0f] rounded-lg border border-cyan-800/50">
-                    <h3 className="font-bold text-cyan-400 mb-2">💎 Diamond Coin 3D</h3>
-                    <p className="text-sm text-gray-400">
-                      Moeda de cristal/diamante transparente com refracao e efeitos prismaticos.
+                      Moeda 3D individual ultra-realista com bordas detalhadas, reflexos metálicos e efeitos holográficos.
                     </p>
                   </div>
                 </TabsContent>
@@ -662,7 +624,7 @@ const NftCardLab = () => {
                       <Input
                         value={cardData.name}
                         onChange={(e) => updateField('name', e.target.value)}
-                        placeholder="Ex: Explorador Cosmico #4721"
+                        placeholder="Ex: Cosmic Explorer #4721"
                         className="bg-[#0a0a0f] border-gray-700"
                       />
                     </div>
@@ -796,15 +758,15 @@ const NftCardLab = () => {
                       />
                     </div>
 
-                    {/* Experience specific */}
-                    {activeStyle === 'experience' && (
+                    {/* Pass VIP specific */}
+                    {activeStyle === 'pass' && (
                       <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-800">
                         <div className="space-y-2">
                           <Label>Data do Evento</Label>
                           <Input
                             value={cardData.eventDate}
                             onChange={(e) => updateField('eventDate', e.target.value)}
-                            placeholder="Ex: 25 DEZ 2025"
+                            placeholder="Ex: 25 Dez 2025"
                             className="bg-[#0a0a0f] border-gray-700"
                           />
                         </div>
@@ -1434,17 +1396,15 @@ const NftCardLab = () => {
                       </div>
                     )}
 
-                    {/* Mansion Crystal Card Controls */}
+                    {/* Mansion Access Card Controls - Crystal Edition */}
                     {activeStyle === 'mansion' && (
-                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-purple-800/50">
-                        <h4 className="font-medium text-purple-400 text-sm flex items-center gap-2">
-                          💎 Mansion Crystal Card
+                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-amber-800/50">
+                        <h4 className="font-medium text-amber-400 text-sm flex items-center gap-2">
+                          🏛️ Mansion Crystal Access Card
                         </h4>
-                        <p className="text-xs text-gray-500">Clique no cristal do card para fazer upload da foto</p>
-                        
                         <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <Label className="text-xs">Nivel de Acesso</Label>
+                            <Label className="text-xs">Nível de Acesso</Label>
                             <Select value={cardData.accessLevel} onValueChange={(v) => updateField('accessLevel', v)}>
                               <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
                                 <SelectValue />
@@ -1452,8 +1412,8 @@ const NftCardLab = () => {
                               <SelectContent>
                                 <SelectItem value="VIP">⭐ VIP</SelectItem>
                                 <SelectItem value="VVIP">👑 VVIP</SelectItem>
-                                <SelectItem value="Platinum">💠 Platinum</SelectItem>
-                                <SelectItem value="Diamond">💎 Diamond</SelectItem>
+                                <SelectItem value="Platinum">💎 Platinum</SelectItem>
+                                <SelectItem value="Diamond">💠 Diamond</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
@@ -1470,34 +1430,14 @@ const NftCardLab = () => {
                               </SelectContent>
                             </Select>
                           </div>
-                          <div className="col-span-2">
-                            <Label className="text-xs">Estilo de Borda</Label>
-                            <Select value={cardData.mansionBorderStyle || 'crystalFacets'} onValueChange={(v) => updateField('mansionBorderStyle', v)}>
-                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="crystalFacets">💎 Crystal</SelectItem>
-                                <SelectItem value="cyberNeon">⚡ Cyber Neon</SelectItem>
-                                <SelectItem value="hologramFrame">🌈 Hologram</SelectItem>
-                                <SelectItem value="goldOrnate">👑 Ornate</SelectItem>
-                                <SelectItem value="plasmaEdge">🔥 Plasma</SelectItem>
-                                <SelectItem value="retro80s">🌴 Retro 80s</SelectItem>
-                                <SelectItem value="techGrid">🔲 Tech Grid</SelectItem>
-                                <SelectItem value="minimalFloat">○ Minimal</SelectItem>
-                                <SelectItem value="glitchFrame">📺 Glitch</SelectItem>
-                                <SelectItem value="matrixCode">🖥️ Matrix</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
                         </div>
                         
                         {/* Crystal Colors */}
                         <div className="space-y-3 pt-3 border-t border-gray-800">
-                          <h5 className="text-xs font-semibold text-purple-400">Cores do Cristal</h5>
+                          <h5 className="text-xs font-semibold text-purple-400">Cores dos Cristais</h5>
                           <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
-                              <Label className="text-xs">Cor Primaria</Label>
+                              <Label className="text-xs">Cor Primária</Label>
                               <div className="flex gap-2">
                                 <Input
                                   type="color"
@@ -1513,7 +1453,7 @@ const NftCardLab = () => {
                               </div>
                             </div>
                             <div className="space-y-1">
-                              <Label className="text-xs">Cor Secundaria</Label>
+                              <Label className="text-xs">Cor Secundária</Label>
                               <div className="flex gap-2">
                                 <Input
                                   type="color"
@@ -1532,17 +1472,63 @@ const NftCardLab = () => {
                           <div className="grid grid-cols-2 gap-4">
                             <div>
                               <div className="flex justify-between mb-1">
-                                <Label className="text-xs">Opacidade Foto</Label>
+                                <Label className="text-xs">Opacidade Cristais</Label>
                                 <span className="text-xs text-purple-400">{cardData.crystalOpacity || 70}%</span>
                               </div>
                               <Slider value={[cardData.crystalOpacity || 70]} onValueChange={([v]) => updateField('crystalOpacity', v)} max={100} step={5} />
                             </div>
                             <div>
                               <div className="flex justify-between mb-1">
-                                <Label className="text-xs">Facetas</Label>
-                                <span className="text-xs text-purple-400">{cardData.crystalFacets || 8}</span>
+                                <Label className="text-xs">Densidade</Label>
+                                <span className="text-xs text-purple-400">{cardData.crystalDensity || 30}</span>
                               </div>
-                              <Slider value={[cardData.crystalFacets || 8]} onValueChange={([v]) => updateField('crystalFacets', v)} min={5} max={12} step={1} />
+                              <Slider value={[cardData.crystalDensity || 30]} onValueChange={([v]) => updateField('crystalDensity', v)} min={10} max={60} step={5} />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Key Image Upload */}
+                        <div className="space-y-3 pt-3 border-t border-gray-800">
+                          <h5 className="text-xs font-semibold text-amber-400">Chave Central (PNG)</h5>
+                          <label className="flex flex-col items-center gap-2 p-4 border-2 border-dashed border-amber-700/50 rounded-xl cursor-pointer hover:border-amber-500/50 transition-colors">
+                            {cardData.keyImageUrl ? (
+                              <div className="relative">
+                                <img src={cardData.keyImageUrl} alt="" className="w-20 h-20 object-contain" />
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="absolute -top-2 -right-2 h-6 w-6 p-0 bg-red-500 hover:bg-red-600 rounded-full"
+                                  onClick={(e) => { e.preventDefault(); updateField('keyImageUrl', ''); }}
+                                >
+                                  <Trash2 className="w-3 h-3 text-white" />
+                                </Button>
+                              </div>
+                            ) : (
+                              <>
+                                <Upload className="w-8 h-8 text-amber-500" />
+                                <span className="text-xs text-gray-400">Faça upload do PNG da chave</span>
+                                <span className="text-[10px] text-gray-500">Recomendado: fundo transparente</span>
+                              </>
+                            )}
+                            <input type="file" accept="image/png" className="hidden" onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                const { file_url } = await base44.integrations.Core.UploadFile({ file });
+                                updateField('keyImageUrl', file_url);
+                              }
+                            }} />
+                          </label>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <div className="flex justify-between mb-1">
+                                <Label className="text-xs">Escala da Chave</Label>
+                                <span className="text-xs text-amber-400">{cardData.keyScale || 100}%</span>
+                              </div>
+                              <Slider value={[cardData.keyScale || 100]} onValueChange={([v]) => updateField('keyScale', v)} min={50} max={150} step={5} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs">Glow na Chave</Label>
+                              <Switch checked={cardData.keyGlow !== false} onCheckedChange={(v) => updateField('keyGlow', v)} />
                             </div>
                           </div>
                         </div>
@@ -1551,7 +1537,7 @@ const NftCardLab = () => {
                           <div>
                             <div className="flex justify-between mb-1">
                               <Label className="text-xs">Intensidade Glow</Label>
-                              <span className="text-xs text-purple-400">{cardData.glowIntensity || 80}%</span>
+                              <span className="text-xs text-amber-400">{cardData.glowIntensity || 80}%</span>
                             </div>
                             <Slider value={[cardData.glowIntensity || 80]} onValueChange={([v]) => updateField('glowIntensity', v)} max={100} step={5} />
                           </div>
@@ -1563,96 +1549,152 @@ const NftCardLab = () => {
                       </div>
                     )}
 
-                    {/* Coin Controls - Simplified for 3 separate coins */}
-                    {(activeStyle === 'goldcoin' || activeStyle === 'silvercoin' || activeStyle === 'diamondcoin') && (
-                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-amber-800/50">
-                        <h4 className="font-medium text-amber-400 text-sm flex items-center gap-2">
-                          {activeStyle === 'goldcoin' && '🥇 Gold Coin 3D (Three.js)'}
-                          {activeStyle === 'silvercoin' && '⬜ Silver Coin 3D (Three.js)'}
-                          {activeStyle === 'diamondcoin' && '💎 Diamond Coin 3D (Three.js)'}
+                    {/* Coin Controls - Full */}
+                    {activeStyle === 'coin' && (
+                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-purple-800/50">
+                        <h4 className="font-medium text-purple-400 text-sm flex items-center gap-2">
+                          💰 Configuração da Coin 3D Ultra-Realista
                         </h4>
-                        <p className="text-xs text-gray-400">
-                          Moeda 3D ultra-realista renderizada com Three.js. Interaja com o mouse para rotacionar.
-                        </p>
-                        <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <Label className="text-xs">Quantidade exibida</Label>
+                            <Label className="text-xs">Tipo de Metal</Label>
+                            <Select value={cardData.coinMetalType || 'gold'} onValueChange={(v) => updateField('coinMetalType', v)}>
+                              <SelectTrigger className="mt-1 h-9 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="gold">🥇 Ouro</SelectItem>
+                                <SelectItem value="silver">⬜ Prata</SelectItem>
+                                <SelectItem value="bronze">🥉 Bronze</SelectItem>
+                                <SelectItem value="platinum">💎 Platina</SelectItem>
+                                <SelectItem value="obsidian">⬛ Obsidian</SelectItem>
+                                <SelectItem value="rose">🌸 Rose Gold</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Símbolo</Label>
                             <Input
-                              type="number"
-                              value={cardData.coinAmount || 1000}
-                              onChange={(e) => updateField('coinAmount', parseInt(e.target.value) || 0)}
-                              placeholder="1000"
+                              value={cardData.coinSymbol || 'JC'}
+                              onChange={(e) => updateField('coinSymbol', e.target.value)}
+                              placeholder="JC"
                               className="mt-1 h-9 bg-transparent border-gray-700"
                             />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Label</Label>
+                            <Input
+                              value={cardData.coinLabel || 'JESTCOIN'}
+                              onChange={(e) => updateField('coinLabel', e.target.value)}
+                              placeholder="JESTCOIN"
+                              className="mt-1 h-9 bg-transparent border-gray-700"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Ícone Central</Label>
+                            <Input
+                              value={cardData.coinIcon || '✦'}
+                              onChange={(e) => updateField('coinIcon', e.target.value)}
+                              placeholder="✦"
+                              className="mt-1 h-9 bg-transparent border-gray-700"
+                            />
+                          </div>
+                          <div className="col-span-2">
+                            <Label className="text-xs">Imagem Central (opcional)</Label>
+                            <label className="flex flex-col items-center gap-2 p-4 mt-1 border-2 border-dashed border-purple-700/50 rounded-xl cursor-pointer hover:border-purple-500/50 transition-colors">
+                              {cardData.coinCenterImage ? (
+                                <div className="relative">
+                                  <img src={cardData.coinCenterImage} alt="" className="w-16 h-16 object-contain" />
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    className="absolute -top-2 -right-2 h-6 w-6 p-0 bg-red-500 hover:bg-red-600 rounded-full"
+                                    onClick={(e) => { e.preventDefault(); updateField('coinCenterImage', ''); }}
+                                  >
+                                    <Trash2 className="w-3 h-3 text-white" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <>
+                                  <Upload className="w-6 h-6 text-purple-500" />
+                                  <span className="text-xs text-gray-400">Upload PNG para o centro</span>
+                                </>
+                              )}
+                              <input type="file" accept="image/png" className="hidden" onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  const { file_url } = await base44.integrations.Core.UploadFile({ file });
+                                  updateField('coinCenterImage', file_url);
+                                }
+                              }} />
+                            </label>
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Intensidade Glow</Label>
+                              <span className="text-xs text-purple-400">{cardData.coinGlow || 100}%</span>
+                            </div>
+                            <Slider value={[cardData.coinGlow || 100]} onValueChange={([v]) => updateField('coinGlow', v)} max={150} step={10} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Intensidade Holo</Label>
+                              <span className="text-xs text-purple-400">{cardData.coinHoloIntensity || 100}%</span>
+                            </div>
+                            <Slider value={[cardData.coinHoloIntensity || 100]} onValueChange={([v]) => updateField('coinHoloIntensity', v)} max={150} step={10} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Profundidade Borda</Label>
+                              <span className="text-xs text-purple-400">{cardData.coinRimDepth || 8}px</span>
+                            </div>
+                            <Slider value={[cardData.coinRimDepth || 8]} onValueChange={([v]) => updateField('coinRimDepth', v)} min={4} max={16} step={1} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Entalhes da Borda</Label>
+                              <span className="text-xs text-purple-400">{cardData.coinEdgeNotches || 120}</span>
+                            </div>
+                            <Slider value={[cardData.coinEdgeNotches || 120]} onValueChange={([v]) => updateField('coinEdgeNotches', v)} min={60} max={200} step={10} />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 pt-2 border-t border-gray-800">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Efeito Holográfico</Label>
+                            <Switch checked={cardData.coinHolo !== false} onCheckedChange={(v) => updateField('coinHolo', v)} />
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Animação Rotação</Label>
+                            <Switch checked={cardData.coinAnimate !== false} onCheckedChange={(v) => updateField('coinAnimate', v)} />
                           </div>
                         </div>
                       </div>
                     )}
 
-                    {/* Experience Card Controls */}
-                    {activeStyle === 'experience' && (
-                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-purple-800/50">
-                        <h4 className="font-medium text-purple-400 text-sm flex items-center gap-2">
-                          🎫 Controles Experience Card
+                    {/* Pass Ticket Controls */}
+                    {activeStyle === 'pass' && (
+                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                        <h4 className="font-medium text-white text-sm flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-purple-500" />
+                          Controles do Pass
                         </h4>
                         <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <Label className="text-xs">Tipo de Experiencia</Label>
-                            <Select value={cardData.experienceType} onValueChange={(v) => updateField('experienceType', v)}>
+                            <Label className="text-xs">Tipo de Pass</Label>
+                            <Select value={cardData.passType} onValueChange={(v) => updateField('passType', v)}>
                               <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="general">🎫 General</SelectItem>
-                                <SelectItem value="vip">⭐ VIP</SelectItem>
-                                <SelectItem value="backstage">🎭 Backstage</SelectItem>
-                                <SelectItem value="platinum">💠 Platinum</SelectItem>
-                                <SelectItem value="diamond">💎 Diamond</SelectItem>
+                                <SelectItem value="general">General</SelectItem>
+                                <SelectItem value="vip">VIP</SelectItem>
+                                <SelectItem value="backstage">Backstage</SelectItem>
+                                <SelectItem value="platinum">Platinum</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
                           <div>
-                            <Label className="text-xs">Textura</Label>
-                            <Select value={cardData.textureType} onValueChange={(v) => updateField('textureType', v)}>
-                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="metallic">Metalico</SelectItem>
-                                <SelectItem value="leather">Couro</SelectItem>
-                                <SelectItem value="carbon">Carbono</SelectItem>
-                                <SelectItem value="holographic">Holografico</SelectItem>
-                                <SelectItem value="velvet">Veludo</SelectItem>
-                                <SelectItem value="marble">Marmore</SelectItem>
-                                <SelectItem value="wood">Madeira</SelectItem>
-                                <SelectItem value="fabric">Tecido</SelectItem>
-                                <SelectItem value="brushed">Escovado</SelectItem>
-                                <SelectItem value="glass">Vidro</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="col-span-2">
-                            <Label className="text-xs">Estilo de Borda</Label>
-                            <Select value={cardData.borderStyle} onValueChange={(v) => updateField('borderStyle', v)}>
-                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="cyberNeon">⚡ Cyber Neon</SelectItem>
-                                <SelectItem value="retro80s">🌴 Retro 80s</SelectItem>
-                                <SelectItem value="techGrid">🔲 Tech Grid</SelectItem>
-                                <SelectItem value="crystalFacets">💎 Crystal</SelectItem>
-                                <SelectItem value="hologramFrame">🌈 Hologram</SelectItem>
-                                <SelectItem value="minimalFloat">○ Minimal</SelectItem>
-                                <SelectItem value="goldOrnate">👑 Ornate</SelectItem>
-                                <SelectItem value="glitchFrame">📺 Glitch</SelectItem>
-                                <SelectItem value="plasmaEdge">🔥 Plasma</SelectItem>
-                                <SelectItem value="matrixCode">🖥️ Matrix</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label className="text-xs">Orientacao</Label>
+                            <Label className="text-xs">Orientação</Label>
                             <Select value={cardData.orientation} onValueChange={(v) => updateField('orientation', v)}>
                               <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
                                 <SelectValue />
@@ -1662,6 +1704,33 @@ const NftCardLab = () => {
                                 <SelectItem value="horizontal">Horizontal</SelectItem>
                               </SelectContent>
                             </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Perfuração</Label>
+                            <Select value={cardData.perforationStyle} onValueChange={(v) => updateField('perforationStyle', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="circles">Círculos</SelectItem>
+                                <SelectItem value="lines">Linhas</SelectItem>
+                                <SelectItem value="zigzag">Zigzag</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Parallax Inverso</Label>
+                              <span className="text-xs text-purple-400">{cardData.parallaxIntensity}%</span>
+                            </div>
+                            <Slider value={[cardData.parallaxIntensity]} onValueChange={([v]) => updateField('parallaxIntensity', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Profundidade Vidro</Label>
+                              <span className="text-xs text-purple-400">{cardData.glassDepth}%</span>
+                            </div>
+                            <Slider value={[cardData.glassDepth]} onValueChange={([v]) => updateField('glassDepth', v)} max={100} step={5} />
                           </div>
                           <div>
                             <div className="flex justify-between mb-2">
