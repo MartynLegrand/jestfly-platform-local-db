@@ -4,7 +4,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { 
   Map, FileText, Layers, Plus, Loader2, Calendar, Target,
   CheckCircle2, Clock, AlertTriangle, TrendingUp, Settings,
-  ChevronDown, Search, Filter, Grid3X3, List, Sparkles, X
+  ChevronDown, Search, Filter, Grid3X3, List, Sparkles, X,
+  Activity, Zap
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ import RoadmapSidebar from "@/components/roadmap/RoadmapSidebar";
 import RoadmapDetail from "@/components/roadmap/RoadmapDetail";
 import ArchitectureCanvas from "@/components/roadmap/ArchitectureCanvas";
 import RoadmapService from "@/components/roadmap/RoadmapService";
+import HealthDashboard from "@/components/architecture/HealthDashboard";
 
 // Changelog Entry Component
 function ChangelogCard({ entry }) {
@@ -358,6 +360,16 @@ export default function AdminRoadmap() {
             >
               <FileText className="w-5 h-5" />
             </button>
+            <button
+              onClick={() => setActiveTab('health')}
+              className={cn(
+                "p-3 rounded-xl transition-all",
+                activeTab === 'health' ? "bg-primary text-white" : "text-gray-500 hover:bg-gray-800 hover:text-white"
+              )}
+              title="Health Dashboard"
+            >
+              <Activity className="w-5 h-5" />
+            </button>
           </div>
 
           {activeTab === 'roadmaps' && (
@@ -383,7 +395,22 @@ export default function AdminRoadmap() {
           )}
 
           {activeTab === 'architecture' && (
-            <ArchitectureCanvas />
+            <div className="h-full flex flex-col">
+              {/* Health Overview */}
+              <div className="p-4 border-b border-gray-800">
+                <HealthDashboard compact />
+              </div>
+              {/* Architecture Canvas */}
+              <div className="flex-1">
+                <ArchitectureCanvas />
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'health' && (
+            <div className="h-full overflow-y-auto p-6">
+              <HealthDashboard />
+            </div>
           )}
 
           {activeTab === 'changelog' && (
