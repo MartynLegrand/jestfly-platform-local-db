@@ -43,46 +43,106 @@ const PremiumCard = ({
   const [isHovered, setIsHovered] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const [productSlide, setProductSlide] = useState(0);
+  const [holoAngle, setHoloAngle] = useState(0);
 
+  // Animate holographic effect
+  useEffect(() => {
+    if (!holoEnabled) return;
+    const interval = setInterval(() => {
+      setHoloAngle(prev => (prev + 2) % 360);
+    }, 50);
+    return () => clearInterval(interval);
+  }, [holoEnabled]);
+
+  // Ultra-realistic metal configurations with proper light behavior
   const metalColors = {
     gold: { 
-      primary: '#FFD700', 
-      secondary: '#B8860B', 
-      highlight: '#FFF8DC', 
-      shadow: '#8B7500',
-      gradient: 'linear-gradient(135deg, #FFF8DC 0%, #FFD700 20%, #B8860B 40%, #FFD700 60%, #FFF8DC 80%, #FFD700 100%)',
+      base: '#9A7B2D',
+      light: '#FFE5A0',
+      bright: '#FFFDF0',
+      mid: '#D4A846',
+      dark: '#5C4A1A',
+      shadow: '#3D2F0E',
+      holo1: '#FF6B9D',
+      holo2: '#00D4FF',
+      holo3: '#9D4EDD',
     },
     silver: { 
-      primary: '#C0C0C0', 
-      secondary: '#808080', 
-      highlight: '#F5F5F5', 
-      shadow: '#505050',
-      gradient: 'linear-gradient(135deg, #F5F5F5 0%, #C0C0C0 20%, #808080 40%, #C0C0C0 60%, #F5F5F5 80%, #C0C0C0 100%)',
+      base: '#8A8A8A',
+      light: '#E8E8E8',
+      bright: '#FFFFFF',
+      mid: '#B8B8B8',
+      dark: '#4A4A4A',
+      shadow: '#2A2A2A',
+      holo1: '#00D4FF',
+      holo2: '#9D4EDD',
+      holo3: '#FF6B9D',
     },
     bronze: { 
-      primary: '#CD7F32', 
-      secondary: '#8B4513', 
-      highlight: '#DEB887', 
-      shadow: '#5C3317',
-      gradient: 'linear-gradient(135deg, #DEB887 0%, #CD7F32 20%, #8B4513 40%, #CD7F32 60%, #DEB887 80%, #CD7F32 100%)',
+      base: '#8B5A2B',
+      light: '#DEB887',
+      bright: '#FFE4C4',
+      mid: '#B8763C',
+      dark: '#5C3D1F',
+      shadow: '#3D2810',
+      holo1: '#00D4FF',
+      holo2: '#22C55E',
+      holo3: '#FF6B9D',
     },
     platinum: { 
-      primary: '#E5E4E2', 
-      secondary: '#A9A9A9', 
-      highlight: '#FFFFFF', 
-      shadow: '#696969',
-      gradient: 'linear-gradient(135deg, #FFFFFF 0%, #E5E4E2 20%, #A9A9A9 40%, #E5E4E2 60%, #FFFFFF 80%, #E5E4E2 100%)',
+      base: '#A9A9A9',
+      light: '#E8E8E8',
+      bright: '#FFFFFF',
+      mid: '#C4C4C4',
+      dark: '#666666',
+      shadow: '#3A3A3A',
+      holo1: '#9D4EDD',
+      holo2: '#00D4FF',
+      holo3: '#FF6B9D',
+    },
+    chrome: {
+      base: '#707070',
+      light: '#FFFFFF',
+      bright: '#FFFFFF',
+      mid: '#AAAAAA',
+      dark: '#404040',
+      shadow: '#202020',
+      holo1: '#FF00FF',
+      holo2: '#00FFFF',
+      holo3: '#FFFF00',
     },
   };
 
+  // Surface textures
   const textures = {
-    leather: `url("data:image/svg+xml,%3Csvg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.1'/%3E%3C/svg%3E")`,
-    velvet: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.08) 100%)',
-    carbon: `repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0px, rgba(0,0,0,0.1) 1px, transparent 1px, transparent 3px)`,
-    marble: 'radial-gradient(ellipse at 30% 30%, rgba(255,255,255,0.05) 0%, transparent 50%)',
+    brushed: (metal) => `
+      repeating-linear-gradient(90deg, 
+        ${metal.light}08 0px, 
+        transparent 1px, 
+        transparent 2px
+      )
+    `,
+    carbon: (metal) => `
+      repeating-linear-gradient(45deg, 
+        ${metal.dark}15 0px, 
+        ${metal.dark}15 1px, 
+        transparent 1px, 
+        transparent 3px
+      ),
+      repeating-linear-gradient(-45deg, 
+        ${metal.dark}10 0px, 
+        ${metal.dark}10 1px, 
+        transparent 1px, 
+        transparent 3px
+      )
+    `,
+    mirror: () => 'none',
+    matte: (metal) => `
+      radial-gradient(ellipse at 50% 0%, ${metal.light}10 0%, transparent 60%)
+    `,
   };
 
-  const currentMetal = metalColors[metalType];
+  const currentMetal = metalColors[metalType] || metalColors.gold;
 
   const handleMouseMove = (e) => {
     if (!cardRef.current || isFlipped) return;
