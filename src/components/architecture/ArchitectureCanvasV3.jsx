@@ -135,7 +135,7 @@ function ArchNodeCompact({ node, isSelected, onSelect, onDragStart, scale }) {
       style={{
         left: node.position_x || 100,
         top: node.position_y || 100,
-        width: 220,
+        width: 200,
         zIndex: isSelected ? 100 : 10
       }}
       onMouseDown={(e) => {
