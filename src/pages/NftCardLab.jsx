@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { 
   Sparkles, Save, Download, Shuffle, Upload, Layers, 
-  Plus, Trash2, CheckCircle2, GripVertical, FolderOpen, Eye, Move3D
+  Plus, Trash2, CheckCircle2, GripVertical, FolderOpen, Eye, Move3D,
+  Key, Crown, Star, Gem
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
