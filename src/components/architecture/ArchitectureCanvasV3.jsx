@@ -1094,6 +1094,7 @@ export default function ArchitectureCanvasV3() {
           onReset={() => { setScale(0.55); setOffset({ x: 30, y: 30 }); }}
           onRefresh={() => { refetchNodes(); refetchEdges(); }}
           onAutoLayout={handleAutoLayout}
+          onAutoLink={handleAutoLink}
           onExport={async () => {
             const data = { nodes, edges, shapes, exportedAt: new Date().toISOString() };
             const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
