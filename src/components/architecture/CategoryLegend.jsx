@@ -68,21 +68,24 @@ export const CATEGORY_CONFIG = {
 };
 
 export const TYPE_CONFIG = {
-  product: { color: '#8B5CF6', icon: Layers, label: 'Produto' },
-  domain: { color: '#6366F1', icon: FolderKanban, label: 'Domínio' },
-  module: { color: '#3B82F6', icon: Component, label: 'Módulo' },
-  submodule: { color: '#0EA5E9', icon: Box, label: 'Submódulo' },
-  entity: { color: '#F59E0B', icon: Database, label: 'Entidade' },
-  db_table: { color: '#F97316', icon: Table2, label: 'Tabela DB' },
-  api_endpoint: { color: '#14B8A6', icon: Code2, label: 'API' },
-  service: { color: '#10B981', icon: Zap, label: 'Serviço' },
-  job: { color: '#84CC16', icon: Clock, label: 'Job' },
-  ui_screen: { color: '#A855F7', icon: Monitor, label: 'Tela UI' },
-  ui_component: { color: '#D946EF', icon: LayoutGrid, label: 'Componente' },
-  integration: { color: '#EC4899', icon: Plug, label: 'Integração' },
-  config: { color: '#6B7280', icon: Settings, label: 'Config' },
-  security_policy: { color: '#EF4444', icon: Shield, label: 'Segurança' },
-  other: { color: '#9CA3AF', icon: Box, label: 'Outro' }
+  product: { color: '#8B5CF6', icon: Layers, label: 'Produto', level: 0 },
+  domain: { color: '#6366F1', icon: FolderKanban, label: 'Domínio', level: 1 },
+  module: { color: '#3B82F6', icon: Component, label: 'Módulo', level: 2 },
+  submodule: { color: '#0EA5E9', icon: Box, label: 'Submódulo', level: 3 },
+  entity: { color: '#F59E0B', icon: Database, label: 'Entidade', level: 3 },
+  db_table: { color: '#F97316', icon: Table2, label: 'Tabela DB', level: 3 },
+  db_view: { color: '#FB923C', icon: Table2, label: 'View DB', level: 3 },
+  db_index: { color: '#FBBF24', icon: Table2, label: 'Index DB', level: 4 },
+  api_endpoint: { color: '#14B8A6', icon: Code2, label: 'API Endpoint', level: 3 },
+  service: { color: '#10B981', icon: Zap, label: 'Serviço', level: 3 },
+  job: { color: '#84CC16', icon: Clock, label: 'Job', level: 3 },
+  ui_screen: { color: '#A855F7', icon: Monitor, label: 'Tela UI', level: 3 },
+  ui_component: { color: '#D946EF', icon: LayoutGrid, label: 'Componente UI', level: 4 },
+  integration: { color: '#EC4899', icon: Plug, label: 'Integração', level: 3 },
+  config: { color: '#6B7280', icon: Settings, label: 'Config', level: 4 },
+  log_stream: { color: '#64748B', icon: Settings, label: 'Log Stream', level: 4 },
+  security_policy: { color: '#EF4444', icon: Shield, label: 'Política de Segurança', level: 3 },
+  other: { color: '#9CA3AF', icon: Box, label: 'Outro', level: 4 }
 };
 
 export function getCategoryForType(type) {
