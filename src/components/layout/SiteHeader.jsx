@@ -192,43 +192,33 @@ const DesktopDock = ({ isVisible }) => {
       }}
       transition={{ type: "spring", stiffness: 200, damping: 25 }}
     >
-      {/* Hat Logo - appears on center hover, positioned right above center ball */}
+      {/* Hat Logo - large, directly on top of center ball like a head */}
       <motion.div
         initial={false}
         animate={{ 
           opacity: isCenterHovered ? 1 : 0,
-          scale: isCenterHovered ? 1 : 0.95,
         }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
-        className="pointer-events-none z-20 mb-[-20px]"
+        transition={{ duration: 0.15, ease: "easeOut" }}
+        className="pointer-events-none z-20"
+        style={{ marginBottom: -28 }}
       >
         <img 
           src={HAT_LOGO_URL} 
           alt="Jestfly"
-          className="h-[90px] w-auto object-contain"
+          className="h-[120px] w-auto object-contain"
         />
       </motion.div>
 
-      {/* Dock Bar with gradient border glow */}
+      {/* Dock Bar with subtle gradient border */}
       <div className="relative">
-        {/* Subtle gradient border glow */}
-        <div 
-          className="absolute inset-0 rounded-2xl opacity-40"
-          style={{
-            background: 'linear-gradient(135deg, rgba(120,120,130,0.3) 0%, rgba(80,80,90,0.1) 50%, rgba(100,100,110,0.2) 100%)',
-            filter: 'blur(1px)',
-            transform: 'scale(1.02)',
-          }}
-        />
-        
         <motion.div
           onMouseMove={(e) => mouseX.set(e.pageX)}
           onMouseLeave={() => mouseX.set(Infinity)}
           className="relative flex items-end gap-3 px-4 py-3 rounded-2xl"
           style={{
             backgroundColor: DOCK_BG,
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.04), inset 0 -1px 1px rgba(0,0,0,0.2), 0 4px 20px rgba(0,0,0,0.4)',
-            border: '1px solid rgba(60,60,70,0.3)',
+            boxShadow: 'inset 0 1px 1px rgba(140,140,150,0.06), inset 0 -1px 2px rgba(0,0,0,0.3), 0 4px 24px rgba(0,0,0,0.5)',
+            border: '1px solid rgba(80,80,90,0.2)',
           }}
         >
           {navItems.map((item) => (
@@ -243,21 +233,19 @@ const DesktopDock = ({ isVisible }) => {
         </motion.div>
       </div>
 
-      {/* Text Logo - small, below dock */}
+      {/* Text Logo JESTFLY - large below dock on hover */}
       <motion.div
         initial={false}
         animate={{ 
-          opacity: isCenterHovered ? 1 : 0.6,
-          scale: isCenterHovered ? 1 : 0.9,
+          opacity: isCenterHovered ? 1 : 0,
         }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
-        className="mt-2 pointer-events-none"
+        transition={{ duration: 0.15, ease: "easeOut" }}
+        className="mt-4 pointer-events-none"
       >
         <img 
           src={TEXT_LOGO_URL} 
           alt="JESTFLY"
-          className="h-4 w-auto object-contain"
-          style={{ opacity: isCenterHovered ? 1 : 0.5 }}
+          className="h-8 w-auto object-contain"
         />
       </motion.div>
     </motion.div>
