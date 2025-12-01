@@ -2,10 +2,11 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  ZoomIn, ZoomOut, Maximize2, Plus, Eye, EyeOff,
+  ZoomIn, ZoomOut, Maximize2, Plus, Eye, EyeOff, Power, PowerOff,
   Layers, Package, Database, Code2, Monitor, Server, Plug, Shield,
   Settings, FileText, Clock, Box, ChevronRight, X, Edit2, Trash2,
-  Loader2, FolderKanban, Component, Table2, LayoutGrid
+  Loader2, FolderKanban, Component, Table2, LayoutGrid, AlertTriangle,
+  CheckCircle2, XCircle, Activity, Link2, Unlink2, Save, RefreshCw
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -15,51 +16,31 @@ import GlassCard from "@/components/ui/GlassCard";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import ArchitectureService from './ArchitectureService';
 
 // Icon mapping
 const iconMap = {
   Layers, Package, Database, Code2, Monitor, Server, Plug, Shield,
-  Settings, FileText, Clock, Box, FolderKanban, Component, Table2, LayoutGrid, Eye
+  Settings, FileText, Clock, Box, FolderKanban, Component, Table2, 
+  LayoutGrid, Eye, AlertTriangle, CheckCircle2, XCircle, Activity
 };
 
 const getIcon = (iconKey) => iconMap[iconKey] || Box;
 
-const levelLabels = {
-  0: 'Produto',
-  1: 'Domínio',
-  2: 'Módulo',
-  3: 'Submódulo',
-  4: 'Recurso'
-};
-
-const typeLabels = {
-  product: 'Produto',
-  domain: 'Domínio',
-  module: 'Módulo',
-  submodule: 'Submódulo',
-  entity: 'Entidade',
-  db_table: 'Tabela DB',
-  db_view: 'View DB',
-  api_endpoint: 'Endpoint API',
-  service: 'Serviço',
-  job: 'Job/Worker',
-  ui_screen: 'Tela',
-  ui_component: 'Componente UI',
-  integration: 'Integração',
-  config: 'Configuração',
-  log_stream: 'Logs',
-  security_policy: 'Segurança',
-  other: 'Outro'
-};
-
-// Node component
-function ArchNode({ node, isSelected, onSelect, scale, isSimplified }) {
+// Node Component - Representa um componente REAL da plataforma
+function ArchNode({ node, edges, isSelected, onSelect, scale, onToggleHealth }) {
   const Icon = getIcon(node.icon_key || ArchitectureService.getIconForType(node.type));
   const color = node.color_hex || ArchitectureService.getColorForType(node.type);
-  const statusLabel = ArchitectureService.getStatusLabel(node.status);
-
-  if (isSimplified && node.level > 2) return null;
+  const healthColor = ArchitectureService.getHealthColor(node.health_status);
+  
+  // Conexões que entram neste node
+  const incomingEdges = edges.filter(e => e.to_node_id === node.id && e.is_active);
+  const hasDisabledDependency = edges.some(e => 
+    e.to_node_id === node.id && 
+    !e.is_active && 
+    (e.relation_type === 'hard_dependency' || e.criticality === 'critical')
+  );
 
   return (
     <motion.div
@@ -70,87 +51,151 @@ function ArchNode({ node, isSelected, onSelect, scale, isSimplified }) {
       onClick={() => onSelect(node)}
       className={cn(
         "absolute cursor-pointer transition-all",
-        isSelected && "z-50"
+        isSelected && "z-50",
+        node.health_status === 'down' && "opacity-50"
       )}
       style={{
-        left: node.x || 100 + (node.level * 50),
-        top: node.y || 100 + (node.sort_order * 100),
-        width: 220,
+        left: node.position_x || 100,
+        top: node.position_y || 100,
+        width: 240,
       }}
     >
       <div className={cn(
-        "rounded-xl border-2 bg-gray-900/95 backdrop-blur-sm p-4 transition-all",
+        "rounded-xl border-2 bg-gray-900/95 backdrop-blur-sm transition-all overflow-hidden",
         isSelected 
           ? "border-primary shadow-lg shadow-primary/20" 
-          : "border-gray-700 hover:border-gray-600"
+          : "border-gray-700 hover:border-gray-600",
+        node.health_status === 'down' && "border-red-500/50",
+        hasDisabledDependency && "border-amber-500/50"
       )}>
-        {/* Header */}
-        <div className="flex items-start gap-3">
-          <div 
-            className="p-2 rounded-lg shrink-0"
-            style={{ backgroundColor: `${color}20`, borderColor: `${color}40`, borderWidth: 1 }}
-          >
-            <Icon className="w-5 h-5" style={{ color }} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-white text-sm truncate">{node.short_label || node.name}</p>
-            <p className="text-xs text-gray-500">{typeLabels[node.type]}</p>
-          </div>
-        </div>
-
-        {/* Status & Progress */}
-        <div className="mt-3 flex items-center gap-2">
-          <JBadge 
-            variant={node.status === 'active' ? 'success' : node.status === 'in_development' ? 'warning' : 'secondary'}
-            size="sm"
-          >
-            {statusLabel}
-          </JBadge>
-          <div className="flex-1 h-1 bg-gray-800 rounded-full overflow-hidden">
-            <div 
-              className="h-full rounded-full transition-all"
-              style={{ width: `${node.completion_score || 0}%`, backgroundColor: color }}
-            />
-          </div>
-          <span className="text-xs text-gray-500">{node.completion_score || 0}%</span>
-        </div>
-
-        {/* Risk indicator */}
-        {node.risk_level && node.risk_level !== 'low' && (
-          <div className={cn(
-            "mt-2 text-xs px-2 py-1 rounded",
-            node.risk_level === 'critical' ? "bg-red-500/20 text-red-400" :
-            node.risk_level === 'high' ? "bg-amber-500/20 text-amber-400" :
-            "bg-yellow-500/20 text-yellow-400"
-          )}>
-            Risco: {node.risk_level}
-          </div>
-        )}
-      </div>
-
-      {/* Connection line to parent */}
-      {node.parent_id && (
+        {/* Health Status Bar */}
         <div 
-          className="absolute w-px bg-gray-700"
-          style={{ left: -20, top: '50%', height: 40 }}
+          className="h-1 w-full"
+          style={{ backgroundColor: healthColor }}
         />
-      )}
+
+        <div className="p-4">
+          {/* Header */}
+          <div className="flex items-start gap-3">
+            <div 
+              className="p-2 rounded-lg shrink-0 relative"
+              style={{ backgroundColor: `${color}20`, borderColor: `${color}40`, borderWidth: 1 }}
+            >
+              <Icon className="w-5 h-5" style={{ color }} />
+              {/* Health indicator */}
+              <div 
+                className={cn(
+                  "absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-gray-900",
+                  node.health_status === 'operational' && "bg-emerald-500",
+                  node.health_status === 'degraded' && "bg-amber-500 animate-pulse",
+                  node.health_status === 'down' && "bg-red-500",
+                  node.health_status === 'maintenance' && "bg-gray-500"
+                )}
+              />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-white text-sm truncate">{node.short_label || node.name}</p>
+              <p className="text-xs text-gray-500">{node.type} • Nível {node.level}</p>
+            </div>
+            {node.is_critical && (
+              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+            )}
+          </div>
+
+          {/* Status Info */}
+          <div className="mt-3 flex items-center gap-2 flex-wrap">
+            <JBadge 
+              variant={
+                node.health_status === 'operational' ? 'success' : 
+                node.health_status === 'degraded' ? 'warning' : 
+                node.health_status === 'down' ? 'danger' : 'secondary'
+              }
+              size="sm"
+            >
+              {ArchitectureService.getHealthLabel(node.health_status)}
+            </JBadge>
+            
+            {node.config_payload?.file_path && (
+              <code className="text-[10px] bg-gray-800 px-1.5 py-0.5 rounded text-blue-400 truncate max-w-[120px]">
+                {node.config_payload.file_path}
+              </code>
+            )}
+          </div>
+
+          {/* Progress */}
+          <div className="mt-3 flex items-center gap-2">
+            <div className="flex-1 h-1.5 bg-gray-800 rounded-full overflow-hidden">
+              <div 
+                className="h-full rounded-full transition-all"
+                style={{ width: `${node.completion_score || 0}%`, backgroundColor: color }}
+              />
+            </div>
+            <span className="text-xs text-gray-500">{node.completion_score || 0}%</span>
+          </div>
+
+          {/* Dependencies count */}
+          {incomingEdges.length > 0 && (
+            <div className="mt-2 flex items-center gap-1 text-xs text-gray-600">
+              <Link2 className="w-3 h-3" />
+              <span>{incomingEdges.length} dependências</span>
+            </div>
+          )}
+        </div>
+      </div>
     </motion.div>
   );
 }
 
-// Node detail panel
-function NodeDetailPanel({ node, onClose, onUpdate, onDelete }) {
+// Edge/Connection Line Component
+function EdgeLine({ edge, fromNode, toNode, isSelected, onSelect }) {
+  if (!fromNode || !toNode) return null;
+
+  const fromX = (fromNode.position_x || 100) + 240;
+  const fromY = (fromNode.position_y || 100) + 60;
+  const toX = (toNode.position_x || 100);
+  const toY = (toNode.position_y || 100) + 60;
+
+  const color = edge.is_active 
+    ? (edge.criticality === 'critical' ? '#EF4444' : '#6B7280')
+    : '#374151';
+
+  return (
+    <g onClick={() => onSelect(edge)} className="cursor-pointer">
+      <line
+        x1={fromX}
+        y1={fromY}
+        x2={toX}
+        y2={toY}
+        stroke={color}
+        strokeWidth={edge.criticality === 'critical' ? 3 : 2}
+        strokeDasharray={edge.is_active ? "0" : "5,5"}
+        opacity={edge.is_active ? 1 : 0.5}
+      />
+      {/* Arrow */}
+      <polygon
+        points={`${toX},${toY} ${toX-10},${toY-5} ${toX-10},${toY+5}`}
+        fill={color}
+        opacity={edge.is_active ? 1 : 0.5}
+      />
+      {/* Label */}
+      <text
+        x={(fromX + toX) / 2}
+        y={(fromY + toY) / 2 - 8}
+        fill="#9CA3AF"
+        fontSize="10"
+        textAnchor="middle"
+      >
+        {edge.relation_type}
+      </text>
+    </g>
+  );
+}
+
+// Node Detail Panel
+function NodeDetailPanel({ node, edges, onClose, onUpdate, onDelete, onToggleEdge }) {
   const [isEditing, setIsEditing] = useState(false);
-  const [editData, setEditData] = useState({
-    name: node?.name || '',
-    short_label: node?.short_label || '',
-    description_simple: node?.description_simple || '',
-    description_technical: node?.description_technical || '',
-    business_purpose: node?.business_purpose || '',
-    status: node?.status || 'active',
-    type: node?.type || 'module'
-  });
+  const [editData, setEditData] = useState({});
+  const [configJson, setConfigJson] = useState('');
 
   const Icon = getIcon(node?.icon_key || ArchitectureService.getIconForType(node?.type));
   const color = node?.color_hex || ArchitectureService.getColorForType(node?.type);
@@ -163,16 +208,31 @@ function NodeDetailPanel({ node, onClose, onUpdate, onDelete }) {
         description_simple: node.description_simple || '',
         description_technical: node.description_technical || '',
         business_purpose: node.business_purpose || '',
+        health_status: node.health_status || 'operational',
         status: node.status || 'active',
-        type: node.type || 'module'
+        is_critical: node.is_critical || false
       });
+      setConfigJson(JSON.stringify(node.config_payload || {}, null, 2));
     }
   }, [node]);
 
   if (!node) return null;
 
+  const nodeEdges = edges ? {
+    incoming: edges.filter(e => e.to_node_id === node.id),
+    outgoing: edges.filter(e => e.from_node_id === node.id)
+  } : { incoming: [], outgoing: [] };
+
   const handleSave = async () => {
-    await onUpdate(node.id, editData);
+    let configPayload = node.config_payload;
+    try {
+      configPayload = JSON.parse(configJson);
+    } catch (e) {
+      toast.error('JSON de config inválido');
+      return;
+    }
+    
+    await onUpdate(node.id, { ...editData, config_payload: configPayload });
     setIsEditing(false);
   };
 
@@ -181,21 +241,30 @@ function NodeDetailPanel({ node, onClose, onUpdate, onDelete }) {
       initial={{ x: 400, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 400, opacity: 0 }}
-      className="w-96 bg-gray-900 border-l border-gray-800 h-full overflow-y-auto"
+      className="w-[420px] bg-gray-900 border-l border-gray-800 h-full overflow-y-auto"
     >
       {/* Header */}
       <div className="p-4 border-b border-gray-800 sticky top-0 bg-gray-900 z-10">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
             <div 
-              className="p-3 rounded-xl"
+              className="p-3 rounded-xl relative"
               style={{ backgroundColor: `${color}20` }}
             >
               <Icon className="w-6 h-6" style={{ color }} />
+              <div 
+                className={cn(
+                  "absolute -top-1 -right-1 w-4 h-4 rounded-full border-2 border-gray-900",
+                  node.health_status === 'operational' && "bg-emerald-500",
+                  node.health_status === 'degraded' && "bg-amber-500",
+                  node.health_status === 'down' && "bg-red-500",
+                  node.health_status === 'maintenance' && "bg-gray-500"
+                )}
+              />
             </div>
             <div>
               <h2 className="font-bold text-white">{node.name}</h2>
-              <p className="text-sm text-gray-500">{typeLabels[node.type]} • Nível {node.level}</p>
+              <p className="text-sm text-gray-500">{node.type} • Nível {node.level}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-800 rounded-lg">
@@ -205,166 +274,356 @@ function NodeDetailPanel({ node, onClose, onUpdate, onDelete }) {
 
         <div className="flex gap-2 mt-4">
           <JButton 
-            variant="ghost" 
+            variant={isEditing ? "default" : "ghost"}
             size="sm" 
-            onClick={() => setIsEditing(!isEditing)}
+            onClick={() => isEditing ? handleSave() : setIsEditing(true)}
           >
-            <Edit2 className="w-4 h-4 mr-1" />
-            {isEditing ? 'Cancelar' : 'Editar'}
+            {isEditing ? <Save className="w-4 h-4 mr-1" /> : <Edit2 className="w-4 h-4 mr-1" />}
+            {isEditing ? 'Salvar' : 'Editar'}
           </JButton>
-          <JButton 
-            variant="danger" 
-            size="sm"
-            onClick={() => onDelete(node.id)}
-          >
-            <Trash2 className="w-4 h-4 mr-1" />
-            Arquivar
-          </JButton>
+          {isEditing && (
+            <JButton variant="ghost" size="sm" onClick={() => setIsEditing(false)}>
+              Cancelar
+            </JButton>
+          )}
         </div>
       </div>
 
-      {/* Content */}
       <div className="p-4 space-y-6">
-        {/* Status & Progress */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-gray-400">Status</span>
-            {isEditing ? (
-              <Select value={editData.status} onValueChange={(v) => setEditData({ ...editData, status: v })}>
-                <SelectTrigger className="w-40 h-8 bg-gray-800 border-gray-700">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="idea">Ideia</SelectItem>
-                  <SelectItem value="planned">Planejado</SelectItem>
-                  <SelectItem value="in_development">Em Desenvolvimento</SelectItem>
-                  <SelectItem value="testing">Em Teste</SelectItem>
-                  <SelectItem value="active">Ativo</SelectItem>
-                  <SelectItem value="deprecated">Depreciado</SelectItem>
-                </SelectContent>
-              </Select>
-            ) : (
-              <JBadge variant={node.status === 'active' ? 'success' : 'secondary'}>
-                {ArchitectureService.getStatusLabel(node.status)}
+        {/* Health Control */}
+        <div className="bg-gray-800/50 rounded-xl p-4">
+          <h3 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
+            <Activity className="w-4 h-4 text-emerald-400" />
+            Controle de Saúde
+          </h3>
+          
+          {isEditing ? (
+            <Select 
+              value={editData.health_status} 
+              onValueChange={(v) => setEditData({ ...editData, health_status: v })}
+            >
+              <SelectTrigger className="bg-gray-800 border-gray-700">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="operational">
+                  <span className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Operacional
+                  </span>
+                </SelectItem>
+                <SelectItem value="degraded">
+                  <span className="flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-500" /> Degradado
+                  </span>
+                </SelectItem>
+                <SelectItem value="down">
+                  <span className="flex items-center gap-2">
+                    <XCircle className="w-4 h-4 text-red-500" /> Offline
+                  </span>
+                </SelectItem>
+                <SelectItem value="maintenance">
+                  <span className="flex items-center gap-2">
+                    <Settings className="w-4 h-4 text-gray-500" /> Manutenção
+                  </span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          ) : (
+            <div className="flex items-center justify-between">
+              <JBadge 
+                variant={
+                  node.health_status === 'operational' ? 'success' : 
+                  node.health_status === 'degraded' ? 'warning' : 
+                  node.health_status === 'down' ? 'danger' : 'secondary'
+                }
+              >
+                {ArchitectureService.getHealthLabel(node.health_status)}
               </JBadge>
-            )}
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-sm text-gray-400">Progresso</span>
-              <span className="text-sm font-medium text-white">{node.completion_score || 0}%</span>
+              
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-500">Crítico</span>
+                <div className={cn(
+                  "w-3 h-3 rounded-full",
+                  node.is_critical ? "bg-amber-500" : "bg-gray-600"
+                )} />
+              </div>
             </div>
-            <div className="h-2 bg-gray-800 rounded-full overflow-hidden">
-              <div 
-                className="h-full rounded-full transition-all"
-                style={{ width: `${node.completion_score || 0}%`, backgroundColor: color }}
+          )}
+
+          {isEditing && (
+            <div className="mt-3 flex items-center justify-between">
+              <span className="text-sm text-gray-400">Componente Crítico</span>
+              <Switch
+                checked={editData.is_critical}
+                onCheckedChange={(v) => setEditData({ ...editData, is_critical: v })}
               />
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Simple Description (for non-technical users) */}
+        {/* Real Files */}
+        {node.config_payload?.file_path && (
+          <div>
+            <h3 className="text-sm font-medium text-white mb-2 flex items-center gap-2">
+              <FileText className="w-4 h-4 text-blue-400" />
+              Arquivo Real
+            </h3>
+            <code className="text-xs bg-gray-800 px-3 py-2 rounded-lg text-blue-400 block">
+              {node.config_payload.file_path}
+            </code>
+          </div>
+        )}
+
+        {/* Config Payload (Controle Real) */}
         <div>
           <h3 className="text-sm font-medium text-white mb-2 flex items-center gap-2">
-            <Eye className="w-4 h-4 text-blue-400" />
-            Explicação Simples
+            <Settings className="w-4 h-4 text-purple-400" />
+            Config Payload (Controle Real)
           </h3>
+          {isEditing ? (
+            <Textarea
+              value={configJson}
+              onChange={(e) => setConfigJson(e.target.value)}
+              className="bg-gray-800 border-gray-700 font-mono text-xs"
+              rows={10}
+              placeholder='{"component_name": "...", "file_path": "...", "feature_flags": {}}'
+            />
+          ) : (
+            <pre className="text-xs bg-gray-800 rounded-lg p-3 overflow-auto max-h-48 text-gray-300">
+              {JSON.stringify(node.config_payload || {}, null, 2) || 'Sem configuração'}
+            </pre>
+          )}
+        </div>
+
+        {/* Dependencies (Conexões) */}
+        <div>
+          <h3 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
+            <Link2 className="w-4 h-4 text-cyan-400" />
+            Dependências ({nodeEdges.incoming.length})
+          </h3>
+          
+          {nodeEdges.incoming.length === 0 ? (
+            <p className="text-xs text-gray-500">Nenhuma dependência</p>
+          ) : (
+            <div className="space-y-2">
+              {nodeEdges.incoming.map(edge => (
+                <div 
+                  key={edge.id}
+                  className={cn(
+                    "flex items-center justify-between p-2 rounded-lg border",
+                    edge.is_active ? "bg-gray-800/50 border-gray-700" : "bg-red-500/10 border-red-500/30"
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    <div className={cn(
+                      "w-2 h-2 rounded-full",
+                      edge.is_active ? "bg-emerald-500" : "bg-red-500"
+                    )} />
+                    <span className="text-xs text-gray-400">{edge.relation_type}</span>
+                    {edge.criticality === 'critical' && (
+                      <JBadge variant="danger" size="sm">Crítico</JBadge>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => onToggleEdge(edge.id, !edge.is_active)}
+                    className={cn(
+                      "p-1.5 rounded transition-colors",
+                      edge.is_active 
+                        ? "hover:bg-red-500/20 text-gray-400 hover:text-red-400"
+                        : "hover:bg-emerald-500/20 text-red-400 hover:text-emerald-400"
+                    )}
+                    title={edge.is_active ? "Desligar conexão" : "Ligar conexão"}
+                  >
+                    {edge.is_active ? <Unlink2 className="w-4 h-4" /> : <Link2 className="w-4 h-4" />}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Descriptions */}
+        <div>
+          <h3 className="text-sm font-medium text-white mb-2">Descrição Simples</h3>
           {isEditing ? (
             <Textarea
               value={editData.description_simple}
               onChange={(e) => setEditData({ ...editData, description_simple: e.target.value })}
               className="bg-gray-800 border-gray-700 text-sm"
-              rows={3}
-              placeholder="Explique o que isso faz de forma simples..."
-            />
-          ) : (
-            <p className="text-sm text-gray-400 bg-gray-800/50 rounded-lg p-3">
-              {node.description_simple || 'Sem descrição ainda'}
-            </p>
-          )}
-        </div>
-
-        {/* Business Purpose */}
-        <div>
-          <h3 className="text-sm font-medium text-white mb-2">Para que serve no negócio?</h3>
-          {isEditing ? (
-            <Textarea
-              value={editData.business_purpose}
-              onChange={(e) => setEditData({ ...editData, business_purpose: e.target.value })}
-              className="bg-gray-800 border-gray-700 text-sm"
               rows={2}
-              placeholder="Qual o benefício disso para o negócio..."
             />
           ) : (
             <p className="text-sm text-gray-400 bg-gray-800/50 rounded-lg p-3">
-              {node.business_purpose || 'Não definido'}
+              {node.description_simple || 'Sem descrição'}
             </p>
           )}
         </div>
 
-        {/* Technical Description */}
         <div>
-          <h3 className="text-sm font-medium text-white mb-2 flex items-center gap-2">
-            <Code2 className="w-4 h-4 text-emerald-400" />
-            Detalhes Técnicos
-          </h3>
+          <h3 className="text-sm font-medium text-white mb-2">Detalhes Técnicos</h3>
           {isEditing ? (
             <Textarea
               value={editData.description_technical}
               onChange={(e) => setEditData({ ...editData, description_technical: e.target.value })}
               className="bg-gray-800 border-gray-700 text-sm font-mono"
-              rows={4}
-              placeholder="Detalhes técnicos, patterns, contratos..."
+              rows={3}
             />
           ) : (
-            <pre className="text-xs text-gray-400 bg-gray-800/50 rounded-lg p-3 overflow-x-auto whitespace-pre-wrap">
-              {node.description_technical || 'Sem detalhes técnicos'}
+            <pre className="text-xs text-gray-400 bg-gray-800/50 rounded-lg p-3 whitespace-pre-wrap">
+              {node.description_technical || 'Sem detalhes'}
             </pre>
           )}
         </div>
 
-        {/* Files */}
-        {node.files?.length > 0 && (
-          <div>
-            <h3 className="text-sm font-medium text-white mb-2">Arquivos Relacionados</h3>
-            <div className="space-y-1">
-              {node.files.map((file, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs bg-gray-800/50 rounded px-2 py-1.5">
-                  <FileText className="w-3 h-3 text-blue-400" />
-                  <code className="flex-1 text-blue-300">{file.file_path}</code>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Save Button */}
-        {isEditing && (
-          <JButton className="w-full" onClick={handleSave}>
-            Salvar Alterações
+        {/* Actions */}
+        <div className="pt-4 border-t border-gray-800">
+          <JButton 
+            variant="danger" 
+            size="sm"
+            className="w-full"
+            onClick={() => onDelete(node.id)}
+          >
+            <Trash2 className="w-4 h-4 mr-2" />
+            Arquivar Node
           </JButton>
-        )}
+        </div>
       </div>
     </motion.div>
   );
 }
 
+// Create Node Modal
+function CreateNodeModal({ isOpen, onClose, parentNode, onCreated }) {
+  const [data, setData] = useState({
+    name: '',
+    type: 'module',
+    short_label: '',
+    description_simple: '',
+    is_critical: false
+  });
+
+  const handleCreate = async () => {
+    if (!data.name) {
+      toast.error('Nome é obrigatório');
+      return;
+    }
+
+    const nodeData = {
+      ...data,
+      parent_id: parentNode?.id,
+      level: parentNode ? (parentNode.level + 1) : 0,
+      position_x: parentNode ? (parentNode.position_x + 300) : 100,
+      position_y: parentNode ? parentNode.position_y : 100,
+      config_payload: {
+        file_path: '',
+        component_name: '',
+        feature_flags: {}
+      }
+    };
+
+    await onCreated(nodeData);
+    onClose();
+    setData({ name: '', type: 'module', short_label: '', description_simple: '', is_critical: false });
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        className="bg-gray-900 rounded-2xl border border-gray-700 w-full max-w-md p-6"
+      >
+        <h2 className="text-xl font-bold text-white mb-6">Novo Node</h2>
+
+        <div className="space-y-4">
+          <div>
+            <label className="text-sm text-gray-400 mb-1 block">Nome</label>
+            <Input
+              value={data.name}
+              onChange={(e) => setData({ ...data, name: e.target.value })}
+              className="bg-gray-800 border-gray-700"
+              placeholder="Ex: AuthService, UserProfile..."
+            />
+          </div>
+
+          <div>
+            <label className="text-sm text-gray-400 mb-1 block">Tipo</label>
+            <Select value={data.type} onValueChange={(v) => setData({ ...data, type: v })}>
+              <SelectTrigger className="bg-gray-800 border-gray-700">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="product">Produto</SelectItem>
+                <SelectItem value="domain">Domínio</SelectItem>
+                <SelectItem value="module">Módulo</SelectItem>
+                <SelectItem value="submodule">Submódulo</SelectItem>
+                <SelectItem value="entity">Entidade</SelectItem>
+                <SelectItem value="ui_screen">Tela UI</SelectItem>
+                <SelectItem value="ui_component">Componente UI</SelectItem>
+                <SelectItem value="service">Serviço</SelectItem>
+                <SelectItem value="api_endpoint">Endpoint API</SelectItem>
+                <SelectItem value="integration">Integração</SelectItem>
+                <SelectItem value="config">Configuração</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <label className="text-sm text-gray-400 mb-1 block">Label Curto</label>
+            <Input
+              value={data.short_label}
+              onChange={(e) => setData({ ...data, short_label: e.target.value })}
+              className="bg-gray-800 border-gray-700"
+              placeholder="Ex: Auth, Users..."
+            />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-gray-400">Componente Crítico?</span>
+            <Switch
+              checked={data.is_critical}
+              onCheckedChange={(v) => setData({ ...data, is_critical: v })}
+            />
+          </div>
+        </div>
+
+        <div className="flex gap-3 mt-6">
+          <JButton className="flex-1" onClick={handleCreate}>
+            <Plus className="w-4 h-4 mr-2" />
+            Criar Node
+          </JButton>
+          <JButton variant="ghost" onClick={onClose}>Cancelar</JButton>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
 // Main Canvas Component
 export default function ArchitectureCanvas() {
-  const [scale, setScale] = useState(0.8);
+  const [scale, setScale] = useState(0.7);
   const [offset, setOffset] = useState({ x: 50, y: 50 });
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   const [selectedNode, setSelectedNode] = useState(null);
-  const [isSimplified, setIsSimplified] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [createParentNode, setCreateParentNode] = useState(null);
   const canvasRef = useRef(null);
   const queryClient = useQueryClient();
 
-  const { data: treeData, isLoading } = useQuery({
+  const { data: treeData, isLoading, refetch } = useQuery({
     queryKey: ['architecture-tree'],
     queryFn: () => ArchitectureService.getFullTree()
+  });
+
+  const createNodeMutation = useMutation({
+    mutationFn: (data) => ArchitectureService.createNode(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['architecture-tree']);
+      toast.success('Node criado!');
+    }
   });
 
   const updateNodeMutation = useMutation({
@@ -384,8 +643,16 @@ export default function ArchitectureCanvas() {
     }
   });
 
+  const toggleEdgeMutation = useMutation({
+    mutationFn: ({ id, isActive }) => ArchitectureService.toggleEdge(id, isActive),
+    onSuccess: (_, { isActive }) => {
+      queryClient.invalidateQueries(['architecture-tree']);
+      toast.success(isActive ? 'Conexão ativada' : 'Conexão desligada - impacto propagado');
+    }
+  });
+
   const handleZoom = (delta) => {
-    setScale(prev => Math.max(0.3, Math.min(2, prev + delta)));
+    setScale(prev => Math.max(0.2, Math.min(2, prev + delta)));
   };
 
   const handleMouseDown = (e) => {
@@ -427,13 +694,6 @@ export default function ArchitectureCanvas() {
     }
   }, [handleWheel]);
 
-  // Auto-layout nodes
-  const getNodePosition = (node, index, siblings) => {
-    const baseX = 100 + (node.level * 280);
-    const baseY = 100 + (index * 140);
-    return { x: baseX, y: baseY };
-  };
-
   if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center bg-gray-950">
@@ -443,6 +703,13 @@ export default function ArchitectureCanvas() {
   }
 
   const allNodes = treeData?.nodes || [];
+  const allEdges = treeData?.edges || [];
+  const nodeMap = treeData?.nodeMap || {};
+
+  // Stats
+  const operationalCount = allNodes.filter(n => n.health_status === 'operational').length;
+  const degradedCount = allNodes.filter(n => n.health_status === 'degraded').length;
+  const downCount = allNodes.filter(n => n.health_status === 'down').length;
 
   return (
     <div className="flex h-full bg-gray-950">
@@ -465,6 +732,26 @@ export default function ArchitectureCanvas() {
           }}
         />
 
+        {/* SVG for Edges */}
+        <svg 
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+            transformOrigin: '0 0'
+          }}
+        >
+          {allEdges.map(edge => (
+            <EdgeLine
+              key={edge.id}
+              edge={edge}
+              fromNode={nodeMap[edge.from_node_id]}
+              toNode={nodeMap[edge.to_node_id]}
+              isSelected={false}
+              onSelect={() => {}}
+            />
+          ))}
+        </svg>
+
         {/* Nodes */}
         <div
           style={{
@@ -472,20 +759,16 @@ export default function ArchitectureCanvas() {
             transformOrigin: '0 0'
           }}
         >
-          {allNodes.map((node, i) => {
-            const pos = getNodePosition(node, i, allNodes.filter(n => n.parent_id === node.parent_id));
-            const positionedNode = { ...node, x: pos.x, y: pos.y };
-            return (
-              <ArchNode
-                key={node.id}
-                node={positionedNode}
-                isSelected={selectedNode?.id === node.id}
-                onSelect={setSelectedNode}
-                scale={scale}
-                isSimplified={isSimplified}
-              />
-            );
-          })}
+          {allNodes.map((node) => (
+            <ArchNode
+              key={node.id}
+              node={node}
+              edges={allEdges}
+              isSelected={selectedNode?.id === node.id}
+              onSelect={setSelectedNode}
+              scale={scale}
+            />
+          ))}
         </div>
 
         {/* Empty State */}
@@ -502,6 +785,22 @@ export default function ArchitectureCanvas() {
           </div>
         )}
 
+        {/* Health Stats */}
+        <div className="absolute top-4 left-4 flex gap-2">
+          <div className="bg-gray-900/95 backdrop-blur-sm rounded-lg border border-gray-700 px-3 py-2 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+            <span className="text-sm text-white font-medium">{operationalCount}</span>
+          </div>
+          <div className="bg-gray-900/95 backdrop-blur-sm rounded-lg border border-gray-700 px-3 py-2 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-500" />
+            <span className="text-sm text-white font-medium">{degradedCount}</span>
+          </div>
+          <div className="bg-gray-900/95 backdrop-blur-sm rounded-lg border border-gray-700 px-3 py-2 flex items-center gap-2">
+            <XCircle className="w-4 h-4 text-red-500" />
+            <span className="text-sm text-white font-medium">{downCount}</span>
+          </div>
+        </div>
+
         {/* Toolbar */}
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-gray-900/95 backdrop-blur-sm rounded-xl border border-gray-700 p-2">
           <button onClick={() => handleZoom(-0.1)} className="p-2 hover:bg-gray-800 rounded-lg">
@@ -514,41 +813,22 @@ export default function ArchitectureCanvas() {
           
           <div className="w-px h-6 bg-gray-700" />
           
-          <button onClick={() => { setScale(1); setOffset({ x: 50, y: 50 }); }} className="p-2 hover:bg-gray-800 rounded-lg">
+          <button onClick={() => { setScale(0.7); setOffset({ x: 50, y: 50 }); }} className="p-2 hover:bg-gray-800 rounded-lg">
             <Maximize2 className="w-4 h-4 text-gray-400" />
           </button>
           
-          <button 
-            onClick={() => setIsSimplified(!isSimplified)} 
-            className={cn("p-2 rounded-lg", isSimplified ? "bg-primary text-white" : "hover:bg-gray-800")}
-          >
-            {isSimplified ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4 text-gray-400" />}
+          <button onClick={() => refetch()} className="p-2 hover:bg-gray-800 rounded-lg">
+            <RefreshCw className="w-4 h-4 text-gray-400" />
           </button>
           
           <div className="w-px h-6 bg-gray-700" />
           
           <button 
-            onClick={() => setShowCreateModal(true)} 
+            onClick={() => { setCreateParentNode(null); setShowCreateModal(true); }} 
             className="p-2 hover:bg-gray-800 rounded-lg"
           >
             <Plus className="w-4 h-4 text-gray-400" />
           </button>
-        </div>
-
-        {/* Level Legend */}
-        <div className="absolute top-4 left-4 bg-gray-900/90 backdrop-blur-sm rounded-lg border border-gray-700 p-3">
-          <p className="text-xs text-gray-500 mb-2">Níveis</p>
-          <div className="space-y-1">
-            {[0, 1, 2, 3, 4].map(level => (
-              <div key={level} className={cn(
-                "flex items-center gap-2 text-xs",
-                isSimplified && level > 2 ? "opacity-30" : ""
-              )}>
-                <div className="w-2 h-2 rounded-full bg-primary" style={{ opacity: 1 - level * 0.15 }} />
-                <span className="text-gray-400">{levelLabels[level]}</span>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
 
@@ -557,12 +837,22 @@ export default function ArchitectureCanvas() {
         {selectedNode && (
           <NodeDetailPanel
             node={selectedNode}
+            edges={allEdges}
             onClose={() => setSelectedNode(null)}
             onUpdate={(id, data) => updateNodeMutation.mutate({ id, data })}
             onDelete={(id) => archiveNodeMutation.mutate(id)}
+            onToggleEdge={(id, isActive) => toggleEdgeMutation.mutate({ id, isActive })}
           />
         )}
       </AnimatePresence>
+
+      {/* Create Modal */}
+      <CreateNodeModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        parentNode={createParentNode}
+        onCreated={(data) => createNodeMutation.mutate(data)}
+      />
     </div>
   );
 }
