@@ -193,105 +193,181 @@ const PremiumCard = ({
       onMouseLeave={handleMouseLeave}
       onClick={handleFlip}
       className="relative w-[340px] h-[480px] cursor-pointer group"
-      style={{ perspective: '1500px' }}
+      style={{ perspective: '1800px' }}
     >
-      {/* Luxury glow */}
-      <div
-        className="absolute -inset-8 rounded-3xl blur-3xl transition-opacity duration-700"
+      {/* Multi-layer luxury glow */}
+      <motion.div
+        className="absolute -inset-12 rounded-3xl pointer-events-none"
+        animate={{ opacity: isHovered ? luxuryLevel / 100 : 0.25 }}
+        transition={{ duration: 0.5 }}
         style={{
-          background: `radial-gradient(circle at ${mouseX}% ${mouseY}%, ${currentMetal.primary}50, ${currentMetal.secondary}30, transparent 70%)`,
-          opacity: isHovered ? luxuryLevel / 100 : 0.2,
+          background: `
+            radial-gradient(ellipse 80% 60% at ${mouseX}% ${mouseY}%, ${currentMetal.light}40 0%, transparent 50%),
+            radial-gradient(circle at 50% 50%, ${currentMetal.base}20 0%, transparent 70%)
+          `,
+          filter: 'blur(40px)',
         }}
       />
 
+      {/* Holographic outer aura */}
+      {holoEnabled && (
+        <motion.div
+          className="absolute -inset-4 rounded-3xl pointer-events-none"
+          style={{
+            background: `conic-gradient(from ${holoAngle}deg at 50% 50%,
+              ${currentMetal.holo1}30 0deg,
+              ${currentMetal.holo2}30 120deg,
+              ${currentMetal.holo3}30 240deg,
+              ${currentMetal.holo1}30 360deg
+            )`,
+            opacity: isHovered ? 0.6 : 0.2,
+            filter: 'blur(20px)',
+          }}
+        />
+      )}
+
       {/* Flip container */}
-      <div
-        className="relative w-full h-full transition-transform duration-700 ease-out"
-        style={{
-          transform: `rotateX(${rotateX}deg) rotateY(${rotateY + (isFlipped ? 180 : 0)}deg)`,
-          transformStyle: 'preserve-3d',
+      <motion.div
+        className="relative w-full h-full"
+        animate={{
+          rotateX: rotateX,
+          rotateY: rotateY + (isFlipped ? 180 : 0),
         }}
+        transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+        style={{ transformStyle: 'preserve-3d' }}
       >
         {/* FRONT */}
         <div
           className="absolute inset-0 rounded-2xl backface-hidden"
           style={{ backfaceVisibility: 'hidden' }}
         >
-          {/* Outer metallic frame with realistic lighting */}
+          {/* 3D Edge/Rim with notches like a coin */}
           <div
             className="absolute inset-0 rounded-2xl"
             style={{
-              background: currentMetal.gradient,
-              backgroundSize: '400% 400%',
-              animation: `metalShift ${animationSpeed}s ease infinite`,
-              padding: '8px',
+              background: generateRimPattern(),
+              maskImage: 'linear-gradient(black, black)',
               boxShadow: `
-                0 0 0 1px ${currentMetal.shadow}80,
-                0 4px 20px ${currentMetal.shadow}60,
-                inset 0 2px 4px ${currentMetal.highlight}80,
-                inset 0 -2px 4px ${currentMetal.shadow}60,
-                0 20px 40px rgba(0,0,0,0.4)
+                0 8px 0 ${currentMetal.dark},
+                0 10px 0 ${currentMetal.shadow},
+                0 12px 30px rgba(0,0,0,0.6),
+                0 20px 50px rgba(0,0,0,0.4)
               `,
-              transform: `translate(${frameParallaxX}px, ${frameParallaxY}px)`,
+            }}
+          />
+
+          {/* Outer metallic frame - main surface */}
+          <div
+            className="absolute rounded-2xl overflow-hidden"
+            style={{
+              inset: 2,
+              background: `
+                linear-gradient(${dynamicAngle}deg,
+                  ${currentMetal.bright} 0%,
+                  ${currentMetal.light} 15%,
+                  ${currentMetal.mid} 30%,
+                  ${currentMetal.base} 50%,
+                  ${currentMetal.mid} 70%,
+                  ${currentMetal.light} 85%,
+                  ${currentMetal.bright} 100%
+                )
+              `,
+              boxShadow: `
+                inset 0 2px 4px ${currentMetal.bright}80,
+                inset 0 -2px 4px ${currentMetal.shadow}60
+              `,
             }}
           >
-            {/* Frame detail lines */}
+            {/* Surface texture */}
+            <div 
+              className="absolute inset-0 pointer-events-none"
+              style={{ background: textures[textureType]?.(currentMetal) || 'none' }}
+            />
+
+            {/* Holographic rainbow sweep */}
+            {holoEnabled && (
+              <motion.div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: `linear-gradient(${holoAngle}deg,
+                    transparent 35%,
+                    ${currentMetal.holo1}30 45%,
+                    ${currentMetal.holo2}40 50%,
+                    ${currentMetal.holo3}30 55%,
+                    transparent 65%
+                  )`,
+                }}
+              />
+            )}
+
+            {/* Frame ornate details */}
             {frameStyle === 'ornate' && (
               <>
+                {/* Outer decorative border */}
                 <div 
-                  className="absolute inset-3 rounded-xl pointer-events-none"
+                  className="absolute rounded-xl pointer-events-none"
                   style={{
-                    border: `1px solid ${currentMetal.highlight}50`,
-                    boxShadow: `inset 0 0 0 1px ${currentMetal.shadow}40`,
+                    inset: 6,
+                    border: `2px solid ${currentMetal.bright}50`,
+                    boxShadow: `
+                      inset 0 1px 0 ${currentMetal.bright}40,
+                      0 1px 0 ${currentMetal.shadow}40
+                    `,
                   }}
                 />
+                {/* Inner decorative border */}
                 <div 
-                  className="absolute inset-5 rounded-lg pointer-events-none"
+                  className="absolute rounded-lg pointer-events-none"
                   style={{
-                    border: `1px solid ${currentMetal.highlight}30`,
+                    inset: 12,
+                    border: `1px solid ${currentMetal.light}30`,
                   }}
                 />
               </>
             )}
 
-            {/* Realtime metallic shine */}
-            <div
+            {/* Dynamic specular highlight - follows mouse */}
+            <motion.div
               className="absolute inset-0 rounded-2xl pointer-events-none"
               style={{
-                background: `linear-gradient(${dynamicAngle}deg, 
-                  transparent 0%, 
-                  ${currentMetal.highlight}40 ${mouseX - 10}%, 
-                  ${currentMetal.highlight}80 ${mouseX}%, 
-                  ${currentMetal.highlight}40 ${mouseX + 10}%, 
-                  transparent 100%)`,
-                opacity: isHovered ? 0.8 : 0.3,
-                transition: 'opacity 0.3s',
+                background: `
+                  radial-gradient(ellipse 60% 40% at ${specularX}% ${specularY}%, 
+                    ${currentMetal.bright}90 0%, 
+                    ${currentMetal.bright}40 20%,
+                    transparent 50%
+                  )
+                `,
+                opacity: isHovered ? 1 : 0.3,
               }}
             />
 
-            {/* Inner card */}
+            {/* Top edge highlight */}
             <div
-              className="relative w-full h-full rounded-xl overflow-hidden"
-              style={{
-                background: `linear-gradient(150deg, #0c0c14 0%, #0a0a12 50%, #080810 100%)`,
-                boxShadow: `
-                  inset 0 2px 10px rgba(0,0,0,0.8),
-                  inset 0 0 ${innerGlow}px ${currentMetal.primary}15
-                `,
-              }}
-            >
-              {/* Texture overlay */}
-              <div className="absolute inset-0 pointer-events-none" style={{ background: textures[textureType] }} />
+              className="absolute top-0 left-4 right-4 h-px pointer-events-none"
+              style={{ background: `linear-gradient(90deg, transparent, ${currentMetal.bright}, transparent)` }}
+            />
+          </div>
 
-              {/* Emboss effect based on mouse */}
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background: `radial-gradient(ellipse 60% 40% at ${mouseX}% ${mouseY}%, rgba(255,255,255,0.06) 0%, transparent 70%)`,
-                  opacity: isHovered ? 1 : 0,
-                  transition: 'opacity 0.2s',
-                }}
-              />
+          {/* Inner card panel */}
+          <div
+            className="absolute rounded-xl overflow-hidden"
+            style={{
+              inset: 10,
+              background: `linear-gradient(170deg, #0a0a12 0%, #050508 50%, #08080c 100%)`,
+              boxShadow: `
+                inset 0 4px 20px rgba(0,0,0,0.8),
+                inset 0 0 ${innerGlow}px ${currentMetal.base}10,
+                0 -2px 0 ${currentMetal.dark}
+              `,
+            }}
+          >
+            {/* Subtle inner glow */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: `radial-gradient(ellipse 80% 50% at 50% 0%, ${currentMetal.base}08 0%, transparent 60%)`,
+              }}
+            />
 
               {/* Content */}
               <div className="relative z-10 h-full flex flex-col p-5">
