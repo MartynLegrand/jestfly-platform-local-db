@@ -87,8 +87,8 @@ const DockItem = ({ item, mouseX, onCenterHover, isCenterHovered }) => {
   });
 
   // Magnification - center item is bigger
-  const baseSize = item.isCenter ? 56 : 44;
-  const maxSize = item.isCenter ? 80 : 72;
+  const baseSize = item.isCenter ? 52 : 42;
+  const maxSize = item.isCenter ? 72 : 64;
   
   const widthSync = useTransform(distance, [-150, 0, 150], [baseSize, maxSize, baseSize]);
   const heightSync = useTransform(distance, [-150, 0, 150], [baseSize, maxSize, baseSize]);
@@ -124,20 +124,21 @@ const DockItem = ({ item, mouseX, onCenterHover, isCenterHovered }) => {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
-      className="relative flex items-center justify-center rounded-full cursor-pointer transition-colors"
+      className="relative flex items-center justify-center rounded-full cursor-pointer"
       initial={false}
     >
-      {/* Background circle with subtle gradient/reflection like reference */}
+      {/* Glass background with soft light reflection */}
       <div 
-        className="absolute inset-0 rounded-full"
+        className="absolute inset-0 rounded-full backdrop-blur-sm"
         style={{
           background: item.isCenter 
-            ? `radial-gradient(ellipse 80% 50% at 50% 30%, rgba(90,90,100,0.25) 0%, ${ITEM_BG} 60%, #0f0f0f 100%)`
-            : `radial-gradient(ellipse 80% 50% at 50% 30%, rgba(70,70,80,0.2) 0%, ${ITEM_BG} 70%, #101010 100%)`,
-          boxShadow: item.isCenter 
-            ? 'inset 0 1px 2px rgba(180,180,190,0.08), inset 0 -2px 4px rgba(0,0,0,0.4)'
-            : 'inset 0 1px 1px rgba(150,150,160,0.06), inset 0 -1px 2px rgba(0,0,0,0.25)',
-          border: '1px solid rgba(80,80,90,0.15)',
+            ? `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(100,100,120,0.15) 0%, rgba(30,30,40,0.9) 70%)`
+            : `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(80,80,100,0.12) 0%, rgba(25,25,35,0.9) 70%)`,
+          boxShadow: `
+            inset 0 1px 1px rgba(255,255,255,0.06),
+            inset 0 -1px 2px rgba(0,0,0,0.3),
+            0 2px 8px rgba(0,0,0,0.3)
+          `,
         }}
       />
       
@@ -152,18 +153,18 @@ const DockItem = ({ item, mouseX, onCenterHover, isCenterHovered }) => {
         />
       </motion.div>
       
-      {/* Tooltip - only when not center and not on hover state showing hat */}
+      {/* Tooltip */}
       <AnimatePresence>
         {isHovered && !item.isCenter && (
           <motion.div
             initial={{ opacity: 0, y: 8, x: "-50%" }}
             animate={{ opacity: 1, y: 0, x: "-50%" }}
             exit={{ opacity: 0, y: 4, x: "-50%" }}
-            className="absolute -top-8 left-1/2 px-2 py-1 rounded text-[10px] whitespace-nowrap z-50"
+            className="absolute -top-9 left-1/2 px-2 py-1 rounded-md text-[10px] whitespace-nowrap z-50 backdrop-blur-md"
             style={{
-              backgroundColor: ITEM_BG,
-              color: ICON_COLOR,
-              border: `1px solid ${ITEM_BG_HOVER}`,
+              background: 'rgba(20,20,30,0.9)',
+              color: '#a0a0b0',
+              border: '1px solid rgba(60,60,80,0.3)',
             }}
           >
             {item.label}
