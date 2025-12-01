@@ -216,7 +216,8 @@ const ArchNodeCompact = memo(function ArchNodeCompact({
   localPosition,
   healthResult,
   isDrawingEdge,
-  onStartDrawEdge
+  onStartDrawEdge,
+  completeness
 }) {
   const typeConfig = TYPE_CONFIG[node.type] || TYPE_CONFIG.other;
   const healthConfig = HEALTH_CONFIG[node.health_status] || HEALTH_CONFIG.operational;
@@ -232,6 +233,10 @@ const ArchNodeCompact = memo(function ArchNodeCompact({
 
   const posX = localPosition?.x ?? node.position_x ?? 100;
   const posY = localPosition?.y ?? node.position_y ?? 100;
+  
+  // Completeness indicator
+  const hasIssues = completeness?.issues?.length > 0;
+  const criticalIssues = completeness?.issues?.filter(i => i.severity === 'critical') || [];
 
   return (
     <div
@@ -295,6 +300,16 @@ const ArchNodeCompact = memo(function ArchNodeCompact({
             
             {node.is_critical && (
               <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            )}
+            {criticalIssues.length > 0 && (
+              <div className="relative group/issues">
+                <XCircle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                <div className="absolute right-0 top-5 w-48 bg-gray-900 border border-gray-700 rounded-lg p-2 opacity-0 group-hover/issues:opacity-100 pointer-events-none z-50 text-[10px]">
+                  {criticalIssues.map((issue, i) => (
+                    <div key={i} className="text-red-400">{issue.message}</div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
           
