@@ -1022,19 +1022,39 @@ export default function ArchitectureCanvasV3() {
       {/* Editor Panel */}
       <AnimatePresence>
         {selectedNodeData && (
-          <NodeEditorPanel
+          <NodeDetailPanel
             node={selectedNodeData}
             edges={edges}
             allNodes={nodes}
+            files={nodeFiles}
+            roadmapLinks={roadmapLinks}
             onClose={() => setSelectedNode(null)}
             onUpdate={(id, data) => updateNodeMutation.mutate({ id, data })}
             onDelete={(id) => deleteNodeMutation.mutate(id)}
-            onCreateEdge={(data) => createEdgeMutation.mutate(data)}
             onToggleEdge={(id, isActive) => updateEdgeMutation.mutate({ id, data: { is_active: isActive } })}
             onDeleteEdge={(id) => deleteEdgeMutation.mutate(id)}
+            onHighlightNode={(nodeId) => {
+              const node = nodes.find(n => n.id === nodeId);
+              if (node) {
+                setOffset({ x: -node.position_x * scale + 400, y: -node.position_y * scale + 300 });
+                setSelectedNode(node);
+              }
+            }}
+            onOpenCodeEditor={(file) => setCodeEditorFile(file)}
           />
         )}
       </AnimatePresence>
+
+      {/* Code Editor Modal */}
+      <CodeEditorModal
+        isOpen={!!codeEditorFile}
+        onClose={() => setCodeEditorFile(null)}
+        file={codeEditorFile}
+        onSave={(path, content) => {
+          console.log('Save file:', path);
+          setCodeEditorFile(null);
+        }}
+      />
 
       {/* Create Modal */}
       <CreateNodeModal
