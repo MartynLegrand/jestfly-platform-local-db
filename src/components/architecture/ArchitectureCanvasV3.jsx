@@ -28,6 +28,8 @@ import { ZONE_CONFIG, calculateAutoLayout } from './ArchitectureAutoLayout';
 import NodeDetailPanel from './NodeDetailPanel';
 import ViewModeToggle, { filterNodesByViewMode } from './ViewModeToggle';
 import CodeEditorModal from './CodeEditorModal';
+import ArchitectureChangelogPanel from './ArchitectureChangelogPanel';
+import { useResponsive, TouchCanvasControls } from './ResponsiveCanvasWrapper';
 
 // === HEALTH CONFIG ===
 const HEALTH_CONFIG = {
@@ -584,6 +586,10 @@ export default function ArchitectureCanvasV3() {
   const [viewMode, setViewMode] = useState('simplified');
   const [codeEditorFile, setCodeEditorFile] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showChangelog, setShowChangelog] = useState(false);
+
+  // Responsive
+  const { isMobile, isTablet, isDesktop } = useResponsive();
 
   // Data
   const { data: nodes = [], isLoading: loadingNodes, refetch: refetchNodes } = useQuery({
@@ -912,6 +918,7 @@ export default function ArchitectureCanvasV3() {
             const a = document.createElement('a'); a.href = url; a.download = `architecture-${new Date().toISOString().split('T')[0]}.json`; a.click();
             toast.success('Exportado!');
           }}
+          onShowChangelog={() => setShowChangelog(true)}
           onImport={() => toast.info('Em breve')}
           onUndo={() => {}}
           onRedo={() => {}}
@@ -1099,6 +1106,26 @@ export default function ArchitectureCanvasV3() {
         fromNode={edgeFromNode}
         allNodes={nodes}
       />
+
+      {/* Changelog Panel */}
+      <AnimatePresence>
+        {showChangelog && (
+          <ArchitectureChangelogPanel
+            isOpen={showChangelog}
+            onClose={() => setShowChangelog(false)}
+            nodeId={selectedNode?.id}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Mobile Touch Controls */}
+      {(isMobile || isTablet) && (
+        <TouchCanvasControls
+          scale={scale}
+          onZoom={handleZoom}
+          onReset={() => { setScale(0.55); setOffset({ x: 30, y: 30 }); }}
+        />
+      )}
     </div>
   );
 }
