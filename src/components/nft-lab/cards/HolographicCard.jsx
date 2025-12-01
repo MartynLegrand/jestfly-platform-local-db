@@ -416,7 +416,7 @@ const HolographicCard = ({
                   border: '1px solid rgba(255,255,255,0.1)',
                 }}
               >
-                <span className="text-sm text-gray-400">Preço Atual</span>
+                <span className="text-sm text-gray-400">Preco Atual</span>
                 <span className="text-xl font-bold" style={{ color: currentRarity.color }}>{price}</span>
               </div>
             </div>
@@ -540,7 +540,7 @@ const HolographicCard = ({
             </div>
 
             <div className="text-center pt-2">
-              <p className="text-[10px] text-gray-500">Clique para voltar</p>
+              <p className="text-[10px] text-gray-500">Toque para voltar</p>
             </div>
           </div>
         </div>

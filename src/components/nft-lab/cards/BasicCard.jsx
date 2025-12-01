@@ -399,7 +399,7 @@ const BasicCard = ({
                   border: '1px solid rgba(255,255,255,0.08)',
                 }}
               >
-                <span className="text-sm text-gray-400">Preço</span>
+                <span className="text-sm text-gray-400">Preco</span>
                 <span 
                   className="text-lg font-bold"
                   style={{
@@ -487,7 +487,7 @@ const BasicCard = ({
               {/* Product images slider */}
               {hasPhysicalProduct && productImages.length > 0 && (
                 <div className="mt-4">
-                  <p className="text-xs text-gray-400 mb-2">Produto Físico Incluído:</p>
+                  <p className="text-xs text-gray-400 mb-2">Produto Fisico Incluido:</p>
                   <div className="relative h-32 rounded-lg overflow-hidden bg-white/5">
                     <img 
                       src={productImages[productSlide]} 
@@ -535,7 +535,7 @@ const BasicCard = ({
 
             {/* Footer */}
             <div className="text-center pt-4 border-t border-white/10">
-              <p className="text-[10px] text-gray-500">Clique para voltar</p>
+              <p className="text-[10px] text-gray-500">Toque para voltar</p>
             </div>
           </div>
         </div>

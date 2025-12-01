@@ -593,7 +593,7 @@ const PremiumCard = ({
                   }}
                 >
                   <div>
-                    <p className="text-xs text-gray-400">Valor Exclusivo</p>
+                    <p className="text-xs text-gray-400">Valor</p>
                     <p 
                       className="text-2xl font-bold"
                       style={{ 

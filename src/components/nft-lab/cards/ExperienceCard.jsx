@@ -373,7 +373,7 @@ const ExperienceCard = ({
             </div>
 
             <div className="text-center pt-2">
-              <p className="text-[10px] text-gray-500">Clique para voltar</p>
+              <p className="text-[10px] text-gray-500">Toque para voltar</p>
             </div>
           </div>
         </div>

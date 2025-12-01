@@ -71,7 +71,7 @@ const NftCardLab = () => {
   
   const [cardData, setCardData] = useState({
     // Basic info
-    name: 'Cosmic Explorer #4721',
+    name: 'Explorador Cosmico #4721',
     collection: 'Space Odyssey Collection',
     rarity: 'Legendary',
     rarityColor: '#F59E0B', // Cor customizável do selo
@@ -662,7 +662,7 @@ const NftCardLab = () => {
                       <Input
                         value={cardData.name}
                         onChange={(e) => updateField('name', e.target.value)}
-                        placeholder="Ex: Cosmic Explorer #4721"
+                        placeholder="Ex: Explorador Cosmico #4721"
                         className="bg-[#0a0a0f] border-gray-700"
                       />
                     </div>
@@ -796,15 +796,15 @@ const NftCardLab = () => {
                       />
                     </div>
 
-                    {/* Pass VIP specific */}
-                    {activeStyle === 'pass' && (
+                    {/* Experience specific */}
+                    {activeStyle === 'experience' && (
                       <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-800">
                         <div className="space-y-2">
                           <Label>Data do Evento</Label>
                           <Input
                             value={cardData.eventDate}
                             onChange={(e) => updateField('eventDate', e.target.value)}
-                            placeholder="Ex: 25 Dez 2025"
+                            placeholder="Ex: 25 DEZ 2025"
                             className="bg-[#0a0a0f] border-gray-700"
                           />
                         </div>
