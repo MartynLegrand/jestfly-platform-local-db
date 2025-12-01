@@ -808,6 +808,25 @@ export default function ArchitectureCanvasV3() {
 
   const handleZoom = (delta) => setScale(prev => Math.max(0.2, Math.min(2, prev + delta)));
 
+  // Auto-layout handler
+  const handleAutoLayout = useCallback(async () => {
+    const positions = calculateAutoLayout(nodes);
+    
+    // Batch update all node positions
+    for (const node of nodes) {
+      const pos = positions[node.id];
+      if (pos && (pos.x !== node.position_x || pos.y !== node.position_y)) {
+        await base44.entities.ArchitectureNode.update(node.id, {
+          position_x: Math.round(pos.x),
+          position_y: Math.round(pos.y)
+        });
+      }
+    }
+    
+    refetchNodes();
+    toast.success('Layout reorganizado automaticamente!');
+  }, [nodes, refetchNodes]);
+
   const handleWheel = useCallback((e) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
