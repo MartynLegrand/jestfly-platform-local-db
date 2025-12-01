@@ -676,18 +676,14 @@ const NftCardLab = () => {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-
-                      <div className="space-y-2">
-                        <Label>Preço</Label>
-                        <Input
-                          value={cardData.price}
-                          onChange={(e) => updateField('price', e.target.value)}
-                          placeholder="Ex: 2.5 ETH"
-                          className="bg-[#0a0a0f] border-gray-700"
-                        />
-                      </div>
+                    <div className="space-y-2">
+                      <Label>Preço</Label>
+                      <Input
+                        value={cardData.price}
+                        onChange={(e) => updateField('price', e.target.value)}
+                        placeholder="Ex: 2.5 ETH"
+                        className="bg-[#0a0a0f] border-gray-700"
+                      />
                     </div>
 
                     <div className="space-y-2">
