@@ -8,7 +8,7 @@ import {
   Settings, BarChart3, Layers, FileText, Image, ChevronLeft,
   ChevronRight, Sparkles, Compass, Shield, Terminal, Radio,
   Palette, Navigation, LayoutGrid, Award, Zap, Wand2, Trophy, Target,
-  Activity, User, ShoppingBag, Lock, Crown, Coins, Wallet, Bot, MessageCircle } from
+  Activity, User, ShoppingBag, Lock, Crown, Coins, Wallet, Bot, MessageCircle, Map } from
 "lucide-react";
 
 const iconMap = {
@@ -16,7 +16,7 @@ const iconMap = {
   Settings, BarChart3, Layers, FileText, Image, Sparkles,
   Compass, Shield, Terminal, Radio, Palette, Navigation,
   LayoutGrid, Award, Zap, Wand2, Trophy, Target, Activity, User,
-  ShoppingBag, Lock, Crown, Coins, Wallet, Bot, MessageCircle
+  ShoppingBag, Lock, Crown, Coins, Wallet, Bot, MessageCircle, Map
 };
 
 // Navegação para artistas NÃO oficiais (mesma visão do fan, mas com opção de solicitar verificação)
@@ -128,7 +128,7 @@ const getNavItems = (persona, isOfficialArtist = false) => {
       { id: "analytics", label: "Analytics", icon: "BarChart3", path: "AdminAnalytics" }]
     },
     { group: "Dev Tools", items: [
-      { id: "changelog", label: "Changelog", icon: "FileText", path: "AdminChangelog" },
+      { id: "roadmap", label: "Roadmap", icon: "Map", path: "AdminRoadmap" },
       { id: "brain", label: "JestBrain AI", icon: "Sparkles", path: "AdminBrain" },
       { id: "planner", label: "Planner Global", icon: "Layers", path: "AdminPlanner" }]
     },
