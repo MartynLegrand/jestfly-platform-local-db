@@ -1,350 +1,250 @@
 /**
- * RealtimeMessaging - Sistema de mensagens em tempo real
- * Polling otimizado + preparado para WebSocket futuro
+ * RealtimeMessaging - Hook para updates em tempo real de mensagens
+ * Usa polling otimizado para simular realtime
  */
 
-import { base44 } from "@/api/base44Client";
+import { useEffect, useRef, useState } from 'react';
+import { base44 } from '@/api/base44Client';
+import { useQueryClient } from '@tanstack/react-query';
 
-const POLL_INTERVAL = 3000; // 3 segundos
-const FAST_POLL_INTERVAL = 1000; // 1 segundo quando ativo
+/**
+ * Hook para realtime messaging via polling
+ * @param {string} conversationId - ID da conversa
+ * @param {boolean} enabled - Se o polling está ativo
+ * @param {number} interval - Intervalo de polling em ms (padrão: 3000)
+ */
+export function useRealtimeMessages(conversationId, enabled = true, interval = 3000) {
+  const queryClient = useQueryClient();
+  const lastMessageIdRef = useRef(null);
+  const [isOnline, setIsOnline] = useState(true);
 
-class RealtimeMessagingClass {
-  constructor() {
-    this.subscribers = new Map();
-    this.pollingIntervals = new Map();
-    this.lastMessageTimestamps = new Map();
-    this.isActiveChat = new Map();
-  }
+  useEffect(() => {
+    if (!conversationId || !enabled) return;
 
-  // Subscrever a uma conversa
-  subscribe(conversationId, callback, options = {}) {
-    const { userId } = options;
-    
-    // Adicionar subscriber
-    if (!this.subscribers.has(conversationId)) {
-      this.subscribers.set(conversationId, new Set());
-    }
-    this.subscribers.get(conversationId).add(callback);
+    let intervalId;
+    let isActive = true;
 
-    // Iniciar polling se não existe
-    if (!this.pollingIntervals.has(conversationId)) {
-      this._startPolling(conversationId, userId);
-    }
-
-    // Retornar função de unsubscribe
-    return () => {
-      this.unsubscribe(conversationId, callback);
-    };
-  }
-
-  // Cancelar subscrição
-  unsubscribe(conversationId, callback) {
-    const subscribers = this.subscribers.get(conversationId);
-    if (subscribers) {
-      subscribers.delete(callback);
-      
-      // Se não há mais subscribers, parar polling
-      if (subscribers.size === 0) {
-        this._stopPolling(conversationId);
-        this.subscribers.delete(conversationId);
-      }
-    }
-  }
-
-  // Marcar conversa como ativa (polling mais rápido)
-  setActive(conversationId, active = true) {
-    this.isActiveChat.set(conversationId, active);
-    
-    // Reiniciar polling com nova velocidade
-    if (this.pollingIntervals.has(conversationId)) {
-      this._stopPolling(conversationId);
-      this._startPolling(conversationId);
-    }
-  }
-
-  // Iniciar polling
-  _startPolling(conversationId, userId) {
     const poll = async () => {
+      if (!isActive) return;
+
       try {
-        const messages = await this._fetchNewMessages(conversationId);
-        
+        // Buscar novas mensagens
+        const messages = await base44.entities.Message.filter(
+          { conversation_id: conversationId },
+          '-created_date',
+          50
+        );
+
         if (messages.length > 0) {
-          // Notificar subscribers
-          const subscribers = this.subscribers.get(conversationId);
-          if (subscribers) {
-            subscribers.forEach(callback => {
-              callback({
-                type: 'new_messages',
-                messages,
-                conversationId,
-              });
-            });
+          const latestMessageId = messages[0].id;
+
+          // Se há nova mensagem, invalidar query
+          if (lastMessageIdRef.current && lastMessageIdRef.current !== latestMessageId) {
+            queryClient.invalidateQueries(['messages', conversationId]);
+            queryClient.invalidateQueries(['conversations']);
           }
 
-          // Atualizar timestamp
-          const latestTimestamp = messages[messages.length - 1].created_date;
-          this.lastMessageTimestamps.set(conversationId, latestTimestamp);
+          lastMessageIdRef.current = latestMessageId;
         }
+
+        setIsOnline(true);
       } catch (error) {
-        console.error('Polling error:', error);
+        console.error('Realtime polling error:', error);
+        setIsOnline(false);
       }
     };
 
-    // Poll inicial
+    // Poll imediato
     poll();
 
     // Configurar intervalo
-    const interval = this.isActiveChat.get(conversationId) 
-      ? FAST_POLL_INTERVAL 
-      : POLL_INTERVAL;
-    
-    const intervalId = setInterval(poll, interval);
-    this.pollingIntervals.set(conversationId, intervalId);
-  }
-
-  // Parar polling
-  _stopPolling(conversationId) {
-    const intervalId = this.pollingIntervals.get(conversationId);
-    if (intervalId) {
-      clearInterval(intervalId);
-      this.pollingIntervals.delete(conversationId);
-    }
-  }
-
-  // Buscar novas mensagens
-  async _fetchNewMessages(conversationId) {
-    const lastTimestamp = this.lastMessageTimestamps.get(conversationId);
-    
-    const messages = await base44.entities.Message.filter(
-      { conversation_id: conversationId },
-      '-created_date',
-      50
-    );
-
-    // Se não há timestamp anterior, retornar todas
-    if (!lastTimestamp) {
-      this.lastMessageTimestamps.set(
-        conversationId, 
-        messages[0]?.created_date || new Date().toISOString()
-      );
-      return messages.reverse();
-    }
-
-    // Filtrar apenas novas
-    const newMessages = messages.filter(m => 
-      new Date(m.created_date) > new Date(lastTimestamp)
-    );
-
-    return newMessages.reverse();
-  }
-
-  // Subscrever a todas as conversas do usuário (para badge de notificação)
-  subscribeToAllConversations(userId, callback) {
-    let intervalId = null;
-
-    const poll = async () => {
-      try {
-        const conversations = await base44.entities.Conversation.filter({
-          participant_ids: userId,
-        });
-
-        let totalUnread = 0;
-        const unreadConversations = [];
-
-        conversations.forEach(conv => {
-          const unread = conv.unread_count?.[userId] || 0;
-          totalUnread += unread;
-          if (unread > 0) {
-            unreadConversations.push({
-              id: conv.id,
-              name: conv.name || conv.title,
-              unread,
-              lastMessage: conv.last_message,
-            });
-          }
-        });
-
-        callback({
-          totalUnread,
-          unreadConversations,
-        });
-      } catch (error) {
-        console.error('Polling all conversations error:', error);
-      }
-    };
-
-    poll();
-    intervalId = setInterval(poll, POLL_INTERVAL * 2); // Poll menos frequente
-
-    // Retornar função de unsubscribe
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-    };
-  }
-
-  // Subscrever a notificações em tempo real
-  subscribeToNotifications(userId, callback) {
-    let intervalId = null;
-    let lastCheck = new Date().toISOString();
-
-    const poll = async () => {
-      try {
-        const notifications = await base44.entities.Notification.filter({
-          user_id: userId,
-          is_read: false,
-        });
-
-        // Filtrar novas desde última checagem
-        const newNotifications = notifications.filter(n => 
-          new Date(n.created_date) > new Date(lastCheck)
-        );
-
-        if (newNotifications.length > 0) {
-          callback({
-            type: 'new_notifications',
-            notifications: newNotifications,
-            totalUnread: notifications.length,
-          });
-          lastCheck = new Date().toISOString();
-        }
-      } catch (error) {
-        console.error('Notification polling error:', error);
-      }
-    };
-
-    poll();
-    intervalId = setInterval(poll, POLL_INTERVAL);
+    intervalId = setInterval(poll, interval);
 
     return () => {
+      isActive = false;
       if (intervalId) clearInterval(intervalId);
     };
-  }
+  }, [conversationId, enabled, interval, queryClient]);
 
-  // Enviar mensagem (otimistic update)
-  async sendMessage(conversationId, content, options = {}) {
-    const user = await base44.auth.me();
-    const profiles = await base44.entities.Profile.filter({ created_by: user.email });
-    const profile = profiles[0];
-
-    // Criar mensagem temporária para UI
-    const tempMessage = {
-      id: `temp_${Date.now()}`,
-      conversation_id: conversationId,
-      sender_id: user.email,
-      sender_name: profile?.display_name || user.full_name,
-      sender_avatar: profile?.avatar_url,
-      content,
-      message_type: options.type || 'text',
-      created_date: new Date().toISOString(),
-      _pending: true,
-    };
-
-    // Notificar subscribers imediatamente (optimistic)
-    const subscribers = this.subscribers.get(conversationId);
-    if (subscribers) {
-      subscribers.forEach(callback => {
-        callback({
-          type: 'optimistic_message',
-          message: tempMessage,
-          conversationId,
-        });
-      });
-    }
-
-    // Enviar de verdade
-    try {
-      const message = await base44.entities.Message.create({
-        conversation_id: conversationId,
-        sender_id: user.email,
-        sender_name: profile?.display_name || user.full_name,
-        sender_avatar: profile?.avatar_url,
-        content,
-        message_type: options.type || 'text',
-        attachments: options.attachments || [],
-        reply_to: options.replyTo || null,
-        metadata: options.metadata || {},
-        is_read: false,
-      });
-
-      // Atualizar conversa
-      const conversation = await base44.entities.Conversation.get(conversationId);
-      if (conversation) {
-        const unreadCount = { ...conversation.unread_count };
-        conversation.participant_ids.forEach(pid => {
-          if (pid !== user.email) {
-            unreadCount[pid] = (unreadCount[pid] || 0) + 1;
-          }
-        });
-
-        await base44.entities.Conversation.update(conversationId, {
-          last_message: content.substring(0, 100),
-          last_message_at: new Date().toISOString(),
-          last_sender_id: user.email,
-          last_sender_name: profile?.display_name || user.full_name,
-          unread_count: unreadCount,
-        });
-      }
-
-      // Notificar que mensagem foi confirmada
-      if (subscribers) {
-        subscribers.forEach(callback => {
-          callback({
-            type: 'message_confirmed',
-            tempId: tempMessage.id,
-            message,
-            conversationId,
-          });
-        });
-      }
-
-      return message;
-    } catch (error) {
-      // Notificar erro
-      if (subscribers) {
-        subscribers.forEach(callback => {
-          callback({
-            type: 'message_error',
-            tempId: tempMessage.id,
-            error: error.message,
-            conversationId,
-          });
-        });
-      }
-      throw error;
-    }
-  }
-
-  // Indicador de digitando (typing indicator)
-  async setTyping(conversationId, isTyping) {
-    // Para implementação futura com WebSocket
-    // Por ora, podemos salvar em um campo temporário
-    const user = await base44.auth.me();
-    
-    // Notificar subscribers locais
-    const subscribers = this.subscribers.get(conversationId);
-    if (subscribers) {
-      subscribers.forEach(callback => {
-        callback({
-          type: 'typing_indicator',
-          userId: user.email,
-          isTyping,
-          conversationId,
-        });
-      });
-    }
-  }
-
-  // Limpar todas as subscrições
-  cleanup() {
-    this.pollingIntervals.forEach((intervalId) => {
-      clearInterval(intervalId);
-    });
-    this.pollingIntervals.clear();
-    this.subscribers.clear();
-    this.lastMessageTimestamps.clear();
-    this.isActiveChat.clear();
-  }
+  return { isOnline };
 }
 
-export const realtimeMessaging = new RealtimeMessagingClass();
-export default realtimeMessaging;
+/**
+ * Hook para typing indicators
+ * @param {string} conversationId
+ * @param {string} userId
+ */
+export function useTypingIndicator(conversationId, userId) {
+  const [typingUsers, setTypingUsers] = useState([]);
+  const typingTimeoutRef = useRef(null);
+
+  const startTyping = async () => {
+    // Broadcast que está digitando (via metadata na conversa)
+    try {
+      const conversation = await base44.entities.Conversation.get(conversationId);
+      const typing = conversation.metadata?.typing || {};
+      typing[userId] = Date.now();
+
+      await base44.entities.Conversation.update(conversationId, {
+        metadata: {
+          ...conversation.metadata,
+          typing,
+        },
+      });
+
+      // Auto-clear após 5 segundos
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = setTimeout(() => stopTyping(), 5000);
+    } catch (e) {
+      console.error('Typing indicator error:', e);
+    }
+  };
+
+  const stopTyping = async () => {
+    try {
+      const conversation = await base44.entities.Conversation.get(conversationId);
+      const typing = conversation.metadata?.typing || {};
+      delete typing[userId];
+
+      await base44.entities.Conversation.update(conversationId, {
+        metadata: {
+          ...conversation.metadata,
+          typing,
+        },
+      });
+    } catch (e) {
+      console.error('Stop typing error:', e);
+    }
+  };
+
+  useEffect(() => {
+    if (!conversationId) return;
+
+    let intervalId;
+    let isActive = true;
+
+    const pollTyping = async () => {
+      if (!isActive) return;
+
+      try {
+        const conversation = await base44.entities.Conversation.get(conversationId);
+        const typing = conversation.metadata?.typing || {};
+        const now = Date.now();
+
+        // Filtrar usuários que digitaram nos últimos 5 segundos
+        const activeTyping = Object.entries(typing)
+          .filter(([uid, timestamp]) => 
+            uid !== userId && (now - timestamp) < 5000
+          )
+          .map(([uid]) => uid);
+
+        setTypingUsers(activeTyping);
+      } catch (e) {
+        console.error('Typing poll error:', e);
+      }
+    };
+
+    // Poll a cada 2 segundos
+    intervalId = setInterval(pollTyping, 2000);
+
+    return () => {
+      isActive = false;
+      if (intervalId) clearInterval(intervalId);
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    };
+  }, [conversationId, userId]);
+
+  return {
+    typingUsers,
+    startTyping,
+    stopTyping,
+  };
+}
+
+/**
+ * Hook para presence (online/offline)
+ */
+export function usePresence(userId) {
+  const [onlineUsers, setOnlineUsers] = useState(new Set());
+
+  useEffect(() => {
+    if (!userId) return;
+
+    let intervalId;
+    let isActive = true;
+
+    // Atualizar próprio status
+    const updateOwnPresence = async () => {
+      try {
+        const profiles = await base44.entities.Profile.filter({ created_by: userId });
+        if (profiles[0]) {
+          await base44.entities.Profile.update(profiles[0].id, {
+            last_seen: new Date().toISOString(),
+            is_online: true,
+          });
+        }
+      } catch (e) {
+        console.error('Presence update error:', e);
+      }
+    };
+
+    // Buscar status de outros usuários
+    const pollPresence = async () => {
+      if (!isActive) return;
+
+      try {
+        const profiles = await base44.entities.Profile.list();
+        const now = Date.now();
+        const online = new Set();
+
+        profiles.forEach(p => {
+          if (p.last_seen) {
+            const lastSeen = new Date(p.last_seen).getTime();
+            // Considerar online se visto nos últimos 2 minutos
+            if (now - lastSeen < 2 * 60 * 1000) {
+              online.add(p.created_by);
+            }
+          }
+        });
+
+        setOnlineUsers(online);
+      } catch (e) {
+        console.error('Presence poll error:', e);
+      }
+    };
+
+    // Update próprio status a cada 30s
+    updateOwnPresence();
+    const presenceInterval = setInterval(updateOwnPresence, 30000);
+
+    // Poll presence de outros a cada 10s
+    pollPresence();
+    intervalId = setInterval(pollPresence, 10000);
+
+    // Cleanup ao sair
+    return () => {
+      isActive = false;
+      if (intervalId) clearInterval(intervalId);
+      if (presenceInterval) clearInterval(presenceInterval);
+
+      // Marcar como offline
+      base44.entities.Profile.filter({ created_by: userId }).then(profiles => {
+        if (profiles[0]) {
+          base44.entities.Profile.update(profiles[0].id, {
+            is_online: false,
+          });
+        }
+      });
+    };
+  }, [userId]);
+
+  const isOnline = (checkUserId) => onlineUsers.has(checkUserId);
+
+  return { onlineUsers, isOnline };
+}
+
+export default {
+  useRealtimeMessages,
+  useTypingIndicator,
+  usePresence,
+};

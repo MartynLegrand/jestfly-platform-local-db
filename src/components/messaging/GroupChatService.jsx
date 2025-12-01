@@ -1,285 +1,253 @@
 /**
- * GroupChatService - Gerenciamento de grupos de conversa
- * Integrado 100% ao DB
+ * GroupChatService - Sistema de conversas em grupo
+ * 100% integrado ao DB
  */
 
 import { base44 } from "@/api/base44Client";
-import { NotificationService } from "@/components/notifications/NotificationService";
+import { NotificationService } from "@/components/services/NotificationService";
 
 class GroupChatServiceClass {
-  // Criar grupo
+  // ============== GROUP CREATION ==============
+
   async createGroup(creatorId, data) {
-    const { name, description, members = [], avatarUrl } = data;
+    const { name, description, participantIds, groupType = 'private', maxMembers = 50 } = data;
 
-    // Buscar profile do criador
-    const creatorProfiles = await base44.entities.Profile.filter({ created_by: creatorId });
-    const creatorProfile = creatorProfiles[0];
+    // Validar
+    if (!name) throw new Error('Nome do grupo obrigatório');
+    if (!participantIds || participantIds.length < 2) {
+      throw new Error('Mínimo de 2 participantes além do criador');
+    }
 
-    // Incluir criador nos participantes
-    const allParticipantIds = [creatorId, ...members.filter(m => m !== creatorId)];
+    // Buscar perfis dos participantes
+    const profiles = await base44.entities.Profile.list();
+    const profileMap = {};
+    profiles.forEach(p => { profileMap[p.created_by] = p; });
 
-    // Buscar profiles de todos os membros
-    const participantProfiles = await Promise.all(
-      allParticipantIds.map(async (id) => {
-        const profiles = await base44.entities.Profile.filter({ created_by: id });
-        return {
-          id,
-          name: profiles[0]?.display_name || id.split('@')[0],
-          avatar: profiles[0]?.avatar_url,
-        };
-      })
-    );
+    const allParticipantIds = [creatorId, ...participantIds];
+    const participants = allParticipantIds.map(id => ({
+      id,
+      name: profileMap[id]?.display_name || id.split('@')[0],
+      avatar: profileMap[id]?.avatar_url,
+      role: id === creatorId ? 'admin' : 'member',
+      joined_at: new Date().toISOString(),
+    }));
 
-    // Criar conversa do tipo grupo
-    const conversation = await base44.entities.Conversation.create({
-      participant_ids: allParticipantIds,
-      participants: participantProfiles,
+    // Criar conversa em grupo
+    const group = await base44.entities.Conversation.create({
       type: 'group',
       name,
       description,
-      avatar_url: avatarUrl,
-      admin_ids: [creatorId],
+      participant_ids: allParticipantIds,
+      participants,
+      group_type: groupType,
+      max_members: maxMembers,
       created_by: creatorId,
+      admins: [creatorId],
       last_message_at: new Date().toISOString(),
       unread_count: {},
-      settings: {
-        only_admins_can_edit: false,
-        only_admins_can_add_members: false,
-        allow_reactions: true,
-        allow_replies: true,
-      },
     });
 
-    // Enviar mensagem de sistema
-    await base44.entities.Message.create({
-      conversation_id: conversation.id,
-      sender_id: 'system',
-      sender_name: 'Sistema',
-      content: `${creatorProfile?.display_name || 'Alguém'} criou o grupo "${name}"`,
-      message_type: 'system',
-    });
-
-    // Notificar membros
-    for (const memberId of allParticipantIds) {
-      if (memberId !== creatorId) {
-        await NotificationService.create(memberId, {
-          type: 'group_invite',
-          title: 'Novo Grupo',
-          message: `Você foi adicionado ao grupo "${name}"`,
-          icon: 'Users',
-          color: 'blue',
-          entity_type: 'Conversation',
-          entity_id: conversation.id,
-          action_url: `/messages?conversation=${conversation.id}`,
-        });
-      }
-    }
-
-    return conversation;
-  }
-
-  // Adicionar membros ao grupo
-  async addMembers(conversationId, adminId, memberIds) {
-    const conversation = await base44.entities.Conversation.get(conversationId);
-    if (!conversation) throw new Error('Grupo não encontrado');
-    if (conversation.type !== 'group') throw new Error('Não é um grupo');
-
-    // Verificar permissão
-    const isAdmin = conversation.admin_ids?.includes(adminId);
-    const canAdd = isAdmin || !conversation.settings?.only_admins_can_add_members;
-    
-    if (!canAdd) throw new Error('Sem permissão para adicionar membros');
-
-    // Buscar profiles dos novos membros
-    const newMembers = [];
-    for (const memberId of memberIds) {
-      if (conversation.participant_ids.includes(memberId)) continue;
-
-      const profiles = await base44.entities.Profile.filter({ created_by: memberId });
-      newMembers.push({
-        id: memberId,
-        name: profiles[0]?.display_name || memberId.split('@')[0],
-        avatar: profiles[0]?.avatar_url,
-      });
-    }
-
-    if (newMembers.length === 0) {
-      return { success: false, message: 'Todos já são membros' };
-    }
-
-    // Atualizar conversa
-    await base44.entities.Conversation.update(conversationId, {
-      participant_ids: [...conversation.participant_ids, ...newMembers.map(m => m.id)],
-      participants: [...(conversation.participants || []), ...newMembers],
-    });
-
-    // Mensagem de sistema
-    const adderProfiles = await base44.entities.Profile.filter({ created_by: adminId });
-    const adderName = adderProfiles[0]?.display_name || adminId.split('@')[0];
-    const addedNames = newMembers.map(m => m.name).join(', ');
-
-    await base44.entities.Message.create({
-      conversation_id: conversationId,
-      sender_id: 'system',
-      sender_name: 'Sistema',
-      content: `${adderName} adicionou ${addedNames} ao grupo`,
-      message_type: 'system',
-    });
-
-    // Notificar novos membros
-    for (const member of newMembers) {
-      await NotificationService.create(member.id, {
-        type: 'group_added',
-        title: 'Adicionado ao Grupo',
-        message: `Você foi adicionado ao grupo "${conversation.name}"`,
+    // Notificar participantes
+    for (const pid of participantIds) {
+      await NotificationService.create(pid, {
+        type: 'message',
+        title: '👥 Adicionado a um Grupo',
+        message: `Você foi adicionado ao grupo "${name}"`,
         icon: 'Users',
-        color: 'blue',
-        entity_type: 'Conversation',
-        entity_id: conversationId,
+        priority: 'normal',
+        actionUrl: `/messages?conversation=${group.id}`,
       });
     }
 
-    return { success: true, addedCount: newMembers.length };
+    return group;
   }
 
-  // Remover membro do grupo
-  async removeMember(conversationId, adminId, memberId) {
-    const conversation = await base44.entities.Conversation.get(conversationId);
-    if (!conversation) throw new Error('Grupo não encontrado');
-    if (conversation.type !== 'group') throw new Error('Não é um grupo');
+  async updateGroup(groupId, userId, data) {
+    const group = await base44.entities.Conversation.get(groupId);
+    if (!group) throw new Error('Grupo não encontrado');
+    if (group.type !== 'group') throw new Error('Não é uma conversa em grupo');
 
-    // Verificar permissão (apenas admin ou próprio usuário saindo)
-    const isAdmin = conversation.admin_ids?.includes(adminId);
-    const isSelf = adminId === memberId;
-
-    if (!isAdmin && !isSelf) throw new Error('Sem permissão');
-
-    // Não pode remover se é o único admin
-    if (conversation.admin_ids?.includes(memberId) && conversation.admin_ids.length === 1) {
-      throw new Error('Promova outro admin antes de sair');
+    // Verificar se é admin
+    if (!group.admins?.includes(userId)) {
+      throw new Error('Apenas admins podem editar o grupo');
     }
 
-    // Atualizar conversa
-    const newParticipantIds = conversation.participant_ids.filter(id => id !== memberId);
-    const newParticipants = (conversation.participants || []).filter(p => p.id !== memberId);
-    const newAdminIds = (conversation.admin_ids || []).filter(id => id !== memberId);
-
-    await base44.entities.Conversation.update(conversationId, {
-      participant_ids: newParticipantIds,
-      participants: newParticipants,
-      admin_ids: newAdminIds,
-    });
-
-    // Mensagem de sistema
-    const profiles = await base44.entities.Profile.filter({ created_by: memberId });
-    const memberName = profiles[0]?.display_name || memberId.split('@')[0];
-
-    await base44.entities.Message.create({
-      conversation_id: conversationId,
-      sender_id: 'system',
-      sender_name: 'Sistema',
-      content: isSelf 
-        ? `${memberName} saiu do grupo`
-        : `${memberName} foi removido do grupo`,
-      message_type: 'system',
-    });
+    await base44.entities.Conversation.update(groupId, data);
 
     return { success: true };
   }
 
-  // Promover a admin
-  async promoteToAdmin(conversationId, adminId, memberId) {
-    const conversation = await base44.entities.Conversation.get(conversationId);
-    if (!conversation) throw new Error('Grupo não encontrado');
-    if (!conversation.admin_ids?.includes(adminId)) throw new Error('Apenas admins podem promover');
+  // ============== MEMBER MANAGEMENT ==============
 
-    if (conversation.admin_ids.includes(memberId)) {
-      return { success: false, message: 'Já é admin' };
+  async addMember(groupId, adminId, newMemberId) {
+    const group = await base44.entities.Conversation.get(groupId);
+    if (!group) throw new Error('Grupo não encontrado');
+    if (group.type !== 'group') throw new Error('Não é um grupo');
+
+    // Verificar se é admin
+    if (!group.admins?.includes(adminId)) {
+      throw new Error('Apenas admins podem adicionar membros');
     }
 
-    await base44.entities.Conversation.update(conversationId, {
-      admin_ids: [...conversation.admin_ids, memberId],
-    });
-
-    // Mensagem de sistema
-    const profiles = await base44.entities.Profile.filter({ created_by: memberId });
-    await base44.entities.Message.create({
-      conversation_id: conversationId,
-      sender_id: 'system',
-      sender_name: 'Sistema',
-      content: `${profiles[0]?.display_name || memberId.split('@')[0]} agora é admin`,
-      message_type: 'system',
-    });
-
-    return { success: true };
-  }
-
-  // Remover admin
-  async demoteAdmin(conversationId, adminId, memberId) {
-    const conversation = await base44.entities.Conversation.get(conversationId);
-    if (!conversation) throw new Error('Grupo não encontrado');
-    if (!conversation.admin_ids?.includes(adminId)) throw new Error('Sem permissão');
-
-    if (conversation.admin_ids.length <= 1) {
-      throw new Error('O grupo precisa de pelo menos um admin');
+    // Verificar limite
+    if (group.max_members && group.participant_ids.length >= group.max_members) {
+      throw new Error('Grupo está lotado');
     }
 
-    await base44.entities.Conversation.update(conversationId, {
-      admin_ids: conversation.admin_ids.filter(id => id !== memberId),
-    });
-
-    return { success: true };
-  }
-
-  // Atualizar informações do grupo
-  async updateGroup(conversationId, adminId, data) {
-    const conversation = await base44.entities.Conversation.get(conversationId);
-    if (!conversation) throw new Error('Grupo não encontrado');
-
-    // Verificar permissão
-    const isAdmin = conversation.admin_ids?.includes(adminId);
-    const canEdit = isAdmin || !conversation.settings?.only_admins_can_edit;
-    
-    if (!canEdit) throw new Error('Sem permissão para editar');
-
-    const updates = {};
-    if (data.name) updates.name = data.name;
-    if (data.description !== undefined) updates.description = data.description;
-    if (data.avatar_url !== undefined) updates.avatar_url = data.avatar_url;
-
-    await base44.entities.Conversation.update(conversationId, updates);
-
-    // Mensagem de sistema se mudou o nome
-    if (data.name && data.name !== conversation.name) {
-      await base44.entities.Message.create({
-        conversation_id: conversationId,
-        sender_id: 'system',
-        sender_name: 'Sistema',
-        content: `Nome do grupo alterado para "${data.name}"`,
-        message_type: 'system',
-      });
+    // Verificar se já é membro
+    if (group.participant_ids.includes(newMemberId)) {
+      throw new Error('Usuário já é membro');
     }
 
-    return { success: true };
-  }
+    // Buscar perfil do novo membro
+    const profiles = await base44.entities.Profile.filter({ created_by: newMemberId });
+    const profile = profiles[0];
 
-  // Atualizar configurações do grupo
-  async updateSettings(conversationId, adminId, settings) {
-    const conversation = await base44.entities.Conversation.get(conversationId);
-    if (!conversation) throw new Error('Grupo não encontrado');
-    if (!conversation.admin_ids?.includes(adminId)) throw new Error('Apenas admins');
-
-    await base44.entities.Conversation.update(conversationId, {
-      settings: {
-        ...conversation.settings,
-        ...settings,
+    const updatedParticipantIds = [...group.participant_ids, newMemberId];
+    const updatedParticipants = [
+      ...group.participants,
+      {
+        id: newMemberId,
+        name: profile?.display_name || newMemberId.split('@')[0],
+        avatar: profile?.avatar_url,
+        role: 'member',
+        joined_at: new Date().toISOString(),
       },
+    ];
+
+    await base44.entities.Conversation.update(groupId, {
+      participant_ids: updatedParticipantIds,
+      participants: updatedParticipants,
+    });
+
+    // Criar mensagem de sistema
+    await base44.entities.Message.create({
+      conversation_id: groupId,
+      sender_id: 'system',
+      sender_name: 'Sistema',
+      content: `${profile?.display_name || newMemberId} entrou no grupo`,
+      message_type: 'system',
+    });
+
+    // Notificar novo membro
+    await NotificationService.create(newMemberId, {
+      type: 'message',
+      title: '👥 Adicionado ao Grupo',
+      message: `Você foi adicionado ao grupo "${group.name}"`,
+      icon: 'Users',
+      priority: 'normal',
+      actionUrl: `/messages?conversation=${groupId}`,
     });
 
     return { success: true };
   }
 
-  // Listar grupos do usuário
+  async removeMember(groupId, adminId, memberId) {
+    const group = await base44.entities.Conversation.get(groupId);
+    if (!group) throw new Error('Grupo não encontrado');
+
+    // Verificar se é admin
+    if (!group.admins?.includes(adminId) && adminId !== memberId) {
+      throw new Error('Apenas admins podem remover membros');
+    }
+
+    // Não pode remover o criador
+    if (memberId === group.created_by && adminId !== memberId) {
+      throw new Error('Não é possível remover o criador do grupo');
+    }
+
+    const updatedParticipantIds = group.participant_ids.filter(id => id !== memberId);
+    const updatedParticipants = group.participants.filter(p => p.id !== memberId);
+    const updatedAdmins = (group.admins || []).filter(id => id !== memberId);
+
+    await base44.entities.Conversation.update(groupId, {
+      participant_ids: updatedParticipantIds,
+      participants: updatedParticipants,
+      admins: updatedAdmins,
+    });
+
+    // Mensagem de sistema
+    const profiles = await base44.entities.Profile.filter({ created_by: memberId });
+    await base44.entities.Message.create({
+      conversation_id: groupId,
+      sender_id: 'system',
+      sender_name: 'Sistema',
+      content: `${profiles[0]?.display_name || memberId} saiu do grupo`,
+      message_type: 'system',
+    });
+
+    return { success: true };
+  }
+
+  async promoteToAdmin(groupId, currentAdminId, memberId) {
+    const group = await base44.entities.Conversation.get(groupId);
+    if (!group) throw new Error('Grupo não encontrado');
+
+    if (!group.admins?.includes(currentAdminId)) {
+      throw new Error('Apenas admins podem promover membros');
+    }
+
+    if (group.admins.includes(memberId)) {
+      throw new Error('Usuário já é admin');
+    }
+
+    const updatedAdmins = [...(group.admins || []), memberId];
+    const updatedParticipants = group.participants.map(p => 
+      p.id === memberId ? { ...p, role: 'admin' } : p
+    );
+
+    await base44.entities.Conversation.update(groupId, {
+      admins: updatedAdmins,
+      participants: updatedParticipants,
+    });
+
+    // Notificar
+    await NotificationService.create(memberId, {
+      type: 'message',
+      title: '⭐ Promovido a Admin',
+      message: `Você agora é admin do grupo "${group.name}"`,
+      icon: 'Shield',
+      priority: 'high',
+    });
+
+    return { success: true };
+  }
+
+  async leaveGroup(groupId, userId) {
+    return this.removeMember(groupId, userId, userId);
+  }
+
+  // ============== GROUP SETTINGS ==============
+
+  async updateGroupSettings(groupId, adminId, settings) {
+    const group = await base44.entities.Conversation.get(groupId);
+    if (!group) throw new Error('Grupo não encontrado');
+
+    if (!group.admins?.includes(adminId)) {
+      throw new Error('Apenas admins podem atualizar configurações');
+    }
+
+    const allowedSettings = {
+      name: settings.name,
+      description: settings.description,
+      group_avatar: settings.groupAvatar,
+      group_type: settings.groupType,
+      max_members: settings.maxMembers,
+      settings: {
+        ...group.settings,
+        only_admins_post: settings.onlyAdminsPost,
+        approval_required: settings.approvalRequired,
+        mute_notifications: settings.muteNotifications,
+      },
+    };
+
+    await base44.entities.Conversation.update(groupId, allowedSettings);
+
+    return { success: true };
+  }
+
+  // ============== QUERIES ==============
+
   async getUserGroups(userId) {
     const conversations = await base44.entities.Conversation.filter({
       participant_ids: userId,
@@ -291,66 +259,87 @@ class GroupChatServiceClass {
     );
   }
 
-  // Buscar grupo por ID
-  async getGroup(conversationId) {
-    const conversation = await base44.entities.Conversation.get(conversationId);
-    if (!conversation || conversation.type !== 'group') {
-      return null;
+  async getGroupDetails(groupId, userId) {
+    const group = await base44.entities.Conversation.get(groupId);
+    if (!group) throw new Error('Grupo não encontrado');
+
+    // Verificar se é membro
+    if (!group.participant_ids?.includes(userId)) {
+      throw new Error('Você não é membro deste grupo');
     }
-    return conversation;
+
+    // Buscar mensagens recentes
+    const messages = await base44.entities.Message.filter(
+      { conversation_id: groupId },
+      '-created_date',
+      50
+    );
+
+    return {
+      ...group,
+      messageCount: messages.length,
+      isAdmin: group.admins?.includes(userId) || false,
+      isCreator: group.created_by === userId,
+    };
   }
 
-  // Deletar grupo (apenas criador)
-  async deleteGroup(conversationId, userId) {
-    const conversation = await base44.entities.Conversation.get(conversationId);
-    if (!conversation) throw new Error('Grupo não encontrado');
-    if (conversation.created_by !== userId) throw new Error('Apenas o criador pode deletar');
+  async searchGroups(query, limit = 20) {
+    const groups = await base44.entities.Conversation.filter(
+      { type: 'group', group_type: 'public' },
+      '-created_date',
+      100
+    );
 
-    // Deletar todas as mensagens
+    if (!query) return groups.slice(0, limit);
+
+    const filtered = groups.filter(g => 
+      g.name?.toLowerCase().includes(query.toLowerCase()) ||
+      g.description?.toLowerCase().includes(query.toLowerCase())
+    );
+
+    return filtered.slice(0, limit);
+  }
+
+  async getPopularGroups(limit = 10) {
+    const groups = await base44.entities.Conversation.filter(
+      { type: 'group', group_type: 'public' }
+    );
+
+    return groups
+      .sort((a, b) => (b.participant_ids?.length || 0) - (a.participant_ids?.length || 0))
+      .slice(0, limit);
+  }
+
+  // ============== STATS ==============
+
+  async getGroupStats(groupId) {
+    const group = await base44.entities.Conversation.get(groupId);
+    if (!group) throw new Error('Grupo não encontrado');
+
     const messages = await base44.entities.Message.filter({
-      conversation_id: conversationId,
+      conversation_id: groupId,
     });
 
-    for (const msg of messages) {
-      await base44.entities.Message.delete(msg.id);
-    }
+    const uniqueSenders = new Set(messages.map(m => m.sender_id)).size;
+    const avgMessagesPerDay = this.calculateAvgMessagesPerDay(messages, group.created_date);
 
-    // Deletar conversa
-    await base44.entities.Conversation.delete(conversationId);
-
-    return { success: true };
+    return {
+      totalMembers: group.participant_ids?.length || 0,
+      totalMessages: messages.length,
+      uniqueSenders,
+      avgMessagesPerDay,
+      createdAt: group.created_date,
+    };
   }
 
-  // Silenciar grupo
-  async muteGroup(conversationId, userId, muted = true) {
-    const conversation = await base44.entities.Conversation.get(conversationId);
-    if (!conversation) throw new Error('Grupo não encontrado');
+  calculateAvgMessagesPerDay(messages, createdDate) {
+    if (messages.length === 0) return 0;
 
-    const isMuted = conversation.is_muted || {};
-    isMuted[userId] = muted;
+    const created = new Date(createdDate);
+    const now = new Date();
+    const daysElapsed = Math.max(1, (now - created) / (1000 * 60 * 60 * 24));
 
-    await base44.entities.Conversation.update(conversationId, {
-      is_muted: isMuted,
-    });
-
-    return { success: true };
-  }
-
-  // Fixar mensagem no grupo
-  async pinMessage(conversationId, adminId, messageId) {
-    const conversation = await base44.entities.Conversation.get(conversationId);
-    if (!conversation) throw new Error('Grupo não encontrado');
-    if (!conversation.admin_ids?.includes(adminId)) throw new Error('Apenas admins');
-
-    await base44.entities.Conversation.update(conversationId, {
-      pinned_message_id: messageId,
-    });
-
-    await base44.entities.Message.update(messageId, {
-      is_pinned: true,
-    });
-
-    return { success: true };
+    return Math.round(messages.length / daysElapsed);
   }
 }
 
