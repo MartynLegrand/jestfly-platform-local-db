@@ -392,28 +392,46 @@ const MobileDock = ({ isVisible }) => {
                   transition={{ delay: (navItems.length - 1 - idx) * 0.05 }}
                 >
                   {item.isLogin ? (
-                    <button
-                      onClick={() => { handleLogin(); setIsOpen(false); }}
-                      className="flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-sm"
-                      style={{
-                        background: `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(80,80,100,0.12) 0%, rgba(25,25,35,0.9) 70%)`,
-                        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.06), 0 2px 8px rgba(0,0,0,0.3)',
-                      }}
-                    >
-                      <Icon className="h-4 w-4" style={{ color: ICON_COLOR }} />
-                    </button>
+                    <div className="relative">
+                      <div 
+                        className="absolute -inset-[1px] rounded-full opacity-50"
+                        style={{
+                          background: `linear-gradient(135deg, ${GLOW_PRIMARY}, ${GLOW_SECONDARY})`,
+                          filter: 'blur(2px)',
+                        }}
+                      />
+                      <button
+                        onClick={() => { handleLogin(); setIsOpen(false); }}
+                        className="relative flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-sm"
+                        style={{
+                          background: `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(139,92,246,0.05) 0%, rgba(25,25,35,0.95) 70%)`,
+                          boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 0 15px rgba(139,92,246,0.12), 0 2px 8px rgba(0,0,0,0.3)',
+                        }}
+                      >
+                        <Icon className="h-4 w-4" style={{ color: ICON_COLOR }} />
+                      </button>
+                    </div>
                   ) : (
-                    <Link
-                      to={createPageUrl(item.href)}
-                      onClick={() => setIsOpen(false)}
-                      className="flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-sm"
-                      style={{
-                        background: `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(80,80,100,0.12) 0%, rgba(25,25,35,0.9) 70%)`,
-                        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.06), 0 2px 8px rgba(0,0,0,0.3)',
-                      }}
-                    >
-                      <Icon className="h-4 w-4" style={{ color: ICON_COLOR }} />
-                    </Link>
+                    <div className="relative">
+                      <div 
+                        className="absolute -inset-[1px] rounded-full opacity-50"
+                        style={{
+                          background: `linear-gradient(135deg, ${GLOW_PRIMARY}, ${GLOW_SECONDARY})`,
+                          filter: 'blur(2px)',
+                        }}
+                      />
+                      <Link
+                        to={createPageUrl(item.href)}
+                        onClick={() => setIsOpen(false)}
+                        className="relative flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-sm"
+                        style={{
+                          background: `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(139,92,246,0.05) 0%, rgba(25,25,35,0.95) 70%)`,
+                          boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 0 15px rgba(139,92,246,0.12), 0 2px 8px rgba(0,0,0,0.3)',
+                        }}
+                      >
+                        <Icon className="h-4 w-4" style={{ color: ICON_COLOR }} />
+                      </Link>
+                    </div>
                   )}
                 </motion.div>
               );
