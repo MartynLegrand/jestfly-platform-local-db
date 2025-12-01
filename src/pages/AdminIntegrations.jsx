@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { motion } from "framer-motion";
 import { 
   Plug, Check, AlertCircle, ExternalLink, Settings,
-  Webhook, Database, Mail, CreditCard, MessageSquare,
-  Music, Video, Cloud, Lock, RefreshCw
+  Webhook, Database, Mail, CreditCard, MessageSquare as MessageSquareIcon,
+  Music, Video, Cloud, Lock, RefreshCw, Bot
 } from "lucide-react";
 import PageShell, { SectionBlock } from "@/components/ui/PageShell";
 import JCard, { JCardHeader, JCardTitle, JCardDescription } from "@/components/ui/JCard";
@@ -12,6 +12,8 @@ import JBadge from "@/components/ui/JBadge";
 import JSwitch from "@/components/ui/JSwitch";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { toast } from "sonner";
+import WhatsAppBotConfig from "@/components/planner/WhatsAppBotConfig";
+import { base44 } from "@/api/base44Client";
 
 // Base44 Core integrations that are always available
 const coreIntegrations = [
@@ -19,7 +21,7 @@ const coreIntegrations = [
     id: "invoke_llm",
     name: "InvokeLLM",
     description: "AI text generation with optional web context",
-    icon: MessageSquare,
+    icon: MessageSquareIcon,
     category: "ai",
     status: "connected",
     isCore: true
@@ -84,9 +86,18 @@ const externalIntegrations = [
     id: "discord",
     name: "Discord",
     description: "Community notifications and webhooks",
-    icon: MessageSquare,
+    icon: MessageSquareIcon,
     category: "communication",
     status: "available",
+  },
+  {
+    id: "whatsapp_planner",
+    name: "WhatsApp Planner Bot",
+    description: "Assistente de planejamento via WhatsApp",
+    icon: Bot,
+    category: "communication",
+    status: "available",
+    isSpecial: true
   },
   {
     id: "spotify",
@@ -124,14 +135,22 @@ const AdminIntegrations = () => {
   const [integrationsState, setIntegrationsState] = useState(
     integrations.reduce((acc, int) => ({ ...acc, [int.id]: int.status === "connected" }), {})
   );
+  const [showWhatsAppConfig, setShowWhatsAppConfig] = useState(false);
+  const [whatsappUrl, setWhatsappUrl] = useState('');
 
   const filteredIntegrations = integrations.filter(
     int => categoryFilter === "all" || int.category === categoryFilter
   );
 
   const handleConnect = (integrationId) => {
-    toast.success(`Integration connected: ${integrations.find(i => i.id === integrationId)?.name}`);
-    setIntegrationsState(prev => ({ ...prev, [integrationId]: true }));
+    if (integrationId === 'whatsapp_planner') {
+      setShowWhatsAppConfig(true);
+      const url = base44.agents?.getWhatsAppConnectURL?.('planner_assistant') || '#';
+      setWhatsappUrl(url);
+    } else {
+      toast.success(`Integration connected: ${integrations.find(i => i.id === integrationId)?.name}`);
+      setIntegrationsState(prev => ({ ...prev, [integrationId]: true }));
+    }
   };
 
   const handleDisconnect = (integrationId) => {
@@ -232,6 +251,17 @@ const AdminIntegrations = () => {
                     <div className="flex items-center gap-2">
                       {integration.isCore ? (
                         <JBadge variant="outline" size="sm">Always Available</JBadge>
+                      ) : integration.isSpecial ? (
+                        <>
+                          <JButton 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => handleConnect(integration.id)}
+                          >
+                            <Settings className="h-4 w-4 mr-1" />
+                            Configurar
+                          </JButton>
+                        </>
                       ) : isConnected ? (
                         <>
                           <JButton 
@@ -274,6 +304,17 @@ const AdminIntegrations = () => {
           );
         })}
       </div>
+
+      {/* WhatsApp Bot Config Modal */}
+      {showWhatsAppConfig && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-gray-900 rounded-2xl border border-gray-700 shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <WhatsAppBotConfig onClose={() => setShowWhatsAppConfig(false)} />
+            </div>
+          </div>
+        </div>
+      )}
     </PageShell>
   );
 };
