@@ -74,6 +74,7 @@ import PublicLive from './pages/PublicLive';
 import FlowResult from './pages/FlowResult';
 import AdminPlannerSettings from './pages/AdminPlannerSettings';
 import Roadmap from './pages/Roadmap';
+import ArchitectureCanvas from './pages/ArchitectureCanvas';
 import __Layout from './Layout.jsx';
 
 
@@ -154,6 +155,7 @@ export const PAGES = {
     "FlowResult": FlowResult,
     "AdminPlannerSettings": AdminPlannerSettings,
     "Roadmap": Roadmap,
+    "ArchitectureCanvas": ArchitectureCanvas,
 }
 
 export const pagesConfig = {
