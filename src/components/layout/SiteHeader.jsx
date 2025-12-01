@@ -125,16 +125,17 @@ const DockItem = ({ item, mouseX, onCenterHover, isCenterHovered }) => {
       className="relative flex items-center justify-center rounded-full cursor-pointer transition-colors"
       initial={false}
     >
-      {/* Background circle with subtle gradient/reflection */}
+      {/* Background circle with subtle gradient/reflection like reference */}
       <div 
         className="absolute inset-0 rounded-full"
         style={{
           background: item.isCenter 
-            ? `radial-gradient(ellipse at 30% 20%, ${ITEM_BG_HOVER} 0%, ${ITEM_BG} 50%, #121212 100%)`
-            : `radial-gradient(ellipse at 30% 20%, ${ITEM_BG_HOVER} 0%, ${ITEM_BG} 70%)`,
+            ? `radial-gradient(ellipse 80% 50% at 50% 30%, rgba(90,90,100,0.25) 0%, ${ITEM_BG} 60%, #0f0f0f 100%)`
+            : `radial-gradient(ellipse 80% 50% at 50% 30%, rgba(70,70,80,0.2) 0%, ${ITEM_BG} 70%, #101010 100%)`,
           boxShadow: item.isCenter 
-            ? 'inset 0 2px 4px rgba(255,255,255,0.05), inset 0 -2px 4px rgba(0,0,0,0.3)'
-            : 'inset 0 1px 2px rgba(255,255,255,0.03), inset 0 -1px 2px rgba(0,0,0,0.2)',
+            ? 'inset 0 1px 2px rgba(180,180,190,0.08), inset 0 -2px 4px rgba(0,0,0,0.4)'
+            : 'inset 0 1px 1px rgba(150,150,160,0.06), inset 0 -1px 2px rgba(0,0,0,0.25)',
+          border: '1px solid rgba(80,80,90,0.15)',
         }}
       />
       
