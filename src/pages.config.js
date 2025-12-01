@@ -77,6 +77,7 @@ import Roadmap from './pages/Roadmap';
 import ArchitectureCanvas from './pages/ArchitectureCanvas';
 import AdminModeration from './pages/AdminModeration';
 import AdminDiscountCodes from './pages/AdminDiscountCodes';
+import FanClubs from './pages/FanClubs';
 import __Layout from './Layout.jsx';
 
 
@@ -160,6 +161,7 @@ export const PAGES = {
     "ArchitectureCanvas": ArchitectureCanvas,
     "AdminModeration": AdminModeration,
     "AdminDiscountCodes": AdminDiscountCodes,
+    "FanClubs": FanClubs,
 }
 
 export const pagesConfig = {

@@ -5,163 +5,182 @@
 
 import { base44 } from "@/api/base44Client";
 import { challengeService } from "@/components/services/ChallengeService";
-import { NotificationService } from "@/components/services/NotificationService";
+
+const WEEKLY_CHALLENGE_TEMPLATES = [
+  {
+    title: 'Colecionador da Semana',
+    description: 'Adquira 3 NFTs esta semana',
+    category: 'nft',
+    difficulty: 'medium',
+    requirements: {
+      action: 'nft_purchase',
+      target: 3,
+    },
+    rewards: {
+      jestcoin: 200,
+      xp: 150,
+      badge_id: null,
+    },
+  },
+  {
+    title: 'Social Butterfly',
+    description: 'Faça 10 posts ou comentários',
+    category: 'social',
+    difficulty: 'easy',
+    requirements: {
+      actions: ['post', 'comment'],
+      target: 10,
+    },
+    rewards: {
+      jestcoin: 100,
+      xp: 100,
+    },
+  },
+  {
+    title: 'Apoiador Dedicado',
+    description: 'Envie tips totalizando 500 JC',
+    category: 'community',
+    difficulty: 'hard',
+    requirements: {
+      action: 'tip',
+      target_amount: 500,
+    },
+    rewards: {
+      jestcoin: 300,
+      xp: 250,
+      seal_points: 50,
+    },
+  },
+  {
+    title: 'Trader Expert',
+    description: 'Venda 5 NFTs no marketplace',
+    category: 'marketplace',
+    difficulty: 'hard',
+    requirements: {
+      action: 'nft_sale',
+      target: 5,
+    },
+    rewards: {
+      jestcoin: 500,
+      xp: 300,
+    },
+  },
+  {
+    title: 'Caçador de Airdrops',
+    description: 'Resgatar 3 airdrops',
+    category: 'rewards',
+    difficulty: 'easy',
+    requirements: {
+      action: 'airdrop_claim',
+      target: 3,
+    },
+    rewards: {
+      jestcoin: 150,
+      xp: 120,
+    },
+  },
+];
 
 class WeeklyChallengesServiceClass {
-  // ============== WEEKLY ROTATION ==============
+  
+  async generateWeeklyChallenges() {
+    const selectedTemplates = this.selectRandomTemplates(3);
+    
+    const startOfWeek = this.getStartOfWeek();
+    const endOfWeek = this.getEndOfWeek();
 
-  async rotateWeeklyChallenges() {
-    // Fechar desafios semanais ativos
-    const activeChallenges = await base44.entities.Challenge.filter({
-      challenge_type: 'weekly',
+    const challenges = [];
+
+    for (const template of selectedTemplates) {
+      const challenge = await challengeService.createChallenge({
+        ...template,
+        duration_days: 7,
+        starts_at: startOfWeek.toISOString(),
+        max_participants: null,
+      });
+
+      challenges.push(challenge);
+    }
+
+    return challenges;
+  }
+
+  async getCurrentWeeklyChallenges() {
+    const startOfWeek = this.getStartOfWeek();
+    const endOfWeek = this.getEndOfWeek();
+
+    const challenges = await base44.entities.Challenge.filter({
       status: 'active',
     });
 
-    for (const challenge of activeChallenges) {
-      await challengeService.closeChallenge(challenge.id);
-    }
+    return challenges.filter(c => {
+      const starts = new Date(c.starts_at);
+      const ends = new Date(c.ends_at);
+      return starts >= startOfWeek && ends <= endOfWeek;
+    });
+  }
 
-    // Criar novos desafios para a semana
-    const newChallenges = this.generateWeeklyChallenges();
+  async rotateWeeklyChallenges() {
+    const current = await this.getCurrentWeeklyChallenges();
 
-    const created = [];
-    for (const challengeData of newChallenges) {
-      const challenge = await challengeService.createChallenge({
-        ...challengeData,
-        challengeType: 'weekly',
-        startDate: new Date().toISOString(),
-        endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    for (const challenge of current) {
+      const stats = await challengeService.getChallengeStats(challenge.id);
+      
+      await base44.entities.Challenge.update(challenge.id, {
+        status: 'ended',
+        final_stats: stats,
       });
-      created.push(challenge);
     }
 
-    // Notificar todos os usuários (últimos 100 ativos)
-    const profiles = await base44.entities.Profile.list('-updated_date', 100);
-    
-    for (const profile of profiles.slice(0, 50)) {
-      await NotificationService.create(profile.created_by, {
+    const newChallenges = await this.generateWeeklyChallenges();
+
+    const allUsers = await base44.entities.Profile.list('-created_date', 100);
+    for (const profile of allUsers) {
+      await base44.entities.Notification.create({
+        user_id: profile.created_by,
         type: 'challenge',
-        title: '🎯 Novos Desafios Semanais!',
-        message: `${created.length} novos desafios disponíveis. Complete e ganhe recompensas!`,
+        title: '🔄 Novos Desafios Semanais!',
+        message: `${newChallenges.length} novos desafios disponíveis. Participe e ganhe recompensas!`,
         icon: 'Target',
+        color: 'purple',
         priority: 'normal',
       });
     }
 
-    return { created: created.length, closed: activeChallenges.length };
+    return { newChallenges, endedChallenges: current.length };
   }
 
-  generateWeeklyChallenges() {
-    const challengePool = [
-      {
-        title: 'Colecionador Ativo',
-        description: 'Compre 3 NFTs diferentes esta semana',
-        category: 'nft',
-        objectives: [
-          { id: 'obj1', description: 'Comprar NFT 1', target: 1, action: 'nft_purchase' },
-          { id: 'obj2', description: 'Comprar NFT 2', target: 1, action: 'nft_purchase' },
-          { id: 'obj3', description: 'Comprar NFT 3', target: 1, action: 'nft_purchase' },
-        ],
-        rewards: { xp: 150, jestcoin: 100, seal_points: 20 },
-      },
-      {
-        title: 'Social Butterfly',
-        description: 'Faça 20 interações sociais (likes, comments, follows)',
-        category: 'social',
-        objectives: [
-          { id: 'obj1', description: 'Curtir posts', target: 10, action: 'like' },
-          { id: 'obj2', description: 'Comentar em posts', target: 5, action: 'comment' },
-          { id: 'obj3', description: 'Seguir usuários', target: 5, action: 'follow' },
-        ],
-        rewards: { xp: 100, jestcoin: 50, seal_points: 10 },
-      },
-      {
-        title: 'Comprador Premium',
-        description: 'Gaste 500 JC na loja',
-        category: 'store',
-        objectives: [
-          { id: 'obj1', description: 'Gastar JestCoins', target: 500, action: 'store_purchase' },
-        ],
-        rewards: { xp: 200, jestcoin: 100, seal_points: 25 },
-      },
-      {
-        title: 'Criador de Conteúdo',
-        description: 'Publique 5 posts na comunidade',
-        category: 'community',
-        objectives: [
-          { id: 'obj1', description: 'Criar posts', target: 5, action: 'post' },
-        ],
-        rewards: { xp: 120, jestcoin: 75, seal_points: 15 },
-      },
-      {
-        title: 'Staker Dedicado',
-        description: 'Mantenha NFTs em stake por 7 dias',
-        category: 'nft',
-        objectives: [
-          { id: 'obj1', description: 'Stake por 7 dias', target: 7, action: 'stake_day' },
-        ],
-        rewards: { xp: 180, jestcoin: 150, seal_points: 30 },
-      },
-    ];
-
-    // Selecionar 3 desafios aleatórios
-    const shuffled = challengePool.sort(() => Math.random() - 0.5);
-    return shuffled.slice(0, 3);
+  selectRandomTemplates(count) {
+    const shuffled = [...WEEKLY_CHALLENGE_TEMPLATES].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, count);
   }
 
-  async getActiveWeeklyChallenges() {
-    const challenges = await base44.entities.Challenge.filter({
-      challenge_type: 'weekly',
-      status: 'active',
-    });
-
-    // Verificar se expiraram
+  getStartOfWeek() {
     const now = new Date();
-    for (const challenge of challenges) {
-      if (challenge.end_date && new Date(challenge.end_date) < now) {
-        await challengeService.closeChallenge(challenge.id);
-      }
-    }
+    const dayOfWeek = now.getDay();
+    const diff = now.getDate() - dayOfWeek;
+    return new Date(now.setDate(diff));
+  }
 
-    return challenges.filter(c => 
-      !c.end_date || new Date(c.end_date) > now
-    );
+  getEndOfWeek() {
+    const start = this.getStartOfWeek();
+    return new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
   }
 
   async getUserWeeklyProgress(userId) {
-    const challenges = await this.getActiveWeeklyChallenges();
+    const current = await this.getCurrentWeeklyChallenges();
     
-    const progress = await Promise.all(
-      challenges.map(async challenge => {
-        const userProgress = await challengeService.getUserProgress(userId, challenge.id);
-        return {
-          challenge,
-          progress: userProgress,
-          isParticipating: !!userProgress,
-        };
-      })
-    );
+    const progress = await Promise.all(current.map(async challenge => {
+      const userProgress = await challengeService.getUserProgress(challenge.id, userId);
+      return {
+        challenge,
+        progress: userProgress,
+        isParticipating: !!userProgress,
+        isCompleted: userProgress?.status === 'completed',
+      };
+    }));
 
     return progress;
-  }
-
-  // ============== STATS ==============
-
-  async getWeeklyStats() {
-    const challenges = await this.getActiveWeeklyChallenges();
-    
-    const stats = {
-      activeChallenges: challenges.length,
-      totalParticipants: 0,
-      totalCompletions: 0,
-    };
-
-    for (const challenge of challenges) {
-      stats.totalParticipants += challenge.participants_count || 0;
-      stats.totalCompletions += challenge.completions_count || 0;
-    }
-
-    return stats;
   }
 }
 

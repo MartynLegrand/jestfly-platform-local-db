@@ -97,6 +97,14 @@ class MarketplaceServiceClass {
     // Check price alerts for watchlist users
     await this._checkPriceAlerts(tokenId, price);
 
+    // Notify watchlist users about new listing
+    try {
+      const { nftWatchlistService } = await import('@/components/services/NFTWatchlistService');
+      await nftWatchlistService.notifyOnSale(tokenId);
+    } catch (e) {
+      console.warn('Could not notify watchlist:', e);
+    }
+
     // Log activity
     await ActivityService.log(userId, 'nft_sale', {
       userProfile: sellerProfile,
@@ -248,14 +256,22 @@ class MarketplaceServiceClass {
 
     // Record transfer history
     await this._recordTransfer(listing.token_id, {
-      from_user_id: listing.seller_id,
-      from_user_name: listing.seller_name,
-      to_user_id: buyerId,
-      to_user_name: buyerProfile?.display_name || 'Usuário',
-      transfer_type: 'sale',
+      fromUserId: listing.seller_id,
+      fromUserName: listing.seller_name,
+      toUserId: buyerId,
+      toUserName: buyerProfile?.display_name || 'Usuário',
+      transferType: 'sale',
       price: listing.price,
-      listing_id: listingId,
+      listingId: listingId,
     });
+
+    // Notify watchlist users about transfer
+    try {
+      const { nftWatchlistService } = await import('@/components/services/NFTWatchlistService');
+      await nftWatchlistService.notifyOnTransfer(listing.token_id, listing.seller_id, buyerId);
+    } catch (e) {
+      console.warn('Could not notify watchlist:', e);
+    }
 
     // Log activity
     await ActivityService.log(buyerId, 'nft_purchase', {

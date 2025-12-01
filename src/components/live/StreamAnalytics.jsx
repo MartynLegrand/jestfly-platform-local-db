@@ -1,133 +1,90 @@
 /**
- * StreamAnalytics - Analytics detalhado de streams
+ * StreamAnalytics - Analytics detalhado de transmissões
  * 100% integrado ao DB
  */
 
 import { base44 } from "@/api/base44Client";
 
 class StreamAnalyticsClass {
-  // ============== REAL-TIME METRICS ==============
-
-  async trackView(streamId, userId) {
-    const stream = await base44.entities.LiveStream.get(streamId);
-    if (!stream) return;
-
-    // Incrementar view count
-    await base44.entities.LiveStream.update(streamId, {
-      total_views: (stream.total_views || 0) + 1,
-    });
-
-    // Registrar viewer session
-    await base44.entities.AuditLog.create({
-      action: 'stream_view',
-      user_id: userId,
-      entity_type: 'LiveStream',
-      entity_id: streamId,
-      details: {
-        timestamp: new Date().toISOString(),
-        stream_title: stream.title,
-      },
-    });
-
-    return { success: true };
-  }
-
-  async updateViewerCount(streamId, count) {
-    const stream = await base44.entities.LiveStream.get(streamId);
-    if (!stream) return;
-
-    await base44.entities.LiveStream.update(streamId, {
-      viewer_count: count,
-      peak_viewers: Math.max(stream.peak_viewers || 0, count),
-    });
-
-    return { success: true };
-  }
-
-  async trackChatActivity(streamId, messageCount = 1) {
-    const stream = await base44.entities.LiveStream.get(streamId);
-    if (!stream) return;
-
-    await base44.entities.LiveStream.update(streamId, {
-      chat_messages_count: (stream.chat_messages_count || 0) + messageCount,
-    });
-
-    return { success: true };
-  }
-
-  // ============== ANALYTICS QUERIES ==============
-
+  
   async getStreamAnalytics(streamId) {
     const stream = await base44.entities.LiveStream.get(streamId);
     if (!stream) return null;
 
-    // Buscar mensagens do chat
-    const messages = await base44.entities.Message.filter({
-      conversation_id: `stream_${streamId}`,
-    });
+    const messages = await base44.entities.Message.filter(
+      { conversation_id: `stream_${streamId}` },
+      '-created_date',
+      1000
+    );
 
-    const uniqueChatters = new Set(messages.map(m => m.sender_id)).size;
-    const chatRate = stream.duration_minutes > 0 
-      ? messages.length / stream.duration_minutes 
-      : 0;
+    const tips = messages.filter(m => m.message_type === 'tip');
+    const uniqueViewers = new Set(messages.map(m => m.sender_id)).size;
+    const uniqueChatters = new Set(
+      messages.filter(m => m.message_type === 'text').map(m => m.sender_id)
+    ).size;
 
-    // Buscar tips
-    const tipMessages = messages.filter(m => m.message_type === 'tip');
-    const avgTip = tipMessages.length > 0
-      ? tipMessages.reduce((sum, m) => sum + (m.metadata?.tip_amount || 0), 0) / tipMessages.length
-      : 0;
-
-    // Engagement rate
-    const engagementRate = stream.total_views > 0
-      ? (uniqueChatters / stream.total_views) * 100
-      : 0;
+    const hourlyBreakdown = this.calculateHourlyStats(messages, stream);
 
     return {
-      totalViews: stream.total_views || 0,
-      peakViewers: stream.peak_viewers || 0,
-      currentViewers: stream.viewer_count || 0,
-      durationMinutes: stream.duration_minutes || 0,
-      chatMessages: messages.length,
-      uniqueChatters,
-      chatRate: Math.round(chatRate * 10) / 10,
-      totalTips: stream.total_tips || 0,
-      tipsCount: stream.tips_count || 0,
-      avgTip: Math.round(avgTip),
-      engagementRate: Math.round(engagementRate * 10) / 10,
+      streamId: stream.id,
+      title: stream.title,
+      artist: stream.artist_name,
       status: stream.status,
+      
+      viewership: {
+        total: stream.total_views || 0,
+        peak: stream.peak_viewers || 0,
+        current: stream.viewer_count || 0,
+        unique: uniqueViewers,
+        avgWatchTime: this.calculateAvgWatchTime(stream),
+      },
+      
+      engagement: {
+        chatMessages: stream.chat_messages_count || messages.length,
+        uniqueChatters,
+        chatRate: this.calculateChatRate(messages, stream),
+        tipsCount: tips.length,
+        totalTips: stream.total_tips || 0,
+        avgTip: tips.length > 0 ? (stream.total_tips || 0) / tips.length : 0,
+      },
+      
+      duration: {
+        planned: stream.duration_minutes,
+        actual: stream.duration_minutes || this.calculateDuration(stream),
+        started: stream.actual_start,
+        ended: stream.ended_at,
+      },
+      
+      revenue: {
+        tips: stream.total_tips || 0,
+        tickets: (stream.ticket_price || 0) * (stream.tickets_sold || 0),
+        total: (stream.total_tips || 0) + ((stream.ticket_price || 0) * (stream.tickets_sold || 0)),
+      },
+      
+      hourlyBreakdown,
     };
   }
 
-  async getArtistStreamAnalytics(artistId, period = 'all') {
-    const streams = await base44.entities.LiveStream.filter({
-      artist_id: artistId,
-    });
+  async getArtistStreamStats(artistId, period = 'all') {
+    let streams = await base44.entities.LiveStream.filter({ artist_id: artistId });
 
-    // Filtrar por período
-    let filteredStreams = streams;
     if (period !== 'all') {
-      const now = new Date();
-      let cutoff;
-      
-      if (period === 'week') {
-        cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      } else if (period === 'month') {
-        cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      } else if (period === 'year') {
-        cutoff = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
-      }
-
-      if (cutoff) {
-        filteredStreams = streams.filter(s => new Date(s.created_date) > cutoff);
-      }
+      const cutoff = this.getPeriodCutoff(period);
+      streams = streams.filter(s => new Date(s.created_date) > cutoff);
     }
 
-    const totalStreams = filteredStreams.length;
-    const totalViews = filteredStreams.reduce((sum, s) => sum + (s.total_views || 0), 0);
-    const totalTips = filteredStreams.reduce((sum, s) => sum + (s.total_tips || 0), 0);
-    const totalDuration = filteredStreams.reduce((sum, s) => sum + (s.duration_minutes || 0), 0);
-    const avgViewers = totalStreams > 0 ? totalViews / totalStreams : 0;
-    const avgDuration = totalStreams > 0 ? totalDuration / totalStreams : 0;
+    const totalStreams = streams.length;
+    const totalViews = streams.reduce((sum, s) => sum + (s.total_views || 0), 0);
+    const totalTips = streams.reduce((sum, s) => sum + (s.total_tips || 0), 0);
+    const totalDuration = streams.reduce((sum, s) => sum + (s.duration_minutes || 0), 0);
+
+    const avgViewers = streams.length > 0 
+      ? totalViews / streams.length 
+      : 0;
+
+    const topStream = streams.sort((a, b) => 
+      (b.peak_viewers || 0) - (a.peak_viewers || 0)
+    )[0];
 
     return {
       totalStreams,
@@ -135,184 +92,92 @@ class StreamAnalyticsClass {
       totalTips,
       totalDuration,
       avgViewers: Math.round(avgViewers),
-      avgDuration: Math.round(avgDuration),
-      avgTipsPerStream: totalStreams > 0 ? Math.round(totalTips / totalStreams) : 0,
-      peakStream: this.findPeakStream(filteredStreams),
+      avgDuration: streams.length > 0 ? Math.round(totalDuration / streams.length) : 0,
+      topStream: topStream ? {
+        title: topStream.title,
+        peakViewers: topStream.peak_viewers,
+        date: topStream.created_date,
+      } : null,
+      streamsByCategory: this.groupByCategory(streams),
     };
   }
 
-  async getPlatformStreamAnalytics() {
-    const streams = await base44.entities.LiveStream.list();
+  async getPlatformStreamStats() {
+    const [allStreams, liveStreams] = await Promise.all([
+      base44.entities.LiveStream.list(),
+      base44.entities.LiveStream.filter({ status: 'live' }),
+    ]);
 
-    const byCategory = {};
-    const byStatus = {};
-
-    streams.forEach(s => {
-      // Por categoria
-      const cat = s.category || 'other';
-      if (!byCategory[cat]) {
-        byCategory[cat] = { count: 0, views: 0, tips: 0 };
-      }
-      byCategory[cat].count++;
-      byCategory[cat].views += s.total_views || 0;
-      byCategory[cat].tips += s.total_tips || 0;
-
-      // Por status
-      byStatus[s.status] = (byStatus[s.status] || 0) + 1;
-    });
+    const totalViews = allStreams.reduce((sum, s) => sum + (s.total_views || 0), 0);
+    const totalTips = allStreams.reduce((sum, s) => sum + (s.total_tips || 0), 0);
 
     return {
-      totalStreams: streams.length,
-      totalViews: streams.reduce((sum, s) => sum + (s.total_views || 0), 0),
-      totalTips: streams.reduce((sum, s) => sum + (s.total_tips || 0), 0),
-      byCategory,
-      byStatus,
-      topStreamers: await this.getTopStreamers(10),
+      totalStreams: allStreams.length,
+      liveNow: liveStreams.length,
+      totalViews,
+      totalTips,
+      totalDuration: allStreams.reduce((sum, s) => sum + (s.duration_minutes || 0), 0),
     };
   }
 
-  // ============== LEADERBOARDS ==============
+  calculateDuration(stream) {
+    if (!stream.actual_start) return 0;
+    const start = new Date(stream.actual_start);
+    const end = stream.ended_at ? new Date(stream.ended_at) : new Date();
+    return Math.round((end - start) / 60000);
+  }
 
-  async getTopStreamers(limit = 10) {
-    const streams = await base44.entities.LiveStream.list();
+  calculateAvgWatchTime(stream) {
+    if (!stream.total_views || !stream.duration_minutes) return 0;
+    return Math.round((stream.duration_minutes / stream.total_views) * 60);
+  }
 
-    // Agrupar por artista
-    const artistStats = {};
+  calculateChatRate(messages, stream) {
+    const duration = this.calculateDuration(stream);
+    if (duration === 0) return 0;
+    return (messages.length / duration).toFixed(1);
+  }
+
+  calculateHourlyStats(messages, stream) {
+    if (!stream.actual_start) return [];
+
+    const hourly = {};
+    const startTime = new Date(stream.actual_start).getTime();
+
+    messages.forEach(msg => {
+      const msgTime = new Date(msg.created_date).getTime();
+      const hourIndex = Math.floor((msgTime - startTime) / (60 * 60 * 1000));
+      
+      if (!hourly[hourIndex]) {
+        hourly[hourIndex] = { messages: 0, tips: 0 };
+      }
+      
+      hourly[hourIndex].messages++;
+      if (msg.message_type === 'tip') {
+        hourly[hourIndex].tips++;
+      }
+    });
+
+    return Object.entries(hourly).map(([hour, data]) => ({
+      hour: parseInt(hour),
+      ...data,
+    }));
+  }
+
+  getPeriodCutoff(period) {
+    const now = new Date();
+    if (period === 'day') return new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    if (period === 'week') return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    if (period === 'month') return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    return new Date(0);
+  }
+
+  groupByCategory(streams) {
+    const groups = {};
     streams.forEach(s => {
-      if (!artistStats[s.artist_id]) {
-        artistStats[s.artist_id] = {
-          artistId: s.artist_id,
-          artistName: s.artist_name,
-          artistAvatar: s.artist_avatar,
-          totalStreams: 0,
-          totalViews: 0,
-          totalTips: 0,
-        };
-      }
-      artistStats[s.artist_id].totalStreams++;
-      artistStats[s.artist_id].totalViews += s.total_views || 0;
-      artistStats[s.artist_id].totalTips += s.total_tips || 0;
+      groups[s.category] = (groups[s.category] || 0) + 1;
     });
-
-    return Object.values(artistStats)
-      .sort((a, b) => b.totalViews - a.totalViews)
-      .slice(0, limit);
-  }
-
-  async getTopStreams(limit = 10) {
-    const streams = await base44.entities.LiveStream.filter(
-      { status: 'ended' },
-      '-total_views',
-      limit
-    );
-
-    return streams;
-  }
-
-  // ============== RETENTION & ENGAGEMENT ==============
-
-  async calculateRetention(streamId) {
-    // Buscar viewers únicos ao longo do tempo
-    const logs = await base44.entities.AuditLog.filter({
-      action: 'stream_view',
-      entity_id: streamId,
-    });
-
-    const stream = await base44.entities.LiveStream.get(streamId);
-    if (!stream) return 0;
-
-    const uniqueViewers = new Set(logs.map(l => l.user_id)).size;
-    const totalViews = stream.total_views || 0;
-
-    // Retention = (unique viewers / total views) * 100
-    return totalViews > 0 ? (uniqueViewers / totalViews) * 100 : 0;
-  }
-
-  async getViewerDemographics(streamId) {
-    const logs = await base44.entities.AuditLog.filter({
-      action: 'stream_view',
-      entity_id: streamId,
-    });
-
-    const userIds = [...new Set(logs.map(l => l.user_id))];
-    const profiles = await base44.entities.Profile.list();
-    const profileMap = {};
-    profiles.forEach(p => { profileMap[p.created_by] = p; });
-
-    const demographics = {
-      byPersona: { fan: 0, artist: 0, staff: 0 },
-      bySealLevel: {},
-      newViewers: 0,
-      returningViewers: 0,
-    };
-
-    for (const userId of userIds) {
-      const profile = profileMap[userId];
-      if (profile) {
-        demographics.byPersona[profile.persona_type] = 
-          (demographics.byPersona[profile.persona_type] || 0) + 1;
-        
-        const sealLevel = profile.seal_level || 1;
-        demographics.bySealLevel[sealLevel] = 
-          (demographics.bySealLevel[sealLevel] || 0) + 1;
-      }
-
-      // Verificar se é novo viewer (primeira stream)
-      const userLogs = logs.filter(l => l.user_id === userId);
-      if (userLogs.length === 1) {
-        demographics.newViewers++;
-      } else {
-        demographics.returningViewers++;
-      }
-    }
-
-    return demographics;
-  }
-
-  // ============== HELPERS ==============
-
-  findPeakStream(streams) {
-    if (streams.length === 0) return null;
-
-    return streams.reduce((max, s) => 
-      (s.peak_viewers || 0) > (max.peak_viewers || 0) ? s : max
-    );
-  }
-
-  async exportAnalytics(streamId, format = 'json') {
-    const analytics = await this.getStreamAnalytics(streamId);
-    const demographics = await this.getViewerDemographics(streamId);
-
-    const data = {
-      stream_id: streamId,
-      generated_at: new Date().toISOString(),
-      analytics,
-      demographics,
-    };
-
-    if (format === 'json') {
-      return data;
-    } else if (format === 'csv') {
-      // Converter para CSV
-      const csv = this.convertToCSV(data);
-      return csv;
-    }
-
-    return data;
-  }
-
-  convertToCSV(data) {
-    const rows = [
-      ['Metric', 'Value'],
-      ['Total Views', data.analytics.totalViews],
-      ['Peak Viewers', data.analytics.peakViewers],
-      ['Duration (min)', data.analytics.durationMinutes],
-      ['Chat Messages', data.analytics.chatMessages],
-      ['Total Tips (JC)', data.analytics.totalTips],
-      ['Engagement Rate (%)', data.analytics.engagementRate],
-    ];
-
-    return rows.map(row => row.join(',')).join('\n');
+    return groups;
   }
 }
 

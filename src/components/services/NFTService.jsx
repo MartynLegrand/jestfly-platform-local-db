@@ -102,7 +102,9 @@ class NFTServiceClass {
     }
 
     // Atualizar wallet com NFTs
-    await walletService.addNFTToWallet(artistId, mintedNFTs[0].id);
+    for (const nft of mintedNFTs) {
+      await walletService.addNFTToWallet(artistId, nft.id);
+    }
 
     // Atualizar coleção se existir
     if (collectionId) {
@@ -160,13 +162,13 @@ class NFTServiceClass {
     await walletService.removeNFTFromWallet(fromUserId, nftId);
     await walletService.addNFTToWallet(toUserId, nftId);
 
-    // Registrar no histórico de transferências
-    const { nftTransferHistoryService } = await import('./NFTTransferHistoryService');
+    // Registrar no histórico
+    const { nftTransferHistoryService } = await import('@/components/services/NFTTransferHistoryService');
     await nftTransferHistoryService.recordTransfer(nftId, {
       fromUserId,
-      fromUserName: fromProfile?.display_name || fromUserId,
+      fromUserName: fromProfile?.display_name || fromUserId.split('@')[0],
       toUserId,
-      toUserName: toProfile?.display_name || toUserId,
+      toUserName: toProfile?.display_name || toUserId.split('@')[0],
       transferType: 'transfer',
       price: 0,
     });
