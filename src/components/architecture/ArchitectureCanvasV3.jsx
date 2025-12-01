@@ -369,7 +369,8 @@ const ArchNodeCompact = memo(function ArchNodeCompact({
     prev.localPosition?.y === next.localPosition?.y &&
     prev.healthResult?.status === next.healthResult?.status &&
     prev.healthResult?.latency === next.healthResult?.latency &&
-    prev.isDrawingEdge === next.isDrawingEdge
+    prev.isDrawingEdge === next.isDrawingEdge &&
+    prev.completeness?.score === next.completeness?.score
   );
 });
 
@@ -1029,6 +1030,15 @@ export default function ArchitectureCanvasV3() {
     });
   }, [edges, nodeMap, localPositions]);
 
+  // Node completeness
+  const nodeCompleteness = useMemo(() => {
+    const result = {};
+    nodes.forEach(node => {
+      result[node.id] = AutoLinkService.getNodeCompleteness(node, edges);
+    });
+    return result;
+  }, [nodes, edges]);
+
   const stats = useMemo(() => ({
     total: nodes.length,
     operational: nodes.filter(n => n.health_status === 'operational').length,
@@ -1210,6 +1220,7 @@ export default function ArchitectureCanvasV3() {
                 healthResult={healthResults[node.id]}
                 isDrawingEdge={isDrawingEdgeMode}
                 onStartDrawEdge={startDrawingEdge}
+                completeness={nodeCompleteness[node.id]}
               />
             ))}
           </div>
