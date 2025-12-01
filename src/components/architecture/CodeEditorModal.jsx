@@ -130,7 +130,21 @@ export default function CodeEditorModal({ isOpen, onClose, file, onSave, related
     setIsSaving(true);
     
     try {
-      await FileEditorService.writeFile(activeFile.file_path, content);
+      // Para arquivos gerados pelo AI, mostrar instrução
+      if (activeFile.generated) {
+        // Copiar para clipboard
+        await navigator.clipboard.writeText(content);
+        toast.success('Código copiado! Cole no editor Base44.');
+        
+        // Abrir link do editor Base44 (se disponível)
+        const editorUrl = FileEditorService.getBase44EditorUrl(activeFile.file_path);
+        if (editorUrl) {
+          toast.info('Abra o editor Base44 e cole o código');
+        }
+      } else {
+        await FileEditorService.writeFile(activeFile.file_path, content);
+      }
+      
       setOriginalContent(content);
       setHasChanges(false);
       
@@ -145,7 +159,7 @@ export default function CodeEditorModal({ isOpen, onClose, file, onSave, related
         }
       });
       
-      toast.success('Arquivo salvo!');
+      toast.success(activeFile.generated ? 'Código copiado para clipboard!' : 'Arquivo preparado!');
       
       if (onSave) {
         onSave(activeFile.file_path, content);
