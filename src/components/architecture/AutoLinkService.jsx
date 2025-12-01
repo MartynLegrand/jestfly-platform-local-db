@@ -75,21 +75,22 @@ export async function detectMissingLinks(nodes, edges) {
     // Verificar config_payload para links implícitos
     const config = node.config_payload || {};
     
-    // Se tem entity_name, deve linkar à entidade
+    // Se tem entity_name, deve linkar à entidade (mas não a si mesmo)
     if (config.entity_name) {
       const entityNode = nodes.find(n => 
+        n.id !== node.id && // Não linkar a si mesmo
         n.type === 'entity' && 
         (n.name === config.entity_name || n.config_payload?.entity_name === config.entity_name)
       );
-      if (entityNode) {
+      if (entityNode && entityNode.id !== node.id) {
         const linkKey = `${node.id}->${entityNode.id}`;
         if (!existingLinks.has(linkKey)) {
           missingLinks.push({
             from_node_id: node.id,
             to_node_id: entityNode.id,
             relation_type: 'data_flow',
-            status: 'active',
-            is_active: true,
+            status: 'planned',
+            is_active: false,
             reason: `${node.name} usa entidade ${config.entity_name}`,
             auto: true
           });
@@ -202,6 +203,9 @@ export async function createPlannedLinks(missingLinks) {
   const createdEdges = [];
   
   for (const link of missingLinks) {
+    // Skip self-referencing links
+    if (link.from_node_id === link.to_node_id) continue;
+    
     try {
       const edge = await base44.entities.ArchitectureEdge.create({
         from_node_id: link.from_node_id,
@@ -209,7 +213,7 @@ export async function createPlannedLinks(missingLinks) {
         relation_type: link.relation_type,
         status: 'planned', // Linha cinza tracejada
         is_active: false,
-        label: link.reason,
+        label: null, // Não mostrar label longo
         notes: `Auto-detectado: ${link.reason}`,
         criticality: 'low'
       });
