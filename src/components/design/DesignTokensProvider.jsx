@@ -155,10 +155,20 @@ export function DesignTokensProvider({ children }) {
 
 export function useDesignTokens() {
   const context = useContext(DesignTokensContext);
+  // Sempre retorna tokens válidos mesmo fora do provider
   if (!context) {
-    return { tokens: defaultTokens, updateTokens: () => {}, defaultTokens };
+    return { 
+      tokens: defaultTokens, 
+      updateTokens: () => {}, 
+      defaultTokens 
+    };
   }
-  return context;
+  // Garante que tokens sempre existe
+  return {
+    tokens: context.tokens || defaultTokens,
+    updateTokens: context.updateTokens || (() => {}),
+    defaultTokens: context.defaultTokens || defaultTokens
+  };
 }
 
 export { defaultTokens };
