@@ -11,6 +11,7 @@ import { RadioProvider } from "@/components/radio/RadioContext";
 import GlobalRadioPlayer from "@/components/radio/GlobalRadioPlayer";
 import { DesignTokensProvider } from "@/components/design/DesignTokensProvider";
 import { LocaleProvider } from "@/components/i18n/LocaleContext";
+import LanguageSwitcher from "@/components/ui/LanguageSwitcher";
 
 // Public pages that use the marketing header (no app shell)
 const publicPages = [
@@ -291,13 +292,15 @@ export default function Layout({ children, currentPageName }) {
         {/* Mobile Content */}
         <div className="lg:hidden min-h-screen pb-24">
           <AppTopbar 
-            title={pageTitle}
-            onMenuClick={() => setMobileMenuOpen(true)}
-            showMenuButton={true}
-            isAdmin={isSysAdmin}
-            viewMode={adminViewMode}
-            onViewModeChange={setAdminViewMode}
-          />
+              title={pageTitle}
+              onMenuClick={() => setMobileMenuOpen(true)}
+              showMenuButton={true}
+              isAdmin={isSysAdmin}
+              viewMode={adminViewMode}
+              onViewModeChange={setAdminViewMode}
+            >
+              <LanguageSwitcher variant="compact" />
+            </AppTopbar>
           <main className="min-h-[calc(100vh-4rem)] w-full">
             {children}
           </main>
@@ -315,7 +318,9 @@ export default function Layout({ children, currentPageName }) {
             isAdmin={isSysAdmin}
             viewMode={adminViewMode}
             onViewModeChange={setAdminViewMode}
-          />
+          >
+            <LanguageSwitcher variant="compact" />
+          </AppTopbar>
           <main className="min-h-[calc(100vh-4rem)] w-full">
             {children}
           </main>
