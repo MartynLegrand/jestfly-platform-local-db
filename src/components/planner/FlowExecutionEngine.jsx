@@ -13,12 +13,49 @@ export class FlowExecutionEngine {
     this.onNodeError = options.onNodeError || (() => {});
     this.onComplete = options.onComplete || (() => {});
     this.onProgress = options.onProgress || (() => {});
+    this.onPause = options.onPause || (() => {});
+    this.onResume = options.onResume || (() => {});
     
     this.context = {};
     this.executionLog = [];
     this.notesCreated = [];
     this.isRunning = false;
+    this.isPaused = false;
+    this.isCancelled = false;
+    this.isDryRun = options.dryRun || false; // Simulation mode
     this.executionId = null;
+    this.pausePromise = null;
+    this.pauseResolve = null;
+  }
+  
+  // Pause execution
+  pause() {
+    if (this.isRunning && !this.isPaused) {
+      this.isPaused = true;
+      this.pausePromise = new Promise(resolve => {
+        this.pauseResolve = resolve;
+      });
+      this.onPause();
+    }
+  }
+  
+  // Resume execution
+  resume() {
+    if (this.isPaused && this.pauseResolve) {
+      this.isPaused = false;
+      this.pauseResolve();
+      this.pausePromise = null;
+      this.pauseResolve = null;
+      this.onResume();
+    }
+  }
+  
+  // Check if should wait for resume
+  async checkPause() {
+    if (this.isPaused && this.pausePromise) {
+      await this.pausePromise;
+    }
+    return !this.isCancelled;
   }
 
   // Find nodes with no incoming edges (start nodes)
@@ -62,11 +99,16 @@ export class FlowExecutionEngine {
         case 'summarizer':
           if (data.prompt) {
             const prompt = this.interpolate(data.prompt, input);
-            const response = await base44.integrations.Core.InvokeLLM({ 
-              prompt,
-              response_json_schema: data.response_schema
-            });
-            output = typeof response === 'string' ? { text: response } : response;
+            if (this.isDryRun) {
+              // Simulation mode - return mock data
+              output = { text: `[SIMULAÇÃO] Resposta da IA para: "${prompt.substring(0, 50)}..."`, simulated: true };
+            } else {
+              const response = await base44.integrations.Core.InvokeLLM({ 
+                prompt,
+                response_json_schema: data.response_schema
+              });
+              output = typeof response === 'string' ? { text: response } : response;
+            }
           }
           break;
 
@@ -83,8 +125,12 @@ export class FlowExecutionEngine {
         case 'image_gen':
           if (data.prompt) {
             const prompt = this.interpolate(data.prompt, input);
-            const response = await base44.integrations.Core.GenerateImage({ prompt });
-            output = response;
+            if (this.isDryRun) {
+              output = { url: 'https://via.placeholder.com/512x512?text=Simulated+Image', simulated: true };
+            } else {
+              const response = await base44.integrations.Core.GenerateImage({ prompt });
+              output = response;
+            }
           }
           break;
 
@@ -92,115 +138,151 @@ export class FlowExecutionEngine {
         case 'note':
           const noteTitle = data.title || 'Flow Generated Note';
           const noteContent = this.interpolate(data.content || '', input);
-          const note = await base44.entities.PlannerNote.create({
-            title: noteTitle,
-            content: noteContent,
-            flow_id: this.flow.id,
-            tags: ['auto-generated', 'flow-output']
-          });
-          this.notesCreated.push(note.id);
-          output = { note_id: note.id, title: noteTitle };
+          if (this.isDryRun) {
+            output = { note_id: 'simulated-note-id', title: noteTitle, simulated: true };
+          } else {
+            const note = await base44.entities.PlannerNote.create({
+              title: noteTitle,
+              content: noteContent,
+              flow_id: this.flow.id,
+              tags: ['auto-generated', 'flow-output']
+            });
+            this.notesCreated.push(note.id);
+            output = { note_id: note.id, title: noteTitle };
+          }
           break;
 
         case 'store_item':
-          const item = await base44.entities.StoreItem.create({
-            title: data.title || 'New Item',
-            description: data.description,
-            price: data.price || 0,
-            type: data.item_type || 'digital',
-            image_url: data.image_url || input?.url,
-            stock: data.stock ?? -1,
-            status: 'draft'
-          });
-          output = { item_id: item.id };
+          if (this.isDryRun) {
+            output = { item_id: 'simulated-item-id', title: data.title, simulated: true };
+          } else {
+            const item = await base44.entities.StoreItem.create({
+              name: data.title || 'New Item',
+              description: data.description,
+              price: data.price || 0,
+              category: data.item_type || 'digital',
+              image_url: data.image_url || input?.url,
+              stock: data.stock ?? -1,
+              is_available: false
+            });
+            output = { item_id: item.id };
+          }
           break;
 
         case 'nft':
-          const nft = await base44.entities.JestToken.create({
-            name: data.title || 'New NFT',
-            description: data.description,
-            image_url: data.image_url || input?.url,
-            token_type: data.token_type || 'collectible',
-            rarity: data.rarity || 'common',
-            price: data.price,
-            total_editions: data.total_editions || 1,
-            is_for_sale: false
-          });
-          output = { nft_id: nft.id };
+          if (this.isDryRun) {
+            output = { nft_id: 'simulated-nft-id', name: data.title, simulated: true };
+          } else {
+            const nft = await base44.entities.JestToken.create({
+              name: data.title || 'New NFT',
+              description: data.description,
+              image_url: data.image_url || input?.url,
+              token_type: data.token_type || 'collectible',
+              rarity: data.rarity || 'common',
+              price: data.price,
+              total_editions: data.total_editions || 1,
+              is_listed: false
+            });
+            output = { nft_id: nft.id };
+          }
           break;
 
         case 'airdrop':
-          const campaign = await base44.entities.AirdropCampaign.create({
-            title: data.title || 'New Airdrop',
-            description: data.description,
-            reward_type: data.reward_type || 'jestcoin',
-            reward_amount: data.reward_amount || 10,
-            max_claims: data.max_claims || 100,
-            claimed_count: 0,
-            status: 'draft'
-          });
-          output = { campaign_id: campaign.id };
+          if (this.isDryRun) {
+            output = { campaign_id: 'simulated-campaign-id', title: data.title, simulated: true };
+          } else {
+            const campaign = await base44.entities.AirdropCampaign.create({
+              title: data.title || 'New Airdrop',
+              description: data.description,
+              reward_type: data.reward_type || 'jestcoin',
+              reward_amount: data.reward_amount || 10,
+              max_claims: data.max_claims || 100,
+              claimed_count: 0,
+              status: 'draft'
+            });
+            output = { campaign_id: campaign.id };
+          }
           break;
 
         case 'community_post':
-          const post = await base44.entities.CommunityPost.create({
-            content: this.interpolate(data.content || '', input),
-            post_type: data.post_type || 'general'
-          });
-          output = { post_id: post.id };
+          if (this.isDryRun) {
+            output = { post_id: 'simulated-post-id', content: data.content?.substring(0, 50), simulated: true };
+          } else {
+            const post = await base44.entities.CommunityPost.create({
+              content: this.interpolate(data.content || '', input),
+              post_type: data.post_type || 'general'
+            });
+            output = { post_id: post.id };
+          }
           break;
 
         case 'booking':
-          const booking = await base44.entities.Booking.create({
-            title: data.title || 'New Booking',
-            description: data.description,
-            booking_type: data.booking_type || 'consultation',
-            date: data.date,
-            time_slot: data.time_slot,
-            duration_minutes: data.duration_minutes || 60,
-            status: 'pending'
-          });
-          output = { booking_id: booking.id };
+          if (this.isDryRun) {
+            output = { booking_id: 'simulated-booking-id', title: data.title, simulated: true };
+          } else {
+            const booking = await base44.entities.Booking.create({
+              title: data.title || 'New Booking',
+              description: data.description,
+              booking_type: data.booking_type || 'consultation',
+              date: data.date,
+              start_time: data.time_slot,
+              duration_minutes: data.duration_minutes || 60,
+              status: 'pending'
+            });
+            output = { booking_id: booking.id };
+          }
           break;
 
         // Communication Nodes
         case 'email':
           if (data.to) {
-            await base44.integrations.Core.SendEmail({
-              to: this.interpolate(data.to, input),
-              subject: this.interpolate(data.subject || 'Notification', input),
-              body: this.interpolate(data.body || '', input)
-            });
-            output = { sent: true, to: data.to };
+            if (this.isDryRun) {
+              output = { sent: false, to: data.to, simulated: true };
+            } else {
+              await base44.integrations.Core.SendEmail({
+                to: this.interpolate(data.to, input),
+                subject: this.interpolate(data.subject || 'Notification', input),
+                body: this.interpolate(data.body || '', input)
+              });
+              output = { sent: true, to: data.to };
+            }
           }
           break;
 
         case 'user_notify':
-          await base44.entities.Notification.create({
-            user_id: this.interpolate(data.user_target, input),
-            title: 'Flow Notification',
-            message: this.interpolate(data.message || '', input),
-            type: 'system'
-          });
-          output = { notified: true };
+          if (this.isDryRun) {
+            output = { notified: false, target: data.user_target, simulated: true };
+          } else {
+            await base44.entities.Notification.create({
+              user_id: this.interpolate(data.user_target, input),
+              title: 'Flow Notification',
+              message: this.interpolate(data.message || '', input),
+              type: 'system'
+            });
+            output = { notified: true };
+          }
           break;
 
         case 'user_reward':
-          const targetUser = this.interpolate(data.user_target, input);
-          const profiles = await base44.entities.Profile.filter({ created_by: targetUser });
-          if (profiles[0]) {
-            await base44.entities.Profile.update(profiles[0].id, {
-              jestcoin_balance: (profiles[0].jestcoin_balance || 0) + (data.reward_amount || 0)
-            });
-            await base44.entities.Transaction.create({
-              user_id: targetUser,
-              amount: data.reward_amount || 0,
-              type: 'earn',
-              source: 'reward',
-              description: 'Flow reward'
-            });
+          if (this.isDryRun) {
+            output = { rewarded: false, amount: data.reward_amount, simulated: true };
+          } else {
+            const targetUser = this.interpolate(data.user_target, input);
+            const profiles = await base44.entities.Profile.filter({ created_by: targetUser });
+            if (profiles[0]) {
+              await base44.entities.Profile.update(profiles[0].id, {
+                jestcoin_balance: (profiles[0].jestcoin_balance || 0) + (data.reward_amount || 0)
+              });
+              await base44.entities.Transaction.create({
+                user_id: targetUser,
+                amount: data.reward_amount || 0,
+                type: 'earn',
+                source: 'admin_grant',
+                description: 'Flow reward'
+              });
+            }
+            output = { rewarded: true, amount: data.reward_amount };
           }
-          output = { rewarded: true, amount: data.reward_amount };
           break;
 
         // Logic Nodes
@@ -356,6 +438,12 @@ export class FlowExecutionEngine {
       let failedCount = 0;
 
       while (executionQueue.length > 0) {
+        // Check for pause/cancel
+        const shouldContinue = await this.checkPause();
+        if (!shouldContinue) {
+          throw new Error('Execution cancelled');
+        }
+        
         const { node, input } = executionQueue.shift();
         
         if (executed.has(node.id)) continue;
@@ -430,7 +518,11 @@ export class FlowExecutionEngine {
 
   // Cancel execution
   async cancel() {
-    if (this.executionId) {
+    this.isCancelled = true;
+    if (this.isPaused) {
+      this.resume(); // Unblock if paused
+    }
+    if (this.executionId && !this.isDryRun) {
       await base44.entities.FlowExecution.update(this.executionId, {
         status: 'cancelled',
         completed_at: new Date().toISOString()
@@ -443,21 +535,27 @@ export class FlowExecutionEngine {
 // Hook for using the engine in React components
 export function useFlowExecution(flow) {
   const [isExecuting, setIsExecuting] = React.useState(false);
+  const [isPaused, setIsPaused] = React.useState(false);
+  const [isDryRun, setIsDryRun] = React.useState(false);
   const [executionResults, setExecutionResults] = React.useState({});
   const [executionPath, setExecutionPath] = React.useState([]);
   const [currentNode, setCurrentNode] = React.useState(null);
   const [progress, setProgress] = React.useState({ current: 0, total: 0 });
   const engineRef = React.useRef(null);
 
-  const execute = React.useCallback(async (initialInput = null) => {
+  const execute = React.useCallback(async (initialInput = null, options = {}) => {
     if (!flow) return;
     
+    const dryRun = options.dryRun || false;
+    setIsDryRun(dryRun);
     setIsExecuting(true);
+    setIsPaused(false);
     setExecutionResults({});
     setExecutionPath([]);
     setCurrentNode(null);
     
     const engine = new FlowExecutionEngine(flow, {
+      dryRun,
       onNodeStart: (nodeId) => {
         setCurrentNode(nodeId);
         setExecutionPath(prev => [...prev, nodeId]);
@@ -466,7 +564,7 @@ export function useFlowExecution(flow) {
       onNodeComplete: (nodeId, output) => {
         setExecutionResults(prev => ({ 
           ...prev, 
-          [nodeId]: { status: 'success', result: output } 
+          [nodeId]: { status: 'success', result: output, simulated: output?.simulated } 
         }));
       },
       onNodeError: (nodeId, error) => {
@@ -478,13 +576,23 @@ export function useFlowExecution(flow) {
       onProgress: (current, total) => {
         setProgress({ current, total });
       },
+      onPause: () => {
+        setIsPaused(true);
+      },
+      onResume: () => {
+        setIsPaused(false);
+      },
       onComplete: (result) => {
         setIsExecuting(false);
+        setIsPaused(false);
         setCurrentNode(null);
         if (result.success) {
-          toast.success(`Flow executed! ${result.notesCreated?.length || 0} notes created.`);
+          const msg = dryRun 
+            ? 'Simulação concluída!' 
+            : `Fluxo executado! ${result.notesCreated?.length || 0} notas criadas.`;
+          toast.success(msg);
         } else {
-          toast.error(`Flow failed: ${result.error}`);
+          toast.error(`Falha: ${result.error}`);
         }
       }
     });
@@ -492,6 +600,18 @@ export function useFlowExecution(flow) {
     engineRef.current = engine;
     return await engine.execute(initialInput);
   }, [flow]);
+  
+  const pause = React.useCallback(() => {
+    if (engineRef.current) {
+      engineRef.current.pause();
+    }
+  }, []);
+  
+  const resume = React.useCallback(() => {
+    if (engineRef.current) {
+      engineRef.current.resume();
+    }
+  }, []);
 
   const cancel = React.useCallback(async () => {
     if (engineRef.current) {
@@ -510,11 +630,15 @@ export function useFlowExecution(flow) {
 
   return {
     isExecuting,
+    isPaused,
+    isDryRun,
     executionResults,
     executionPath,
     currentNode,
     progress,
     execute,
+    pause,
+    resume,
     cancel,
     reset
   };
