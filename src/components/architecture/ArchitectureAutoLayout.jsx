@@ -31,17 +31,17 @@ const typeToLayer = {
   other: 3
 };
 
-// === ZONE CONFIG ===
+// === ZONE CONFIG - Otimizado para melhor visualização ===
 export const ZONE_CONFIG = {
-  platform: { x: 700, y: 20, width: 400, height: 140, label: 'Plataforma', color: '#8B5CF6' },
-  domains: { x: 40, y: 180, width: 1720, height: 180, label: 'Domínios', color: '#3B82F6' },
-  modules: { x: 40, y: 380, width: 600, height: 220, label: 'Entidades (DB)', color: '#10B981' },
-  screens: { x: 660, y: 380, width: 550, height: 220, label: 'Telas (UI)', color: '#06B6D4' },
-  services: { x: 1230, y: 380, width: 530, height: 220, label: 'Services', color: '#8B5CF6' },
-  backend: { x: 40, y: 620, width: 600, height: 200, label: 'Backend Functions', color: '#6366F1' },
-  jobs: { x: 660, y: 620, width: 350, height: 200, label: 'Jobs (Cron)', color: '#F97316' },
-  integrations: { x: 1030, y: 620, width: 350, height: 200, label: 'Integrações', color: '#A855F7' },
-  infra: { x: 1400, y: 620, width: 360, height: 200, label: 'Config & Infra', color: '#6B7280' }
+  platform: { x: 600, y: 20, width: 500, height: 140, label: 'Plataforma', color: '#8B5CF6' },
+  domains: { x: 40, y: 180, width: 1600, height: 200, label: 'Domínios', color: '#3B82F6' },
+  data: { x: 40, y: 400, width: 550, height: 350, label: 'Entidades (DB)', color: '#F59E0B' },
+  screens: { x: 610, y: 400, width: 550, height: 350, label: 'Telas (UI)', color: '#06B6D4' },
+  services: { x: 1180, y: 400, width: 460, height: 350, label: 'Services', color: '#10B981' },
+  backend: { x: 40, y: 770, width: 500, height: 250, label: 'Backend Functions', color: '#6366F1' },
+  jobs: { x: 560, y: 770, width: 340, height: 250, label: 'Jobs (Cron)', color: '#F97316' },
+  integrations: { x: 920, y: 770, width: 360, height: 250, label: 'Integrações', color: '#A855F7' },
+  infra: { x: 1300, y: 770, width: 340, height: 250, label: 'Config & Infra', color: '#6B7280' }
 };
 
 /**
@@ -116,19 +116,23 @@ function getZoneForType(type) {
   const typeZoneMap = {
     product: ZONE_CONFIG.platform,
     domain: ZONE_CONFIG.domains,
-    entity: ZONE_CONFIG.modules,
-    db_table: ZONE_CONFIG.modules,
+    entity: ZONE_CONFIG.data,
+    db_table: ZONE_CONFIG.data,
+    db_view: ZONE_CONFIG.data,
+    db_index: ZONE_CONFIG.data,
     ui_screen: ZONE_CONFIG.screens,
     ui_component: ZONE_CONFIG.screens,
     module: ZONE_CONFIG.services,
+    submodule: ZONE_CONFIG.services,
     service: ZONE_CONFIG.services,
     api_endpoint: ZONE_CONFIG.backend,
     job: ZONE_CONFIG.jobs,
     integration: ZONE_CONFIG.integrations,
     config: ZONE_CONFIG.infra,
-    security_policy: ZONE_CONFIG.infra
+    security_policy: ZONE_CONFIG.infra,
+    log_stream: ZONE_CONFIG.infra
   };
-  return typeZoneMap[type] || null;
+  return typeZoneMap[type] || ZONE_CONFIG.services;
 }
 
 /**
