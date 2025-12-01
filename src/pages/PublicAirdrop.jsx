@@ -13,7 +13,6 @@ import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import { SlideUp } from "@/components/ui/FadeIn";
 import { Progress } from "@/components/ui/progress";
-import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 import BackgroundRippleEffect from "@/components/ui/BackgroundRippleEffect";
 import moment from "moment";
@@ -41,8 +40,7 @@ const PublicAirdrop = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <PublicHeader currentPage="airdrop" />
+    <div className="min-h-screen bg-background pt-20">
       
       {/* Hero Section */}
       <section className="relative py-24 overflow-hidden">

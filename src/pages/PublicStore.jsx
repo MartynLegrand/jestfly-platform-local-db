@@ -17,7 +17,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SlideUp } from "@/components/ui/FadeIn";
 import { CardSkeleton } from "@/components/ui/LoadingState";
 import EmptyState from "@/components/ui/EmptyState";
-import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 
 const rarityColors = {
@@ -61,9 +60,7 @@ const PublicStore = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <PublicHeader currentPage="store" />
-      
+    <div className="min-h-screen bg-background pt-20">
       <main className="max-w-7xl mx-auto px-6 py-12">
         {/* Hero */}
         <div className="text-center mb-12">

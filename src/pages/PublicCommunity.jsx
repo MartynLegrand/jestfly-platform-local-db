@@ -13,7 +13,6 @@ import JButton from "@/components/ui/JButton";
 import JAvatar from "@/components/ui/JAvatar";
 import JBadge from "@/components/ui/JBadge";
 import { SlideUp } from "@/components/ui/FadeIn";
-import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 import ExternalLinkPreview from "@/components/community/ExternalLinkPreview";
 import { cn } from "@/lib/utils";
@@ -56,9 +55,7 @@ const PublicCommunity = () => {
   });
 
   return (
-    <div className="min-h-screen bg-background">
-      <PublicHeader currentPage="community" />
-      
+    <div className="min-h-screen bg-background pt-20">
       <main className="max-w-4xl mx-auto px-6 py-12">
         {/* Hero */}
         <div className="text-center mb-12">
