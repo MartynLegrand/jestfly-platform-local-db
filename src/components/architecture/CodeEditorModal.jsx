@@ -321,9 +321,11 @@ export default function CodeEditorModal({ isOpen, onClose, file, onSave, related
                 size="sm" 
                 onClick={handleSave}
                 disabled={!hasChanges || isSaving || !!validationError}
+                className={activeFile?.generated ? "bg-violet-600 hover:bg-violet-500" : ""}
               >
-                {isSaving ? <RefreshCw className="w-3 h-3 mr-1 animate-spin" /> : <Save className="w-3 h-3 mr-1" />}
-                Salvar
+                {isSaving ? <RefreshCw className="w-3 h-3 mr-1 animate-spin" /> : 
+                 activeFile?.generated ? <Copy className="w-3 h-3 mr-1" /> : <Save className="w-3 h-3 mr-1" />}
+                {activeFile?.generated ? 'Copiar Código' : 'Salvar'}
               </JButton>
               
               <JButton size="sm" variant="ghost" onClick={() => loadFile(activeFile)}>
