@@ -1102,8 +1102,11 @@ export default function ArchitectureCanvasV3() {
           )}
         </div>
 
-        {/* Quick Actions FAB */}
-        <div className="absolute bottom-6 right-6 flex flex-col gap-2">
+        {/* Quick Actions FAB - Responsive */}
+        <div className={cn(
+          "absolute flex flex-col gap-2",
+          isMobile || isTablet ? "bottom-20 right-4" : "bottom-6 right-6"
+        )}>
           <JButton 
             size="icon" 
             className="rounded-full w-12 h-12 shadow-lg"
