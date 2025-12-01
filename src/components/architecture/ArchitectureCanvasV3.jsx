@@ -212,7 +212,10 @@ const ArchNodeCompact = memo(function ArchNodeCompact({
   isSelected, 
   onSelect, 
   onDragStart,
-  localPosition 
+  localPosition,
+  healthResult,
+  isDrawingEdge,
+  onStartDrawEdge
 }) {
   const typeConfig = TYPE_CONFIG[node.type] || TYPE_CONFIG.other;
   const healthConfig = HEALTH_CONFIG[node.health_status] || HEALTH_CONFIG.operational;
@@ -317,10 +320,23 @@ const ArchNodeCompact = memo(function ArchNodeCompact({
         </div>
       </div>
       
-      {/* Handles */}
+      {/* Health latency indicator */}
+      {healthResult?.latency && (
+        <div className="absolute -bottom-1 right-2 px-1.5 py-0.5 bg-gray-800 rounded text-[8px] text-gray-400 border border-gray-700">
+          {healthResult.latency}ms
+        </div>
+      )}
+      
+      {/* Handles for draw edge */}
       <div className="node-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-800 border-2 border-gray-600 opacity-0 group-hover:opacity-100 transition-opacity cursor-crosshair" />
-      <div className="node-handle absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-800 border-2 border-primary opacity-0 group-hover:opacity-100 transition-opacity cursor-crosshair flex items-center justify-center">
-        <ArrowRight className="w-2 h-2 text-primary" />
+      <div 
+        className="node-handle absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-gray-800 border-2 border-primary opacity-0 group-hover:opacity-100 transition-opacity cursor-crosshair flex items-center justify-center hover:bg-primary hover:border-primary"
+        onMouseDown={(e) => {
+          e.stopPropagation();
+          onStartDrawEdge?.(node, e);
+        }}
+      >
+        <ArrowRight className="w-2.5 h-2.5 text-primary group-hover:text-white" />
       </div>
     </div>
   );
@@ -334,7 +350,10 @@ const ArchNodeCompact = memo(function ArchNodeCompact({
     prev.node.status === next.node.status &&
     prev.isSelected === next.isSelected &&
     prev.localPosition?.x === next.localPosition?.x &&
-    prev.localPosition?.y === next.localPosition?.y
+    prev.localPosition?.y === next.localPosition?.y &&
+    prev.healthResult?.status === next.healthResult?.status &&
+    prev.healthResult?.latency === next.healthResult?.latency &&
+    prev.isDrawingEdge === next.isDrawingEdge
   );
 });
 
