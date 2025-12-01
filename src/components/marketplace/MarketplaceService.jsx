@@ -208,9 +208,20 @@ class MarketplaceServiceClass {
     // 2. Pay seller
     await walletService.addBalance(listing.seller_id, sellerReceives, 'nft_sale', `Venda: ${nft.name}`);
 
-    // 3. Pay royalties to original artist (if different from seller)
-    if (nft.artist_id && nft.artist_id !== listing.seller_id && royaltyFee > 0) {
+    // 3. Pay royalties to original artist (ALWAYS on secondary sales)
+    if (nft.artist_id && royaltyFee > 0) {
       await walletService.addBalance(nft.artist_id, royaltyFee, 'nft_royalty', `Royalty: ${nft.name}`);
+      
+      // Notificar artista sobre royalty recebido
+      if (nft.artist_id !== listing.seller_id) {
+        await NotificationService.create(nft.artist_id, {
+          type: 'transaction',
+          title: '💰 Royalty Recebido!',
+          message: `Você recebeu ${royaltyFee} JC de royalty pela venda de ${nft.name}`,
+          icon: 'Coins',
+          color: 'emerald',
+        });
+      }
     }
 
     // Update listing
