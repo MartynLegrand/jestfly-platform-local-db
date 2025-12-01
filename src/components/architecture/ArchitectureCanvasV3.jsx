@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import CanvasToolbar from './CanvasToolbar';
 import CategoryLegend, { TYPE_CONFIG, CATEGORY_CONFIG, getCategoryForType } from './CategoryLegend';
 import CanvasShape from './CanvasShape';
+import { ZONE_CONFIG, calculateAutoLayout } from './ArchitectureAutoLayout';
 
 // === HEALTH CONFIG ===
 const HEALTH_CONFIG = {
