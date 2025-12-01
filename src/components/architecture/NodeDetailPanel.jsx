@@ -606,20 +606,44 @@ export default function NodeDetailPanel({
           </TabsContent>
 
           {/* Config Tab */}
-          <TabsContent value="config" className="p-4 m-0">
-            <h4 className="text-xs font-medium text-gray-400 mb-2">config_payload (JSON)</h4>
-            {isEditing ? (
-              <Textarea
-                value={configJson}
-                onChange={(e) => setConfigJson(e.target.value)}
-                className="bg-gray-800 border-gray-700 font-mono text-xs"
-                rows={15}
-              />
-            ) : (
-              <pre className="text-xs text-gray-400 bg-gray-800/50 rounded-lg p-3 overflow-auto max-h-[400px] font-mono">
-                {JSON.stringify(node.config_payload || {}, null, 2)}
-              </pre>
-            )}
+          <TabsContent value="config" className="p-4 m-0 space-y-4">
+            {/* Editable fields from config_payload */}
+            <ConfigPayloadEditor
+              config={node.config_payload || {}}
+              isEditing={isEditing}
+              onUpdate={(newConfig) => setConfigJson(JSON.stringify(newConfig, null, 2))}
+              onOpenCodeEditor={onOpenCodeEditor}
+            />
+            
+            {/* Raw JSON editor */}
+            <div className="pt-4 border-t border-gray-800">
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="text-xs font-medium text-gray-400">JSON Completo</h4>
+                {!isEditing && (
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(JSON.stringify(node.config_payload || {}, null, 2));
+                      toast.success('JSON copiado!');
+                    }}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    Copiar
+                  </button>
+                )}
+              </div>
+              {isEditing ? (
+                <Textarea
+                  value={configJson}
+                  onChange={(e) => setConfigJson(e.target.value)}
+                  className="bg-gray-800 border-gray-700 font-mono text-xs"
+                  rows={12}
+                />
+              ) : (
+                <pre className="text-xs text-gray-400 bg-gray-800/50 rounded-lg p-3 overflow-auto max-h-[300px] font-mono">
+                  {JSON.stringify(node.config_payload || {}, null, 2)}
+                </pre>
+              )}
+            </div>
           </TabsContent>
         </div>
       </Tabs>
