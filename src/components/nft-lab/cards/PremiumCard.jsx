@@ -1,6 +1,11 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { cn } from "@/lib/utils";
+import { motion } from 'framer-motion';
 
+/**
+ * PremiumCard - Ultra-realistic metallic NFT card with cyber/holo effects
+ * Inspired by physical trading cards with premium metal finishes
+ */
 const PremiumCard = ({
   name = "Royal Crown #001",
   collection = "Premium Vault",
@@ -13,16 +18,17 @@ const PremiumCard = ({
   holoSticker = true,
   // Advanced controls
   frameStyle = "ornate",
-  innerGlow = 60,
+  innerGlow = 80,
   metalType = "gold",
   embossDepth = 70,
-  textureType = "leather",
-  luxuryLevel = 80,
+  textureType = "brushed",
+  luxuryLevel = 100,
   // New controls
-  glassDepth = 60,
-  parallaxIntensity = 40,
+  glassDepth = 80,
+  parallaxIntensity = 50,
   stickerType = "gold",
-  animationSpeed = 3,
+  animationSpeed = 4,
+  holoEnabled = true,
   // Certificate
   certificate = {},
   hasPhysicalProduct = false,
