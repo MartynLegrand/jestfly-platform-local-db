@@ -369,174 +369,310 @@ const PremiumCard = ({
               }}
             />
 
-              {/* Content */}
-              <div className="relative z-10 h-full flex flex-col p-5">
-                {/* Premium badge */}
-                <div className="flex items-center justify-between mb-4">
-                  <div
-                    className="flex items-center gap-2 px-3 py-1.5 rounded"
-                    style={{
-                      background: `linear-gradient(135deg, ${currentMetal.primary}40, ${currentMetal.secondary}30)`,
-                      border: `1px solid ${currentMetal.primary}60`,
-                      boxShadow: `0 0 15px ${currentMetal.primary}30, inset 0 1px 0 ${currentMetal.highlight}40`,
-                    }}
-                  >
-                    <span style={{ color: currentMetal.primary }}>♛</span>
-                    <span className="text-xs font-bold uppercase tracking-wider" style={{ color: currentMetal.primary }}>
-                      Premium
-                    </span>
-                  </div>
-                  <span className="text-sm font-mono" style={{ color: currentMetal.primary }}>{edition}</span>
-                </div>
-
-                {/* Image with deep glass effect and inverse parallax */}
-                <div 
-                  className="relative flex-1 rounded-lg overflow-hidden mb-4"
+            {/* Content */}
+            <div className="relative z-10 h-full flex flex-col p-5">
+              {/* Premium badge with metallic emboss */}
+              <div className="flex items-center justify-between mb-4">
+                <div
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-md relative overflow-hidden"
                   style={{
-                    border: `2px solid ${currentMetal.secondary}50`,
+                    background: `linear-gradient(135deg, ${currentMetal.base}40, ${currentMetal.dark}30)`,
+                    border: `1px solid ${currentMetal.light}40`,
                     boxShadow: `
-                      inset 0 0 ${glassDepth}px rgba(0,0,0,0.7),
-                      0 0 20px ${currentMetal.primary}20,
-                      inset 0 4px 8px rgba(0,0,0,0.5)
+                      0 0 20px ${currentMetal.base}20,
+                      inset 0 1px 0 ${currentMetal.light}30,
+                      inset 0 -1px 0 ${currentMetal.dark}40
                     `,
                   }}
                 >
-                  {/* Image layer with inverse parallax */}
-                  <div
-                    className="absolute inset-0 transition-transform duration-100 ease-out"
-                    style={{
-                      transform: `translate(${imageParallaxX}px, ${imageParallaxY}px) scale(1.2)`,
-                    }}
-                  >
-                    {videoUrl ? (
-                      <video src={videoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
-                    ) : imageUrl ? (
-                      <img src={imageUrl} alt={name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div 
-                        className="w-full h-full flex items-center justify-center"
-                        style={{ background: `radial-gradient(circle at 50% 50%, ${currentMetal.secondary}40, transparent 70%)` }}
-                      >
-                        <div className="text-7xl" style={{ color: currentMetal.primary, textShadow: `0 0 40px ${currentMetal.primary}80` }}>♛</div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Multi-layer glass effect */}
-                  <div 
+                  <span className="text-sm" style={{ 
+                    color: currentMetal.light,
+                    textShadow: `0 1px 2px ${currentMetal.dark}`,
+                  }}>♛</span>
+                  <span className="text-xs font-bold uppercase tracking-wider" style={{ 
+                    background: `linear-gradient(135deg, ${currentMetal.light} 0%, ${currentMetal.mid} 100%)`,
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                  }}>
+                    Premium
+                  </span>
+                  {/* Badge shine */}
+                  <motion.div
                     className="absolute inset-0 pointer-events-none"
+                    animate={{ x: ['-100%', '200%'] }}
+                    transition={{ duration: 3, repeat: Infinity, repeatDelay: 2 }}
                     style={{
-                      background: `
-                        linear-gradient(180deg, rgba(255,255,255,0.12) 0%, transparent 25%),
-                        linear-gradient(0deg, rgba(0,0,0,0.4) 0%, transparent 30%),
-                        radial-gradient(ellipse 150% 100% at ${mouseX}% ${mouseY}%, rgba(255,255,255,0.08) 0%, transparent 50%)
-                      `,
+                      background: `linear-gradient(90deg, transparent, ${currentMetal.bright}40, transparent)`,
+                      width: '50%',
                     }}
                   />
+                </div>
+                <span 
+                  className="text-sm font-mono"
+                  style={{ 
+                    color: currentMetal.light,
+                    textShadow: `0 0 10px ${currentMetal.base}40`,
+                  }}
+                >
+                  {edition}
+                </span>
+              </div>
 
-                  {/* Glass edge with 3D effect */}
-                  <div 
-                    className="absolute inset-0 pointer-events-none rounded-lg"
-                    style={{
-                      boxShadow: `
-                        inset 0 2px 0 ${currentMetal.highlight}20,
-                        inset 0 -2px 0 rgba(0,0,0,0.3),
-                        inset 2px 0 0 ${currentMetal.highlight}10,
-                        inset -2px 0 0 rgba(0,0,0,0.2)
-                      `,
-                    }}
-                  />
-
-                  {/* Vignette */}
-                  <div 
-                    className="absolute inset-0"
-                    style={{ background: 'radial-gradient(circle at 50% 50%, transparent 40%, rgba(0,0,0,0.5) 100%)' }}
-                  />
-
-                  {/* Holo seal */}
-                  {holoSticker && (
+              {/* Image viewport with deep 3D glass effect */}
+              <div 
+                className="relative flex-1 rounded-lg overflow-hidden mb-4"
+                style={{
+                  border: `3px solid ${currentMetal.mid}40`,
+                  boxShadow: `
+                    inset 0 0 ${glassDepth}px rgba(0,0,0,0.8),
+                    inset 0 8px 20px rgba(0,0,0,0.6),
+                    inset 0 -4px 12px ${currentMetal.base}10,
+                    0 0 30px ${currentMetal.base}15,
+                    0 4px 0 ${currentMetal.dark}40
+                  `,
+                }}
+              >
+                {/* Deep image layer with parallax */}
+                <motion.div
+                  className="absolute inset-0"
+                  style={{
+                    transform: `translate(${imageParallaxX}px, ${imageParallaxY}px) scale(1.25)`,
+                  }}
+                >
+                  {videoUrl ? (
+                    <video src={videoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
+                  ) : imageUrl ? (
+                    <img src={imageUrl} alt={name} className="w-full h-full object-cover" />
+                  ) : (
                     <div 
-                      className="absolute bottom-3 right-3"
-                      style={{
-                        width: '50px',
-                        height: '50px',
-                        background: `conic-gradient(from ${mouseX * 3.6}deg, ${currentMetal.primary}, ${currentMetal.highlight}, ${currentMetal.secondary}, ${currentMetal.primary})`,
-                        borderRadius: '50%',
-                        boxShadow: `0 0 20px ${currentMetal.primary}80`,
+                      className="w-full h-full flex items-center justify-center"
+                      style={{ 
+                        background: `
+                          radial-gradient(circle at 50% 40%, ${currentMetal.mid}30 0%, transparent 50%),
+                          linear-gradient(180deg, ${currentMetal.dark}20 0%, transparent 100%)
+                        ` 
                       }}
                     >
                       <div 
-                        className="absolute inset-1 rounded-full flex items-center justify-center"
-                        style={{ background: '#0a0a12', border: `1px solid ${currentMetal.primary}80` }}
+                        className="text-8xl"
+                        style={{ 
+                          color: currentMetal.light,
+                          textShadow: `
+                            0 0 60px ${currentMetal.base}80,
+                            0 4px 0 ${currentMetal.dark}
+                          `,
+                          filter: 'drop-shadow(0 8px 20px rgba(0,0,0,0.5))',
+                        }}
                       >
-                        <span className="text-xs font-bold" style={{ color: currentMetal.primary }}>VIP</span>
+                        ♛
                       </div>
                     </div>
                   )}
+                </motion.div>
+
+                {/* Glass layers */}
+                <div 
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background: `
+                      linear-gradient(180deg, rgba(255,255,255,0.15) 0%, transparent 20%),
+                      linear-gradient(0deg, rgba(0,0,0,0.5) 0%, transparent 40%),
+                      radial-gradient(ellipse 120% 80% at ${mouseX}% ${mouseY}%, rgba(255,255,255,0.1) 0%, transparent 40%)
+                    `,
+                  }}
+                />
+
+                {/* Holographic shimmer on image */}
+                {holoEnabled && (
+                  <motion.div
+                    className="absolute inset-0 pointer-events-none mix-blend-overlay"
+                    style={{
+                      background: `linear-gradient(${holoAngle + 45}deg,
+                        transparent 30%,
+                        ${currentMetal.holo1}20 40%,
+                        ${currentMetal.holo2}25 50%,
+                        ${currentMetal.holo3}20 60%,
+                        transparent 70%
+                      )`,
+                      opacity: isHovered ? 0.8 : 0.4,
+                    }}
+                  />
+                )}
+
+                {/* Frame edge bevels */}
+                <div 
+                  className="absolute inset-0 pointer-events-none rounded-lg"
+                  style={{
+                    boxShadow: `
+                      inset 2px 0 0 ${currentMetal.light}15,
+                      inset -2px 0 0 rgba(0,0,0,0.3),
+                      inset 0 2px 0 ${currentMetal.light}20,
+                      inset 0 -2px 0 rgba(0,0,0,0.4)
+                    `,
+                  }}
+                />
+
+                {/* Vignette */}
+                <div 
+                  className="absolute inset-0 pointer-events-none"
+                  style={{ background: 'radial-gradient(circle at 50% 50%, transparent 30%, rgba(0,0,0,0.6) 100%)' }}
+                />
+
+                {/* Premium holographic seal */}
+                {holoSticker && (
+                  <div 
+                    className="absolute bottom-3 right-3"
+                    style={{
+                      width: '52px',
+                      height: '52px',
+                    }}
+                  >
+                    {/* Outer holo ring */}
+                    <motion.div
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        background: `conic-gradient(from ${holoAngle}deg,
+                          ${currentMetal.holo1} 0deg,
+                          ${currentMetal.holo2} 120deg,
+                          ${currentMetal.holo3} 240deg,
+                          ${currentMetal.holo1} 360deg
+                        )`,
+                        boxShadow: `0 0 25px ${currentMetal.base}80`,
+                      }}
+                    />
+                    {/* Inner metallic disc */}
+                    <div 
+                      className="absolute inset-1 rounded-full flex items-center justify-center overflow-hidden"
+                      style={{ 
+                        background: `linear-gradient(135deg, ${currentMetal.light} 0%, ${currentMetal.base} 50%, ${currentMetal.dark} 100%)`,
+                        boxShadow: `
+                          inset 0 2px 4px ${currentMetal.bright}60,
+                          inset 0 -2px 4px ${currentMetal.shadow}60
+                        `,
+                      }}
+                    >
+                      <span 
+                        className="text-[10px] font-black tracking-wider relative z-10"
+                        style={{ 
+                          color: currentMetal.dark,
+                          textShadow: `0 1px 0 ${currentMetal.bright}`,
+                        }}
+                      >
+                        VIP
+                      </span>
+                      {/* Seal shine */}
+                      <div 
+                        className="absolute inset-0"
+                        style={{
+                          background: `linear-gradient(135deg, ${currentMetal.bright}60 0%, transparent 50%)`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Info section */}
+              <div className="space-y-3">
+                <div>
+                  <h3 
+                    className="text-xl font-bold"
+                    style={{
+                      background: `linear-gradient(135deg, ${currentMetal.bright} 0%, ${currentMetal.light} 50%, ${currentMetal.mid} 100%)`,
+                      WebkitBackgroundClip: 'text',
+                      WebkitTextFillColor: 'transparent',
+                      textShadow: `0 0 30px ${currentMetal.base}30`,
+                    }}
+                  >
+                    {name}
+                  </h3>
+                  <p className="text-sm text-gray-400">{collection}</p>
                 </div>
 
-                {/* Info */}
-                <div className="space-y-3">
+                {/* Attributes with metallic style */}
+                {attributes.length > 0 && (
+                  <div className="flex gap-2">
+                    {attributes.slice(0, 2).map((attr, i) => (
+                      <div
+                        key={i}
+                        className="flex-1 p-2.5 rounded-md text-center relative overflow-hidden"
+                        style={{ 
+                          background: `linear-gradient(135deg, ${currentMetal.base}15, ${currentMetal.dark}10)`,
+                          border: `1px solid ${currentMetal.mid}25`,
+                          boxShadow: `inset 0 1px 0 ${currentMetal.light}10`,
+                        }}
+                      >
+                        <p className="text-[10px] uppercase tracking-wider" style={{ color: currentMetal.mid }}>{attr.trait}</p>
+                        <p className="text-sm font-bold text-white">{attr.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Price section with premium metallic */}
+                <div 
+                  className="flex items-center justify-between p-4 rounded-lg relative overflow-hidden"
+                  style={{
+                    background: `linear-gradient(135deg, ${currentMetal.base}20, ${currentMetal.dark}15)`,
+                    border: `1px solid ${currentMetal.mid}30`,
+                    boxShadow: `
+                      inset 0 1px 0 ${currentMetal.light}20,
+                      0 4px 15px rgba(0,0,0,0.2)
+                    `,
+                  }}
+                >
                   <div>
-                    <h3 
-                      className="text-xl font-bold"
-                      style={{
-                        background: `linear-gradient(90deg, ${currentMetal.highlight}, ${currentMetal.primary})`,
+                    <p className="text-xs text-gray-400">Valor Exclusivo</p>
+                    <p 
+                      className="text-2xl font-bold"
+                      style={{ 
+                        background: `linear-gradient(135deg, ${currentMetal.bright} 0%, ${currentMetal.light} 100%)`,
                         WebkitBackgroundClip: 'text',
                         WebkitTextFillColor: 'transparent',
                       }}
                     >
-                      {name}
-                    </h3>
-                    <p className="text-sm text-gray-500">{collection}</p>
+                      {price}
+                    </p>
                   </div>
-
-                  {/* Attributes */}
-                  {attributes.length > 0 && (
-                    <div className="flex gap-2">
-                      {attributes.slice(0, 2).map((attr, i) => (
-                        <div
-                          key={i}
-                          className="flex-1 p-2 rounded text-center"
-                          style={{ background: `${currentMetal.primary}10`, border: `1px solid ${currentMetal.primary}25` }}
-                        >
-                          <p className="text-[10px] uppercase" style={{ color: currentMetal.secondary }}>{attr.trait}</p>
-                          <p className="text-sm font-bold text-white">{attr.value}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Price */}
                   <div 
-                    className="flex items-center justify-between p-4 rounded-lg"
-                    style={{
-                      background: `linear-gradient(135deg, ${currentMetal.primary}18, ${currentMetal.secondary}12)`,
-                      border: `1px solid ${currentMetal.primary}35`,
-                      boxShadow: `inset 0 1px 0 ${currentMetal.highlight}25`,
+                    className="text-3xl"
+                    style={{ 
+                      color: currentMetal.light,
+                      textShadow: `0 0 20px ${currentMetal.base}60`,
+                      filter: 'drop-shadow(0 2px 0 rgba(0,0,0,0.3))',
                     }}
                   >
-                    <div>
-                      <p className="text-xs text-gray-500">Valor Exclusivo</p>
-                      <p className="text-2xl font-bold" style={{ color: currentMetal.primary }}>{price}</p>
-                    </div>
-                    <div className="text-3xl" style={{ color: currentMetal.primary }}>◆</div>
+                    ◆
                   </div>
+                  {/* Price section shine */}
+                  <motion.div
+                    className="absolute inset-0 pointer-events-none"
+                    animate={{ x: ['-100%', '200%'] }}
+                    transition={{ duration: 4, repeat: Infinity, repeatDelay: 3 }}
+                    style={{
+                      background: `linear-gradient(90deg, transparent, ${currentMetal.bright}20, transparent)`,
+                      width: '30%',
+                    }}
+                  />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Corner ornaments for ornate style */}
+          {/* Corner accents */}
           {frameStyle === 'ornate' && (
             <>
-              {['top-0 left-0', 'top-0 right-0', 'bottom-0 left-0', 'bottom-0 right-0'].map((pos, i) => (
+              {[
+                { pos: 'top-1 left-1', origin: 'top left' },
+                { pos: 'top-1 right-1', origin: 'top right' },
+                { pos: 'bottom-1 left-1', origin: 'bottom left' },
+                { pos: 'bottom-1 right-1', origin: 'bottom right' },
+              ].map((corner, i) => (
                 <div
                   key={i}
-                  className={`absolute ${pos} w-6 h-6 pointer-events-none`}
+                  className={`absolute ${corner.pos} w-5 h-5 pointer-events-none`}
                   style={{
-                    background: `radial-gradient(circle at ${i % 2 === 0 ? '100%' : '0%'} ${i < 2 ? '100%' : '0%'}, 
-                      ${currentMetal.highlight} 0%, ${currentMetal.primary} 40%, transparent 70%)`,
+                    background: `radial-gradient(circle at ${corner.origin}, ${currentMetal.bright} 0%, ${currentMetal.light}60 30%, transparent 60%)`,
                   }}
                 />
               ))}
