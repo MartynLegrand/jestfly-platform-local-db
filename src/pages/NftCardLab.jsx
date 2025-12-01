@@ -1350,11 +1350,11 @@ const NftCardLab = () => {
                       </div>
                     )}
 
-                    {/* Mansion Access Card Controls */}
+                    {/* Mansion Access Card Controls - Crystal Edition */}
                     {activeStyle === 'mansion' && (
                       <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-amber-800/50">
                         <h4 className="font-medium text-amber-400 text-sm flex items-center gap-2">
-                          🏛️ Controles Mansion Access (Ultra Premium)
+                          🏛️ Mansion Crystal Access Card
                         </h4>
                         <div className="grid grid-cols-2 gap-4">
                           <div>
@@ -1372,7 +1372,7 @@ const NftCardLab = () => {
                             </Select>
                           </div>
                           <div>
-                            <Label className="text-xs">Tipo de Metal</Label>
+                            <Label className="text-xs">Moldura Metal</Label>
                             <Select value={cardData.mansionMetalType || 'gold'} onValueChange={(v) => updateField('mansionMetalType', v)}>
                               <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
                                 <SelectValue />
@@ -1380,123 +1380,246 @@ const NftCardLab = () => {
                               <SelectContent>
                                 <SelectItem value="gold">🥇 Ouro</SelectItem>
                                 <SelectItem value="platinum">⬜ Platina</SelectItem>
-                                <SelectItem value="chrome">🔘 Chrome</SelectItem>
                                 <SelectItem value="obsidian">⬛ Obsidian</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
-                          <div>
-                            <Label className="text-xs">Item Interno</Label>
-                            <Select value={cardData.innerItemType} onValueChange={(v) => updateField('innerItemType', v)}>
-                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="key">🔑 Chave</SelectItem>
-                                <SelectItem value="crown">👑 Coroa</SelectItem>
-                                <SelectItem value="star">⭐ Estrela</SelectItem>
-                                <SelectItem value="gem">💎 Gema</SelectItem>
-                                <SelectItem value="building">🏛️ Mansion</SelectItem>
-                                <SelectItem value="shield">🛡️ Escudo</SelectItem>
-                                <SelectItem value="custom">📤 Customizado</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <div className="flex justify-between mb-2">
-                              <Label className="text-xs">Tamanho do Cubo</Label>
-                              <span className="text-xs text-amber-400">{cardData.cubeSize}%</span>
+                        </div>
+                        
+                        {/* Crystal Colors */}
+                        <div className="space-y-3 pt-3 border-t border-gray-800">
+                          <h5 className="text-xs font-semibold text-purple-400">Cores dos Cristais</h5>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1">
+                              <Label className="text-xs">Cor Primária</Label>
+                              <div className="flex gap-2">
+                                <Input
+                                  type="color"
+                                  value={cardData.crystalColor || '#8B5CF6'}
+                                  onChange={(e) => updateField('crystalColor', e.target.value)}
+                                  className="w-10 h-8 p-1 bg-transparent border-gray-700"
+                                />
+                                <Input
+                                  value={cardData.crystalColor || '#8B5CF6'}
+                                  onChange={(e) => updateField('crystalColor', e.target.value)}
+                                  className="flex-1 h-8 bg-transparent border-gray-700 text-xs"
+                                />
+                              </div>
                             </div>
-                            <Slider value={[cardData.cubeSize]} onValueChange={([v]) => updateField('cubeSize', v)} min={40} max={80} step={5} />
-                          </div>
-                          <div>
-                            <div className="flex justify-between mb-2">
-                              <Label className="text-xs">Parallax</Label>
-                              <span className="text-xs text-amber-400">{cardData.parallaxIntensity}%</span>
+                            <div className="space-y-1">
+                              <Label className="text-xs">Cor Secundária</Label>
+                              <div className="flex gap-2">
+                                <Input
+                                  type="color"
+                                  value={cardData.crystalSecondary || '#3B82F6'}
+                                  onChange={(e) => updateField('crystalSecondary', e.target.value)}
+                                  className="w-10 h-8 p-1 bg-transparent border-gray-700"
+                                />
+                                <Input
+                                  value={cardData.crystalSecondary || '#3B82F6'}
+                                  onChange={(e) => updateField('crystalSecondary', e.target.value)}
+                                  className="flex-1 h-8 bg-transparent border-gray-700 text-xs"
+                                />
+                              </div>
                             </div>
-                            <Slider value={[cardData.parallaxIntensity]} onValueChange={([v]) => updateField('parallaxIntensity', v)} max={100} step={5} />
                           </div>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <div className="flex justify-between mb-1">
+                                <Label className="text-xs">Opacidade Cristais</Label>
+                                <span className="text-xs text-purple-400">{cardData.crystalOpacity || 70}%</span>
+                              </div>
+                              <Slider value={[cardData.crystalOpacity || 70]} onValueChange={([v]) => updateField('crystalOpacity', v)} max={100} step={5} />
+                            </div>
+                            <div>
+                              <div className="flex justify-between mb-1">
+                                <Label className="text-xs">Densidade</Label>
+                                <span className="text-xs text-purple-400">{cardData.crystalDensity || 30}</span>
+                              </div>
+                              <Slider value={[cardData.crystalDensity || 30]} onValueChange={([v]) => updateField('crystalDensity', v)} min={10} max={60} step={5} />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Key Image Upload */}
+                        <div className="space-y-3 pt-3 border-t border-gray-800">
+                          <h5 className="text-xs font-semibold text-amber-400">Chave Central (PNG)</h5>
+                          <label className="flex flex-col items-center gap-2 p-4 border-2 border-dashed border-amber-700/50 rounded-xl cursor-pointer hover:border-amber-500/50 transition-colors">
+                            {cardData.keyImageUrl ? (
+                              <div className="relative">
+                                <img src={cardData.keyImageUrl} alt="" className="w-20 h-20 object-contain" />
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="absolute -top-2 -right-2 h-6 w-6 p-0 bg-red-500 hover:bg-red-600 rounded-full"
+                                  onClick={(e) => { e.preventDefault(); updateField('keyImageUrl', ''); }}
+                                >
+                                  <Trash2 className="w-3 h-3 text-white" />
+                                </Button>
+                              </div>
+                            ) : (
+                              <>
+                                <Upload className="w-8 h-8 text-amber-500" />
+                                <span className="text-xs text-gray-400">Faça upload do PNG da chave</span>
+                                <span className="text-[10px] text-gray-500">Recomendado: fundo transparente</span>
+                              </>
+                            )}
+                            <input type="file" accept="image/png" className="hidden" onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                const { file_url } = await base44.integrations.Core.UploadFile({ file });
+                                updateField('keyImageUrl', file_url);
+                              }
+                            }} />
+                          </label>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <div className="flex justify-between mb-1">
+                                <Label className="text-xs">Escala da Chave</Label>
+                                <span className="text-xs text-amber-400">{cardData.keyScale || 100}%</span>
+                              </div>
+                              <Slider value={[cardData.keyScale || 100]} onValueChange={([v]) => updateField('keyScale', v)} min={50} max={150} step={5} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs">Glow na Chave</Label>
+                              <Switch checked={cardData.keyGlow !== false} onCheckedChange={(v) => updateField('keyGlow', v)} />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 pt-3 border-t border-gray-800">
                           <div>
-                            <div className="flex justify-between mb-2">
+                            <div className="flex justify-between mb-1">
                               <Label className="text-xs">Intensidade Glow</Label>
                               <span className="text-xs text-amber-400">{cardData.glowIntensity || 80}%</span>
                             </div>
                             <Slider value={[cardData.glowIntensity || 80]} onValueChange={([v]) => updateField('glowIntensity', v)} max={100} step={5} />
                           </div>
-                        </div>
-                        <div className="flex items-center justify-between pt-2">
-                          <Label className="text-xs">Rotação do Cubo</Label>
-                          <Switch checked={cardData.cubeRotation} onCheckedChange={(v) => updateField('cubeRotation', v)} />
-                        </div>
-                        {cardData.innerItemType === 'custom' && (
-                          <div className="space-y-2 pt-2 border-t border-gray-800">
-                            <Label className="text-xs">Upload do Item</Label>
-                            <label className="flex flex-col items-center gap-2 p-4 border-2 border-dashed border-amber-700/50 rounded-xl cursor-pointer hover:border-amber-500/50 transition-colors">
-                              <Upload className="w-6 h-6 text-amber-500" />
-                              <span className="text-xs text-gray-400">
-                                {cardData.innerItemUrl ? "Trocar imagem" : "Enviar imagem do item"}
-                              </span>
-                              <input type="file" accept="image/*" className="hidden" onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) updateField('innerItemUrl', URL.createObjectURL(file));
-                              }} />
-                            </label>
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Efeito Holo</Label>
+                            <Switch checked={cardData.holoEnabled !== false} onCheckedChange={(v) => updateField('holoEnabled', v)} />
                           </div>
-                        )}
+                        </div>
                       </div>
                     )}
 
-                    {/* Coin Controls */}
+                    {/* Coin Controls - Full */}
                     {activeStyle === 'coin' && (
                       <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-purple-800/50">
                         <h4 className="font-medium text-purple-400 text-sm flex items-center gap-2">
-                          💰 Configuração da Coin 3D
+                          💰 Configuração da Coin 3D Ultra-Realista
                         </h4>
-                        <div className="grid grid-cols-1 gap-4">
+                        <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <Label className="text-xs">Tipo de Moeda</Label>
-                            <Select value={cardData.coinPreset || 'jestcoin'} onValueChange={(v) => updateField('coinPreset', v)}>
-                              <SelectTrigger className="mt-1 h-10 bg-transparent border-gray-700">
+                            <Label className="text-xs">Tipo de Metal</Label>
+                            <Select value={cardData.coinMetalType || 'gold'} onValueChange={(v) => updateField('coinMetalType', v)}>
+                              <SelectTrigger className="mt-1 h-9 bg-transparent border-gray-700">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="jestcoin">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-purple-400">✦</span> JestCoin (Roxo)
-                                  </div>
-                                </SelectItem>
-                                <SelectItem value="flycoin">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-cyan-400">✈</span> FlyCoin (Azul)
-                                  </div>
-                                </SelectItem>
-                                <SelectItem value="mansioncoin">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-amber-400">🏛</span> MansionCoin (Dourado)
-                                  </div>
-                                </SelectItem>
+                                <SelectItem value="gold">🥇 Ouro</SelectItem>
+                                <SelectItem value="silver">⬜ Prata</SelectItem>
+                                <SelectItem value="bronze">🥉 Bronze</SelectItem>
+                                <SelectItem value="platinum">💎 Platina</SelectItem>
+                                <SelectItem value="obsidian">⬛ Obsidian</SelectItem>
+                                <SelectItem value="rose">🌸 Rose Gold</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
                           <div>
-                            <Label className="text-xs">Valor Exibido</Label>
+                            <Label className="text-xs">Símbolo</Label>
                             <Input
-                              type="number"
-                              value={cardData.coinAmount || 1000}
-                              onChange={(e) => updateField('coinAmount', parseInt(e.target.value) || 0)}
-                              className="mt-1 bg-transparent border-gray-700"
+                              value={cardData.coinSymbol || 'JC'}
+                              onChange={(e) => updateField('coinSymbol', e.target.value)}
+                              placeholder="JC"
+                              className="mt-1 h-9 bg-transparent border-gray-700"
                             />
                           </div>
                           <div>
+                            <Label className="text-xs">Label</Label>
+                            <Input
+                              value={cardData.coinLabel || 'JESTCOIN'}
+                              onChange={(e) => updateField('coinLabel', e.target.value)}
+                              placeholder="JESTCOIN"
+                              className="mt-1 h-9 bg-transparent border-gray-700"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Ícone Central</Label>
+                            <Input
+                              value={cardData.coinIcon || '✦'}
+                              onChange={(e) => updateField('coinIcon', e.target.value)}
+                              placeholder="✦"
+                              className="mt-1 h-9 bg-transparent border-gray-700"
+                            />
+                          </div>
+                          <div className="col-span-2">
+                            <Label className="text-xs">Imagem Central (opcional)</Label>
+                            <label className="flex flex-col items-center gap-2 p-4 mt-1 border-2 border-dashed border-purple-700/50 rounded-xl cursor-pointer hover:border-purple-500/50 transition-colors">
+                              {cardData.coinCenterImage ? (
+                                <div className="relative">
+                                  <img src={cardData.coinCenterImage} alt="" className="w-16 h-16 object-contain" />
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    className="absolute -top-2 -right-2 h-6 w-6 p-0 bg-red-500 hover:bg-red-600 rounded-full"
+                                    onClick={(e) => { e.preventDefault(); updateField('coinCenterImage', ''); }}
+                                  >
+                                    <Trash2 className="w-3 h-3 text-white" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <>
+                                  <Upload className="w-6 h-6 text-purple-500" />
+                                  <span className="text-xs text-gray-400">Upload PNG para o centro</span>
+                                </>
+                              )}
+                              <input type="file" accept="image/png" className="hidden" onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  const { file_url } = await base44.integrations.Core.UploadFile({ file });
+                                  updateField('coinCenterImage', file_url);
+                                }
+                              }} />
+                            </label>
+                          </div>
+                          <div>
                             <div className="flex justify-between mb-2">
-                              <Label className="text-xs">Intensidade do Glow</Label>
+                              <Label className="text-xs">Intensidade Glow</Label>
                               <span className="text-xs text-purple-400">{cardData.coinGlow || 100}%</span>
                             </div>
                             <Slider value={[cardData.coinGlow || 100]} onValueChange={([v]) => updateField('coinGlow', v)} max={150} step={10} />
                           </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Intensidade Holo</Label>
+                              <span className="text-xs text-purple-400">{cardData.coinHoloIntensity || 100}%</span>
+                            </div>
+                            <Slider value={[cardData.coinHoloIntensity || 100]} onValueChange={([v]) => updateField('coinHoloIntensity', v)} max={150} step={10} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Profundidade Borda</Label>
+                              <span className="text-xs text-purple-400">{cardData.coinRimDepth || 8}px</span>
+                            </div>
+                            <Slider value={[cardData.coinRimDepth || 8]} onValueChange={([v]) => updateField('coinRimDepth', v)} min={4} max={16} step={1} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Entalhes da Borda</Label>
+                              <span className="text-xs text-purple-400">{cardData.coinEdgeNotches || 120}</span>
+                            </div>
+                            <Slider value={[cardData.coinEdgeNotches || 120]} onValueChange={([v]) => updateField('coinEdgeNotches', v)} min={60} max={200} step={10} />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 pt-2 border-t border-gray-800">
                           <div className="flex items-center justify-between">
                             <Label className="text-xs">Efeito Holográfico</Label>
                             <Switch checked={cardData.coinHolo !== false} onCheckedChange={(v) => updateField('coinHolo', v)} />
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Animação Rotação</Label>
+                            <Switch checked={cardData.coinAnimate !== false} onCheckedChange={(v) => updateField('coinAnimate', v)} />
                           </div>
                         </div>
                       </div>
