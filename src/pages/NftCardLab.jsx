@@ -342,7 +342,20 @@ const NftCardLab = () => {
       case 'traditional':
         return { ...base, suit: cardData.suit, number: cardData.number, cardStock: cardData.cardStock, cornerStyle: cardData.cornerStyle, suitSize: cardData.suitSize, borderWidth: cardData.borderWidth, patternDensity: cardData.patternDensity, edgeWear: cardData.edgeWear, holoLetters: cardData.holoLetters, holoIcons: cardData.holoIcons, metalType: cardData.metalType, showBorderGlow: cardData.showBorderGlow, showReflection: cardData.showReflection };
       case 'mansion':
-        return { ...base, accessLevel: cardData.accessLevel, innerItem: { type: cardData.innerItemType, imageUrl: cardData.innerItemUrl, rotation: cardData.cubeRotation }, cubeSize: cardData.cubeSize, metalType: cardData.mansionMetalType || 'gold', glowIntensity: cardData.glowIntensity || 80, parallaxIntensity: cardData.parallaxIntensity };
+        return { 
+          ...base, 
+          accessLevel: cardData.accessLevel, 
+          metalType: cardData.mansionMetalType || 'gold', 
+          glowIntensity: cardData.glowIntensity || 80, 
+          holoEnabled: cardData.holoEnabled !== false,
+          crystalColor: cardData.crystalColor || '#8B5CF6',
+          crystalSecondary: cardData.crystalSecondary || '#3B82F6',
+          crystalOpacity: cardData.crystalOpacity || 70,
+          crystalDensity: cardData.crystalDensity || 30,
+          keyImageUrl: cardData.keyImageUrl || '',
+          keyScale: cardData.keyScale || 100,
+          keyGlow: cardData.keyGlow !== false,
+        };
       case 'pass':
         return { ...base, passType: cardData.passType, neonIntensity: cardData.neonIntensity, scanlineEffect: cardData.scanlineEffect, perforationStyle: cardData.perforationStyle, orientation: cardData.orientation, eventDate: cardData.eventDate, venue: cardData.venue };
       default:
@@ -410,15 +423,25 @@ const NftCardLab = () => {
                   {activeStyle === 'coin' ? (
                     <div className="flex flex-col items-center gap-6">
                       <CoinToken3D 
-                        preset={cardData.coinPreset || 'jestcoin'} 
-                        size="2xl"
-                        showAmount={true}
+                        size={220}
+                        metalType={cardData.coinMetalType || 'gold'}
+                        centerImageUrl={cardData.coinCenterImage || ''}
+                        centerIcon={cardData.coinIcon || '✦'}
+                        symbol={cardData.coinSymbol || 'JC'}
+                        label={cardData.coinLabel || 'JESTCOIN'}
                         amount={cardData.coinAmount || 1000}
-                        showLabel={true}
-                        animate={true}
-                        interactive={true}
                         glowIntensity={cardData.coinGlow || 100}
+                        holoIntensity={cardData.coinHoloIntensity || 100}
                         holoEnabled={cardData.coinHolo !== false}
+                        animate={cardData.coinAnimate !== false}
+                        rimDepth={cardData.coinRimDepth || 8}
+                        edgeNotches={cardData.coinEdgeNotches || 120}
+                        interactive={true}
+                        editable={true}
+                        onCenterImageUpload={async (file) => {
+                          const { file_url } = await base44.integrations.Core.UploadFile({ file });
+                          updateField('coinCenterImage', file_url);
+                        }}
                       />
                     </div>
                   ) : CardComponent ? (
