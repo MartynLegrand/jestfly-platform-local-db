@@ -338,7 +338,9 @@ const NftCardLab = () => {
       case 'premium':
         return { ...base, frameStyle: cardData.frameStyle, innerGlow: cardData.innerGlow, metalType: cardData.metalType, embossDepth: cardData.embossDepth, textureType: cardData.textureType, luxuryLevel: cardData.luxuryLevel, animationSpeed: cardData.animationSpeed };
       case 'traditional':
-        return { ...base, suit: cardData.suit, number: cardData.number, cardStock: cardData.cardStock, cornerStyle: cardData.cornerStyle, suitSize: cardData.suitSize, borderWidth: cardData.borderWidth, patternDensity: cardData.patternDensity, edgeWear: cardData.edgeWear, holoLetters: cardData.holoLetters, holoIcons: cardData.holoIcons };
+        return { ...base, suit: cardData.suit, number: cardData.number, cardStock: cardData.cardStock, cornerStyle: cardData.cornerStyle, suitSize: cardData.suitSize, borderWidth: cardData.borderWidth, patternDensity: cardData.patternDensity, edgeWear: cardData.edgeWear, holoLetters: cardData.holoLetters, holoIcons: cardData.holoIcons, metalType: cardData.metalType, showBorderGlow: cardData.showBorderGlow, showReflection: cardData.showReflection };
+      case 'mansion':
+        return { ...base, accessLevel: cardData.accessLevel, innerItem: { type: cardData.innerItemType, imageUrl: cardData.innerItemUrl, rotation: cardData.cubeRotation }, cubeSize: cardData.cubeSize };
       case 'pass':
         return { ...base, passType: cardData.passType, neonIntensity: cardData.neonIntensity, scanlineEffect: cardData.scanlineEffect, perforationStyle: cardData.perforationStyle, orientation: cardData.orientation, eventDate: cardData.eventDate, venue: cardData.venue };
       default:
@@ -403,7 +405,16 @@ const NftCardLab = () => {
               {/* Standard Preview */}
               {previewMode === 'standard' && (
                 <>
-                  <CardComponent {...getCardProps()} />
+                  {activeStyle === 'coin' ? (
+                    <div className="flex flex-col items-center gap-8">
+                      <CoinShowcase size="xl" />
+                      <p className="text-sm text-gray-500 text-center">
+                        JestCoin • FlyCoin • MansionCoin
+                      </p>
+                    </div>
+                  ) : CardComponent ? (
+                    <CardComponent {...getCardProps()} />
+                  ) : null}
                   <p className="text-sm text-gray-500 text-center max-w-xs">
                     Mova o mouse sobre o card para ver os efeitos 3D
                   </p>
@@ -593,30 +604,78 @@ const NftCardLab = () => {
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label>Raridade</Label>
-                        <div className="flex gap-2">
-                          <Select value={cardData.rarity} onValueChange={(v) => updateField('rarity', v)}>
-                            <SelectTrigger className="flex-1 bg-[#0a0a0f] border-gray-700">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Object.entries(RARITY_TIERS).map(([key, config]) => (
-                                <SelectItem key={key} value={key}>
+                    {/* Sistema de Selos - Nome + Cor customizáveis */}
+                    <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
+                      <h4 className="text-sm font-semibold text-white flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full" style={{ background: cardData.rarityColor || cardData.primaryColor }} />
+                        Sistema de Selos (Raridade)
+                      </h4>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label className="text-xs">Nome do Selo</Label>
+                          <div className="flex gap-2">
+                            <Select value={cardData.rarity} onValueChange={(v) => {
+                              const seal = DEFAULT_SEALS.find(s => s.name === v);
+                              updateField('rarity', v);
+                              if (seal) updateField('rarityColor', seal.color);
+                            }}>
+                              <SelectTrigger className="flex-1 bg-[#0a0a0f] border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {DEFAULT_SEALS.map((seal) => (
+                                  <SelectItem key={seal.name} value={seal.name}>
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: seal.color }} />
+                                      {seal.name}
+                                    </div>
+                                  </SelectItem>
+                                ))}
+                                <SelectItem value="custom">
                                   <div className="flex items-center gap-2">
-                                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: config.color }} />
-                                    {key}
+                                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: cardData.rarityColor }} />
+                                    Personalizado
                                   </div>
                                 </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <Button variant="outline" size="icon" onClick={randomizeRarity} title="Aleatório">
-                            <Shuffle className="h-4 w-4" />
-                          </Button>
+                              </SelectContent>
+                            </Select>
+                            <Button variant="outline" size="icon" onClick={randomizeRarity} title="Aleatório">
+                              <Shuffle className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-xs">Cor do Selo</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              type="color"
+                              value={cardData.rarityColor || cardData.primaryColor}
+                              onChange={(e) => updateField('rarityColor', e.target.value)}
+                              className="w-12 h-9 p-1 bg-transparent border-gray-700"
+                            />
+                            <Input
+                              value={cardData.rarityColor || cardData.primaryColor}
+                              onChange={(e) => updateField('rarityColor', e.target.value)}
+                              className="flex-1 bg-[#0a0a0f] border-gray-700 font-mono text-xs"
+                            />
+                          </div>
                         </div>
                       </div>
+                      {cardData.rarity === 'custom' && (
+                        <div className="space-y-2">
+                          <Label className="text-xs">Nome Personalizado</Label>
+                          <Input
+                            value={cardData.customRarityName}
+                            onChange={(e) => updateField('customRarityName', e.target.value)}
+                            placeholder="Ex: Ultra Raro, Founder, Genesis..."
+                            className="bg-[#0a0a0f] border-gray-700"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
 
                       <div className="space-y-2">
                         <Label>Preço</Label>
