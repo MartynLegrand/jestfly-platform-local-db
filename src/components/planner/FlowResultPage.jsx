@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { 
   Download, FileText, Clock, CheckCircle, XCircle, Play,
-  ChevronDown, ChevronUp, Bookmark, Share2, Printer, ArrowLeft
+  ChevronDown, ChevronUp, Bookmark, Share2, Printer, ArrowLeft, Loader2
 } from 'lucide-react';
 import { cn } from "@/lib/utils";
 import { format } from 'date-fns';
@@ -31,6 +31,7 @@ export default function FlowResultPage({
   const contentRef = useRef(null);
   const [expandedNodes, setExpandedNodes] = useState(new Set());
   const [viewMode, setViewMode] = useState('visual'); // visual, timeline, raw
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   // Fetch execution if only ID provided
   const { data: execution } = useQuery({
@@ -61,10 +62,28 @@ export default function FlowResultPage({
     setExpandedNodes(newExpanded);
   };
 
-  // Export as PDF (triggers print dialog)
-  const exportPDF = () => {
-    window.print();
-    toast.success('Use Ctrl+P ou Cmd+P para salvar como PDF');
+  // Export as PDF via backend
+  const exportPDF = async () => {
+    try {
+      const response = await base44.functions.invoke('generateFlowPdf', {
+        executionId: data.id
+      });
+      
+      // Create blob and download
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fluxo-${data.flow_title?.replace(/\s+/g, '-') || 'resultado'}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      a.remove();
+      
+      toast.success('PDF baixado!');
+    } catch (e) {
+      toast.error('Erro ao gerar PDF: ' + e.message);
+    }
   };
 
   // Save all text outputs as a note
@@ -185,8 +204,9 @@ export default function FlowResultPage({
 
         {/* Actions */}
         <div className="flex flex-wrap gap-2 mb-6 no-print">
-          <JButton variant="secondary" size="sm" onClick={exportPDF}>
-            <Printer className="w-4 h-4 mr-1.5" /> Imprimir / PDF
+          <JButton variant="secondary" size="sm" onClick={async () => { setIsExportingPdf(true); await exportPDF(); setIsExportingPdf(false); }} disabled={isExportingPdf}>
+            {isExportingPdf ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Download className="w-4 h-4 mr-1.5" />}
+            Baixar PDF
           </JButton>
           <JButton variant="secondary" size="sm" onClick={saveAsNote}>
             <Bookmark className="w-4 h-4 mr-1.5" /> Salvar como Nota
