@@ -13,8 +13,8 @@ class MarketplaceServiceClass {
   // Record NFT transfer to history
   async _recordTransfer(tokenId, data) {
     try {
-      const { nftHistoryService } = await import('./NFTHistoryService');
-      await nftHistoryService.recordTransfer(tokenId, data);
+      const { nftTransferHistoryService } = await import('../services/NFTTransferHistoryService');
+      await nftTransferHistoryService.recordTransfer(tokenId, data);
     } catch (e) {
       console.warn('Could not record transfer:', e);
     }
@@ -23,8 +23,8 @@ class MarketplaceServiceClass {
   // Check price alerts for watchlist
   async _checkPriceAlerts(tokenId, newPrice) {
     try {
-      const { watchlistService } = await import('./WatchlistService');
-      await watchlistService.checkPriceAlerts(tokenId, newPrice);
+      const { nftWatchlistService } = await import('../services/NFTWatchlistService');
+      await nftWatchlistService.checkPriceAlerts(tokenId, newPrice);
     } catch (e) {
       console.warn('Could not check price alerts:', e);
     }

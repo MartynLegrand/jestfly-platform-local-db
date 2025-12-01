@@ -160,6 +160,17 @@ class NFTServiceClass {
     await walletService.removeNFTFromWallet(fromUserId, nftId);
     await walletService.addNFTToWallet(toUserId, nftId);
 
+    // Registrar no histórico de transferências
+    const { nftTransferHistoryService } = await import('./NFTTransferHistoryService');
+    await nftTransferHistoryService.recordTransfer(nftId, {
+      fromUserId,
+      fromUserName: fromProfile?.display_name || fromUserId,
+      toUserId,
+      toUserName: toProfile?.display_name || toUserId,
+      transferType: 'transfer',
+      price: 0,
+    });
+
     // Log activity
     await ActivityService.log(fromUserId, 'nft_transfer', {
       userProfile: fromProfile,
