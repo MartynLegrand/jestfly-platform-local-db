@@ -3,7 +3,8 @@ import {
   MousePointer, Hand, Undo2, Redo2, Square, Circle, Triangle, 
   Star, Hexagon, Type, StickyNote, Smile, Minus, ArrowRight,
   ZoomIn, ZoomOut, Maximize2, Lock, Unlock, Save, Play, Loader2, Sparkles,
-  Download, Users, LayoutTemplate, History, Keyboard
+  Download, Users, LayoutTemplate, History, Keyboard, Pause, SkipForward,
+  FlaskConical, Eye
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
@@ -102,8 +103,12 @@ export default function CanvasToolbar({
   onAddEmoji,
   onSave,
   onExecute,
+  onExecuteDryRun,
+  onPause,
+  onResume,
   isSaving,
   isExecuting,
+  isPaused,
   hasNodes,
   isLocked,
   setIsLocked,
@@ -115,7 +120,8 @@ export default function CanvasToolbar({
   onToggleTemplates,
   templatesOpen,
   onToggleHistory,
-  onToggleShortcuts
+  onToggleShortcuts,
+  onViewResults
 }) {
   const [shapesOpen, setShapesOpen] = useState(false);
   const [emojisOpen, setEmojisOpen] = useState(false);
@@ -388,24 +394,68 @@ export default function CanvasToolbar({
 
         <Divider />
 
-        {/* Execute Button */}
-        <button
-          onClick={onExecute}
-          disabled={isExecuting || !hasNodes}
-          className={cn(
-            "h-8 sm:h-9 px-3 sm:px-4 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 font-medium text-xs sm:text-sm transition-all flex-shrink-0",
-            isExecuting || !hasNodes
-              ? "bg-white/5 text-gray-500 cursor-not-allowed"
-              : "bg-primary text-white hover:bg-primary/90 shadow-lg shadow-primary/25"
+        {/* Execute Buttons */}
+        <div className="flex items-center gap-1">
+          {/* Dry Run / Simulate */}
+          <ToolbarButton 
+            onClick={onExecuteDryRun}
+            disabled={isExecuting || !hasNodes}
+            tooltip="Simular (sem criar dados)"
+            className="text-amber-400 hover:text-amber-300"
+          >
+            <FlaskConical className="w-4 h-4 sm:w-5 sm:h-5" />
+          </ToolbarButton>
+
+          {/* Pause/Resume during execution */}
+          {isExecuting && (
+            <ToolbarButton 
+              onClick={isPaused ? onResume : onPause}
+              tooltip={isPaused ? "Continuar" : "Pausar"}
+              className={isPaused ? "text-emerald-400" : "text-amber-400"}
+            >
+              {isPaused ? (
+                <SkipForward className="w-4 h-4 sm:w-5 sm:h-5" />
+              ) : (
+                <Pause className="w-4 h-4 sm:w-5 sm:h-5" />
+              )}
+            </ToolbarButton>
           )}
-        >
-          {isExecuting ? (
-            <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
-          ) : (
-            <Play className="w-4 h-4 sm:w-5 sm:h-5" />
+
+          {/* Main Execute Button */}
+          <button
+            onClick={onExecute}
+            disabled={isExecuting || !hasNodes}
+            className={cn(
+              "h-8 sm:h-9 px-3 sm:px-4 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 font-medium text-xs sm:text-sm transition-all flex-shrink-0",
+              isExecuting || !hasNodes
+                ? "bg-white/5 text-gray-500 cursor-not-allowed"
+                : "bg-primary text-white hover:bg-primary/90 shadow-lg shadow-primary/25"
+            )}
+          >
+            {isExecuting ? (
+              <>
+                <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
+                <span className="hidden sm:inline">{isPaused ? 'Pausado' : 'Rodando...'}</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span className="hidden sm:inline">Run</span>
+              </>
+            )}
+          </button>
+
+          {/* View Results */}
+          {onViewResults && (
+            <ToolbarButton 
+              onClick={onViewResults}
+              tooltip="Ver Resultados"
+              className="text-cyan-400 hover:text-cyan-300"
+            >
+              <Eye className="w-4 h-4 sm:w-5 sm:h-5" />
+            </ToolbarButton>
           )}
-          <span className="hidden sm:inline">Run</span>
-        </button>
+        </div>
       </div>
     </TooltipProvider>
   );
