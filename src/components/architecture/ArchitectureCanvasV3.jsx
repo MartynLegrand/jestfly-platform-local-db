@@ -600,7 +600,7 @@ export default function ArchitectureCanvasV3() {
   const queryClient = useQueryClient();
   
   // State
-  const [scale, setScale] = useState(0.65);
+  const [scale, setScale] = useState(0.55);
   const [offset, setOffset] = useState({ x: 50, y: 50 });
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
