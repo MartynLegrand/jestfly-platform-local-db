@@ -47,7 +47,6 @@ import PublicCommunity from './pages/PublicCommunity';
 import PublicBookings from './pages/PublicBookings';
 import PublicAirdrop from './pages/PublicAirdrop';
 import PublicPressKit from './pages/PublicPressKit';
-import AdminChangelog from './pages/AdminChangelog';
 import Home from './pages/Home';
 import AdminPermissions from './pages/AdminPermissions';
 import NftCardLab from './pages/NftCardLab';
@@ -126,7 +125,6 @@ export const PAGES = {
     "PublicBookings": PublicBookings,
     "PublicAirdrop": PublicAirdrop,
     "PublicPressKit": PublicPressKit,
-    "AdminChangelog": AdminChangelog,
     "Home": Home,
     "AdminPermissions": AdminPermissions,
     "NftCardLab": NftCardLab,
