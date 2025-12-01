@@ -1,4 +1,5 @@
 import { base44 } from "@/api/base44Client";
+import { MODULE_REGISTRY, getModuleConfig, canDisableModule } from "@/components/architecture/ModuleRegistry";
 
 /**
  * ArchitectureService - Gerencia a arquitetura REAL da plataforma
@@ -7,6 +8,7 @@ import { base44 } from "@/api/base44Client";
  * - Cada node representa um componente/serviço/entidade REAL
  * - O config_payload pode alterar comportamento REAL da UI
  * - Desligar uma conexão crítica PROPAGA falhas
+ * - Nodes linkados ao ModuleRegistry controlam módulos reais
  */
 export const ArchitectureService = {
   // === NODES ===
@@ -341,6 +343,199 @@ export const ArchitectureService = {
       maintenance: 'Manutenção'
     };
     return labels[status] || status;
+  },
+
+  // === CONTROLE REAL DE MÓDULOS ===
+  
+  /**
+   * Verifica se um módulo pode ser desabilitado
+   */
+  canDisableNode(node) {
+    if (!node?.slug) return true;
+    const registryConfig = getModuleConfig(node.slug);
+    if (!registryConfig) return true;
+    return registryConfig.canDisable !== false;
+  },
+
+  /**
+   * Desabilita um módulo (muda health_status para 'down')
+   * Só funciona se o módulo permitir desabilitação
+   */
+  async disableModule(nodeId) {
+    const node = await this.getNode(nodeId);
+    if (!node) throw new Error('Node não encontrado');
+    
+    if (!this.canDisableNode(node)) {
+      throw new Error(`Módulo "${node.name}" não pode ser desabilitado`);
+    }
+
+    await this.updateNode(nodeId, { health_status: 'down' });
+    await this.propagateHealthStatus(nodeId, 'down');
+    
+    return { success: true, message: `Módulo ${node.name} desabilitado` };
+  },
+
+  /**
+   * Habilita um módulo (muda health_status para 'operational')
+   */
+  async enableModule(nodeId) {
+    const canRestore = await this.checkCanRestore(nodeId);
+    if (!canRestore) {
+      throw new Error('Não é possível habilitar: dependências offline');
+    }
+
+    await this.updateNode(nodeId, { health_status: 'operational' });
+    await this.propagateHealthStatus(nodeId, 'operational');
+    
+    return { success: true };
+  },
+
+  /**
+   * Toggle rápido de módulo
+   */
+  async toggleModule(nodeId) {
+    const node = await this.getNode(nodeId);
+    if (!node) throw new Error('Node não encontrado');
+
+    if (node.health_status === 'operational') {
+      return this.disableModule(nodeId);
+    } else {
+      return this.enableModule(nodeId);
+    }
+  },
+
+  /**
+   * Obtém info de impacto ao desabilitar um módulo
+   */
+  async getDisableImpact(nodeId) {
+    const edges = await this.listEdges();
+    const affectedNodes = [];
+
+    // Encontrar todos os nodes que dependem deste
+    const findDependents = async (sourceId, visited = new Set()) => {
+      if (visited.has(sourceId)) return;
+      visited.add(sourceId);
+
+      const dependentEdges = edges.filter(e => 
+        e.from_node_id === sourceId && 
+        e.is_active &&
+        (e.relation_type === 'hard_dependency' || e.criticality === 'critical')
+      );
+
+      for (const edge of dependentEdges) {
+        const node = await this.getNode(edge.to_node_id);
+        if (node && !affectedNodes.find(n => n.id === node.id)) {
+          affectedNodes.push(node);
+          await findDependents(edge.to_node_id, visited);
+        }
+      }
+    };
+
+    await findDependents(nodeId);
+
+    return {
+      affectedCount: affectedNodes.length,
+      affectedNodes,
+      hasCritical: affectedNodes.some(n => n.is_critical),
+      impact: affectedNodes.length === 0 ? 'none' :
+              affectedNodes.some(n => n.is_critical) ? 'critical' :
+              affectedNodes.length > 3 ? 'high' : 'medium'
+    };
+  },
+
+  /**
+   * Obtém estatísticas de saúde geral
+   */
+  async getHealthStats() {
+    const nodes = await this.listNodes();
+    
+    return {
+      total: nodes.length,
+      operational: nodes.filter(n => n.health_status === 'operational').length,
+      degraded: nodes.filter(n => n.health_status === 'degraded').length,
+      down: nodes.filter(n => n.health_status === 'down').length,
+      maintenance: nodes.filter(n => n.health_status === 'maintenance').length,
+      critical: nodes.filter(n => n.is_critical).length,
+      criticalDown: nodes.filter(n => n.is_critical && n.health_status === 'down').length
+    };
+  },
+
+  /**
+   * Obtém nodes por tipo para organização no canvas
+   */
+  async getNodesByType() {
+    const nodes = await this.listNodes();
+    const byType = {};
+    
+    nodes.forEach(node => {
+      const type = node.type || 'other';
+      if (!byType[type]) byType[type] = [];
+      byType[type].push(node);
+    });
+
+    return byType;
+  },
+
+  /**
+   * Importa estrutura de um projeto existente
+   * Cria nodes baseados nos arquivos reais
+   */
+  async importFromProject(projectStructure) {
+    const created = [];
+
+    for (const item of projectStructure) {
+      const existingNode = await this.getNodeBySlug(item.slug);
+      if (!existingNode) {
+        const node = await this.createNode({
+          name: item.name,
+          slug: item.slug,
+          type: item.type,
+          level: item.level || 0,
+          parent_id: item.parent_id,
+          short_label: item.short_label || item.name,
+          config_payload: {
+            file_path: item.file_path,
+            component_name: item.component_name,
+            entity_name: item.entity_name
+          }
+        });
+        created.push(node);
+      }
+    }
+
+    return created;
+  },
+
+  /**
+   * Exporta arquitetura atual como JSON
+   */
+  async exportArchitecture() {
+    const { nodes, edges } = await this.getFullTree();
+    
+    return {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      nodes: nodes.map(n => ({
+        id: n.id,
+        name: n.name,
+        slug: n.slug,
+        type: n.type,
+        level: n.level,
+        parent_id: n.parent_id,
+        health_status: n.health_status,
+        is_critical: n.is_critical,
+        config_payload: n.config_payload,
+        position_x: n.position_x,
+        position_y: n.position_y
+      })),
+      edges: edges.map(e => ({
+        from_node_id: e.from_node_id,
+        to_node_id: e.to_node_id,
+        relation_type: e.relation_type,
+        criticality: e.criticality,
+        is_active: e.is_active
+      }))
+    };
   }
 };
 
