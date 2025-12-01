@@ -213,27 +213,82 @@ export function DesignTokensProvider({ children }) {
   );
 }
 
+// Pre-computed safe fallback tokens (never changes)
+const FALLBACK_TOKENS = Object.freeze({
+  colors: Object.freeze({
+    primary: "#4F46E5",
+    primaryHover: "#4338CA",
+    background: "#050509",
+    backgroundAlt: "#0A0A12",
+    surface: "#101018",
+    surfaceAlt: "#18181F",
+    textPrimary: "#F5F5F7",
+    textSecondary: "#A0A0AA",
+    borderSubtle: "rgba(255,255,255,0.08)",
+    accentSuccess: "#22c55e",
+    accentWarning: "#eab308",
+    accentDanger: "#ef4444",
+    accentInfo: "#3b82f6",
+  }),
+  typography: Object.freeze({
+    fontFamily: "Inter, system-ui, sans-serif",
+    fontSizeBase: "16px",
+    fontSizeXs: "12px",
+    fontSizeSm: "14px",
+    fontSizeLg: "18px",
+    fontSizeXl: "20px",
+    fontSize2xl: "24px",
+  }),
+  spacing: Object.freeze({
+    borderRadius: "12px",
+    borderRadiusSm: "8px",
+    borderRadiusLg: "16px",
+  }),
+  effects: Object.freeze({
+    glassBlur: "12px",
+    glassOpacity: 0.05,
+    glowIntensity: 0.3,
+    shadowSoft: "0 4px 24px rgba(0,0,0,0.3)",
+  }),
+  components: Object.freeze({
+    buttonBorderRadius: "8px",
+    cardBorderRadius: "12px",
+  }),
+});
+
+const FALLBACK_RESPONSE = Object.freeze({
+  tokens: FALLBACK_TOKENS,
+  updateTokens: () => {},
+  defaultTokens: FALLBACK_TOKENS,
+});
+
 export function useDesignTokens() {
   const context = useContext(DesignTokensContext);
   
-  // Always return valid tokens even outside provider - use memoized safe tokens
-  const safeDefaultTokens = useMemo(() => createSafeTokens(null), []);
+  // Always return valid tokens even outside provider
+  if (!context || !context.tokens) {
+    return FALLBACK_RESPONSE;
+  }
   
-  if (!context) {
-    return { 
-      tokens: safeDefaultTokens, 
-      updateTokens: () => {}, 
-      defaultTokens: safeDefaultTokens 
+  // Ensure tokens always have all required properties with deep safety check
+  const tokens = context.tokens;
+  
+  // Quick validation - if colors.primary exists, assume tokens are valid
+  if (tokens?.colors?.primary) {
+    return {
+      tokens,
+      updateTokens: context.updateTokens || (() => {}),
+      defaultTokens: FALLBACK_TOKENS,
     };
   }
   
-  // Ensure tokens always exists with all required properties
-  const safeTokens = createSafeTokens(context.tokens);
+  // Fallback: merge with safe defaults
+  const safeTokens = createSafeTokens(tokens);
   
   return {
     tokens: safeTokens,
     updateTokens: context.updateTokens || (() => {}),
-    defaultTokens: safeDefaultTokens
+    defaultTokens: FALLBACK_TOKENS,
   };
 }
 
