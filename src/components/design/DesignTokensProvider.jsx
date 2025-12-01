@@ -155,11 +155,12 @@ function applyTokensToDOM(tokens) {
 }
 
 export function DesignTokensProvider({ children }) {
-  const [tokens, setTokens] = useState(defaultTokens);
+  // Initialize with safe tokens that guarantee all properties exist
+  const [tokens, setTokens] = useState(() => createSafeTokens(defaultTokens));
 
   // Apply default tokens to DOM immediately on mount
   useEffect(() => {
-    applyTokensToDOM(defaultTokens);
+    applyTokensToDOM(createSafeTokens(defaultTokens));
   }, []);
 
   const { data: savedTokens } = useQuery({
