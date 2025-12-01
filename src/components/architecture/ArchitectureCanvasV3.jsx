@@ -33,6 +33,7 @@ import { useResponsive, TouchCanvasControls } from './ResponsiveCanvasWrapper';
 import { healthCheckService } from './HealthCheckService';
 import { DrawEdgeLine, QuickEdgePanel, useDrawEdgeMode } from './DrawEdgeMode';
 import { codeGeneratorService } from './CodeGeneratorService';
+import AutoLinkService from './AutoLinkService';
 
 // === HEALTH CONFIG ===
 const HEALTH_CONFIG = {
@@ -959,6 +960,26 @@ export default function ArchitectureCanvasV3() {
     refetchNodes();
     toast.success('Layout reorganizado!');
   }, [nodes, refetchNodes]);
+
+  // Auto-link nodes
+  const handleAutoLink = useCallback(async () => {
+    toast.info('Detectando links faltantes...');
+    const results = await AutoLinkService.runAutoLink(nodes, edges);
+    
+    if (results.createdEdges.length > 0) {
+      refetchEdges();
+      toast.success(`${results.createdEdges.length} links planejados criados`);
+    }
+    
+    if (results.orphanNodes.length > 0) {
+      refetchNodes();
+      toast.warning(`${results.orphanNodes.length} nodes órfãos reposicionados`);
+    }
+
+    if (results.createdEdges.length === 0 && results.orphanNodes.length === 0) {
+      toast.success('Todos os nodes já estão linkados!');
+    }
+  }, [nodes, edges, refetchNodes, refetchEdges]);
 
   const handleWheel = useCallback((e) => {
     e.preventDefault();
