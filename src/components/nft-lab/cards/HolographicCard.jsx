@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { cn } from "@/lib/utils";
+import { motion } from 'framer-motion';
 
 const HolographicCard = ({
   name = "Holographic Genesis #001",
@@ -39,6 +40,15 @@ const HolographicCard = ({
   const [isHovered, setIsHovered] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const [productSlide, setProductSlide] = useState(0);
+  const [holoAngle, setHoloAngle] = useState(0);
+
+  // Animate holographic rotation
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setHoloAngle(prev => (prev + 2) % 360);
+    }, 40);
+    return () => clearInterval(interval);
+  }, []);
 
   const rarityConfig = {
     Common: { color: '#9CA3AF', border: '#4B5563' },
@@ -115,42 +125,120 @@ const HolographicCard = ({
       className="relative w-[340px] h-[480px] cursor-pointer group"
       style={{ perspective: '1500px' }}
     >
-      {/* Rainbow outer glow */}
-      <div
-        className="absolute -inset-6 rounded-3xl blur-3xl transition-opacity duration-500"
+      {/* Ultra-realistic rainbow outer glow with multiple layers */}
+      <motion.div
+        className="absolute -inset-10 rounded-3xl pointer-events-none"
+        animate={{ opacity: isHovered ? holoIntensity / 150 : 0.15 }}
         style={{
-          background: rainbowBorder,
-          opacity: isHovered ? holoIntensity / 200 : 0.1,
+          background: `conic-gradient(from ${holoAngle}deg at 50% 50%,
+            hsl(${primaryHue}, 100%, 60%),
+            hsl(${primaryHue + 60}, 100%, 60%),
+            hsl(${primaryHue + 120}, 100%, 60%),
+            hsl(${primaryHue + 180}, 100%, 60%),
+            hsl(${primaryHue + 240}, 100%, 60%),
+            hsl(${primaryHue + 300}, 100%, 60%),
+            hsl(${primaryHue}, 100%, 60%)
+          )`,
+          filter: 'blur(40px)',
+        }}
+      />
+      
+      {/* Secondary pulsing glow */}
+      <motion.div
+        className="absolute -inset-4 rounded-3xl pointer-events-none"
+        animate={{ 
+          opacity: isHovered ? [0.4, 0.7, 0.4] : 0.2,
+          scale: isHovered ? [1, 1.02, 1] : 1,
+        }}
+        transition={{ duration: 2, repeat: Infinity }}
+        style={{
+          background: `radial-gradient(ellipse 80% 60% at ${mouseX}% ${mouseY}%, 
+            hsla(${primaryHue + mouseX * 2}, 100%, 70%, 0.5) 0%, 
+            transparent 60%
+          )`,
+          filter: 'blur(20px)',
         }}
       />
 
       {/* Flip container */}
-      <div
-        className="relative w-full h-full transition-transform duration-700 ease-out"
-        style={{
-          transform: `rotateX(${rotateX}deg) rotateY(${rotateY + (isFlipped ? 180 : 0)}deg)`,
-          transformStyle: 'preserve-3d',
+      <motion.div
+        className="relative w-full h-full"
+        animate={{
+          rotateX: rotateX,
+          rotateY: rotateY + (isFlipped ? 180 : 0),
         }}
+        transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+        style={{ transformStyle: 'preserve-3d' }}
       >
-        {/* FRONT */}
+        {/* FRONT - Ultra-realistic holographic */}
         <div
-          className="absolute inset-0 rounded-2xl overflow-hidden backface-hidden"
-          style={{
-            background: metallicBase 
-              ? 'linear-gradient(135deg, #1a1a2e 0%, #16161d 50%, #1a1a2e 100%)'
-              : 'linear-gradient(135deg, #0a0a15 0%, #151525 50%, #0a0a15 100%)',
-            border: `${borderWidth}px solid transparent`,
-            backgroundClip: 'padding-box',
-            backfaceVisibility: 'hidden',
-          }}
+          className="absolute inset-0 rounded-2xl backface-hidden"
+          style={{ backfaceVisibility: 'hidden' }}
         >
-          {/* Holographic rainbow overlay */}
+          {/* 3D Edge with rainbow notches */}
           <div
-            className="absolute inset-0 pointer-events-none transition-opacity duration-300"
+            className="absolute inset-0 rounded-2xl"
             style={{
-              background: holoGradient,
+              background: `conic-gradient(from ${holoAngle}deg,
+                hsl(${primaryHue}, 80%, 40%) 0deg,
+                hsl(${primaryHue + 60}, 80%, 50%) 60deg,
+                hsl(${primaryHue + 120}, 80%, 40%) 120deg,
+                hsl(${primaryHue + 180}, 80%, 50%) 180deg,
+                hsl(${primaryHue + 240}, 80%, 40%) 240deg,
+                hsl(${primaryHue + 300}, 80%, 50%) 300deg,
+                hsl(${primaryHue}, 80%, 40%) 360deg
+              )`,
+              maskImage: `radial-gradient(ellipse 95% 95% at 50% 50%, transparent 93%, black 94%)`,
+              WebkitMaskImage: `radial-gradient(ellipse 95% 95% at 50% 50%, transparent 93%, black 94%)`,
+              boxShadow: `
+                0 6px 0 rgba(0,0,0,0.3),
+                0 10px 25px rgba(0,0,0,0.5)
+              `,
+            }}
+          />
+          
+          {/* Main card surface */}
+          <div
+            className="absolute rounded-2xl overflow-hidden"
+            style={{
+              inset: borderWidth,
+              background: metallicBase 
+                ? 'linear-gradient(135deg, #1a1a2e 0%, #16161d 50%, #1a1a2e 100%)'
+                : 'linear-gradient(135deg, #0a0a15 0%, #151525 50%, #0a0a15 100%)',
+              boxShadow: `
+                inset 0 2px 4px rgba(255,255,255,0.1),
+                inset 0 -2px 4px rgba(0,0,0,0.4)
+              `,
+            }}
+          >
+          {/* Enhanced holographic rainbow overlay */}
+          <motion.div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background: `linear-gradient(${holoAngle + mouseX * 2}deg,
+                hsla(${primaryHue + mouseX * 2}, 100%, 50%, ${holoIntensity / 200}) 0%,
+                hsla(${primaryHue + 60 + mouseX * 2}, 100%, 50%, ${holoIntensity / 250}) 20%,
+                hsla(${primaryHue + 120 + mouseX * 2}, 100%, 50%, ${holoIntensity / 200}) 40%,
+                hsla(${primaryHue + 180 + mouseX * 2}, 100%, 50%, ${holoIntensity / 250}) 60%,
+                hsla(${primaryHue + 240 + mouseX * 2}, 100%, 50%, ${holoIntensity / 200}) 80%,
+                hsla(${primaryHue + 300 + mouseX * 2}, 100%, 50%, ${holoIntensity / 250}) 100%
+              )`,
               mixBlendMode: 'overlay',
-              opacity: isHovered ? 1 : 0.3,
+              opacity: isHovered ? 1 : 0.4,
+            }}
+          />
+          
+          {/* Prismatic light rays */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background: `
+                linear-gradient(${mouseX * 2}deg, transparent 40%, rgba(255,255,255,0.15) 50%, transparent 60%),
+                linear-gradient(${mouseX * 2 + 60}deg, transparent 45%, rgba(255,255,255,0.08) 50%, transparent 55%),
+                linear-gradient(${mouseX * 2 + 120}deg, transparent 45%, rgba(255,255,255,0.08) 50%, transparent 55%)
+              `,
+              opacity: isHovered ? 1 : 0,
+              transition: 'opacity 0.3s',
             }}
           />
 
@@ -361,20 +449,36 @@ const HolographicCard = ({
             </div>
           </div>
 
-          {/* Animated rainbow border */}
+          {/* Inner animated rainbow border */}
           <div
             className="absolute inset-0 rounded-2xl pointer-events-none"
             style={{
-              padding: `${borderWidth}px`,
-              background: rainbowBorder,
+              padding: '2px',
+              background: `conic-gradient(from ${holoAngle}deg at 50% 50%,
+                hsl(${primaryHue}, 100%, 50%),
+                hsl(${primaryHue + 60}, 100%, 50%),
+                hsl(${primaryHue + 120}, 100%, 50%),
+                hsl(${primaryHue + 180}, 100%, 50%),
+                hsl(${primaryHue + 240}, 100%, 50%),
+                hsl(${primaryHue + 300}, 100%, 50%),
+                hsl(${primaryHue}, 100%, 50%)
+              )`,
               WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
               WebkitMaskComposite: 'xor',
               maskComposite: 'exclude',
-              animation: `rainbowBorder ${rainbowSpeed}s linear infinite`,
-              opacity: isHovered ? 1 : 0.6,
+              opacity: isHovered ? 1 : 0.5,
               transition: 'opacity 0.3s',
             }}
           />
+          
+          {/* Top highlight edge */}
+          <div
+            className="absolute top-0 left-6 right-6 h-px pointer-events-none"
+            style={{
+              background: `linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent)`,
+            }}
+          />
+          </div>
         </div>
 
         {/* BACK - Certificate */}
@@ -478,11 +582,10 @@ const HolographicCard = ({
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       <style>{`
         .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-        @keyframes rainbowBorder { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
       `}</style>
     </div>
   );

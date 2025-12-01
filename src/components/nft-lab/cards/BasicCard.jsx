@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { cn } from "@/lib/utils";
+import { motion } from 'framer-motion';
 
 const BasicCard = ({
   name = "Cosmic Explorer #4721",
@@ -41,6 +42,15 @@ const BasicCard = ({
   const [isHovered, setIsHovered] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const [productSlide, setProductSlide] = useState(0);
+  const [holoAngle, setHoloAngle] = useState(0);
+
+  // Animate holographic effect
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setHoloAngle(prev => (prev + 1.5) % 360);
+    }, 50);
+    return () => clearInterval(interval);
+  }, []);
 
   // Rarity agora é apenas nome + cor customizável (sistema de selos)
   // Se rarityColor foi passado, usa ela; senão usa defaults
@@ -119,51 +129,132 @@ const BasicCard = ({
         '--angle': `${glowX * 3.6}deg`,
       }}
     >
-      {/* Outer glow */}
-      <div
-        className="absolute -inset-4 rounded-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-2xl"
+      {/* Ultra-realistic outer glow with layers */}
+      <motion.div
+        className="absolute -inset-8 rounded-3xl pointer-events-none"
+        animate={{ opacity: isHovered ? shadowIntensity / 100 : 0.15 }}
         style={{
-          background: `radial-gradient(circle at ${glowX}% ${glowY}%, ${currentRarity.glow}, transparent 70%)`,
-          opacity: isHovered ? shadowIntensity / 100 : 0,
+          background: `
+            radial-gradient(ellipse 70% 50% at ${glowX}% ${glowY}%, ${currentRarity.color}50 0%, transparent 50%),
+            radial-gradient(circle at 50% 50%, ${primaryColor}20 0%, transparent 60%)
+          `,
+          filter: 'blur(30px)',
+        }}
+      />
+      
+      {/* Holographic aura ring */}
+      <motion.div
+        className="absolute -inset-3 rounded-3xl pointer-events-none"
+        style={{
+          background: `conic-gradient(from ${holoAngle}deg at 50% 50%,
+            ${primaryColor}40 0deg,
+            ${secondaryColor}40 120deg,
+            ${currentRarity.color}40 240deg,
+            ${primaryColor}40 360deg
+          )`,
+          opacity: isHovered ? 0.5 : 0.15,
+          filter: 'blur(15px)',
         }}
       />
 
       {/* Flip container */}
-      <div
-        className="relative w-full h-full transition-transform duration-700 ease-out"
-        style={{
-          transform: `rotateX(${rotateX}deg) rotateY(${rotateY + (isFlipped ? 180 : 0)}deg)`,
-          transformStyle: 'preserve-3d',
+      <motion.div
+        className="relative w-full h-full"
+        animate={{
+          rotateX: rotateX,
+          rotateY: rotateY + (isFlipped ? 180 : 0),
         }}
+        transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+        style={{ transformStyle: 'preserve-3d' }}
       >
-        {/* FRONT SIDE */}
+        {/* FRONT SIDE - Enhanced 3D Metal */}
         <div
           className="absolute inset-0 overflow-hidden backface-hidden"
           style={{
             borderRadius: `${borderRadius}px`,
-            background: metallic 
-              ? `linear-gradient(${gradientAngle}deg, #1a1a2e 0%, #2d2d44 30%, #1a1a2e 50%, #2d2d44 70%, #1a1a2e 100%)`
-              : `linear-gradient(${gradientAngle}deg, rgba(15,15,25,0.95) 0%, rgba(25,25,40,0.9) 50%, rgba(15,15,25,0.95) 100%)`,
-            backdropFilter: `blur(${glassIntensity / 5}px)`,
-            boxShadow: `
-              0 0 0 1px rgba(255,255,255,0.1),
-              0 0 ${borderGlow / 3}px ${currentRarity.glow},
-              inset 0 1px 0 rgba(255,255,255,0.1),
-              0 25px 50px -12px rgba(0,0,0,0.5)
-            `,
             backfaceVisibility: 'hidden',
           }}
         >
-          {/* Metallic shine */}
+          {/* 3D Edge depth effect */}
+          <div
+            className="absolute inset-0"
+            style={{
+              borderRadius: `${borderRadius}px`,
+              background: metallic 
+                ? `linear-gradient(180deg, #3a3a4a 0%, #1a1a2a 50%, #0a0a15 100%)`
+                : `linear-gradient(180deg, rgba(60,60,80,0.8) 0%, rgba(20,20,35,0.9) 100%)`,
+              boxShadow: `
+                0 6px 0 rgba(0,0,0,0.4),
+                0 8px 0 rgba(0,0,0,0.3),
+                0 12px 30px rgba(0,0,0,0.5),
+                inset 0 2px 0 rgba(255,255,255,0.15)
+              `,
+            }}
+          />
+          
+          {/* Main card surface */}
+          <div
+            className="absolute overflow-hidden"
+            style={{
+              inset: 2,
+              borderRadius: `${borderRadius - 2}px`,
+              background: metallic 
+                ? `linear-gradient(${gradientAngle + (glowX - 50) * 0.5}deg, 
+                    rgba(50,50,70,1) 0%, 
+                    rgba(35,35,55,1) 25%,
+                    rgba(25,25,40,1) 50%, 
+                    rgba(35,35,55,1) 75%,
+                    rgba(50,50,70,1) 100%)`
+                : `linear-gradient(${gradientAngle}deg, rgba(15,15,25,0.98) 0%, rgba(25,25,40,0.95) 50%, rgba(15,15,25,0.98) 100%)`,
+              backdropFilter: `blur(${glassIntensity / 5}px)`,
+              boxShadow: `
+                inset 0 2px 4px rgba(255,255,255,0.1),
+                inset 0 -2px 4px rgba(0,0,0,0.3),
+                0 0 ${borderGlow / 3}px ${currentRarity.glow}
+              `,
+            }}
+          >
+          {/* Enhanced metallic shine with specular highlight */}
           {metallic && (
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background: `linear-gradient(${glowX * 1.8 + 90}deg, transparent 0%, rgba(255,255,255,0.1) 45%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0.1) 55%, transparent 100%)`,
-                opacity: isHovered ? 0.8 : 0.3,
-              }}
-            />
+            <>
+              <motion.div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: `linear-gradient(${glowX * 1.8 + 90}deg, 
+                    transparent 0%, 
+                    rgba(255,255,255,0.15) 42%, 
+                    rgba(255,255,255,0.5) 50%, 
+                    rgba(255,255,255,0.15) 58%, 
+                    transparent 100%)`,
+                  opacity: isHovered ? 0.9 : 0.25,
+                }}
+              />
+              {/* Radial specular */}
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: `radial-gradient(ellipse 60% 40% at ${glowX}% ${glowY}%, rgba(255,255,255,0.25) 0%, transparent 50%)`,
+                  opacity: isHovered ? 1 : 0,
+                  transition: 'opacity 0.2s',
+                }}
+              />
+            </>
           )}
+          
+          {/* Holographic rainbow sweep on surface */}
+          <motion.div
+            className="absolute inset-0 pointer-events-none mix-blend-overlay"
+            style={{
+              background: `linear-gradient(${holoAngle}deg,
+                transparent 30%,
+                ${primaryColor}20 40%,
+                ${secondaryColor}25 50%,
+                ${currentRarity.color}20 60%,
+                transparent 70%
+              )`,
+              opacity: isHovered ? 0.8 : 0.3,
+            }}
+          />
 
           {/* Animated border reflection */}
           <div
@@ -336,20 +427,35 @@ const BasicCard = ({
             </div>
           </div>
 
-          {/* Animated border */}
+          {/* Animated gradient border */}
           <div
             className="absolute inset-0 pointer-events-none"
             style={{
-              borderRadius: `${borderRadius}px`,
-              padding: '1px',
-              background: `linear-gradient(${gradientAngle + glowX}deg, ${primaryColor}80, transparent 40%, transparent 60%, ${secondaryColor}80)`,
+              borderRadius: `${borderRadius - 2}px`,
+              padding: '2px',
+              background: `conic-gradient(from ${holoAngle}deg at 50% 50%, 
+                ${primaryColor} 0deg, 
+                ${secondaryColor} 90deg, 
+                ${currentRarity.color} 180deg, 
+                ${primaryColor} 270deg, 
+                ${primaryColor} 360deg
+              )`,
               WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
               WebkitMaskComposite: 'xor',
               maskComposite: 'exclude',
-              opacity: isHovered ? 1 : 0.5,
+              opacity: isHovered ? 1 : 0.4,
               transition: 'opacity 0.3s',
             }}
           />
+          
+          {/* Top edge highlight */}
+          <div
+            className="absolute top-0 left-4 right-4 h-px pointer-events-none"
+            style={{ 
+              background: `linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)`,
+            }}
+          />
+          </div>
         </div>
 
         {/* BACK SIDE - Certificate */}
@@ -458,7 +564,7 @@ const BasicCard = ({
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       <style>{`
         .backface-hidden {
