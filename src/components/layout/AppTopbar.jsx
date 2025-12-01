@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const AppTopbar = ({ title, onMenuClick, showMenuButton, isAdmin, viewMode, onViewModeChange }) => {
+const AppTopbar = ({ title, onMenuClick, showMenuButton, isAdmin, viewMode, onViewModeChange, children }) => {
   const [user, setUser] = useState(null);
 
   useEffect(() => {
@@ -76,8 +76,8 @@ const AppTopbar = ({ title, onMenuClick, showMenuButton, isAdmin, viewMode, onVi
           />
         )}
 
-        {/* Language Selector */}
-        <LanguageSelector className="hidden sm:block" />
+        {/* Custom children (e.g., LanguageSwitcher) */}
+        {children}
 
         {/* Wallet Balance */}
         {wallet && (

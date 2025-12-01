@@ -78,6 +78,8 @@ import ArchitectureCanvas from './pages/ArchitectureCanvas';
 import AdminModeration from './pages/AdminModeration';
 import AdminDiscountCodes from './pages/AdminDiscountCodes';
 import FanClubs from './pages/FanClubs';
+import AdminBattlePass from './pages/AdminBattlePass';
+import AdminSeasonalEvents from './pages/AdminSeasonalEvents';
 import __Layout from './Layout.jsx';
 
 
@@ -162,6 +164,8 @@ export const PAGES = {
     "AdminModeration": AdminModeration,
     "AdminDiscountCodes": AdminDiscountCodes,
     "FanClubs": FanClubs,
+    "AdminBattlePass": AdminBattlePass,
+    "AdminSeasonalEvents": AdminSeasonalEvents,
 }
 
 export const pagesConfig = {
