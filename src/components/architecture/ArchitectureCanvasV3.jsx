@@ -895,12 +895,15 @@ export default function ArchitectureCanvasV3() {
       {/* Canvas */}
       <div className="flex-1 flex flex-col relative overflow-hidden">
         {/* Stats Bar */}
-        <div className="absolute top-4 left-16 z-20 flex items-center gap-2 bg-gray-900/95 backdrop-blur-sm px-3 py-2 rounded-xl border border-gray-800">
-          <span className="text-sm text-gray-400">{stats.total} nodes</span>
-          <div className="w-px h-4 bg-gray-700" />
-          <div className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4 text-emerald-500" /><span className="text-sm text-white">{stats.operational}</span></div>
-          <div className="flex items-center gap-1"><AlertTriangle className="w-4 h-4 text-amber-500" /><span className="text-sm text-white">{stats.degraded}</span></div>
-          <div className="flex items-center gap-1"><XCircle className="w-4 h-4 text-red-500" /><span className="text-sm text-white">{stats.down}</span></div>
+        <div className="absolute top-4 left-16 z-20 flex items-center gap-3">
+          <div className="flex items-center gap-2 bg-gray-900/95 backdrop-blur-sm px-3 py-2 rounded-xl border border-gray-800">
+            <span className="text-sm text-gray-400">{stats.total} nodes</span>
+            <div className="w-px h-4 bg-gray-700" />
+            <div className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4 text-emerald-500" /><span className="text-sm text-white">{stats.operational}</span></div>
+            <div className="flex items-center gap-1"><AlertTriangle className="w-4 h-4 text-amber-500" /><span className="text-sm text-white">{stats.degraded}</span></div>
+            <div className="flex items-center gap-1"><XCircle className="w-4 h-4 text-red-500" /><span className="text-sm text-white">{stats.down}</span></div>
+          </div>
+          <ViewModeToggle mode={viewMode} onChange={setViewMode} />
         </div>
 
         {/* Toolbar */}
