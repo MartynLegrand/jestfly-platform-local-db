@@ -24,6 +24,9 @@ import CanvasToolbar from './CanvasToolbar';
 import CategoryLegend, { TYPE_CONFIG, CATEGORY_CONFIG, getCategoryForType } from './CategoryLegend';
 import CanvasShape from './CanvasShape';
 import { ZONE_CONFIG, calculateAutoLayout } from './ArchitectureAutoLayout';
+import NodeDetailPanel from './NodeDetailPanel';
+import ViewModeToggle, { filterNodesByViewMode } from './ViewModeToggle';
+import CodeEditorModal from './CodeEditorModal';
 
 // === HEALTH CONFIG ===
 const HEALTH_CONFIG = {
