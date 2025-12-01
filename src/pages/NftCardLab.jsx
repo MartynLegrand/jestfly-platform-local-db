@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 // Components
 import SocialVideoGenerator from "@/components/nft-lab/SocialVideoGenerator";
 import Interactive3DPreview from "@/components/nft-lab/Interactive3DPreview";
+import ImageEditorModal from "@/components/nft-lab/ImageEditorModal";
 
 // Cards
 import BasicCard from "@/components/nft-lab/cards/BasicCard";
@@ -60,6 +61,8 @@ const NftCardLab = () => {
   const [saveStatus, setSaveStatus] = useState('idle');
   const [uploading, setUploading] = useState(false);
   const [previewMode, setPreviewMode] = useState('standard'); // standard, 3d
+  const [imageEditorOpen, setImageEditorOpen] = useState(false);
+  const [imageToEdit, setImageToEdit] = useState(null);
   
   const [cardData, setCardData] = useState({
     // Basic info
@@ -792,15 +795,28 @@ const NftCardLab = () => {
                           ) : (
                             <img src={cardData.imageUrl} alt="" className="w-full h-32 object-cover rounded" />
                           )}
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="w-full mt-2 text-red-400 hover:text-red-300"
-                            onClick={() => { updateField('imageUrl', ''); updateField('videoUrl', ''); }}
-                          >
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            Remover
-                          </Button>
+                          <div className="flex gap-2 mt-2">
+                            {!cardData.videoUrl && (
+                              <Button 
+                                variant="outline" 
+                                size="sm" 
+                                className="flex-1"
+                                onClick={() => { setImageToEdit(cardData.imageUrl); setImageEditorOpen(true); }}
+                              >
+                                <Sparkles className="w-4 h-4 mr-2" />
+                                Editar
+                              </Button>
+                            )}
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="flex-1 text-red-400 hover:text-red-300"
+                              onClick={() => { updateField('imageUrl', ''); updateField('videoUrl', ''); }}
+                            >
+                              <Trash2 className="w-4 h-4 mr-2" />
+                              Remover
+                            </Button>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -1817,6 +1833,18 @@ const NftCardLab = () => {
           </div>
         </div>
       </div>
+
+      {/* Image Editor Modal */}
+      <ImageEditorModal
+        imageUrl={imageToEdit}
+        isOpen={imageEditorOpen}
+        onClose={() => { setImageEditorOpen(false); setImageToEdit(null); }}
+        onSave={(editedUrl) => {
+          updateField('imageUrl', editedUrl);
+          setImageEditorOpen(false);
+          setImageToEdit(null);
+        }}
+      />
     </div>
   );
 };
