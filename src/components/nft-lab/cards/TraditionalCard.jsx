@@ -20,13 +20,15 @@ const TraditionalCard = ({
   borderWidth = 12,
   patternDensity = 50,
   edgeWear = 0,
-  // New controls
+  // New controls - Black Iron style
   holoLetters = true,
   holoIcons = true,
   glassDepth = 50,
   parallaxIntensity = 30,
-  metalType = "black", // black, silver, gold
+  metalType = "blackiron", // blackiron, silver, gold
   stickerType = "holo",
+  showBorderGlow = false, // Removido luz de borda por padrão
+  showReflection = false, // Removido reflexo por padrão
   // Certificate
   certificate = {},
   hasPhysicalProduct = false,
@@ -51,23 +53,33 @@ const TraditionalCard = ({
   };
 
   const metalColors = {
+    blackiron: {
+      primary: '#0d0d0f',
+      secondary: '#050507',
+      highlight: '#1a1a1e',
+      shine: 'rgba(255,255,255,0.08)',
+      texture: 'linear-gradient(180deg, #0d0d0f 0%, #050507 50%, #0a0a0c 100%)',
+    },
     black: {
       primary: '#1a1a1a',
       secondary: '#0a0a0a',
       highlight: '#3a3a3a',
       shine: 'rgba(255,255,255,0.15)',
+      texture: 'linear-gradient(180deg, #1a1a1a 0%, #0a0a0a 50%, #1a1a1a 100%)',
     },
     silver: {
       primary: '#2a2a3a',
       secondary: '#1a1a2a',
       highlight: '#4a4a5a',
       shine: 'rgba(200,200,220,0.2)',
+      texture: 'linear-gradient(180deg, #2a2a3a 0%, #1a1a2a 50%, #2a2a3a 100%)',
     },
     gold: {
       primary: '#2a2518',
       secondary: '#1a1810',
       highlight: '#4a4530',
       shine: 'rgba(255,215,0,0.15)',
+      texture: 'linear-gradient(180deg, #2a2518 0%, #1a1810 50%, #2a2518 100%)',
     },
   };
 
@@ -217,33 +229,32 @@ const TraditionalCard = ({
           transformStyle: 'preserve-3d',
         }}
       >
-        {/* FRONT */}
+        {/* FRONT - Black Iron Style */}
         <div
           className="absolute inset-0 overflow-hidden backface-hidden rounded-2xl"
           style={{
-            background: `linear-gradient(135deg, ${currentMetal.primary} 0%, ${currentMetal.secondary} 50%, ${currentMetal.primary} 100%)`,
-            boxShadow: `
-              0 0 0 1px ${currentMetal.highlight}50,
-              0 2px 4px rgba(0,0,0,0.3),
-              0 8px 16px rgba(0,0,0,0.3),
-              inset 0 1px 0 ${currentMetal.shine}
-            `,
+            background: currentMetal.texture || `linear-gradient(135deg, ${currentMetal.primary} 0%, ${currentMetal.secondary} 50%, ${currentMetal.primary} 100%)`,
+            boxShadow: showBorderGlow 
+              ? `0 0 0 1px ${currentMetal.highlight}50, 0 2px 4px rgba(0,0,0,0.3), 0 8px 16px rgba(0,0,0,0.3), inset 0 1px 0 ${currentMetal.shine}`
+              : `0 2px 4px rgba(0,0,0,0.4), 0 8px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.03)`,
             backfaceVisibility: 'hidden',
           }}
         >
-          {/* Metallic shine effect */}
+          {/* Subtle metallic shine - only if enabled */}
+          {showReflection && (
           <div
             className="absolute inset-0 pointer-events-none transition-opacity duration-200"
             style={{
               background: `linear-gradient(${mouseX * 1.8 + 90}deg, 
                 transparent 0%, 
                 ${currentMetal.shine} 45%, 
-                rgba(255,255,255,0.4) 50%, 
+                rgba(255,255,255,0.2) 50%, 
                 ${currentMetal.shine} 55%, 
                 transparent 100%)`,
-              opacity: isHovered ? 1 : 0.3,
+              opacity: isHovered ? 0.6 : 0.2,
             }}
           />
+          )}
 
           {/* Subtle texture */}
           <div
