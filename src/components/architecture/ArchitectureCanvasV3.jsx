@@ -677,6 +677,20 @@ export default function ArchitectureCanvasV3() {
     queryFn: () => base44.entities.ArchitectureEdge.list()
   });
 
+  // Fetch node files
+  const { data: nodeFiles = [] } = useQuery({
+    queryKey: ['arch-node-files', selectedNode?.id],
+    queryFn: () => base44.entities.ArchitectureNodeFile.filter({ node_id: selectedNode?.id }),
+    enabled: !!selectedNode?.id
+  });
+
+  // Fetch roadmap links
+  const { data: roadmapLinks = [] } = useQuery({
+    queryKey: ['arch-roadmap-links', selectedNode?.id],
+    queryFn: () => base44.entities.ArchitectureNodeRoadmapItem.filter({ node_id: selectedNode?.id }),
+    enabled: !!selectedNode?.id
+  });
+
   // Mutations
   const createNodeMutation = useMutation({
     mutationFn: (data) => base44.entities.ArchitectureNode.create(data),
