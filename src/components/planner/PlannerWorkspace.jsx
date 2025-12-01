@@ -17,7 +17,10 @@ import { motion, AnimatePresence } from "framer-motion";
 
 import PlannerCanvas from './PlannerCanvas';
 import { MarkdownEditor } from './ObsidianNotes';
+import EnhancedMarkdownEditor from './EnhancedMarkdownEditor';
 import { NODE_CATEGORIES } from './NodeSidebar';
+import WhatsAppBotConfig from './WhatsAppBotConfig';
+import { MessageCircle, Bot, Settings } from "lucide-react";
 
 // ============ ITEM COLORS ============
 const ITEM_COLORS = {
@@ -369,7 +372,9 @@ export default function PlannerWorkspace({ flow, onBack, artistId }) {
   const [showNoteEditor, setShowNoteEditor] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [mobilePanel, setMobilePanel] = useState('canvas'); // 'nodes', 'canvas', 'notes'
+  const [mobilePanel, setMobilePanel] = useState('canvas'); // 'nodes', 'canvas', 'notes', 'whatsapp'
+  const [showWhatsAppConfig, setShowWhatsAppConfig] = useState(false);
+  const [useEnhancedEditor, setUseEnhancedEditor] = useState(true);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -448,11 +453,12 @@ export default function PlannerWorkspace({ flow, onBack, artistId }) {
         </div>
 
         {/* Mobile Tabs */}
-        <div className="flex border-b border-gray-800 bg-gray-900/80 flex-shrink-0">
+        <div className="flex border-b border-gray-800 bg-gray-900/80 flex-shrink-0 overflow-x-auto">
           {[
             { key: 'nodes', icon: Layers, label: 'Nodes' },
             { key: 'canvas', icon: Edit3, label: 'Canvas' },
             { key: 'notes', icon: FileText, label: 'Notas' },
+            { key: 'whatsapp', icon: MessageCircle, label: 'WhatsApp' },
           ].map(tab => (
             <button
               key={tab.key}
@@ -478,14 +484,23 @@ export default function PlannerWorkspace({ flow, onBack, artistId }) {
           )}
           {mobilePanel === 'notes' && (
             showNoteEditor && selectedNote ? (
-              <MarkdownEditor
-                note={selectedNote}
-                onSave={handleSaveNote}
-                onClose={() => setShowNoteEditor(false)}
-                isFullscreen={false}
-                onToggleFullscreen={() => {}}
-                isMobile={true}
-              />
+              useEnhancedEditor ? (
+                <EnhancedMarkdownEditor
+                  initialContent={selectedNote.content}
+                  initialTitle={selectedNote.title}
+                  onSave={async (data) => { await handleSaveNote(selectedNote.id, data); }}
+                  onTitleChange={(title) => {}}
+                />
+              ) : (
+                <MarkdownEditor
+                  note={selectedNote}
+                  onSave={handleSaveNote}
+                  onClose={() => setShowNoteEditor(false)}
+                  isFullscreen={false}
+                  onToggleFullscreen={() => {}}
+                  isMobile={true}
+                />
+              )
             ) : (
               <NotesSidebar
                 isOpen={true}
@@ -499,6 +514,11 @@ export default function PlannerWorkspace({ flow, onBack, artistId }) {
                 onDeleteNote={handleDeleteNote}
               />
             )
+          )}
+          {mobilePanel === 'whatsapp' && (
+            <div className="p-4 overflow-y-auto h-full">
+              <WhatsAppBotConfig />
+            </div>
           )}
         </div>
       </div>
@@ -520,6 +540,16 @@ export default function PlannerWorkspace({ flow, onBack, artistId }) {
           </button>
           <Layers className="w-4 h-4 text-primary" />
           <span className="font-medium text-white truncate text-sm flex-1">{flow?.title}</span>
+          
+          {/* WhatsApp Bot Config Button */}
+          <button 
+            onClick={() => setShowWhatsAppConfig(true)} 
+            className="p-1.5 hover:bg-white/10 rounded-lg text-green-400 hover:text-green-300"
+            title="Configurar WhatsApp Bot"
+          >
+            <MessageCircle className="w-4 h-4" />
+          </button>
+          
           <button onClick={() => setIsFullscreen(!isFullscreen)} className="p-1.5 hover:bg-white/10 rounded-lg text-gray-400">
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
@@ -548,14 +578,41 @@ export default function PlannerWorkspace({ flow, onBack, artistId }) {
       {showNoteEditor && selectedNote && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <div className="bg-gray-900 rounded-2xl border border-gray-700 shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden">
-            <MarkdownEditor
-              note={selectedNote}
-              onSave={handleSaveNote}
-              onClose={() => setShowNoteEditor(false)}
-              isFullscreen={false}
-              onToggleFullscreen={() => {}}
-              isMobile={false}
-            />
+            {useEnhancedEditor ? (
+              <EnhancedMarkdownEditor
+                initialContent={selectedNote.content}
+                initialTitle={selectedNote.title}
+                onSave={async (data) => { 
+                  await handleSaveNote(selectedNote.id, data); 
+                  setShowNoteEditor(false);
+                }}
+                onTitleChange={(title) => {}}
+              />
+            ) : (
+              <MarkdownEditor
+                note={selectedNote}
+                onSave={handleSaveNote}
+                onClose={() => setShowNoteEditor(false)}
+                isFullscreen={false}
+                onToggleFullscreen={() => {}}
+                isMobile={false}
+              />
+            )}
+            <button 
+              onClick={() => setShowNoteEditor(false)}
+              className="absolute top-4 right-4 p-2 bg-gray-800 hover:bg-gray-700 rounded-full text-gray-400 hover:text-white z-10"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* WhatsApp Config Modal */}
+      {showWhatsAppConfig && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-gray-900 rounded-2xl border border-gray-700 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+            <WhatsAppBotConfig onClose={() => setShowWhatsAppConfig(false)} />
           </div>
         </div>
       )}
