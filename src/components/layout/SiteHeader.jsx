@@ -8,9 +8,9 @@ import {
   Home, Store, Users, Gift, ChevronUp, X
 } from "lucide-react";
 
-// Asset URLs
-const HAT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/08c42110a_CARTOLAEFEITOS.png";
-const TEXT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/0018d42ed_NOMEEFEITO1.png";
+// Asset URLs - usando as imagens neon/3D
+const HAT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/93cd3997f_jestfly1.png";
+const TEXT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/9353b42ef_jestfly2.png";
 
 // Spade icon component
 const SpadeIcon = ({ className }) => (
@@ -33,14 +33,39 @@ const UserIcon = ({ className }) => (
   </svg>
 );
 
-// Navigation items - center item is special (spade/login)
+// Grid/Dashboard icon
+const GridIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+    <rect x="3" y="3" width="7" height="7" rx="1"/>
+    <rect x="14" y="3" width="7" height="7" rx="1"/>
+    <rect x="3" y="14" width="7" height="7" rx="1"/>
+    <rect x="14" y="14" width="7" height="7" rx="1"/>
+  </svg>
+);
+
+// Link/Connect icon
+const LinkIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+  </svg>
+);
+
+// X/Close icon for menu
+const XIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+    <path d="M18 6L6 18M6 6l12 12"/>
+  </svg>
+);
+
+// Navigation items - matching the reference exactly
 const navItems = [
   { id: 'home', icon: Home, href: 'Landing', label: 'Home' },
   { id: 'store', icon: Store, href: 'PublicStore', label: 'Store' },
-  { id: 'community', icon: Users, href: 'PublicCommunity', label: 'Community' },
+  { id: 'grid', icon: GridIcon, href: 'PublicLabs', label: 'Labs' },
   { id: 'center', icon: SpadeIcon, href: null, label: 'Jestfly', isCenter: true },
-  { id: 'airdrop', icon: Gift, href: 'PublicAirdrop', label: 'Airdrops' },
-  { id: 'bookings', icon: CalendarIcon, href: 'PublicBookings', label: 'Bookings' },
+  { id: 'link', icon: LinkIcon, href: 'PublicAirdrop', label: 'Airdrops' },
+  { id: 'close', icon: XIcon, href: 'PublicBookings', label: 'Bookings' },
   { id: 'user', icon: UserIcon, href: null, label: 'Login', isLogin: true },
 ];
 
