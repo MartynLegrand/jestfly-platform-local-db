@@ -1260,25 +1260,25 @@ const NftCardLab = () => {
                       </div>
                     )}
 
-                    {/* Traditional Card Controls */}
+                    {/* Traditional Card Controls - Black Iron */}
                     {activeStyle === 'traditional' && (
                       <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-gray-700">
                         <h4 className="font-medium text-white text-sm flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-red-500" />
-                          Controles do Baralho Metálico
+                          Controles do Baralho Black Iron
                         </h4>
                         <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <Label className="text-xs">Base Metálica</Label>
-                            <Select value={cardData.cardStock} onValueChange={(v) => updateField('cardStock', v)}>
+                            <Label className="text-xs">Tipo de Metal</Label>
+                            <Select value={cardData.metalType} onValueChange={(v) => updateField('metalType', v)}>
                               <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="metallic">Preto Metálico</SelectItem>
-                                <SelectItem value="linen">Linho</SelectItem>
-                                <SelectItem value="plastic">Plástico</SelectItem>
-                                <SelectItem value="vintage">Vintage</SelectItem>
+                                <SelectItem value="blackiron">Black Iron (Premium)</SelectItem>
+                                <SelectItem value="black">Preto Fosco</SelectItem>
+                                <SelectItem value="silver">Prata</SelectItem>
+                                <SelectItem value="gold">Ouro</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
@@ -1324,14 +1324,124 @@ const NftCardLab = () => {
                             <Slider value={[cardData.borderWidth]} onValueChange={([v]) => updateField('borderWidth', v)} min={4} max={24} step={2} />
                           </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-4 pt-2">
+                        <div className="grid grid-cols-2 gap-4 pt-2 border-t border-gray-800 mt-2">
                           <div className="flex items-center justify-between">
                             <Label className="text-xs">Letras Holo</Label>
                             <Switch checked={cardData.holoLetters} onCheckedChange={(v) => updateField('holoLetters', v)} />
                           </div>
                           <div className="flex items-center justify-between">
-                            <Label className="text-xs">Ícones Holo</Label>
+                            <Label className="text-xs">Naipes Holo</Label>
                             <Switch checked={cardData.holoIcons} onCheckedChange={(v) => updateField('holoIcons', v)} />
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Luz de Borda</Label>
+                            <Switch checked={cardData.showBorderGlow} onCheckedChange={(v) => updateField('showBorderGlow', v)} />
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Reflexo Metálico</Label>
+                            <Switch checked={cardData.showReflection} onCheckedChange={(v) => updateField('showReflection', v)} />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Mansion Access Card Controls */}
+                    {activeStyle === 'mansion' && (
+                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-amber-800/50">
+                        <h4 className="font-medium text-amber-400 text-sm flex items-center gap-2">
+                          🏛️ Controles Mansion Access
+                        </h4>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label className="text-xs">Nível de Acesso</Label>
+                            <Select value={cardData.accessLevel} onValueChange={(v) => updateField('accessLevel', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="VIP">⭐ VIP</SelectItem>
+                                <SelectItem value="VVIP">👑 VVIP</SelectItem>
+                                <SelectItem value="Platinum">💎 Platinum</SelectItem>
+                                <SelectItem value="Diamond">💠 Diamond</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Item Interno</Label>
+                            <Select value={cardData.innerItemType} onValueChange={(v) => updateField('innerItemType', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="key">🔑 Chave</SelectItem>
+                                <SelectItem value="crown">👑 Coroa</SelectItem>
+                                <SelectItem value="star">⭐ Estrela</SelectItem>
+                                <SelectItem value="gem">💎 Gema</SelectItem>
+                                <SelectItem value="custom">📤 Customizado</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Tamanho do Cubo</Label>
+                              <span className="text-xs text-amber-400">{cardData.cubeSize}%</span>
+                            </div>
+                            <Slider value={[cardData.cubeSize]} onValueChange={([v]) => updateField('cubeSize', v)} min={40} max={80} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Parallax</Label>
+                              <span className="text-xs text-amber-400">{cardData.parallaxIntensity}%</span>
+                            </div>
+                            <Slider value={[cardData.parallaxIntensity]} onValueChange={([v]) => updateField('parallaxIntensity', v)} max={100} step={5} />
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between pt-2">
+                          <Label className="text-xs">Rotação do Cubo</Label>
+                          <Switch checked={cardData.cubeRotation} onCheckedChange={(v) => updateField('cubeRotation', v)} />
+                        </div>
+                        {cardData.innerItemType === 'custom' && (
+                          <div className="space-y-2 pt-2 border-t border-gray-800">
+                            <Label className="text-xs">Upload do Item</Label>
+                            <label className="flex flex-col items-center gap-2 p-4 border-2 border-dashed border-amber-700/50 rounded-xl cursor-pointer hover:border-amber-500/50 transition-colors">
+                              <Upload className="w-6 h-6 text-amber-500" />
+                              <span className="text-xs text-gray-400">
+                                {cardData.innerItemUrl ? "Trocar imagem" : "Enviar imagem do item"}
+                              </span>
+                              <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) updateField('innerItemUrl', URL.createObjectURL(file));
+                              }} />
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Coin Controls */}
+                    {activeStyle === 'coin' && (
+                      <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-purple-800/50">
+                        <h4 className="font-medium text-purple-400 text-sm flex items-center gap-2">
+                          💰 Tokens Jestfly
+                        </h4>
+                        <p className="text-xs text-gray-500">
+                          3 tokens principais do ecossistema Jestfly com design 3D premium.
+                        </p>
+                        <div className="grid grid-cols-3 gap-3 mt-4">
+                          <div className="p-3 rounded-lg bg-purple-500/10 border border-purple-500/30 text-center">
+                            <span className="text-2xl">✦</span>
+                            <p className="text-xs text-purple-400 font-bold mt-1">JestCoin</p>
+                            <p className="text-[10px] text-gray-500">Moeda principal</p>
+                          </div>
+                          <div className="p-3 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-center">
+                            <span className="text-2xl">✈</span>
+                            <p className="text-xs text-cyan-400 font-bold mt-1">FlyCoin</p>
+                            <p className="text-[10px] text-gray-500">Viagens</p>
+                          </div>
+                          <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-center">
+                            <span className="text-2xl">🏛</span>
+                            <p className="text-xs text-amber-400 font-bold mt-1">MansionCoin</p>
+                            <p className="text-[10px] text-gray-500">Acesso VIP</p>
                           </div>
                         </div>
                       </div>
