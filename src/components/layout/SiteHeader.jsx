@@ -5,24 +5,17 @@ import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { 
-  Home, Store, Users, Gift, ChevronUp, X
+  Home, Store, Users, Gift, ChevronUp, X, Calendar
 } from "lucide-react";
 
 // Asset URLs
-const HAT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/08c42110a_CARTOLAEFEITOS.png";
-const TEXT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/0018d42ed_NOMEEFEITO1.png";
+const HAT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/93cd3997f_jestfly1.png";
+const TEXT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/9353b42ef_jestfly2.png";
 
 // Spade icon component
 const SpadeIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
     <path d="M12 2C12 2 4 10 4 14c0 2.5 2 4.5 4.5 4.5 1.5 0 2.8-.7 3.5-1.8v3.3h-2v2h4v-2h-2v-3.3c.7 1.1 2 1.8 3.5 1.8 2.5 0 4.5-2 4.5-4.5C20 10 12 2 12 2z"/>
-  </svg>
-);
-
-// Calendar icon
-const CalendarIcon = ({ className }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
-    <path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z"/>
   </svg>
 );
 
@@ -33,14 +26,14 @@ const UserIcon = ({ className }) => (
   </svg>
 );
 
-// Navigation items - center item is special (spade/login)
+// Navigation items - 7 items with center being special
 const navItems = [
   { id: 'home', icon: Home, href: 'Landing', label: 'Home' },
   { id: 'store', icon: Store, href: 'PublicStore', label: 'Store' },
   { id: 'community', icon: Users, href: 'PublicCommunity', label: 'Community' },
   { id: 'center', icon: SpadeIcon, href: null, label: 'Jestfly', isCenter: true },
   { id: 'airdrop', icon: Gift, href: 'PublicAirdrop', label: 'Airdrops' },
-  { id: 'bookings', icon: CalendarIcon, href: 'PublicBookings', label: 'Bookings' },
+  { id: 'bookings', icon: Calendar, href: 'PublicBookings', label: 'Bookings' },
   { id: 'user', icon: UserIcon, href: null, label: 'Login', isLogin: true },
 ];
 
@@ -54,7 +47,10 @@ const DockItem = ({ item, mouseX, onCenterHover, isCenterHovered }) => {
     return val - bounds.x - bounds.width / 2;
   });
 
-  const widthSync = useTransform(distance, [-150, 0, 150], [44, 64, 44]);
+  // Center item grows more on hover
+  const baseSize = item.isCenter ? 56 : 48;
+  const maxSize = item.isCenter ? 80 : 68;
+  const widthSync = useTransform(distance, [-120, 0, 120], [baseSize, maxSize, baseSize]);
   const width = useSpring(widthSync, { mass: 0.1, stiffness: 150, damping: 12 });
 
   const handleClick = () => {
@@ -85,44 +81,25 @@ const DockItem = ({ item, mouseX, onCenterHover, isCenterHovered }) => {
       className={cn(
         "relative flex items-center justify-center rounded-full cursor-pointer transition-all duration-200",
         item.isCenter 
-          ? "bg-[#1a1a24]" 
-          : "bg-[#1a1a24]/80 hover:bg-[#252535]"
+          ? "bg-[#1a1a24] border-2 border-[#252535]" 
+          : "bg-[#1a1a24]/90"
       )}
     >
-      {/* Center item shows hat on hover, otherwise spade */}
+      {/* Center item - shows spade, hat appears above on hover */}
       {item.isCenter ? (
-        <AnimatePresence mode="wait">
-          {isCenterHovered ? (
-            <motion.div
-              key="circle"
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0 }}
-              className="w-full h-full rounded-full bg-[#0a0a10] flex items-center justify-center"
-            />
-          ) : (
-            <motion.div
-              key="spade"
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-            >
-              <Icon className="w-[45%] h-[45%] text-gray-300" />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <Icon className="w-[50%] h-[50%] text-gray-300" />
       ) : (
-        <Icon className="w-[40%] h-[40%] text-gray-400" />
+        <Icon className="w-[42%] h-[42%] text-gray-500" />
       )}
       
-      {/* Tooltip */}
+      {/* Tooltip - only for non-center items */}
       <AnimatePresence>
         {isHovered && !item.isCenter && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 4 }}
-            className="absolute -bottom-7 left-1/2 -translate-x-1/2 px-2 py-1 bg-[#1a1a24] border border-[#2a2a3a] rounded text-[10px] text-gray-400 whitespace-nowrap"
+            className="absolute -bottom-7 left-1/2 -translate-x-1/2 px-2 py-1 bg-[#1a1a24] border border-[#2a2a3a] rounded text-[10px] text-gray-400 whitespace-nowrap z-50"
           >
             {item.label}
           </motion.div>
