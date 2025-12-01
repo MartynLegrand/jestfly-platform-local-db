@@ -23,9 +23,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import RoadmapSidebar from "@/components/roadmap/RoadmapSidebar";
 import RoadmapDetail from "@/components/roadmap/RoadmapDetail";
+import RoadmapFullPage from "@/components/roadmap/RoadmapFullPage";
 import ArchitectureCanvasV3 from "@/components/architecture/ArchitectureCanvasV3";
 import RoadmapService from "@/components/roadmap/RoadmapService";
 import HealthDashboard from "@/components/architecture/HealthDashboard";
+import AutoLinkService from "@/components/architecture/AutoLinkService";
 
 // Changelog Entry Component
 function ChangelogCard({ entry }) {
@@ -385,12 +387,10 @@ export default function AdminRoadmap() {
         {/* Main Content Area */}
         <div className="flex-1 overflow-hidden">
           {activeTab === 'roadmaps' && (
-            <RoadmapDetail
-              roadmap={selectedRoadmap}
-              onUpdate={(data) => {
-                RoadmapService.updateRoadmap(selectedRoadmapId, data);
-                queryClient.invalidateQueries(['jest-roadmaps']);
-              }}
+            <RoadmapFullPage
+              selectedRoadmapId={selectedRoadmapId}
+              onSelectRoadmap={setSelectedRoadmapId}
+              onCreateRoadmap={() => setShowCreateModal(true)}
             />
           )}
 
