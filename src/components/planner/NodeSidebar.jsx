@@ -8,7 +8,9 @@ import {
   Settings, Shield, BarChart3, Palette, Navigation, Layers, Globe,
   Ticket, ShoppingBag, Coins, Trophy, Heart, Share2, Radio,
   FileUp, Link2, Repeat, GitBranch, PlayCircle, PauseCircle, Clock,
-  AlertTriangle, CheckCircle, XCircle, HelpCircle, Info, Bookmark
+  AlertTriangle, CheckCircle, XCircle, HelpCircle, Info, Bookmark,
+  Briefcase, DollarSign, TrendingDown, TrendingUp, PieChart, Target,
+  BookOpen, Smile, Star, CheckSquare
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -126,6 +128,58 @@ const NODE_CATEGORIES = {
       { type: "validate", label: "Validate", icon: CheckCircle, description: "Validate data" },
       { type: "log", label: "Log", icon: Info, description: "Debug log" },
       { type: "error", label: "Error", icon: AlertTriangle, description: "Throw error" },
+    ]
+  },
+  
+  career: {
+    label: "Carreira",
+    icon: Briefcase,
+    color: "indigo",
+    nodes: [
+      { type: "job_application", label: "Candidatura", icon: FileText, description: "Gerenciar aplicações" },
+      { type: "interview_schedule", label: "Agendar Entrevista", icon: Calendar, description: "Marcar entrevista" },
+      { type: "career_goal", label: "Meta de Carreira", icon: Trophy, description: "Definir objetivos" },
+      { type: "skill_tracker", label: "Habilidades", icon: Star, description: "Rastrear skills" },
+      { type: "networking", label: "Networking", icon: Users, description: "Gerir contatos" },
+    ]
+  },
+  
+  finance: {
+    label: "Finanças",
+    icon: DollarSign,
+    color: "emerald",
+    nodes: [
+      { type: "expense", label: "Despesa", icon: TrendingDown, description: "Registrar gasto" },
+      { type: "income", label: "Receita", icon: TrendingUp, description: "Registrar ganho" },
+      { type: "invoice", label: "Fatura", icon: FileText, description: "Criar fatura" },
+      { type: "budget", label: "Orçamento", icon: PieChart, description: "Planejar gastos" },
+      { type: "financial_report", label: "Relatório", icon: BarChart3, description: "Gerar relatório" },
+    ]
+  },
+  
+  personal: {
+    label: "Vida Pessoal",
+    icon: Heart,
+    color: "rose",
+    nodes: [
+      { type: "habit_tracker", label: "Hábito", icon: CheckSquare, description: "Rastrear hábito" },
+      { type: "goal_setter", label: "Meta Pessoal", icon: Target, description: "Definir meta" },
+      { type: "reminder", label: "Lembrete", icon: Bell, description: "Criar lembrete" },
+      { type: "journal_entry", label: "Diário", icon: BookOpen, description: "Entrada de diário" },
+      { type: "mood_tracker", label: "Humor", icon: Smile, description: "Registrar humor" },
+    ]
+  },
+  
+  social: {
+    label: "Redes Sociais",
+    icon: Share2,
+    color: "purple",
+    nodes: [
+      { type: "social_post", label: "Post Social", icon: MessageSquare, description: "Publicar em redes" },
+      { type: "schedule_post", label: "Agendar Post", icon: Clock, description: "Agendar publicação" },
+      { type: "social_analytics", label: "Analytics", icon: TrendingUp, description: "Analisar métricas" },
+      { type: "hashtag_research", label: "Hashtags", icon: Hash, description: "Pesquisar hashtags" },
+      { type: "engagement_tracker", label: "Engajamento", icon: Heart, description: "Rastrear interações" },
     ]
   },
 };
