@@ -8,7 +8,7 @@ import {
   Settings, BarChart3, Layers, FileText, Image, ChevronLeft,
   ChevronRight, Sparkles, Compass, Shield, Terminal, Radio,
   Palette, Navigation, LayoutGrid, Award, Zap, Wand2, Trophy, Target,
-  Activity, User, ShoppingBag, Lock, Crown, Coins, Wallet, Bot, MessageCircle, Map } from
+  Activity, User, ShoppingBag, Lock, Crown, Coins, Wallet, Bot, MessageCircle, Map, Download, Database } from
 "lucide-react";
 
 const iconMap = {
@@ -16,7 +16,7 @@ const iconMap = {
   Settings, BarChart3, Layers, FileText, Image, Sparkles,
   Compass, Shield, Terminal, Radio, Palette, Navigation,
   LayoutGrid, Award, Zap, Wand2, Trophy, Target, Activity, User,
-  ShoppingBag, Lock, Crown, Coins, Wallet, Bot, MessageCircle, Map
+  ShoppingBag, Lock, Crown, Coins, Wallet, Bot, MessageCircle, Map, Download, Database
 };
 
 // Navegação para artistas NÃO oficiais (mesma visão do fan, mas com opção de solicitar verificação)
@@ -165,7 +165,11 @@ const getNavItems = (persona, isOfficialArtist = false) => {
     { group: "System", items: [
       { id: "permissions", label: "Permissões", icon: "Lock", path: "AdminPermissions" },
       { id: "integrations", label: "Integrations", icon: "Zap", path: "AdminIntegrations" },
-      { id: "audit", label: "Audit Log", icon: "Shield", path: "AdminAudit" }]
+      { id: "audit", label: "Audit Log", icon: "Shield", path: "AdminAudit" },
+      { id: "arch-audit", label: "Arquitetura", icon: "Database", path: "AdminArchitectureAudit" }]
+    },
+    { group: "Export", items: [
+      { id: "export-data", label: "Exportar Dados", icon: "Download", path: "AdminExportData" }]
     }]
 
   };
