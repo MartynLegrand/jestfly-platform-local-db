@@ -152,16 +152,26 @@ const DockItem = ({ item, mouseX, onCenterHover, isCenterHovered }) => {
       className="relative flex items-center justify-center rounded-full cursor-pointer"
       initial={false}
     >
+      {/* Glow border gradient */}
+      <div 
+        className="absolute -inset-[1px] rounded-full opacity-60"
+        style={{
+          background: `linear-gradient(135deg, ${GLOW_PRIMARY}, ${GLOW_SECONDARY}, ${GLOW_ACCENT})`,
+          filter: item.isCenter ? 'blur(3px)' : 'blur(2px)',
+        }}
+      />
+      
       {/* Glass background with soft light reflection */}
       <div 
         className="absolute inset-0 rounded-full backdrop-blur-sm"
         style={{
           background: item.isCenter 
-            ? `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(100,100,120,0.15) 0%, rgba(30,30,40,0.9) 70%)`
-            : `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(80,80,100,0.12) 0%, rgba(25,25,35,0.9) 70%)`,
+            ? `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(139,92,246,0.08) 0%, rgba(30,30,40,0.95) 70%)`
+            : `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(139,92,246,0.05) 0%, rgba(25,25,35,0.95) 70%)`,
           boxShadow: `
-            inset 0 1px 1px rgba(255,255,255,0.06),
+            inset 0 1px 1px rgba(255,255,255,0.08),
             inset 0 -1px 2px rgba(0,0,0,0.3),
+            0 0 20px rgba(139,92,246,0.15),
             0 2px 8px rgba(0,0,0,0.3)
           `,
         }}
