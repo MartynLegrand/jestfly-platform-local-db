@@ -15,6 +15,7 @@ import HolographicCard from "@/components/nft-lab/cards/HolographicCard";
 import PremiumCard from "@/components/nft-lab/cards/PremiumCard";
 import TraditionalCard from "@/components/nft-lab/cards/TraditionalCard";
 import PassTicket from "@/components/nft-lab/cards/PassTicket";
+import MansionAccessCard from "@/components/nft-lab/cards/MansionAccessCard";
 
 const CARD_COMPONENTS = {
   basic: BasicCard,
@@ -22,6 +23,7 @@ const CARD_COMPONENTS = {
   premium: PremiumCard,
   traditional: TraditionalCard,
   pass: PassTicket,
+  mansion: MansionAccessCard,
 };
 
 const Interactive3DPreview = ({ 
