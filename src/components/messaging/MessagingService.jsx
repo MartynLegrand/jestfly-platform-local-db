@@ -257,4 +257,5 @@ class MessagingServiceClass {
 }
 
 export const messagingService = new MessagingServiceClass();
+export const MessagingService = messagingService;
 export default messagingService;
