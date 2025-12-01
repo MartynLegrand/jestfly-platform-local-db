@@ -1,250 +1,135 @@
-/**
- * RealtimeMessaging - Hook para updates em tempo real de mensagens
- * Usa polling otimizado para simular realtime
- */
-
-import { useEffect, useRef, useState } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { base44 } from "@/api/base44Client";
 
 /**
- * Hook para realtime messaging via polling
- * @param {string} conversationId - ID da conversa
- * @param {boolean} enabled - Se o polling está ativo
- * @param {number} interval - Intervalo de polling em ms (padrão: 3000)
+ * RealtimeMessaging - Polling-based realtime updates
+ * Escuta atualizações de mensagens e conversas via polling
  */
-export function useRealtimeMessages(conversationId, enabled = true, interval = 3000) {
-  const queryClient = useQueryClient();
+
+export function useRealtimeMessages(conversationId, onNewMessage) {
   const lastMessageIdRef = useRef(null);
-  const [isOnline, setIsOnline] = useState(true);
-
-  useEffect(() => {
-    if (!conversationId || !enabled) return;
-
-    let intervalId;
-    let isActive = true;
-
-    const poll = async () => {
-      if (!isActive) return;
-
-      try {
-        // Buscar novas mensagens
-        const messages = await base44.entities.Message.filter(
-          { conversation_id: conversationId },
-          '-created_date',
-          50
-        );
-
-        if (messages.length > 0) {
-          const latestMessageId = messages[0].id;
-
-          // Se há nova mensagem, invalidar query
-          if (lastMessageIdRef.current && lastMessageIdRef.current !== latestMessageId) {
-            queryClient.invalidateQueries(['messages', conversationId]);
-            queryClient.invalidateQueries(['conversations']);
-          }
-
-          lastMessageIdRef.current = latestMessageId;
-        }
-
-        setIsOnline(true);
-      } catch (error) {
-        console.error('Realtime polling error:', error);
-        setIsOnline(false);
-      }
-    };
-
-    // Poll imediato
-    poll();
-
-    // Configurar intervalo
-    intervalId = setInterval(poll, interval);
-
-    return () => {
-      isActive = false;
-      if (intervalId) clearInterval(intervalId);
-    };
-  }, [conversationId, enabled, interval, queryClient]);
-
-  return { isOnline };
-}
-
-/**
- * Hook para typing indicators
- * @param {string} conversationId
- * @param {string} userId
- */
-export function useTypingIndicator(conversationId, userId) {
-  const [typingUsers, setTypingUsers] = useState([]);
-  const typingTimeoutRef = useRef(null);
-
-  const startTyping = async () => {
-    // Broadcast que está digitando (via metadata na conversa)
-    try {
-      const conversation = await base44.entities.Conversation.get(conversationId);
-      const typing = conversation.metadata?.typing || {};
-      typing[userId] = Date.now();
-
-      await base44.entities.Conversation.update(conversationId, {
-        metadata: {
-          ...conversation.metadata,
-          typing,
-        },
-      });
-
-      // Auto-clear após 5 segundos
-      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-      typingTimeoutRef.current = setTimeout(() => stopTyping(), 5000);
-    } catch (e) {
-      console.error('Typing indicator error:', e);
-    }
-  };
-
-  const stopTyping = async () => {
-    try {
-      const conversation = await base44.entities.Conversation.get(conversationId);
-      const typing = conversation.metadata?.typing || {};
-      delete typing[userId];
-
-      await base44.entities.Conversation.update(conversationId, {
-        metadata: {
-          ...conversation.metadata,
-          typing,
-        },
-      });
-    } catch (e) {
-      console.error('Stop typing error:', e);
-    }
-  };
+  const pollingIntervalRef = useRef(null);
 
   useEffect(() => {
     if (!conversationId) return;
 
-    let intervalId;
-    let isActive = true;
-
-    const pollTyping = async () => {
-      if (!isActive) return;
-
+    const pollMessages = async () => {
       try {
-        const conversation = await base44.entities.Conversation.get(conversationId);
-        const typing = conversation.metadata?.typing || {};
-        const now = Date.now();
+        const messages = await base44.entities.Message.filter(
+          { conversation_id: conversationId },
+          '-created_date',
+          10
+        );
 
-        // Filtrar usuários que digitaram nos últimos 5 segundos
-        const activeTyping = Object.entries(typing)
-          .filter(([uid, timestamp]) => 
-            uid !== userId && (now - timestamp) < 5000
-          )
-          .map(([uid]) => uid);
-
-        setTypingUsers(activeTyping);
-      } catch (e) {
-        console.error('Typing poll error:', e);
+        if (messages.length > 0) {
+          const latestMessage = messages[0];
+          
+          if (lastMessageIdRef.current && latestMessage.id !== lastMessageIdRef.current) {
+            if (onNewMessage) {
+              onNewMessage(latestMessage);
+            }
+          }
+          
+          lastMessageIdRef.current = latestMessage.id;
+        }
+      } catch (error) {
+        console.error('Polling error:', error);
       }
     };
 
-    // Poll a cada 2 segundos
-    intervalId = setInterval(pollTyping, 2000);
+    pollMessages();
+    pollingIntervalRef.current = setInterval(pollMessages, 3000);
 
     return () => {
-      isActive = false;
-      if (intervalId) clearInterval(intervalId);
-      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+      }
     };
-  }, [conversationId, userId]);
-
-  return {
-    typingUsers,
-    startTyping,
-    stopTyping,
-  };
+  }, [conversationId, onNewMessage]);
 }
 
-/**
- * Hook para presence (online/offline)
- */
-export function usePresence(userId) {
-  const [onlineUsers, setOnlineUsers] = useState(new Set());
+export function useRealtimeConversations(userId, onUpdate) {
+  const pollingIntervalRef = useRef(null);
 
   useEffect(() => {
     if (!userId) return;
 
-    let intervalId;
-    let isActive = true;
-
-    // Atualizar próprio status
-    const updateOwnPresence = async () => {
+    const pollConversations = async () => {
       try {
-        const profiles = await base44.entities.Profile.filter({ created_by: userId });
-        if (profiles[0]) {
-          await base44.entities.Profile.update(profiles[0].id, {
-            last_seen: new Date().toISOString(),
-            is_online: true,
-          });
-        }
-      } catch (e) {
-        console.error('Presence update error:', e);
-      }
-    };
-
-    // Buscar status de outros usuários
-    const pollPresence = async () => {
-      if (!isActive) return;
-
-      try {
-        const profiles = await base44.entities.Profile.list();
-        const now = Date.now();
-        const online = new Set();
-
-        profiles.forEach(p => {
-          if (p.last_seen) {
-            const lastSeen = new Date(p.last_seen).getTime();
-            // Considerar online se visto nos últimos 2 minutos
-            if (now - lastSeen < 2 * 60 * 1000) {
-              online.add(p.created_by);
-            }
-          }
+        const conversations = await base44.entities.Conversation.filter({
+          participant_ids: userId,
         });
 
-        setOnlineUsers(online);
-      } catch (e) {
-        console.error('Presence poll error:', e);
+        if (onUpdate) {
+          onUpdate(conversations);
+        }
+      } catch (error) {
+        console.error('Conversations polling error:', error);
       }
     };
 
-    // Update próprio status a cada 30s
-    updateOwnPresence();
-    const presenceInterval = setInterval(updateOwnPresence, 30000);
+    pollConversations();
+    pollingIntervalRef.current = setInterval(pollConversations, 5000);
 
-    // Poll presence de outros a cada 10s
-    pollPresence();
-    intervalId = setInterval(pollPresence, 10000);
-
-    // Cleanup ao sair
     return () => {
-      isActive = false;
-      if (intervalId) clearInterval(intervalId);
-      if (presenceInterval) clearInterval(presenceInterval);
-
-      // Marcar como offline
-      base44.entities.Profile.filter({ created_by: userId }).then(profiles => {
-        if (profiles[0]) {
-          base44.entities.Profile.update(profiles[0].id, {
-            is_online: false,
-          });
-        }
-      });
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+      }
     };
-  }, [userId]);
-
-  const isOnline = (checkUserId) => onlineUsers.has(checkUserId);
-
-  return { onlineUsers, isOnline };
+  }, [userId, onUpdate]);
 }
 
-export default {
-  useRealtimeMessages,
-  useTypingIndicator,
-  usePresence,
-};
+export function useRealtimeNotifications(userId, onNewNotification) {
+  const lastCheckRef = useRef(new Date().toISOString());
+  const pollingIntervalRef = useRef(null);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const pollNotifications = async () => {
+      try {
+        const notifications = await base44.entities.Notification.filter(
+          { user_id: userId, is_read: false },
+          '-created_date',
+          20
+        );
+
+        const newOnes = notifications.filter(n => 
+          new Date(n.created_date) > new Date(lastCheckRef.current)
+        );
+
+        if (newOnes.length > 0 && onNewNotification) {
+          newOnes.forEach(notification => {
+            onNewNotification(notification);
+          });
+        }
+
+        lastCheckRef.current = new Date().toISOString();
+      } catch (error) {
+        console.error('Notifications polling error:', error);
+      }
+    };
+
+    pollNotifications();
+    pollingIntervalRef.current = setInterval(pollNotifications, 10000);
+
+    return () => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+      }
+    };
+  }, [userId, onNewNotification]);
+}
+
+export function useTypingIndicator(conversationId, userId) {
+  const sendTyping = async () => {
+    try {
+      // Enviar indicador de "digitando" (mock - sem implementação real ainda)
+      console.log(`${userId} is typing in ${conversationId}`);
+    } catch (error) {
+      console.error('Typing indicator error:', error);
+    }
+  };
+
+  return { sendTyping };
+}
