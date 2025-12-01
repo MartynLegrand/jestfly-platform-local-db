@@ -718,27 +718,51 @@ export default function NodeDetailPanel({
                 <div className="space-y-1">
                   {nodeEdges.outgoing.map(edge => (
                     <div key={edge.id} className={cn(
-                      "flex items-center justify-between p-2 rounded-lg border text-sm",
-                      edge.is_active ? "bg-gray-800/30 border-gray-700" : "bg-red-500/10 border-red-500/30"
+                      "p-2 rounded-lg border text-sm",
+                      edge.is_active ? "bg-gray-800/30 border-gray-700" : 
+                      edge.status === 'planned' ? "bg-blue-500/10 border-blue-500/30" :
+                      "bg-red-500/10 border-red-500/30"
                     )}>
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className={cn("w-1.5 h-1.5 rounded-full shrink-0", edge.is_active ? "bg-emerald-500" : "bg-red-500")} />
-                        <span className="truncate text-white">{getNodeName(edge.to_node_id)}</span>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <JBadge variant="outline" size="sm">{edge.relation_type?.replace(/_/g, ' ')}</JBadge>
-                        {onHighlightNode && (
-                          <button onClick={() => onHighlightNode(edge.to_node_id)} className="p-1 hover:bg-gray-700 rounded">
-                            <Eye className="w-3 h-3 text-gray-400" />
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className={cn(
+                            "w-1.5 h-1.5 rounded-full shrink-0", 
+                            edge.is_active ? "bg-emerald-500" : 
+                            edge.status === 'planned' ? "bg-blue-500" : "bg-red-500"
+                          )} />
+                          <span className="truncate text-white">{getNodeName(edge.to_node_id)}</span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <JBadge 
+                            variant={edge.status === 'planned' ? 'info' : 'outline'} 
+                            size="sm"
+                          >
+                            {edge.relation_type?.replace(/_/g, ' ')}
+                          </JBadge>
+                          {onHighlightNode && (
+                            <button onClick={() => onHighlightNode(edge.to_node_id)} className="p-1 hover:bg-gray-700 rounded">
+                              <Eye className="w-3 h-3 text-gray-400" />
+                            </button>
+                          )}
+                          <button onClick={() => onToggleEdge(edge.id, !edge.is_active)} className="p-1 hover:bg-gray-700 rounded">
+                            {edge.is_active ? <Unlink2 className="w-3 h-3 text-gray-400" /> : <Link2 className="w-3 h-3 text-emerald-400" />}
                           </button>
-                        )}
-                        <button onClick={() => onToggleEdge(edge.id, !edge.is_active)} className="p-1 hover:bg-gray-700 rounded">
-                          {edge.is_active ? <Unlink2 className="w-3 h-3 text-gray-400" /> : <Link2 className="w-3 h-3 text-emerald-400" />}
-                        </button>
-                        <button onClick={() => onDeleteEdge(edge.id)} className="p-1 hover:bg-red-500/20 rounded">
-                          <Trash2 className="w-3 h-3 text-gray-400 hover:text-red-400" />
-                        </button>
+                          <button onClick={() => onDeleteEdge(edge.id)} className="p-1 hover:bg-red-500/20 rounded">
+                            <Trash2 className="w-3 h-3 text-gray-400 hover:text-red-400" />
+                          </button>
+                        </div>
                       </div>
+                      {/* Edge label and notes */}
+                      {(edge.label || edge.notes) && (
+                        <div className="mt-1.5 pl-3.5 border-l border-gray-700 ml-0.5">
+                          {edge.label && (
+                            <p className="text-[10px] text-gray-400 italic">"{edge.label}"</p>
+                          )}
+                          {edge.notes && (
+                            <p className="text-[10px] text-amber-400/70 mt-0.5">📝 {edge.notes}</p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
