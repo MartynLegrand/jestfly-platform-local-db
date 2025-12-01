@@ -141,7 +141,8 @@ const getNavItems = (persona, isOfficialArtist = false) => {
       { id: "users", label: "Users", icon: "Users", path: "AdminUsers" },
       { id: "media", label: "Media Library", icon: "Image", path: "AdminMedia" },
       { id: "resources", label: "Recursos", icon: "BookOpen", path: "AdminResources" },
-      { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" }]
+      { id: "design", label: "Design System", icon: "Layers", path: "AdminDesignSystem" },
+      { id: "public-pages", label: "Páginas Públicas", icon: "LayoutGrid", path: "AdminPublicPages" }]
     },
     { group: "Economy", items: [
       { id: "store", label: "Store Config", icon: "Store", path: "ArtistStore" },
