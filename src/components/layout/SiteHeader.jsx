@@ -75,11 +75,20 @@ const UserIcon = ({ className }) => (
   </svg>
 );
 
-// Navigation items - public pages only + login
+// Labs/NFT Gallery
+const LabsIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
+    <path d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714a2.25 2.25 0 00.659 1.591L19 14.5m-4.75-11.396c.251.023.501.05.75.082M19 14.5l-2.47 2.47a.75.75 0 01-.53.22H8a.75.75 0 01-.53-.22L5 14.5m14 0a2.25 2.25 0 00-.659-1.591L14.25 8.818m-4.5 0L5.659 12.91A2.25 2.25 0 005 14.5"/>
+    <path d="M12 17.5v3"/>
+  </svg>
+);
+
+// Navigation items - public pages only + login (center item is in the middle)
 const navItems = [
   { id: 'home', icon: HomeIcon, href: 'Landing', label: 'Home' },
   { id: 'store', icon: StoreIcon, href: 'PublicStore', label: 'Store' },
   { id: 'community', icon: CommunityIcon, href: 'PublicCommunity', label: 'Community' },
+  { id: 'labs', icon: LabsIcon, href: 'PublicLabs', label: 'Labs' },
   { id: 'center', icon: SpadeIcon, href: null, label: 'Jestfly', isCenter: true },
   { id: 'airdrop', icon: GiftIcon, href: 'PublicAirdrop', label: 'Airdrops' },
   { id: 'live', icon: LiveIcon, href: 'PublicLive', label: 'Live' },
