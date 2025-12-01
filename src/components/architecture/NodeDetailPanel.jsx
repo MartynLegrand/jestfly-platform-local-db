@@ -212,7 +212,8 @@ export default function NodeDetailPanel({
   onToggleEdge,
   onDeleteEdge,
   onHighlightNode,
-  onOpenCodeEditor
+  onOpenCodeEditor,
+  onCreateEdge
 }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [isEditing, setIsEditing] = useState(false);
@@ -696,6 +697,17 @@ export default function NodeDetailPanel({
 
           {/* Connections Tab */}
           <TabsContent value="connections" className="p-4 space-y-4 m-0">
+            {/* Add connection button */}
+            {onCreateEdge && (
+              <button
+                onClick={onCreateEdge}
+                className="w-full p-3 rounded-lg border-2 border-dashed border-gray-700 hover:border-primary/50 hover:bg-primary/5 transition-colors flex items-center justify-center gap-2 text-gray-400 hover:text-primary"
+              >
+                <Link2 className="w-4 h-4" />
+                <span className="text-sm">Criar Nova Conexão</span>
+              </button>
+            )}
+
             <div>
               <h4 className="text-xs font-medium text-gray-400 mb-2 flex items-center gap-1">
                 <ArrowRight className="w-3 h-3" /> Saindo ({nodeEdges.outgoing.length})
