@@ -30,6 +30,9 @@ import ViewModeToggle, { filterNodesByViewMode } from './ViewModeToggle';
 import CodeEditorModal from './CodeEditorModal';
 import ArchitectureChangelogPanel from './ArchitectureChangelogPanel';
 import { useResponsive, TouchCanvasControls } from './ResponsiveCanvasWrapper';
+import { healthCheckService } from './HealthCheckService';
+import { DrawEdgeLine, QuickEdgePanel, useDrawEdgeMode } from './DrawEdgeMode';
+import { codeGeneratorService } from './CodeGeneratorService';
 
 // === HEALTH CONFIG ===
 const HEALTH_CONFIG = {
@@ -587,6 +590,9 @@ export default function ArchitectureCanvasV3() {
   const [codeEditorFile, setCodeEditorFile] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showChangelog, setShowChangelog] = useState(false);
+  const [healthResults, setHealthResults] = useState({});
+  const [isDrawingEdge, setIsDrawingEdge] = useState(false);
+  const [generatingCode, setGeneratingCode] = useState(null);
 
   // Responsive
   const { isMobile, isTablet, isDesktop } = useResponsive();
@@ -613,6 +619,63 @@ export default function ArchitectureCanvasV3() {
     queryFn: () => base44.entities.ArchitectureNodeRoadmapItem.filter({ node_id: selectedNode?.id }),
     enabled: !!selectedNode?.id
   });
+
+  // Health check subscription
+  useEffect(() => {
+    const unsubscribe = healthCheckService.subscribe((nodeId, result) => {
+      setHealthResults(prev => ({ ...prev, [nodeId]: result }));
+    });
+
+    // Start monitoring all nodes
+    nodes.forEach(node => {
+      healthCheckService.startMonitoring(node);
+    });
+
+    return () => {
+      unsubscribe();
+      healthCheckService.stopAll();
+    };
+  }, [nodes]);
+
+  // Draw edge mode
+  const {
+    isDrawing: isDrawingEdgeMode,
+    sourceNode: drawSourceNode,
+    targetNode: drawTargetNode,
+    showQuickPanel: showDrawQuickPanel,
+    linePositions: drawLinePositions,
+    startDrawing: startDrawingEdge,
+    cancelDrawing: cancelDrawingEdge,
+    confirmEdge: confirmDrawEdge,
+    setShowQuickPanel: setShowDrawQuickPanel
+  } = useDrawEdgeMode({
+    nodes,
+    canvasRef,
+    scale,
+    offset,
+    onCreateEdge: (data) => createEdgeMutation.mutate(data)
+  });
+
+  // Code generation handler
+  const handleGenerateCode = async (node) => {
+    setGeneratingCode(node.id);
+    try {
+      const result = await codeGeneratorService.generateCodeForNode(node, { useAI: true });
+      toast.success(`Código gerado: ${result.filename}`);
+      
+      // Open in code editor
+      setCodeEditorFile({
+        file_path: result.filename,
+        content: result.code,
+        language: result.filename.endsWith('.json') ? 'json' : 'javascript',
+        generated: true
+      });
+    } catch (error) {
+      toast.error('Erro ao gerar código');
+    } finally {
+      setGeneratingCode(null);
+    }
+  };
 
   // Mutations com changelog automático
   const createNodeMutation = useMutation({
