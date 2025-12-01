@@ -103,14 +103,18 @@ export default function SendToStoreModal({
 
   const createProductMutation = useMutation({
     mutationFn: async () => {
+      // Create StoreItem with correct schema fields
       const storeItemData = {
-        title: productData.title,
+        name: productData.title,
         description: productData.description,
-        price: parseFloat(productData.price),
-        type: 'nft',
-        stock: productData.stock,
-        status: 'active',
+        price: parseFloat(productData.price) || 0,
+        category: 'digital',
+        stock: productData.stock === -1 ? 9999 : productData.stock,
+        is_available: true,
+        is_digital: true,
         image_url: cardDesign.thumbnail_url || cardData.imageUrl || '',
+        images: productData.physicalImages.length > 0 ? productData.physicalImages : [],
+        tags: ['nft', cardDesign.template_id || 'card', cardData.rarity?.toLowerCase() || 'common'],
         metadata: {
           linked_nft_id: cardDesign.id,
           has_physical: productData.hasPhysicalProduct,
@@ -118,7 +122,6 @@ export default function SendToStoreModal({
           physical_images: productData.physicalImages,
           physical_description: productData.physicalDescription,
           download_url: productData.downloadUrl,
-          // Store full card data for rendering
           card_template: cardDesign.template_id,
           card_data: cardData,
         }
@@ -133,7 +136,11 @@ export default function SendToStoreModal({
         usage_type: 'store_product',
       });
 
-      await AuditService.logEntityCreate('StoreItem', result.id, storeItemData);
+      try {
+        await AuditService.logEntityCreate('StoreItem', result.id, storeItemData);
+      } catch (e) {
+        console.warn('Audit log failed:', e);
+      }
       
       return result;
     },

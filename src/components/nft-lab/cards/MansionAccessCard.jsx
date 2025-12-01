@@ -1,11 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { cn } from "@/lib/utils";
 import { motion } from 'framer-motion';
-import { Upload, Key, Crown, Star, Gem, Building2, Shield, Sparkles } from 'lucide-react';
+import { Upload } from 'lucide-react';
 
 /**
- * MansionAccessCard - Ultra-premium glass cube access card with 3D inner item
- * Highest level of visual realism with metallic frame and holographic effects
+ * MansionAccessCard - Ultra-premium card made of polygonal crystals
+ * Center key is a customizable PNG upload
  */
 
 const MansionAccessCard = ({
@@ -14,25 +13,25 @@ const MansionAccessCard = ({
   rarity = "Legendary",
   accessLevel = "VIP",
   edition = "1/100",
-  innerItem = {
-    type: 'key',
-    imageUrl: '',
-    rotation: true,
-  },
-  primaryColor = "#F59E0B",
-  secondaryColor = "#D97706",
-  accentColor = "#FBBF24",
-  glassColor = "rgba(255,255,255,0.08)",
-  glassOpacity = 60,
+  price = "500 JC",
+  // Crystal and visual settings
+  crystalColor = "#8B5CF6",
+  crystalSecondary = "#3B82F6",
+  crystalOpacity = 70,
+  crystalDensity = 30,
   glowIntensity = 80,
-  cubeRotation = true,
-  cubeSize = 55,
-  parallaxIntensity = 50,
-  showReflection = true,
-  metalType = "gold", // gold, platinum, chrome, obsidian
-  certificate = {},
-  onItemChange,
+  holoEnabled = true,
+  // Center key image
+  keyImageUrl = "",
+  keyScale = 100,
+  keyGlow = true,
+  // Metal frame
+  metalType = "gold",
+  // Callbacks
+  onKeyImageChange,
   editable = false,
+  // Certificate
+  certificate = {},
   onFlip,
 }) => {
   const cardRef = useRef(null);
@@ -42,11 +41,10 @@ const MansionAccessCard = ({
   const [mouseY, setMouseY] = useState(50);
   const [isHovered, setIsHovered] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
-  const [cubeAngle, setCubeAngle] = useState(0);
   const [holoAngle, setHoloAngle] = useState(0);
 
-  // Metal configurations for ultra-realistic rendering
-  const metalConfigs = {
+  // Metal presets
+  const metals = {
     gold: {
       base: '#9A7B2D',
       light: '#FFE5A0',
@@ -54,9 +52,6 @@ const MansionAccessCard = ({
       mid: '#D4A846',
       dark: '#5C4A1A',
       shadow: '#3D2F0E',
-      holo1: '#FF6B9D',
-      holo2: '#00D4FF',
-      holo3: '#9D4EDD',
     },
     platinum: {
       base: '#8A8A9A',
@@ -65,20 +60,6 @@ const MansionAccessCard = ({
       mid: '#B8B8C8',
       dark: '#5A5A6A',
       shadow: '#3A3A4A',
-      holo1: '#00D4FF',
-      holo2: '#9D4EDD',
-      holo3: '#FF6B9D',
-    },
-    chrome: {
-      base: '#606068',
-      light: '#FFFFFF',
-      bright: '#FFFFFF',
-      mid: '#A0A0B0',
-      dark: '#404048',
-      shadow: '#202028',
-      holo1: '#FF00FF',
-      holo2: '#00FFFF',
-      holo3: '#FFFF00',
     },
     obsidian: {
       base: '#1a1a22',
@@ -87,59 +68,25 @@ const MansionAccessCard = ({
       mid: '#2a2a32',
       dark: '#0a0a10',
       shadow: '#000000',
-      holo1: '#8B5CF6',
-      holo2: '#06B6D4',
-      holo3: '#F59E0B',
     },
   };
 
-  const currentMetal = metalConfigs[metalType] || metalConfigs.gold;
+  const metal = metals[metalType] || metals.gold;
 
-  // Access level configs
-  const accessLevels = {
-    VIP: { icon: Star, label: 'VIP Access', color: '#F59E0B' },
-    VVIP: { icon: Crown, label: 'VVIP Access', color: '#8B5CF6' },
-    Platinum: { icon: Gem, label: 'Platinum Access', color: '#E5E4E2' },
-    Diamond: { icon: Sparkles, label: 'Diamond Access', color: '#38BDF8' },
-  };
-
-  const currentAccess = accessLevels[accessLevel] || accessLevels.VIP;
-  const AccessIcon = currentAccess.icon;
-
-  // Inner item icons
-  const innerItemIcons = {
-    key: Key,
-    crown: Crown,
-    star: Star,
-    gem: Gem,
-    building: Building2,
-    shield: Shield,
-  };
-
-  const InnerIcon = innerItemIcons[innerItem.type] || Key;
-
-  // Animations
+  // Animate holo
   useEffect(() => {
-    const holoInterval = setInterval(() => {
-      setHoloAngle(prev => (prev + 2) % 360);
-    }, 50);
-    return () => clearInterval(holoInterval);
-  }, []);
-
-  useEffect(() => {
-    if (!cubeRotation || !isHovered) return;
+    if (!holoEnabled) return;
     const interval = setInterval(() => {
-      setCubeAngle(prev => prev + 0.8);
-    }, 30);
+      setHoloAngle(prev => (prev + 1.5) % 360);
+    }, 50);
     return () => clearInterval(interval);
-  }, [cubeRotation, isHovered]);
+  }, [holoEnabled]);
 
   const handleMouseMove = (e) => {
     if (!cardRef.current || isFlipped) return;
     const rect = cardRef.current.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
-    
     setRotateX((y - 0.5) * -18);
     setRotateY((x - 0.5) * 18);
     setMouseX(x * 100);
@@ -159,14 +106,61 @@ const MansionAccessCard = ({
     onFlip?.(!isFlipped);
   };
 
-  // Enhanced parallax
-  const itemParallaxX = (mouseX - 50) * (parallaxIntensity / 100) * -2;
-  const itemParallaxY = (mouseY - 50) * (parallaxIntensity / 100) * -2;
-
-  // Generate edge notches
-  const generateEdgeNotches = () => {
-    return `repeating-conic-gradient(from 0deg, ${currentMetal.light}50 0deg 3deg, ${currentMetal.dark} 3deg 6deg)`;
+  // Generate polygonal crystal pattern
+  const generateCrystals = () => {
+    const crystals = [];
+    const count = crystalDensity;
+    
+    for (let i = 0; i < count; i++) {
+      const x = Math.random() * 100;
+      const y = Math.random() * 100;
+      const size = 20 + Math.random() * 40;
+      const rotation = Math.random() * 360;
+      const opacity = 0.1 + Math.random() * 0.3;
+      const hueShift = Math.random() * 60 - 30;
+      
+      crystals.push(
+        <polygon
+          key={i}
+          points={generatePolygonPoints(x, y, size)}
+          fill={`url(#crystalGradient${i % 3})`}
+          opacity={opacity * (crystalOpacity / 100)}
+          style={{
+            filter: 'blur(0.5px)',
+            transform: `rotate(${rotation}deg)`,
+            transformOrigin: `${x}% ${y}%`,
+          }}
+        />
+      );
+    }
+    return crystals;
   };
+
+  const generatePolygonPoints = (cx, cy, size) => {
+    const points = [];
+    const sides = 5 + Math.floor(Math.random() * 3); // 5-7 sides
+    for (let i = 0; i < sides; i++) {
+      const angle = (i / sides) * Math.PI * 2 - Math.PI / 2;
+      const variance = 0.7 + Math.random() * 0.6;
+      const r = (size / 2) * variance;
+      const x = cx + Math.cos(angle) * r;
+      const y = cy + Math.sin(angle) * r;
+      points.push(`${x},${y}`);
+    }
+    return points.join(' ');
+  };
+
+  // Handle key image upload
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file && onKeyImageChange) {
+      onKeyImageChange(file);
+    }
+  };
+
+  // Parallax for depth
+  const parallaxX = (mouseX - 50) * -0.3;
+  const parallaxY = (mouseY - 50) * -0.3;
 
   return (
     <div
@@ -175,36 +169,38 @@ const MansionAccessCard = ({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={handleMouseLeave}
       onClick={handleFlip}
-      className="relative w-[340px] h-[480px] cursor-pointer group"
-      style={{ perspective: '1600px' }}
+      className="relative w-[320px] h-[460px] cursor-pointer"
+      style={{ perspective: '1500px' }}
     >
-      {/* Multi-layer ambient glow */}
+      {/* Ambient crystal glow */}
       <motion.div
-        className="absolute -inset-12 rounded-3xl pointer-events-none"
+        className="absolute -inset-10 rounded-3xl pointer-events-none"
         animate={{ opacity: isHovered ? glowIntensity / 100 : 0.25 }}
         style={{
           background: `
-            radial-gradient(ellipse 70% 50% at ${mouseX}% ${mouseY}%, ${currentMetal.light}50 0%, transparent 50%),
-            radial-gradient(circle at 50% 50%, ${primaryColor}30 0%, transparent 60%)
+            radial-gradient(ellipse 60% 40% at ${mouseX}% ${mouseY}%, ${crystalColor}50 0%, transparent 50%),
+            radial-gradient(circle at 50% 50%, ${crystalSecondary}30 0%, transparent 60%)
           `,
           filter: 'blur(40px)',
         }}
       />
 
       {/* Holographic aura */}
-      <motion.div
-        className="absolute -inset-5 rounded-3xl pointer-events-none"
-        style={{
-          background: `conic-gradient(from ${holoAngle}deg at 50% 50%,
-            ${currentMetal.holo1}40 0deg,
-            ${currentMetal.holo2}40 120deg,
-            ${currentMetal.holo3}40 240deg,
-            ${currentMetal.holo1}40 360deg
-          )`,
-          opacity: isHovered ? 0.6 : 0.2,
-          filter: 'blur(25px)',
-        }}
-      />
+      {holoEnabled && (
+        <motion.div
+          className="absolute -inset-4 rounded-3xl pointer-events-none"
+          style={{
+            background: `conic-gradient(from ${holoAngle}deg at 50% 50%,
+              ${crystalColor}40 0deg,
+              ${crystalSecondary}40 120deg,
+              #FF6B9D40 240deg,
+              ${crystalColor}40 360deg
+            )`,
+            opacity: isHovered ? 0.5 : 0.15,
+            filter: 'blur(20px)',
+          }}
+        />
+      )}
 
       {/* Flip container */}
       <motion.div
@@ -218,279 +214,220 @@ const MansionAccessCard = ({
       >
         {/* FRONT */}
         <div
-          className="absolute inset-0 rounded-2xl backface-hidden"
+          className="absolute inset-0 rounded-2xl overflow-hidden"
           style={{ backfaceVisibility: 'hidden' }}
         >
-          {/* 3D Edge with coin-like notches */}
+          {/* Edge depth */}
           <div
             className="absolute inset-0 rounded-2xl"
             style={{
-              background: generateEdgeNotches(),
+              background: `linear-gradient(180deg, ${metal.light}60 0%, ${metal.dark} 100%)`,
               boxShadow: `
-                0 8px 0 ${currentMetal.dark},
-                0 10px 0 ${currentMetal.shadow},
-                0 14px 40px rgba(0,0,0,0.6)
+                0 8px 0 ${metal.shadow},
+                0 12px 30px rgba(0,0,0,0.6)
               `,
             }}
           />
 
-          {/* Metallic frame */}
+          {/* Metal frame */}
           <div
             className="absolute rounded-2xl overflow-hidden"
             style={{
               inset: 3,
               background: `linear-gradient(${135 + (mouseX - 50) * 0.5}deg,
-                ${currentMetal.bright} 0%,
-                ${currentMetal.light} 15%,
-                ${currentMetal.mid} 30%,
-                ${currentMetal.base} 50%,
-                ${currentMetal.mid} 70%,
-                ${currentMetal.light} 85%,
-                ${currentMetal.bright} 100%
+                ${metal.bright} 0%,
+                ${metal.light} 20%,
+                ${metal.mid} 40%,
+                ${metal.base} 60%,
+                ${metal.dark} 80%,
+                ${metal.shadow} 100%
               )`,
               boxShadow: `
-                inset 0 2px 6px ${currentMetal.bright}60,
-                inset 0 -2px 6px ${currentMetal.shadow}80
+                inset 0 2px 6px ${metal.bright}50,
+                inset 0 -2px 6px ${metal.shadow}80
               `,
             }}
           >
-            {/* Specular highlight */}
-            {showReflection && (
-              <motion.div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background: `linear-gradient(${140 + (mouseX - 50) * 0.8}deg,
-                    transparent 0%,
-                    ${currentMetal.bright}50 42%,
-                    ${currentMetal.bright}90 50%,
-                    ${currentMetal.bright}50 58%,
-                    transparent 100%
-                  )`,
-                  opacity: isHovered ? 0.9 : 0.25,
-                }}
-              />
-            )}
-
-            {/* Holographic sweep on frame */}
+            {/* Specular on frame */}
             <motion.div
-              className="absolute inset-0 pointer-events-none mix-blend-overlay"
+              className="absolute inset-0 pointer-events-none"
               style={{
-                background: `linear-gradient(${holoAngle}deg,
-                  transparent 35%,
-                  ${currentMetal.holo1}25 42%,
-                  ${currentMetal.holo2}30 50%,
-                  ${currentMetal.holo3}25 58%,
-                  transparent 65%
+                background: `linear-gradient(${140 + (mouseX - 50) * 0.7}deg,
+                  transparent 0%,
+                  ${metal.bright}40 45%,
+                  ${metal.bright}80 50%,
+                  ${metal.bright}40 55%,
+                  transparent 100%
                 )`,
-                opacity: isHovered ? 0.8 : 0.3,
+                opacity: isHovered ? 0.7 : 0.2,
               }}
             />
           </div>
 
-          {/* Inner card surface */}
+          {/* Inner crystal surface */}
           <div
             className="absolute rounded-xl overflow-hidden"
             style={{
-              inset: 10,
-              background: `linear-gradient(160deg, #0a0a12 0%, #08080c 50%, #0a0a12 100%)`,
+              inset: 12,
+              background: `linear-gradient(160deg, #0a0a15 0%, #05050a 50%, #08080f 100%)`,
               boxShadow: `
-                inset 0 4px 20px rgba(0,0,0,0.8),
-                inset 0 0 60px ${currentMetal.base}10,
-                0 -2px 0 ${currentMetal.dark}
+                inset 0 4px 20px rgba(0,0,0,0.9),
+                inset 0 0 60px ${crystalColor}08
               `,
             }}
           >
-            {/* Subtle inner glow */}
+            {/* Crystal pattern SVG */}
+            <svg
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+            >
+              <defs>
+                <linearGradient id="crystalGradient0" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor={crystalColor} stopOpacity="0.4" />
+                  <stop offset="100%" stopColor={crystalSecondary} stopOpacity="0.1" />
+                </linearGradient>
+                <linearGradient id="crystalGradient1" x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor={crystalSecondary} stopOpacity="0.3" />
+                  <stop offset="100%" stopColor={crystalColor} stopOpacity="0.15" />
+                </linearGradient>
+                <linearGradient id="crystalGradient2" x1="50%" y1="0%" x2="50%" y2="100%">
+                  <stop offset="0%" stopColor="#FF6B9D" stopOpacity="0.2" />
+                  <stop offset="100%" stopColor={crystalColor} stopOpacity="0.1" />
+                </linearGradient>
+              </defs>
+              {generateCrystals()}
+            </svg>
+
+            {/* Crystal shimmer overlay */}
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
-                background: `radial-gradient(ellipse 80% 50% at 50% 0%, ${currentMetal.base}15 0%, transparent 60%)`,
+                background: `
+                  linear-gradient(${mouseX * 2}deg, transparent 40%, ${crystalColor}15 50%, transparent 60%),
+                  linear-gradient(${mouseX * 2 + 90}deg, transparent 40%, ${crystalSecondary}10 50%, transparent 60%)
+                `,
+                opacity: isHovered ? 1 : 0.3,
               }}
             />
 
             {/* Header */}
             <div className="relative z-10 p-4 flex items-center justify-between">
               <div
-                className="flex items-center gap-2 px-3 py-1.5 rounded-md relative overflow-hidden"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-md"
                 style={{
-                  background: `linear-gradient(135deg, ${currentAccess.color}30, ${currentAccess.color}10)`,
-                  border: `1px solid ${currentAccess.color}50`,
-                  boxShadow: `0 0 15px ${currentAccess.color}20`,
+                  background: `linear-gradient(135deg, ${crystalColor}30, ${crystalColor}10)`,
+                  border: `1px solid ${crystalColor}50`,
+                  boxShadow: `0 0 15px ${crystalColor}20`,
                 }}
               >
-                <AccessIcon className="w-4 h-4" style={{ color: currentAccess.color }} />
-                <span 
-                  className="text-xs font-bold uppercase tracking-wider"
-                  style={{ color: currentAccess.color }}
-                >
-                  {currentAccess.label}
+                <span className="text-xs font-bold uppercase tracking-wider" style={{ color: crystalColor }}>
+                  {accessLevel} ACCESS
                 </span>
-                {/* Badge shine */}
-                <motion.div
-                  className="absolute inset-0 pointer-events-none"
-                  animate={{ x: ['-100%', '200%'] }}
-                  transition={{ duration: 3, repeat: Infinity, repeatDelay: 2 }}
-                  style={{
-                    background: `linear-gradient(90deg, transparent, ${currentAccess.color}40, transparent)`,
-                    width: '50%',
-                  }}
-                />
               </div>
-              <span 
-                className="text-sm font-mono"
-                style={{ color: currentMetal.light }}
-              >
+              <span className="text-sm font-mono" style={{ color: metal.light }}>
                 {edition}
               </span>
             </div>
 
-            {/* Glass Cube Container */}
-            <div className="relative flex-1 flex items-center justify-center px-8 py-2">
+            {/* Center Key Area */}
+            <div className="relative flex-1 flex items-center justify-center px-8 py-4" style={{ minHeight: '200px' }}>
+              {/* Crystal frame for key */}
               <div
-                className="relative"
+                className="relative w-40 h-40 rounded-2xl overflow-hidden"
                 style={{
-                  width: `${cubeSize}%`,
-                  aspectRatio: '1',
-                  perspective: '1000px',
-                  transformStyle: 'preserve-3d',
+                  background: `
+                    linear-gradient(135deg, ${crystalColor}20, ${crystalSecondary}10),
+                    linear-gradient(225deg, ${crystalSecondary}15, transparent)
+                  `,
+                  border: `2px solid ${crystalColor}30`,
+                  boxShadow: `
+                    0 0 40px ${crystalColor}20,
+                    inset 0 0 30px ${crystalColor}10
+                  `,
+                  transform: `translate(${parallaxX}px, ${parallaxY}px)`,
                 }}
               >
-                {/* Glass cube outer glow */}
-                <motion.div
-                  className="absolute -inset-4 rounded-2xl pointer-events-none"
-                  animate={{ opacity: isHovered ? 0.6 : 0.3 }}
+                {/* Crystal facets on container */}
+                <div
+                  className="absolute inset-0 pointer-events-none"
                   style={{
-                    background: `radial-gradient(circle at 50% 50%, ${primaryColor}40 0%, transparent 70%)`,
-                    filter: 'blur(20px)',
+                    background: `
+                      linear-gradient(45deg, transparent 30%, ${crystalColor}10 50%, transparent 70%),
+                      linear-gradient(-45deg, transparent 30%, ${crystalSecondary}08 50%, transparent 70%)
+                    `,
                   }}
                 />
 
-                {/* Glass cube */}
-                <div
-                  className="absolute inset-0 rounded-2xl overflow-hidden"
-                  style={{
-                    background: `linear-gradient(135deg, 
-                      rgba(255,255,255,0.12) 0%, 
-                      rgba(255,255,255,0.04) 50%, 
-                      rgba(255,255,255,0.08) 100%
-                    )`,
-                    backdropFilter: `blur(${glassOpacity / 8}px)`,
-                    border: '1px solid rgba(255,255,255,0.2)',
-                    boxShadow: `
-                      inset 0 0 50px rgba(255,255,255,0.08),
-                      inset 0 4px 8px rgba(255,255,255,0.15),
-                      inset 0 -4px 8px rgba(0,0,0,0.3),
-                      0 10px 40px rgba(0,0,0,0.4),
-                      0 0 0 1px rgba(255,255,255,0.1)
-                    `,
-                    transform: `rotateY(${cubeAngle * 0.3}deg)`,
-                    transition: 'transform 0.1s linear',
-                  }}
-                >
-                  {/* Inner edges highlight */}
-                  <div className="absolute inset-3 rounded-xl border border-white/10" />
-                  
-                  {/* Refraction lines */}
-                  <div
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                      background: `
-                        linear-gradient(45deg, transparent 40%, rgba(255,255,255,0.1) 50%, transparent 60%),
-                        linear-gradient(-45deg, transparent 40%, rgba(255,255,255,0.05) 50%, transparent 60%)
-                      `,
-                    }}
-                  />
-
-                  {/* Inner item with parallax */}
-                  <div
-                    className="absolute inset-0 flex items-center justify-center"
-                    style={{
-                      transform: `translate(${itemParallaxX}px, ${itemParallaxY}px)`,
-                      transition: 'transform 0.1s ease-out',
-                    }}
-                  >
-                    {innerItem.imageUrl ? (
-                      <img
-                        src={innerItem.imageUrl}
-                        alt="Inner item"
-                        className="w-3/4 h-3/4 object-contain"
-                        style={{
-                          filter: `drop-shadow(0 0 25px ${primaryColor}80) drop-shadow(0 4px 8px rgba(0,0,0,0.5))`,
-                        }}
-                      />
-                    ) : (
-                      <InnerIcon
-                        className="w-16 h-16"
-                        style={{ 
-                          color: primaryColor,
-                          filter: `drop-shadow(0 0 20px ${primaryColor}80) drop-shadow(0 4px 8px rgba(0,0,0,0.4))`,
-                        }}
-                      />
-                    )}
-                  </div>
-
-                  {/* Glass top reflection */}
-                  <div
-                    className="absolute inset-0 pointer-events-none rounded-2xl"
-                    style={{
-                      background: `linear-gradient(180deg, rgba(255,255,255,0.2) 0%, transparent 40%)`,
-                    }}
-                  />
-
-                  {/* Holo shimmer on glass */}
-                  <motion.div
-                    className="absolute inset-0 pointer-events-none mix-blend-overlay"
-                    style={{
-                      background: `linear-gradient(${holoAngle + 45}deg,
-                        transparent 30%,
-                        ${currentMetal.holo1}15 42%,
-                        ${currentMetal.holo2}20 50%,
-                        ${currentMetal.holo3}15 58%,
-                        transparent 70%
-                      )`,
-                      opacity: isHovered ? 1 : 0.4,
-                    }}
-                  />
+                {/* Key Image or Default */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  {keyImageUrl ? (
+                    <img
+                      src={keyImageUrl}
+                      alt="Access Key"
+                      className="w-full h-full object-contain p-4"
+                      style={{
+                        transform: `scale(${keyScale / 100})`,
+                        filter: keyGlow 
+                          ? `drop-shadow(0 0 20px ${crystalColor}80) drop-shadow(0 4px 8px rgba(0,0,0,0.5))`
+                          : 'drop-shadow(0 4px 8px rgba(0,0,0,0.5))',
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className="text-7xl"
+                      style={{
+                        color: crystalColor,
+                        filter: `drop-shadow(0 0 30px ${crystalColor}80) drop-shadow(0 4px 8px rgba(0,0,0,0.5))`,
+                        textShadow: `0 0 40px ${crystalColor}`,
+                      }}
+                    >
+                      🔑
+                    </div>
+                  )}
                 </div>
 
-                {/* Shadow under cube */}
+                {/* Editable overlay */}
+                {editable && (
+                  <label className="absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 hover:opacity-100 transition-opacity cursor-pointer rounded-2xl">
+                    <div className="flex flex-col items-center gap-2 text-white">
+                      <Upload className="w-8 h-8" />
+                      <span className="text-sm">Upload PNG</span>
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/png"
+                      className="hidden"
+                      onChange={handleFileChange}
+                    />
+                  </label>
+                )}
+
+                {/* Glass reflection */}
                 <div
-                  className="absolute -bottom-6 left-1/2 -translate-x-1/2 w-3/4 h-6 rounded-full blur-xl"
+                  className="absolute inset-0 pointer-events-none"
                   style={{
-                    background: `radial-gradient(ellipse, ${primaryColor}50, transparent 70%)`,
+                    background: `linear-gradient(180deg, rgba(255,255,255,0.15) 0%, transparent 40%)`,
                   }}
                 />
               </div>
 
-              {/* Edit overlay */}
-              {editable && (
-                <label className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 hover:opacity-100 transition-opacity cursor-pointer rounded-xl mx-8 my-4">
-                  <div className="flex flex-col items-center gap-2 text-white">
-                    <Upload className="w-8 h-8" />
-                    <span className="text-sm">Trocar Item</span>
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        onItemChange?.({ ...innerItem, imageUrl: URL.createObjectURL(file) });
-                      }
-                    }}
-                  />
-                </label>
-              )}
+              {/* Glow under key */}
+              <div
+                className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-32 h-8 rounded-full blur-xl"
+                style={{
+                  background: `radial-gradient(ellipse, ${crystalColor}50, transparent 70%)`,
+                }}
+              />
             </div>
 
-            {/* Info Section */}
+            {/* Bottom info */}
             <div className="relative z-10 p-4 space-y-3">
               <div>
                 <h3
                   className="text-xl font-bold"
                   style={{
-                    background: `linear-gradient(135deg, ${currentMetal.bright} 0%, ${accentColor} 50%, ${primaryColor} 100%)`,
+                    background: `linear-gradient(135deg, ${metal.bright} 0%, ${crystalColor} 50%, ${crystalSecondary} 100%)`,
                     WebkitBackgroundClip: 'text',
                     WebkitTextFillColor: 'transparent',
                   }}
@@ -500,85 +437,58 @@ const MansionAccessCard = ({
                 <p className="text-sm text-gray-400">{collection}</p>
               </div>
 
-              {/* Access box */}
+              {/* Price box */}
               <div
-                className="p-4 rounded-lg relative overflow-hidden"
+                className="p-3 rounded-lg flex items-center justify-between"
                 style={{
-                  background: `linear-gradient(135deg, ${primaryColor}20, ${primaryColor}08)`,
-                  border: `1px solid ${primaryColor}35`,
-                  boxShadow: `inset 0 1px 0 ${currentMetal.light}15`,
+                  background: `linear-gradient(135deg, ${crystalColor}15, ${crystalSecondary}08)`,
+                  border: `1px solid ${crystalColor}30`,
                 }}
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="w-5 h-5" style={{ color: primaryColor }} />
-                    <span className="text-sm text-gray-300">Acesso Exclusivo</span>
-                  </div>
-                  <span 
-                    className="text-lg font-bold"
-                    style={{ 
-                      background: `linear-gradient(135deg, ${currentMetal.bright} 0%, ${primaryColor} 100%)`,
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
-                    }}
-                  >
-                    MANSION
-                  </span>
-                </div>
-                {/* Shine animation */}
-                <motion.div
-                  className="absolute inset-0 pointer-events-none"
-                  animate={{ x: ['-100%', '200%'] }}
-                  transition={{ duration: 4, repeat: Infinity, repeatDelay: 3 }}
+                <span className="text-sm text-gray-400">Valor</span>
+                <span
+                  className="text-lg font-bold"
                   style={{
-                    background: `linear-gradient(90deg, transparent, ${primaryColor}20, transparent)`,
-                    width: '30%',
+                    background: `linear-gradient(90deg, ${metal.bright}, ${crystalColor})`,
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
                   }}
-                />
+                >
+                  {price}
+                </span>
               </div>
             </div>
 
             {/* Corner accents */}
-            {[
-              { pos: 'top-0 left-0', r: 'rounded-tl-2xl' },
-              { pos: 'top-0 right-0', r: 'rounded-tr-2xl' },
-              { pos: 'bottom-0 left-0', r: 'rounded-bl-2xl' },
-              { pos: 'bottom-0 right-0', r: 'rounded-br-2xl' },
-            ].map((corner, i) => (
+            {['top-0 left-0', 'top-0 right-0', 'bottom-0 left-0', 'bottom-0 right-0'].map((pos, i) => (
               <div
                 key={i}
-                className={`absolute ${corner.pos} w-8 h-8 pointer-events-none ${corner.r}`}
+                className={`absolute ${pos} w-6 h-6 pointer-events-none`}
                 style={{
-                  borderTop: corner.pos.includes('top') ? `2px solid ${primaryColor}50` : 'none',
-                  borderBottom: corner.pos.includes('bottom') ? `2px solid ${primaryColor}50` : 'none',
-                  borderLeft: corner.pos.includes('left') ? `2px solid ${primaryColor}50` : 'none',
-                  borderRight: corner.pos.includes('right') ? `2px solid ${primaryColor}50` : 'none',
+                  borderTop: pos.includes('top') ? `2px solid ${crystalColor}40` : 'none',
+                  borderBottom: pos.includes('bottom') ? `2px solid ${crystalColor}40` : 'none',
+                  borderLeft: pos.includes('left') ? `2px solid ${crystalColor}40` : 'none',
+                  borderRight: pos.includes('right') ? `2px solid ${crystalColor}40` : 'none',
+                  borderRadius: pos.includes('top') && pos.includes('left') ? '8px 0 0 0' :
+                               pos.includes('top') && pos.includes('right') ? '0 8px 0 0' :
+                               pos.includes('bottom') && pos.includes('left') ? '0 0 0 8px' : '0 0 8px 0',
                 }}
               />
             ))}
           </div>
-
-          {/* Top edge highlight */}
-          <div
-            className="absolute top-3 left-8 right-8 h-px pointer-events-none"
-            style={{ background: `linear-gradient(90deg, transparent, ${currentMetal.bright}60, transparent)` }}
-          />
         </div>
 
         {/* BACK - Certificate */}
         <div
-          className="absolute inset-0 rounded-2xl backface-hidden overflow-hidden"
-          style={{
-            transform: 'rotateY(180deg)',
-            backfaceVisibility: 'hidden',
-          }}
+          className="absolute inset-0 rounded-2xl overflow-hidden"
+          style={{ transform: 'rotateY(180deg)', backfaceVisibility: 'hidden' }}
         >
           {/* Back edge */}
           <div
             className="absolute inset-0 rounded-2xl"
             style={{
-              background: generateEdgeNotches(),
-              boxShadow: `0 8px 0 ${currentMetal.dark}, 0 12px 30px rgba(0,0,0,0.5)`,
+              background: `linear-gradient(180deg, ${metal.light}50 0%, ${metal.dark} 100%)`,
+              boxShadow: `0 8px 0 ${metal.shadow}, 0 12px 30px rgba(0,0,0,0.5)`,
             }}
           />
 
@@ -587,7 +497,7 @@ const MansionAccessCard = ({
             className="absolute rounded-2xl"
             style={{
               inset: 3,
-              background: `linear-gradient(180deg, ${currentMetal.light} 0%, ${currentMetal.base} 50%, ${currentMetal.dark} 100%)`,
+              background: `linear-gradient(180deg, ${metal.light} 0%, ${metal.base} 50%, ${metal.dark} 100%)`,
             }}
           />
 
@@ -595,23 +505,46 @@ const MansionAccessCard = ({
           <div
             className="absolute rounded-xl overflow-hidden"
             style={{
-              inset: 10,
-              background: `linear-gradient(160deg, #0a0a12 0%, #050508 100%)`,
+              inset: 12,
+              background: `linear-gradient(160deg, #0a0a15 0%, #050508 100%)`,
             }}
           >
+            {/* Crystal pattern on back */}
+            <svg
+              className="absolute inset-0 w-full h-full pointer-events-none opacity-30"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+            >
+              <defs>
+                <linearGradient id="backCrystal" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor={crystalColor} stopOpacity="0.2" />
+                  <stop offset="100%" stopColor={crystalSecondary} stopOpacity="0.05" />
+                </linearGradient>
+              </defs>
+              {Array.from({ length: 15 }).map((_, i) => (
+                <polygon
+                  key={i}
+                  points={generatePolygonPoints(Math.random() * 100, Math.random() * 100, 30 + Math.random() * 30)}
+                  fill="url(#backCrystal)"
+                  opacity={0.3}
+                />
+              ))}
+            </svg>
+
             <div className="relative h-full flex flex-col p-5">
+              {/* Header */}
               <div className="text-center mb-5">
                 <div
                   className="inline-block px-5 py-2 rounded-md mb-3"
                   style={{
-                    background: `linear-gradient(135deg, ${primaryColor}30, ${primaryColor}10)`,
-                    border: `1px solid ${primaryColor}50`,
+                    background: `linear-gradient(135deg, ${crystalColor}25, ${crystalColor}08)`,
+                    border: `1px solid ${crystalColor}40`,
                   }}
                 >
-                  <span 
+                  <span
                     className="text-[10px] font-bold tracking-[0.2em]"
-                    style={{ 
-                      background: `linear-gradient(135deg, ${currentMetal.bright} 0%, ${primaryColor} 100%)`,
+                    style={{
+                      background: `linear-gradient(135deg, ${metal.bright} 0%, ${crystalColor} 100%)`,
                       WebkitBackgroundClip: 'text',
                       WebkitTextFillColor: 'transparent',
                     }}
@@ -622,7 +555,7 @@ const MansionAccessCard = ({
                 <h3
                   className="text-xl font-bold"
                   style={{
-                    background: `linear-gradient(135deg, ${currentMetal.bright} 0%, ${primaryColor} 100%)`,
+                    background: `linear-gradient(135deg, ${metal.bright} 0%, ${crystalColor} 100%)`,
                     WebkitBackgroundClip: 'text',
                     WebkitTextFillColor: 'transparent',
                   }}
@@ -631,44 +564,46 @@ const MansionAccessCard = ({
                 </h3>
               </div>
 
+              {/* Details */}
               <div className="flex-1 space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   {[
                     { label: 'Token ID', value: certificate.tokenId || '#MC001' },
                     { label: 'Nível', value: accessLevel },
                     { label: 'Edição', value: edition },
-                    { label: 'Blockchain', value: certificate.blockchain || 'Ethereum' },
+                    { label: 'Rede', value: certificate.blockchain || 'Polygon' },
                   ].map((item, i) => (
                     <div
                       key={i}
                       className="p-3 rounded-md"
-                      style={{ 
-                        background: `${primaryColor}10`,
-                        border: `1px solid ${primaryColor}25`,
+                      style={{
+                        background: `${crystalColor}08`,
+                        border: `1px solid ${crystalColor}20`,
                       }}
                     >
-                      <p className="text-[10px] uppercase tracking-wider" style={{ color: primaryColor }}>{item.label}</p>
+                      <p className="text-[10px] uppercase tracking-wider" style={{ color: crystalColor }}>{item.label}</p>
                       <p className="text-sm font-mono text-white">{item.value}</p>
                     </div>
                   ))}
                 </div>
 
-                <div className="p-3 rounded-md" style={{ background: `${primaryColor}08` }}>
-                  <p className="text-xs font-bold mb-2" style={{ color: primaryColor }}>BENEFÍCIOS</p>
+                <div className="p-3 rounded-md" style={{ background: `${crystalColor}05` }}>
+                  <p className="text-xs font-bold mb-2" style={{ color: crystalColor }}>BENEFÍCIOS</p>
                   <ul className="text-xs text-gray-400 space-y-1">
                     <li>• Acesso ilimitado à Mansion</li>
-                    <li>• Eventos exclusivos</li>
+                    <li>• Eventos exclusivos VIP</li>
                     <li>• NFTs e airdrops especiais</li>
-                    <li>• Comunidade VIP</li>
+                    <li>• Comunidade privada</li>
                   </ul>
                 </div>
 
+                {/* QR */}
                 <div className="flex justify-center pt-2">
                   <div
-                    className="w-20 h-20 rounded-lg p-2"
-                    style={{ 
+                    className="w-16 h-16 rounded-lg p-1.5"
+                    style={{
                       background: 'white',
-                      boxShadow: `0 4px 20px rgba(0,0,0,0.4), 0 0 0 2px ${primaryColor}30`,
+                      boxShadow: `0 4px 20px rgba(0,0,0,0.4), 0 0 0 2px ${crystalColor}30`,
                     }}
                   >
                     <div
