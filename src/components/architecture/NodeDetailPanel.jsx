@@ -864,11 +864,23 @@ export default function NodeDetailPanel({
       </Tabs>
 
       {/* Footer */}
-      <div className="p-3 border-t border-gray-800 shrink-0">
+      <div className="p-3 border-t border-gray-800 shrink-0 space-y-2">
+        {/* Quick file access */}
+        {node.config_payload?.file_path && onOpenCodeEditor && (
+          <JButton 
+            variant="secondary" 
+            size="sm" 
+            className="w-full"
+            onClick={() => onOpenCodeEditor({ file_path: node.config_payload.file_path, can_edit_in_ui: true })}
+          >
+            <Code2 className="w-3 h-3 mr-1" /> Editar Código
+          </JButton>
+        )}
+
         <JButton variant="danger" size="sm" className="w-full" onClick={() => onDelete(node.id)}>
           <Trash2 className="w-3 h-3 mr-1" /> Arquivar Node
         </JButton>
       </div>
-    </motion.div>
-  );
-}
+      </motion.div>
+      );
+      }
