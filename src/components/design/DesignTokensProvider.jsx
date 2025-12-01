@@ -279,4 +279,4 @@ export function useDesignTokens() {
 // Direct export for components that need tokens without the hook
 export const getSafeTokens = () => SAFE_FALLBACK_TOKENS;
 
-export { defaultTokens, createSafeTokens, SAFE_FALLBACK_TOKENS, getSafeTokens };
+export { defaultTokens, createSafeTokens, SAFE_FALLBACK_TOKENS };
