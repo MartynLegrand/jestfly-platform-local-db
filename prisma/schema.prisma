@@ -1,0 +1,134 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// Modelos de dados locais que complementam o Base44
+model LocalUser {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String   @unique
+  base44Id  String?  @unique // ID do usuário no Base44 (opcional)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relacionamentos
+  preferences    UserPreferences?
+  localPosts   LocalPost[]
+  localComments LocalComment[]
+  activities     LocalActivity[]
+  
+  @@map("local_users")
+}
+
+model UserPreferences {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   LocalUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Preferências locais que não estão no Base44
+  theme         String   @default("system") // system, light, dark
+  language      String   @default("pt-BR")
+  notifications Boolean  @default(true)
+  
+  // Configurações personalizadas
+  customSettings Json?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("user_preferences")
+}
+
+model LocalPost {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  published Boolean  @default(false)
+  
+  // Relacionamento com usuário local
+  authorId  String
+  author    LocalUser @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  
+  // Dados adicionais que podem complementar posts do Base44
+  base44PostId String? @unique // ID do post no Base44, se sincronizado
+  
+  // Metadata local
+  views      Int      @default(0)
+  likes      Int      @default(0)
+  tags       Json? // Tags locais armazenadas como JSON
+  
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  // Relacionamentos
+  comments LocalComment[]
+  
+  @@map("local_posts")
+}
+
+model LocalComment {
+  id   String @id @default(cuid())
+  text String
+  
+  // Relacionamentos
+  postId String
+  post   LocalPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  
+  authorId String
+  author   LocalUser @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  
+  // Dados adicionais
+  base44CommentId String? @unique // ID do comentário no Base44, se sincronizado
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("local_comments")
+}
+
+model LocalActivity {
+  id   String @id @default(cuid())
+  type String // view, like, share, custom, etc
+  
+  // Dados da atividade
+  data Json?
+  
+  // Relacionamento
+  userId String
+  user   LocalUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Metadata
+  ipAddress String?
+  userAgent String?
+  
+  createdAt DateTime @default(now())
+  
+  @@map("local_activities")
+}
+
+// Cache local de dados do Base44
+model Base44Cache {
+  id        String   @id @default(cuid())
+  entityType String // user, post, comment, etc
+  entityId  String   // ID no Base44
+  data      Json     // Dados em cache
+  
+  // Controle de validade do cache
+  expiresAt DateTime
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([entityType, entityId])
+  @@map("base44_cache")
+}
