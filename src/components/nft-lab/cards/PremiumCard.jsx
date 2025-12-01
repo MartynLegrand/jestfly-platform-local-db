@@ -684,105 +684,169 @@ const PremiumCard = ({
         <div
           className="absolute inset-0 rounded-2xl overflow-hidden backface-hidden"
           style={{
-            background: `linear-gradient(135deg, #0c0c14 0%, #0a0a12 100%)`,
             transform: 'rotateY(180deg)',
             backfaceVisibility: 'hidden',
-            boxShadow: `0 0 30px ${currentMetal.primary}30`,
           }}
         >
-          {/* Metallic border on back */}
-          <div 
+          {/* Back edge */}
+          <div
             className="absolute inset-0 rounded-2xl"
             style={{
-              padding: '4px',
-              background: currentMetal.gradient,
-              WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-              WebkitMaskComposite: 'xor',
-              maskComposite: 'exclude',
+              background: generateRimPattern(),
+              boxShadow: `
+                0 8px 0 ${currentMetal.dark},
+                0 12px 30px rgba(0,0,0,0.5)
+              `,
+            }}
+          />
+          
+          {/* Back metallic surface */}
+          <div
+            className="absolute rounded-2xl"
+            style={{
+              inset: 2,
+              background: `linear-gradient(180deg, ${currentMetal.mid} 0%, ${currentMetal.base} 50%, ${currentMetal.dark} 100%)`,
+              boxShadow: `
+                inset 0 2px 4px ${currentMetal.bright}40,
+                inset 0 -2px 4px ${currentMetal.shadow}60
+              `,
             }}
           />
 
-          <div className="relative h-full flex flex-col p-6">
-            <div className="text-center mb-4">
-              <div 
-                className="inline-block px-4 py-2 rounded-lg mb-2"
-                style={{
-                  background: `linear-gradient(135deg, ${currentMetal.primary}30, transparent)`,
-                  border: `1px solid ${currentMetal.primary}50`,
-                }}
-              >
-                <span className="text-xs font-bold tracking-widest" style={{ color: currentMetal.primary }}>
-                  CERTIFICADO DE AUTENTICIDADE
-                </span>
+          {/* Back content panel */}
+          <div
+            className="absolute rounded-xl overflow-hidden"
+            style={{
+              inset: 10,
+              background: `linear-gradient(170deg, #0a0a12 0%, #050508 100%)`,
+              boxShadow: `inset 0 4px 20px rgba(0,0,0,0.8)`,
+            }}
+          >
+            <div className="relative h-full flex flex-col p-6">
+              {/* Certificate header */}
+              <div className="text-center mb-5">
+                <div 
+                  className="inline-block px-5 py-2 rounded-md mb-3 relative overflow-hidden"
+                  style={{
+                    background: `linear-gradient(135deg, ${currentMetal.base}30, ${currentMetal.dark}20)`,
+                    border: `1px solid ${currentMetal.mid}40`,
+                    boxShadow: `inset 0 1px 0 ${currentMetal.light}20`,
+                  }}
+                >
+                  <span 
+                    className="text-[10px] font-bold tracking-[0.2em]"
+                    style={{ 
+                      background: `linear-gradient(135deg, ${currentMetal.bright} 0%, ${currentMetal.light} 100%)`,
+                      WebkitBackgroundClip: 'text',
+                      WebkitTextFillColor: 'transparent',
+                    }}
+                  >
+                    CERTIFICADO DE AUTENTICIDADE
+                  </span>
+                </div>
+                <h3 
+                  className="text-xl font-bold"
+                  style={{
+                    background: `linear-gradient(135deg, ${currentMetal.bright} 0%, ${currentMetal.light} 100%)`,
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                  }}
+                >
+                  {name}
+                </h3>
+                <p className="text-sm text-gray-400">{collection}</p>
               </div>
-              <h3 className="text-xl font-bold" style={{
-                background: `linear-gradient(90deg, ${currentMetal.highlight}, ${currentMetal.primary})`,
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-              }}>{name}</h3>
-              <p className="text-sm text-gray-400">{collection}</p>
-            </div>
 
-            <div className="flex-1 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  { label: 'Token ID', value: certificate.tokenId || '#00001' },
-                  { label: 'Edição', value: edition },
-                  { label: 'Blockchain', value: certificate.blockchain || 'Ethereum' },
-                  { label: 'Criado em', value: certificate.createdAt || '2025' },
-                ].map((item, i) => (
-                  <div key={i} className="p-3 rounded-lg" style={{ background: `${currentMetal.primary}08`, border: `1px solid ${currentMetal.primary}20` }}>
-                    <p className="text-[10px] uppercase" style={{ color: currentMetal.secondary }}>{item.label}</p>
-                    <p className="text-sm font-mono text-white">{item.value}</p>
+              <div className="flex-1 space-y-4">
+                {/* Certificate details */}
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { label: 'Token ID', value: certificate.tokenId || '#00001' },
+                    { label: 'Edição', value: edition },
+                    { label: 'Blockchain', value: certificate.blockchain || 'Ethereum' },
+                    { label: 'Criado em', value: certificate.createdAt || '2025' },
+                  ].map((item, i) => (
+                    <div 
+                      key={i} 
+                      className="p-3 rounded-md"
+                      style={{ 
+                        background: `${currentMetal.base}10`,
+                        border: `1px solid ${currentMetal.mid}20`,
+                      }}
+                    >
+                      <p className="text-[10px] uppercase tracking-wider" style={{ color: currentMetal.mid }}>{item.label}</p>
+                      <p className="text-sm font-mono text-white">{item.value}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Physical product preview */}
+                {hasPhysicalProduct && productImages.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-xs mb-2" style={{ color: currentMetal.mid }}>Produto Físico Incluído:</p>
+                    <div 
+                      className="relative h-24 rounded-lg overflow-hidden"
+                      style={{ 
+                        background: `${currentMetal.base}10`,
+                        border: `1px solid ${currentMetal.mid}20`,
+                      }}
+                    >
+                      <img src={productImages[productSlide]} alt="Produto" className="w-full h-full object-cover" />
+                      {productImages.length > 1 && (
+                        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
+                          {productImages.map((_, i) => (
+                            <button
+                              key={i}
+                              onClick={(e) => { e.stopPropagation(); setProductSlide(i); }}
+                              className={cn(
+                                "w-2 h-2 rounded-full transition-all",
+                                i === productSlide 
+                                  ? "bg-white scale-110" 
+                                  : "bg-white/30 hover:bg-white/50"
+                              )}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                ))}
-              </div>
+                )}
 
-              {/* Product images */}
-              {hasPhysicalProduct && productImages.length > 0 && (
-                <div className="mt-4">
-                  <p className="text-xs mb-2" style={{ color: currentMetal.secondary }}>Produto Físico Incluído:</p>
-                  <div className="relative h-28 rounded-lg overflow-hidden" style={{ background: `${currentMetal.primary}10` }}>
-                    <img src={productImages[productSlide]} alt="Produto" className="w-full h-full object-cover" />
-                    {productImages.length > 1 && (
-                      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
-                        {productImages.map((_, i) => (
-                          <button
-                            key={i}
-                            onClick={(e) => { e.stopPropagation(); setProductSlide(i); }}
-                            className={cn("w-2 h-2 rounded-full", i === productSlide ? "bg-white" : "bg-white/30")}
-                          />
-                        ))}
-                      </div>
-                    )}
+                {/* QR Code */}
+                <div className="flex justify-center pt-3">
+                  <div 
+                    className="w-20 h-20 rounded-lg p-2 relative"
+                    style={{ 
+                      background: 'white',
+                      boxShadow: `0 4px 20px rgba(0,0,0,0.4), 0 0 0 2px ${currentMetal.mid}30`,
+                    }}
+                  >
+                    <div 
+                      className="w-full h-full"
+                      style={{
+                        background: `
+                          repeating-linear-gradient(0deg, #000 0px, #000 2px, #fff 2px, #fff 4px),
+                          repeating-linear-gradient(90deg, #000 0px, #000 2px, #fff 2px, #fff 4px)
+                        `,
+                        backgroundBlendMode: 'difference',
+                      }}
+                    />
                   </div>
                 </div>
-              )}
-
-              {/* QR */}
-              <div className="flex justify-center pt-4">
-                <div className="w-20 h-20 rounded-lg p-2" style={{ background: 'white', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}>
-                  <div className="w-full h-full" style={{
-                    background: `repeating-linear-gradient(0deg, #000 0px, #000 2px, #fff 2px, #fff 4px),
-                                 repeating-linear-gradient(90deg, #000 0px, #000 2px, #fff 2px, #fff 4px)`,
-                    backgroundBlendMode: 'difference',
-                  }} />
-                </div>
               </div>
-            </div>
 
-            <div className="text-center pt-2">
-              <p className="text-[10px] text-gray-500">Clique para voltar</p>
+              <div className="text-center pt-3">
+                <p className="text-[10px] text-gray-500">Toque para voltar</p>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       <style>{`
-        .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-        @keyframes metalShift {
-          0%, 100% { background-position: 0% 50%; }
-          50% { background-position: 100% 50%; }
+        .backface-hidden { 
+          backface-visibility: hidden; 
+          -webkit-backface-visibility: hidden; 
         }
       `}</style>
     </div>
