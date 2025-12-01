@@ -5,6 +5,7 @@ const BasicCard = ({
   name = "Cosmic Explorer #4721",
   collection = "Space Odyssey",
   rarity = "Legendary",
+  rarityColor, // Cor customizável do selo
   price = "2.5 ETH",
   imageUrl = "",
   videoUrl = "",
