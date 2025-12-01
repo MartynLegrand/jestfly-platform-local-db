@@ -46,8 +46,8 @@ const HEALTH_CONFIG = {
 // === EDGE STATUS CONFIG ===
 const EDGE_STATUS_CONFIG = {
   active: { color: '#22C55E', dashed: false, label: 'Ativo' },
-  inactive: { color: '#EF4444', dashed: true, label: 'Inativo' },
-  planned: { color: '#6B7280', dashed: true, label: 'Planejado' },
+  inactive: { color: '#6B7280', dashed: true, label: 'Inativo' },
+  planned: { color: '#9CA3AF', dashed: true, label: 'Planejado' },
   deprecated: { color: '#374151', dashed: true, label: 'Depreciado' }
 };
 
@@ -68,20 +68,28 @@ const ZONE_LAYOUT = ZONE_CONFIG;
 const ConnectionLine = memo(function ConnectionLine({ from, to, edge }) {
   if (!from || !to || (from.x === 0 && from.y === 0) || (to.x === 0 && to.y === 0)) return null;
   
+  // Skip self-referencing edges
+  if (edge?.from_node_id === edge?.to_node_id) return null;
+  
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const distance = Math.sqrt(dx * dx + dy * dy);
+  
+  // Skip if too close (likely same position)
+  if (distance < 50) return null;
   
   const cpOffset = Math.min(Math.abs(dx) * 0.4, 80);
   const cpY = dy > 0 ? Math.min(dy * 0.2, 40) : Math.max(dy * 0.2, -40);
   const path = `M ${from.x} ${from.y} C ${from.x + cpOffset} ${from.y + cpY}, ${to.x - cpOffset} ${to.y - cpY}, ${to.x} ${to.y}`;
   
-  // Determine status
+  // Determine status - planned = dashed gray
   const status = edge?.status || (edge?.is_active !== false ? 'active' : 'inactive');
+  const isPlanned = status === 'planned' || edge?.is_active === false;
   const statusConfig = EDGE_STATUS_CONFIG[status] || EDGE_STATUS_CONFIG.active;
   
-  const colors = { critical: '#EF4444', high: '#F59E0B', medium: '#3B82F6', low: '#6B7280' };
-  const strokeColor = edge?.is_active !== false ? (colors[edge?.criticality] || '#6366F1') : statusConfig.color;
+  // Colors based on criticality for active, gray for planned
+  const activeColors = { critical: '#EF4444', high: '#F59E0B', medium: '#6366F1', low: '#3B82F6' };
+  const strokeColor = isPlanned ? '#6B7280' : (activeColors[edge?.criticality] || '#6366F1');
   const animDuration = Math.max(1.5, distance / 150) + 's';
 
   // Calculate midpoint for label
@@ -90,28 +98,30 @@ const ConnectionLine = memo(function ConnectionLine({ from, to, edge }) {
 
   return (
     <g className="pointer-events-none">
-      {/* Glow effect */}
-      <path 
-        d={path} 
-        fill="none" 
-        stroke={strokeColor} 
-        strokeWidth={6} 
-        opacity={0.08}
-      />
+      {/* Glow effect - only for active */}
+      {!isPlanned && (
+        <path 
+          d={path} 
+          fill="none" 
+          stroke={strokeColor} 
+          strokeWidth={6} 
+          opacity={0.1}
+        />
+      )}
       
       {/* Main path */}
       <path 
         d={path} 
         fill="none" 
         stroke={strokeColor} 
-        strokeWidth={edge?.is_active !== false ? 2 : 1.5}
-        strokeDasharray={statusConfig.dashed ? "6,4" : "0"}
-        opacity={edge?.is_active !== false ? 0.7 : 0.35}
+        strokeWidth={isPlanned ? 1.5 : 2}
+        strokeDasharray={isPlanned ? "8,6" : "0"}
+        opacity={isPlanned ? 0.4 : 0.7}
         strokeLinecap="round"
       />
       
       {/* Animated particles only for active edges */}
-      {edge?.is_active !== false && status === 'active' && (
+      {!isPlanned && (
         <>
           <circle r="3" fill={strokeColor} opacity={0.9}>
             <animateMotion dur={animDuration} repeatCount="indefinite" path={path} />
@@ -126,33 +136,33 @@ const ConnectionLine = memo(function ConnectionLine({ from, to, edge }) {
       <polygon
         points={`${to.x - 8},${to.y - 5} ${to.x},${to.y} ${to.x - 8},${to.y + 5}`}
         fill={strokeColor}
-        opacity={edge?.is_active !== false ? 0.85 : 0.35}
+        opacity={isPlanned ? 0.4 : 0.85}
       />
 
-      {/* Label on edge */}
-      {edge?.label && (
+      {/* Status label for planned edges */}
+      {isPlanned && (
         <g>
           <rect 
-            x={midX - 30} y={midY - 8} 
-            width={60} height={16} 
+            x={midX - 25} y={midY - 8} 
+            width={50} height={14} 
             rx={4} 
-            fill="#1F2937" 
-            stroke={strokeColor}
+            fill="#374151" 
+            stroke="#6B7280"
             strokeWidth={0.5}
             opacity={0.9}
           />
           <text 
-            x={midX} y={midY + 3} 
+            x={midX} y={midY + 2} 
             textAnchor="middle" 
-            className="text-[9px] fill-gray-300"
+            className="text-[8px] fill-gray-400"
           >
-            {edge.label}
+            planejado
           </text>
         </g>
       )}
 
       {/* Notes indicator */}
-      {edge?.notes && (
+      {edge?.notes && !isPlanned && (
         <circle cx={midX + 35} cy={midY} r={4} fill="#F59E0B" opacity={0.8}>
           <title>{edge.notes}</title>
         </circle>
