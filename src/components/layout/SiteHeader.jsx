@@ -203,7 +203,7 @@ const MobileDock = ({ isVisible }) => {
 
   return (
     <motion.div 
-      className="md:hidden"
+      className="md:hidden relative"
       initial={{ y: -100, opacity: 0 }}
       animate={{ 
         y: isVisible ? 0 : -100, 
@@ -211,116 +211,55 @@ const MobileDock = ({ isVisible }) => {
       }}
       transition={{ type: "spring", stiffness: 200, damping: 25 }}
     >
-      {/* Center button with hat */}
-      <motion.button
+      {/* Center button */}
+      <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative w-14 h-14 rounded-full bg-[#0a0a10]/95 backdrop-blur-xl border border-[#1a1a24] flex items-center justify-center overflow-hidden"
-        style={{
-          boxShadow: '0 8px 32px rgba(0,0,0,0.7)',
-        }}
-        whileTap={{ scale: 0.95 }}
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 dark:bg-neutral-800"
       >
-        <AnimatePresence mode="wait">
-          {isOpen ? (
-            <motion.div
-              key="close"
-              initial={{ rotate: -90, opacity: 0 }}
-              animate={{ rotate: 0, opacity: 1 }}
-              exit={{ rotate: 90, opacity: 0 }}
-            >
-              <X className="w-5 h-5 text-gray-400" />
-            </motion.div>
-          ) : (
-            <motion.img
-              key="hat"
-              src={HAT_LOGO_URL}
-              alt="Menu"
-              className="w-12 h-12 object-contain drop-shadow-[0_0_12px_rgba(99,102,241,0.4)]"
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-            />
-          )}
-        </AnimatePresence>
-      </motion.button>
+        <img
+          src={HAT_LOGO_URL}
+          alt="Menu"
+          className="h-8 w-8 object-contain"
+        />
+      </button>
 
-      {/* Mobile Menu */}
+      {/* Mobile Menu - items expand upward */}
       <AnimatePresence>
         {isOpen && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/70 backdrop-blur-sm z-40"
-              onClick={() => setIsOpen(false)}
-            />
-
-            {/* Menu Panel */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: -20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: -10 }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="fixed top-24 left-4 right-4 z-50 bg-[#0a0a10]/98 backdrop-blur-xl rounded-2xl border border-[#1a1a24] p-4 overflow-hidden"
-              style={{
-                boxShadow: '0 20px 60px rgba(0,0,0,0.8)',
-              }}
-            >
-              {/* Logo at top */}
-              <div className="flex flex-col items-center mb-5">
-                <img 
-                  src={HAT_LOGO_URL} 
-                  alt="Jestfly"
-                  className="h-14 object-contain drop-shadow-[0_0_20px_rgba(99,102,241,0.4)] mb-1"
-                />
-                <img 
-                  src={TEXT_LOGO_URL} 
-                  alt="JESTFLY"
-                  className="h-5 object-contain drop-shadow-[0_0_15px_rgba(99,102,241,0.3)]"
-                />
-              </div>
-
-              {/* Nav Items Grid */}
-              <div className="grid grid-cols-3 gap-3">
-                {navItems.filter(item => !item.isCenter).map((item, idx) => {
-                  const Icon = item.icon;
-                  return (
-                    <motion.div
-                      key={item.id}
-                      initial={{ opacity: 0, y: 15 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.04 }}
+          <motion.div
+            layoutId="nav"
+            className="absolute inset-x-0 bottom-full mb-2 flex flex-col gap-2 items-center"
+          >
+            {navItems.filter(item => !item.isCenter).map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <motion.div
+                  key={item.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 10, transition: { delay: idx * 0.05 } }}
+                  transition={{ delay: (navItems.length - 1 - idx) * 0.05 }}
+                >
+                  {item.isLogin ? (
+                    <button
+                      onClick={() => { handleLogin(); setIsOpen(false); }}
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 dark:bg-neutral-900"
                     >
-                      {item.isLogin ? (
-                        <button
-                          onClick={() => { handleLogin(); setIsOpen(false); }}
-                          className="flex flex-col items-center gap-2 p-3 rounded-xl bg-[#12121a] hover:bg-[#1a1a24] transition-colors w-full"
-                        >
-                          <div className="w-10 h-10 rounded-full bg-[#1a1a24] flex items-center justify-center">
-                            <Icon className="w-5 h-5 text-gray-400" />
-                          </div>
-                          <span className="text-[10px] text-gray-500">{item.label}</span>
-                        </button>
-                      ) : (
-                        <Link
-                          to={createPageUrl(item.href)}
-                          onClick={() => setIsOpen(false)}
-                          className="flex flex-col items-center gap-2 p-3 rounded-xl bg-[#12121a] hover:bg-[#1a1a24] transition-colors"
-                        >
-                          <div className="w-10 h-10 rounded-full bg-[#1a1a24] flex items-center justify-center">
-                            <Icon className="w-5 h-5 text-gray-400" />
-                          </div>
-                          <span className="text-[10px] text-gray-500">{item.label}</span>
-                        </Link>
-                      )}
-                    </motion.div>
-                  );
-                })}
-              </div>
-            </motion.div>
-          </>
+                      <Icon className="h-4 w-4 text-neutral-500 dark:text-neutral-300" />
+                    </button>
+                  ) : (
+                    <Link
+                      to={createPageUrl(item.href)}
+                      onClick={() => setIsOpen(false)}
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 dark:bg-neutral-900"
+                    >
+                      <Icon className="h-4 w-4 text-neutral-500 dark:text-neutral-300" />
+                    </Link>
+                  )}
+                </motion.div>
+              );
+            })}
+          </motion.div>
         )}
       </AnimatePresence>
     </motion.div>
