@@ -45,6 +45,161 @@ const iconMap = {
 
 const getIcon = (key) => iconMap[key] || TYPE_CONFIG[key]?.icon || Box;
 
+// === CONFIG PAYLOAD EDITOR - Edita cada linha individualmente ===
+function ConfigPayloadEditor({ config, isEditing, onUpdate, onOpenCodeEditor }) {
+  const [localConfig, setLocalConfig] = useState(config);
+
+  useEffect(() => {
+    setLocalConfig(config);
+  }, [config]);
+
+  const handleFieldChange = (key, value) => {
+    const newConfig = { ...localConfig, [key]: value };
+    setLocalConfig(newConfig);
+    onUpdate(newConfig);
+  };
+
+  const handleArrayItemChange = (key, index, value) => {
+    const arr = [...(localConfig[key] || [])];
+    arr[index] = value;
+    handleFieldChange(key, arr);
+  };
+
+  const handleAddArrayItem = (key) => {
+    const arr = [...(localConfig[key] || []), ''];
+    handleFieldChange(key, arr);
+  };
+
+  const handleRemoveArrayItem = (key, index) => {
+    const arr = [...(localConfig[key] || [])];
+    arr.splice(index, 1);
+    handleFieldChange(key, arr);
+  };
+
+  const configFields = [
+    { key: 'file_path', label: 'Arquivo Principal', type: 'file', icon: FileCode },
+    { key: 'component_name', label: 'Nome do Componente', type: 'text' },
+    { key: 'entity_name', label: 'Entidade DB', type: 'text' },
+    { key: 'api_endpoints', label: 'Endpoints API', type: 'array' },
+    { key: 'dependencies', label: 'Dependências', type: 'array' },
+    { key: 'services', label: 'Serviços', type: 'array' },
+    { key: 'db_tables', label: 'Tabelas DB', type: 'array' },
+    { key: 'env_vars', label: 'Variáveis de Ambiente', type: 'array' },
+    { key: 'custom_code', label: 'Código Customizado', type: 'code' },
+  ];
+
+  const definedFields = configFields.filter(f => localConfig[f.key] !== undefined && localConfig[f.key] !== null && localConfig[f.key] !== '');
+  const emptyFields = configFields.filter(f => localConfig[f.key] === undefined || localConfig[f.key] === null || localConfig[f.key] === '');
+
+  return (
+    <div className="space-y-3">
+      {/* Campos preenchidos */}
+      {definedFields.map((field) => (
+        <div key={field.key} className="bg-gray-800/50 rounded-lg p-3">
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-xs font-medium text-gray-400">{field.label}</label>
+            {field.type === 'file' && localConfig[field.key] && onOpenCodeEditor && (
+              <button
+                onClick={() => onOpenCodeEditor({ file_path: localConfig[field.key], can_edit_in_ui: true })}
+                className="text-xs text-primary hover:underline flex items-center gap-1"
+              >
+                <Eye className="w-3 h-3" /> Ver código
+              </button>
+            )}
+          </div>
+
+          {field.type === 'text' || field.type === 'file' ? (
+            isEditing ? (
+              <Input
+                value={localConfig[field.key] || ''}
+                onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                className="bg-gray-900 border-gray-700 text-sm font-mono"
+                placeholder={field.label}
+              />
+            ) : (
+              <code className="text-sm text-blue-300 bg-blue-500/10 px-2 py-1 rounded block break-all">
+                {localConfig[field.key]}
+              </code>
+            )
+          ) : field.type === 'array' ? (
+            <div className="space-y-1">
+              {(localConfig[field.key] || []).map((item, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  {isEditing ? (
+                    <>
+                      <Input
+                        value={item}
+                        onChange={(e) => handleArrayItemChange(field.key, idx, e.target.value)}
+                        className="bg-gray-900 border-gray-700 text-sm font-mono flex-1"
+                      />
+                      <button
+                        onClick={() => handleRemoveArrayItem(field.key, idx)}
+                        className="p-1 hover:bg-red-500/20 rounded text-red-400"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </>
+                  ) : (
+                    <code className="text-xs text-gray-300 bg-gray-800 px-2 py-1 rounded">{item}</code>
+                  )}
+                </div>
+              ))}
+              {isEditing && (
+                <button
+                  onClick={() => handleAddArrayItem(field.key)}
+                  className="text-xs text-primary hover:underline flex items-center gap-1 mt-1"
+                >
+                  <Plus className="w-3 h-3" /> Adicionar
+                </button>
+              )}
+            </div>
+          ) : field.type === 'code' ? (
+            isEditing ? (
+              <Textarea
+                value={localConfig[field.key] || ''}
+                onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                className="bg-gray-900 border-gray-700 text-xs font-mono"
+                rows={4}
+              />
+            ) : (
+              <pre className="text-xs text-gray-300 bg-gray-900 rounded p-2 overflow-auto max-h-32 font-mono">
+                {localConfig[field.key]}
+              </pre>
+            )
+          ) : null}
+        </div>
+      ))}
+
+      {/* Adicionar novos campos (modo edição) */}
+      {isEditing && emptyFields.length > 0 && (
+        <div className="pt-3 border-t border-gray-800">
+          <p className="text-xs text-gray-500 mb-2">Adicionar campos:</p>
+          <div className="flex flex-wrap gap-1">
+            {emptyFields.map((field) => (
+              <button
+                key={field.key}
+                onClick={() => handleFieldChange(field.key, field.type === 'array' ? [] : '')}
+                className="text-xs px-2 py-1 rounded bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white"
+              >
+                + {field.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Estado vazio */}
+      {definedFields.length === 0 && !isEditing && (
+        <div className="text-center py-6 text-gray-500">
+          <Settings className="w-8 h-8 mx-auto mb-2 opacity-50" />
+          <p className="text-sm">Nenhuma configuração definida</p>
+          <p className="text-xs mt-1">Clique em Editar para adicionar</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function NodeDetailPanel({
   node,
   edges,
