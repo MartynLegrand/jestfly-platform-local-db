@@ -10,6 +10,71 @@ import { toast } from "sonner";
 
 const FLOW_TEMPLATES = [
   {
+    id: 'artist_launch',
+    title: 'Lançamento de Artista',
+    description: 'Fluxo completo de lançamento com NFT, airdrop e posts',
+    icon: Sparkles,
+    color: 'purple',
+    nodes: [
+      { id: 'n1', type: 'start', x: 100, y: 100, data: { title: 'Início do Lançamento' } },
+      { id: 'n2', type: 'image_gen', x: 400, y: 100, data: { title: 'Arte Principal', prompt: 'Arte de lançamento profissional, cores vibrantes, estilo moderno' } },
+      { id: 'n3', type: 'nft', x: 700, y: 50, data: { title: 'NFT Exclusivo', rarity: 'legendary', total_editions: 50 } },
+      { id: 'n4', type: 'airdrop', x: 700, y: 200, data: { title: 'Airdrop para Fãs', reward_type: 'jestcoin', reward_amount: 20, max_claims: 200 } },
+      { id: 'n5', type: 'community_post', x: 1000, y: 100, data: { title: 'Anúncio', content: 'Grande lançamento hoje! 🚀', post_type: 'announcement' } },
+      { id: 'n6', type: 'admin_broadcast', x: 1300, y: 100, data: { title: 'Notificar Todos', audience: 'all', message: 'Novo lançamento disponível!' } },
+    ],
+    edges: [
+      { id: 'e1', source: 'n1', target: 'n2' },
+      { id: 'e2', source: 'n2', target: 'n3' },
+      { id: 'e3', source: 'n2', target: 'n4' },
+      { id: 'e4', source: 'n3', target: 'n5' },
+      { id: 'e5', source: 'n4', target: 'n5' },
+      { id: 'e6', source: 'n5', target: 'n6' },
+    ]
+  },
+  {
+    id: 'event_planning',
+    title: 'Planejamento de Evento',
+    description: 'Organizar evento com calendário e notificações',
+    icon: Calendar,
+    color: 'emerald',
+    nodes: [
+      { id: 'n1', type: 'start', x: 100, y: 100, data: { title: 'Criar Evento' } },
+      { id: 'n2', type: 'event', x: 400, y: 100, data: { title: 'Agendar Evento', date: '2025-12-15', time_slot: '20:00', duration_minutes: 120 } },
+      { id: 'n3', type: 'google_calendar', x: 700, y: 100, data: { title: 'Adicionar ao Calendário', calendar_action: 'create' } },
+      { id: 'n4', type: 'admin_broadcast', x: 1000, y: 100, data: { title: 'Anunciar Evento', audience: 'fans' } },
+      { id: 'n5', type: 'delay', x: 1300, y: 100, data: { title: 'Aguardar 1h antes', delay_seconds: 1, delay_unit: 'hours' } },
+      { id: 'n6', type: 'user_notify', x: 1600, y: 100, data: { title: 'Lembrete', channel: 'push', message: 'Evento começa em 1 hora!' } },
+    ],
+    edges: [
+      { id: 'e1', source: 'n1', target: 'n2' },
+      { id: 'e2', source: 'n2', target: 'n3' },
+      { id: 'e3', source: 'n3', target: 'n4' },
+      { id: 'e4', source: 'n4', target: 'n5' },
+      { id: 'e5', source: 'n5', target: 'n6' },
+    ]
+  },
+  {
+    id: 'monthly_finance',
+    title: 'Relatório Financeiro Mensal',
+    description: 'Gerar e enviar relatório de finanças todo mês',
+    icon: Store,
+    color: 'cyan',
+    nodes: [
+      { id: 'n1', type: 'schedule', x: 100, y: 100, data: { title: 'Todo dia 1', interval: 'monthly', time: '09:00' } },
+      { id: 'n2', type: 'financial_report', x: 400, y: 100, data: { title: 'Gerar Relatório' } },
+      { id: 'n3', type: 'llm', x: 700, y: 100, data: { title: 'Analisar', prompt: 'Analise este relatório financeiro e dê insights: {{input}}' } },
+      { id: 'n4', type: 'note', x: 1000, y: 100, data: { title: 'Salvar Análise' } },
+      { id: 'n5', type: 'email', x: 1300, y: 100, data: { title: 'Enviar Email', subject: 'Relatório Mensal', body: '{{input.text}}' } },
+    ],
+    edges: [
+      { id: 'e1', source: 'n1', target: 'n2' },
+      { id: 'e2', source: 'n2', target: 'n3' },
+      { id: 'e3', source: 'n3', target: 'n4' },
+      { id: 'e4', source: 'n4', target: 'n5' },
+    ]
+  },
+  {
     id: 'airdrop_campaign',
     title: 'Campanha de Airdrop',
     description: 'Distribuição automatizada de recompensas para fãs',
