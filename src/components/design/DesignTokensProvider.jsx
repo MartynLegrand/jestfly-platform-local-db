@@ -216,28 +216,24 @@ export function DesignTokensProvider({ children }) {
 export function useDesignTokens() {
   const context = useContext(DesignTokensContext);
   
-  // Always return valid tokens even outside provider
+  // Always return valid tokens even outside provider - use memoized safe tokens
+  const safeDefaultTokens = useMemo(() => createSafeTokens(null), []);
+  
   if (!context) {
     return { 
-      tokens: defaultTokens, 
+      tokens: safeDefaultTokens, 
       updateTokens: () => {}, 
-      defaultTokens 
+      defaultTokens: safeDefaultTokens 
     };
   }
   
   // Ensure tokens always exists with all required properties
-  const safeTokens = {
-    colors: { ...defaultTokens.colors, ...(context.tokens?.colors || {}) },
-    typography: { ...defaultTokens.typography, ...(context.tokens?.typography || {}) },
-    spacing: { ...defaultTokens.spacing, ...(context.tokens?.spacing || {}) },
-    effects: { ...defaultTokens.effects, ...(context.tokens?.effects || {}) },
-    components: { ...defaultTokens.components, ...(context.tokens?.components || {}) }
-  };
+  const safeTokens = createSafeTokens(context.tokens);
   
   return {
     tokens: safeTokens,
     updateTokens: context.updateTokens || (() => {}),
-    defaultTokens: context.defaultTokens || defaultTokens
+    defaultTokens: safeDefaultTokens
   };
 }
 
