@@ -73,6 +73,7 @@ import PublicLive from './pages/PublicLive';
 import FlowResult from './pages/FlowResult';
 import AdminRoadmap from './pages/AdminRoadmap';
 import ArchitectureCanvas from './pages/ArchitectureCanvas';
+import AdminArchitectureAudit from './pages/AdminArchitectureAudit';
 import __Layout from './Layout.jsx';
 
 
@@ -152,6 +153,7 @@ export const PAGES = {
     "FlowResult": FlowResult,
     "AdminRoadmap": AdminRoadmap,
     "ArchitectureCanvas": ArchitectureCanvas,
+    "AdminArchitectureAudit": AdminArchitectureAudit,
 }
 
 export const pagesConfig = {
