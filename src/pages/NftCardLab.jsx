@@ -28,7 +28,24 @@ import HolographicCard from "@/components/nft-lab/cards/HolographicCard";
 import PremiumCard from "@/components/nft-lab/cards/PremiumCard";
 import TraditionalCard from "@/components/nft-lab/cards/TraditionalCard";
 import PassTicket from "@/components/nft-lab/cards/PassTicket";
+import MansionAccessCard from "@/components/nft-lab/cards/MansionAccessCard";
 
+// Coins
+import CoinToken3D, { CoinShowcase, CoinStack3D } from "@/components/nft-lab/coins/CoinToken3D";
+
+// Sistema de Selos - Raridade customizável (nome + cor)
+// Não mais fixo, usuário define o nome e cor do selo
+const DEFAULT_SEALS = [
+  { name: 'Common', color: '#6B7280' },
+  { name: 'Uncommon', color: '#10B981' },
+  { name: 'Rare', color: '#3B82F6' },
+  { name: 'Epic', color: '#8B5CF6' },
+  { name: 'Legendary', color: '#F59E0B' },
+  { name: 'Mythic', color: '#EF4444' },
+  { name: 'Divine', color: '#EC4899' },
+];
+
+// Legacy support
 const RARITY_TIERS = {
   Common: { color: '#6B7280', probability: 50, multiplier: 1 },
   Uncommon: { color: '#10B981', probability: 25, multiplier: 1.5 },
@@ -48,6 +65,8 @@ const NftCardLab = () => {
     name: 'Cosmic Explorer #4721',
     collection: 'Space Odyssey Collection',
     rarity: 'Legendary',
+    rarityColor: '#F59E0B', // Cor customizável do selo
+    customRarityName: '', // Nome customizado do selo
     price: '2.5 ETH',
     edition: '1/100',
     imageUrl: '',
@@ -94,7 +113,7 @@ const NftCardLab = () => {
     textureType: 'leather',
     luxuryLevel: 80,
     animationSpeed: 3,
-    // Traditional controls
+    // Traditional controls - Black Iron
     suit: 'spades',
     number: 'A',
     cardStock: 'metallic',
@@ -105,6 +124,15 @@ const NftCardLab = () => {
     edgeWear: 0,
     holoLetters: true,
     holoIcons: true,
+    metalType: 'blackiron', // Black Iron por padrão
+    showBorderGlow: false,
+    showReflection: false,
+    // Mansion Access
+    accessLevel: 'VIP',
+    innerItemType: 'key',
+    innerItemUrl: '',
+    cubeSize: 60,
+    cubeRotation: true,
     // Pass controls
     passType: 'vip',
     neonIntensity: 70,
