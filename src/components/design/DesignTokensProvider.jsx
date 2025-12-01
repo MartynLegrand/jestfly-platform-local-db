@@ -162,7 +162,8 @@ export function DesignTokensProvider({ children }) {
 
 export function useDesignTokens() {
   const context = useContext(DesignTokensContext);
-  // Sempre retorna tokens válidos mesmo fora do provider
+  
+  // Always return valid tokens even outside provider
   if (!context) {
     return { 
       tokens: defaultTokens, 
@@ -170,9 +171,18 @@ export function useDesignTokens() {
       defaultTokens 
     };
   }
-  // Garante que tokens sempre existe
+  
+  // Ensure tokens always exists with all required properties
+  const safeTokens = {
+    colors: { ...defaultTokens.colors, ...(context.tokens?.colors || {}) },
+    typography: { ...defaultTokens.typography, ...(context.tokens?.typography || {}) },
+    spacing: { ...defaultTokens.spacing, ...(context.tokens?.spacing || {}) },
+    effects: { ...defaultTokens.effects, ...(context.tokens?.effects || {}) },
+    components: { ...defaultTokens.components, ...(context.tokens?.components || {}) }
+  };
+  
   return {
-    tokens: context.tokens || defaultTokens,
+    tokens: safeTokens,
     updateTokens: context.updateTokens || (() => {}),
     defaultTokens: context.defaultTokens || defaultTokens
   };
