@@ -6,7 +6,8 @@ import {
   Layers, Package, Database, Code2, Monitor, Server, Plug, Shield,
   Settings, FileText, Clock, Box, ChevronRight, X, Edit2, Trash2,
   Loader2, FolderKanban, Component, Table2, LayoutGrid, AlertTriangle,
-  CheckCircle2, XCircle, Activity, Link2, Unlink2, Save, RefreshCw
+  CheckCircle2, XCircle, Activity, Link2, Unlink2, Save, RefreshCw,
+  Download, Upload, Zap, Users, TrendingUp, Globe, Bot
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -19,11 +20,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import ArchitectureService from './ArchitectureService';
 
-// Icon mapping
+// Icon mapping - Todos os ícones disponíveis
 const iconMap = {
   Layers, Package, Database, Code2, Monitor, Server, Plug, Shield,
   Settings, FileText, Clock, Box, FolderKanban, Component, Table2, 
-  LayoutGrid, Eye, AlertTriangle, CheckCircle2, XCircle, Activity
+  LayoutGrid, Eye, AlertTriangle, CheckCircle2, XCircle, Activity,
+  Users, TrendingUp, Globe, Bot, Zap, Power
 };
 
 const getIcon = (iconKey) => iconMap[iconKey] || Box;
@@ -284,6 +286,33 @@ function NodeDetailPanel({ node, edges, onClose, onUpdate, onDelete, onToggleEdg
           {isEditing && (
             <JButton variant="ghost" size="sm" onClick={() => setIsEditing(false)}>
               Cancelar
+            </JButton>
+          )}
+          
+          {/* Toggle Module Button */}
+          {!isEditing && ArchitectureService.canDisableNode(node) && (
+            <JButton 
+              variant={node.health_status === 'operational' ? 'danger' : 'success'}
+              size="sm"
+              onClick={async () => {
+                try {
+                  if (node.health_status === 'operational') {
+                    await onUpdate(node.id, { health_status: 'down' });
+                    toast.success(`Módulo ${node.name} desabilitado`);
+                  } else {
+                    await onUpdate(node.id, { health_status: 'operational' });
+                    toast.success(`Módulo ${node.name} habilitado`);
+                  }
+                } catch (err) {
+                  toast.error(err.message);
+                }
+              }}
+            >
+              {node.health_status === 'operational' ? (
+                <><PowerOff className="w-4 h-4 mr-1" /> Desligar</>
+              ) : (
+                <><Power className="w-4 h-4 mr-1" /> Ligar</>
+              )}
             </JButton>
           )}
         </div>
@@ -803,21 +832,21 @@ export default function ArchitectureCanvas() {
 
         {/* Toolbar */}
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-gray-900/95 backdrop-blur-sm rounded-xl border border-gray-700 p-2">
-          <button onClick={() => handleZoom(-0.1)} className="p-2 hover:bg-gray-800 rounded-lg">
+          <button onClick={() => handleZoom(-0.1)} className="p-2 hover:bg-gray-800 rounded-lg" title="Zoom out">
             <ZoomOut className="w-4 h-4 text-gray-400" />
           </button>
           <span className="text-xs text-gray-500 w-12 text-center">{Math.round(scale * 100)}%</span>
-          <button onClick={() => handleZoom(0.1)} className="p-2 hover:bg-gray-800 rounded-lg">
+          <button onClick={() => handleZoom(0.1)} className="p-2 hover:bg-gray-800 rounded-lg" title="Zoom in">
             <ZoomIn className="w-4 h-4 text-gray-400" />
           </button>
           
           <div className="w-px h-6 bg-gray-700" />
           
-          <button onClick={() => { setScale(0.7); setOffset({ x: 50, y: 50 }); }} className="p-2 hover:bg-gray-800 rounded-lg">
+          <button onClick={() => { setScale(0.7); setOffset({ x: 50, y: 50 }); }} className="p-2 hover:bg-gray-800 rounded-lg" title="Reset view">
             <Maximize2 className="w-4 h-4 text-gray-400" />
           </button>
           
-          <button onClick={() => refetch()} className="p-2 hover:bg-gray-800 rounded-lg">
+          <button onClick={() => refetch()} className="p-2 hover:bg-gray-800 rounded-lg" title="Refresh">
             <RefreshCw className="w-4 h-4 text-gray-400" />
           </button>
           
@@ -826,8 +855,26 @@ export default function ArchitectureCanvas() {
           <button 
             onClick={() => { setCreateParentNode(null); setShowCreateModal(true); }} 
             className="p-2 hover:bg-gray-800 rounded-lg"
+            title="Adicionar node"
           >
             <Plus className="w-4 h-4 text-gray-400" />
+          </button>
+          
+          <button 
+            onClick={async () => {
+              const data = await ArchitectureService.exportArchitecture();
+              const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `architecture-${new Date().toISOString().split('T')[0]}.json`;
+              a.click();
+              toast.success('Arquitetura exportada!');
+            }} 
+            className="p-2 hover:bg-gray-800 rounded-lg"
+            title="Exportar arquitetura"
+          >
+            <Download className="w-4 h-4 text-gray-400" />
           </button>
         </div>
       </div>
