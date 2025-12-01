@@ -211,36 +211,9 @@ const HolographicCard = ({
               `,
             }}
           >
-          {/* Enhanced holographic rainbow overlay */}
-          <motion.div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background: `linear-gradient(${holoAngle + mouseX * 2}deg,
-                hsla(${primaryHue + mouseX * 2}, 100%, 50%, ${holoIntensity / 200}) 0%,
-                hsla(${primaryHue + 60 + mouseX * 2}, 100%, 50%, ${holoIntensity / 250}) 20%,
-                hsla(${primaryHue + 120 + mouseX * 2}, 100%, 50%, ${holoIntensity / 200}) 40%,
-                hsla(${primaryHue + 180 + mouseX * 2}, 100%, 50%, ${holoIntensity / 250}) 60%,
-                hsla(${primaryHue + 240 + mouseX * 2}, 100%, 50%, ${holoIntensity / 200}) 80%,
-                hsla(${primaryHue + 300 + mouseX * 2}, 100%, 50%, ${holoIntensity / 250}) 100%
-              )`,
-              mixBlendMode: 'overlay',
-              opacity: isHovered ? 1 : 0.4,
-            }}
-          />
+          {/* Subtle color tint only */}
           
-          {/* Prismatic light rays */}
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background: `
-                linear-gradient(${mouseX * 2}deg, transparent 40%, rgba(255,255,255,0.15) 50%, transparent 60%),
-                linear-gradient(${mouseX * 2 + 60}deg, transparent 45%, rgba(255,255,255,0.08) 50%, transparent 55%),
-                linear-gradient(${mouseX * 2 + 120}deg, transparent 45%, rgba(255,255,255,0.08) 50%, transparent 55%)
-              `,
-              opacity: isHovered ? 1 : 0,
-              transition: 'opacity 0.3s',
-            }}
-          />
+          {/* Removed prismatic rays */}
 
           {/* Chrome effect */}
           {chromeEffect && (
@@ -449,25 +422,14 @@ const HolographicCard = ({
             </div>
           </div>
 
-          {/* Inner animated rainbow border */}
+          {/* Simple glow border */}
           <div
             className="absolute inset-0 rounded-2xl pointer-events-none"
             style={{
-              padding: '2px',
-              background: `conic-gradient(from ${holoAngle}deg at 50% 50%,
-                hsl(${primaryHue}, 100%, 50%),
-                hsl(${primaryHue + 60}, 100%, 50%),
-                hsl(${primaryHue + 120}, 100%, 50%),
-                hsl(${primaryHue + 180}, 100%, 50%),
-                hsl(${primaryHue + 240}, 100%, 50%),
-                hsl(${primaryHue + 300}, 100%, 50%),
-                hsl(${primaryHue}, 100%, 50%)
-              )`,
-              WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-              WebkitMaskComposite: 'xor',
-              maskComposite: 'exclude',
-              opacity: isHovered ? 1 : 0.5,
-              transition: 'opacity 0.3s',
+              boxShadow: isHovered 
+                ? `inset 0 0 0 2px hsla(${primaryHue}, 70%, 50%, 0.5)` 
+                : `inset 0 0 0 1px hsla(${primaryHue}, 70%, 50%, 0.2)`,
+              transition: 'box-shadow 0.3s',
             }}
           />
           

@@ -241,20 +241,7 @@ const BasicCard = ({
             </>
           )}
           
-          {/* Holographic rainbow sweep on surface */}
-          <motion.div
-            className="absolute inset-0 pointer-events-none mix-blend-overlay"
-            style={{
-              background: `linear-gradient(${holoAngle}deg,
-                transparent 30%,
-                ${primaryColor}20 40%,
-                ${secondaryColor}25 50%,
-                ${currentRarity.color}20 60%,
-                transparent 70%
-              )`,
-              opacity: isHovered ? 0.8 : 0.3,
-            }}
-          />
+          {/* Subtle light reflection only */}
 
           {/* Animated border reflection */}
           <div
@@ -427,24 +414,12 @@ const BasicCard = ({
             </div>
           </div>
 
-          {/* Animated gradient border */}
+          {/* Simple border glow */}
           <div
-            className="absolute inset-0 pointer-events-none"
+            className="absolute inset-0 pointer-events-none rounded-2xl"
             style={{
-              borderRadius: `${borderRadius - 2}px`,
-              padding: '2px',
-              background: `conic-gradient(from ${holoAngle}deg at 50% 50%, 
-                ${primaryColor} 0deg, 
-                ${secondaryColor} 90deg, 
-                ${currentRarity.color} 180deg, 
-                ${primaryColor} 270deg, 
-                ${primaryColor} 360deg
-              )`,
-              WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-              WebkitMaskComposite: 'xor',
-              maskComposite: 'exclude',
-              opacity: isHovered ? 1 : 0.4,
-              transition: 'opacity 0.3s',
+              boxShadow: isHovered ? `inset 0 0 0 1px ${primaryColor}40` : 'none',
+              transition: 'box-shadow 0.3s',
             }}
           />
           

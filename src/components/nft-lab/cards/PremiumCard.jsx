@@ -284,21 +284,7 @@ const PremiumCard = ({
               style={{ background: textures[textureType]?.(currentMetal) || 'none' }}
             />
 
-            {/* Holographic rainbow sweep */}
-            {holoEnabled && (
-              <motion.div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background: `linear-gradient(${holoAngle}deg,
-                    transparent 35%,
-                    ${currentMetal.holo1}30 45%,
-                    ${currentMetal.holo2}40 50%,
-                    ${currentMetal.holo3}30 55%,
-                    transparent 65%
-                  )`,
-                }}
-              />
-            )}
+            {/* Removed rainbow sweep */}
 
             {/* Frame ornate details */}
             {frameStyle === 'ornate' && (
@@ -482,22 +468,7 @@ const PremiumCard = ({
                   }}
                 />
 
-                {/* Holographic shimmer on image */}
-                {holoEnabled && (
-                  <motion.div
-                    className="absolute inset-0 pointer-events-none mix-blend-overlay"
-                    style={{
-                      background: `linear-gradient(${holoAngle + 45}deg,
-                        transparent 30%,
-                        ${currentMetal.holo1}20 40%,
-                        ${currentMetal.holo2}25 50%,
-                        ${currentMetal.holo3}20 60%,
-                        transparent 70%
-                      )`,
-                      opacity: isHovered ? 0.8 : 0.4,
-                    }}
-                  />
-                )}
+                {/* Removed holographic shimmer */}
 
                 {/* Frame edge bevels */}
                 <div 
