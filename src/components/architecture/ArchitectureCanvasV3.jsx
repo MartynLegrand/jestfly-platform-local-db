@@ -1130,9 +1130,9 @@ export default function ArchitectureCanvasV3() {
         </div>
       </div>
 
-      {/* Editor Panel */}
+      {/* Editor Panel - Hidden on mobile (uses sheet) */}
       <AnimatePresence>
-        {selectedNodeData && (
+        {selectedNodeData && isDesktop && (
           <NodeDetailPanel
             node={selectedNodeData}
             edges={edges}
