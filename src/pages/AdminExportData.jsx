@@ -221,95 +221,203 @@ const AdminExportData = () => {
   ];
 
   return (
-    <PageShell
-      title="Exportar Dados"
-      subtitle="Baixe backups em JSON do Roadmap, Audit Logs e Arquitetura"
-    >
-      <SectionBlock>
-        <div className="grid md:grid-cols-2 gap-4">
-          {exportOptions.map((option) => {
-            const Icon = option.icon;
-            const isExporting = exporting[option.id];
-            const isExported = exported[option.id];
+    <div className="min-h-screen relative overflow-hidden">
+      {/* Spotlight Effect */}
+      <Spotlight
+        className="-top-40 left-0 md:left-60 md:-top-20"
+        fill="rgba(79, 70, 229, 0.5)"
+      />
+      
+      {/* Ambient Background */}
+      <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute top-0 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-[120px]" />
+        <div className="absolute bottom-1/4 left-1/4 w-80 h-80 bg-blue-500/10 rounded-full blur-[100px]" />
+      </div>
 
-            return (
-              <JCard key={option.id} className={cn("border", option.borderColor)}>
-                <JCardHeader>
-                  <JCardTitle className="flex items-center gap-3">
-                    <div className={cn("p-2 rounded-lg", option.bgColor)}>
-                      <Icon className={cn("h-5 w-5", option.color)} />
-                    </div>
-                    <div>
-                      <span className="text-textPrimary">{option.title}</span>
-                      <p className="text-xs text-textSecondary font-normal mt-0.5">
-                        {option.description}
-                      </p>
-                    </div>
-                  </JCardTitle>
-                </JCardHeader>
-                <JCardContent>
-                  {/* Stats */}
-                  <div className="flex flex-wrap gap-3 mb-4">
-                    {option.stats.map((stat, i) => (
-                      <div key={i} className="bg-surface px-3 py-2 rounded-lg">
-                        <p className="text-xs text-textSecondary">{stat.label}</p>
-                        <p className={cn("text-lg font-bold", option.color)}>{stat.value}</p>
-                      </div>
-                    ))}
-                  </div>
+      <PageShell
+        title="Exportar Dados"
+        subtitle="Baixe backups em JSON do Roadmap, Audit Logs e Arquitetura"
+      >
+        {/* Hero Stats Bar */}
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8 p-4 rounded-2xl bg-gradient-to-r from-primary/10 via-purple-500/5 to-transparent border border-primary/20"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-primary/20 rounded-xl">
+                <Database className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm text-textSecondary">Total de Registros</p>
+                <p className="text-2xl font-bold text-textPrimary">
+                  {roadmaps.length + stages.length + tasks.length + auditLogs.length + archNodes.length + archEdges.length}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-6">
+              <div className="text-center">
+                <p className="text-xs text-textSecondary">Roadmaps</p>
+                <p className="text-lg font-bold text-blue-400">{roadmaps.length}</p>
+              </div>
+              <div className="text-center">
+                <p className="text-xs text-textSecondary">Audit Logs</p>
+                <p className="text-lg font-bold text-amber-400">{auditLogs.length}</p>
+              </div>
+              <div className="text-center">
+                <p className="text-xs text-textSecondary">Arch Nodes</p>
+                <p className="text-lg font-bold text-emerald-400">{archNodes.length}</p>
+              </div>
+            </div>
+          </div>
+        </motion.div>
 
-                  {/* Export Button */}
-                  <JButton
-                    onClick={() => handleExport(option.id)}
-                    disabled={isExporting}
+        <SectionBlock>
+          <div className="grid md:grid-cols-2 gap-6">
+            {exportOptions.map((option, index) => {
+              const Icon = option.icon;
+              const isExporting = exporting[option.id];
+              const isExported = exported[option.id];
+
+              return (
+                <motion.div
+                  key={option.id}
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                >
+                  <SpotlightCard
+                    spotlightColor={option.id === 'roadmap' ? 'rgba(59, 130, 246, 0.25)' : 
+                                   option.id === 'audit' ? 'rgba(245, 158, 11, 0.25)' :
+                                   option.id === 'architecture' ? 'rgba(16, 185, 129, 0.25)' :
+                                   'rgba(139, 92, 246, 0.25)'}
                     className={cn(
-                      "w-full",
-                      isExported && "bg-emerald-600 hover:bg-emerald-700"
+                      "h-full transition-all duration-300",
+                      "hover:shadow-[0_0_40px_-10px_rgba(79,70,229,0.3)]"
                     )}
                   >
-                    {isExporting ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Exportando...
-                      </>
-                    ) : isExported ? (
-                      <>
-                        <CheckCircle2 className="h-4 w-4 mr-2" />
-                        Exportado!
-                      </>
-                    ) : (
-                      <>
-                        <Download className="h-4 w-4 mr-2" />
-                        Baixar JSON
-                      </>
-                    )}
-                  </JButton>
-                </JCardContent>
-              </JCard>
-            );
-          })}
-        </div>
-      </SectionBlock>
+                    <div className="p-6">
+                      {/* Header */}
+                      <div className="flex items-start gap-4 mb-6">
+                        <motion.div 
+                          className={cn(
+                            "p-3 rounded-xl",
+                            option.bgColor,
+                            "ring-1 ring-inset",
+                            option.borderColor
+                          )}
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          transition={{ type: "spring", stiffness: 400 }}
+                        >
+                          <Icon className={cn("h-6 w-6", option.color)} />
+                        </motion.div>
+                        <div className="flex-1">
+                          <h3 className="text-lg font-bold text-textPrimary mb-1">
+                            {option.title}
+                          </h3>
+                          <p className="text-sm text-textSecondary">
+                            {option.description}
+                          </p>
+                        </div>
+                      </div>
 
-      {/* Info */}
-      <SectionBlock>
-        <JCard className="border-borderSubtle">
-          <JCardContent className="flex items-start gap-4">
-            <div className="p-2 bg-primary/20 rounded-lg">
-              <FileText className="h-5 w-5 text-primary" />
+                      {/* Stats Grid */}
+                      <div className="grid grid-cols-2 gap-3 mb-6">
+                        {option.stats.map((stat, i) => (
+                          <motion.div 
+                            key={i}
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ delay: index * 0.1 + i * 0.05 }}
+                            className={cn(
+                              "px-4 py-3 rounded-xl",
+                              "bg-gradient-to-br from-white/[0.03] to-transparent",
+                              "border border-white/[0.05]",
+                              "group hover:border-white/[0.1] transition-all"
+                            )}
+                          >
+                            <p className="text-xs text-textSecondary mb-1">{stat.label}</p>
+                            <p className={cn(
+                              "text-xl font-bold transition-all",
+                              option.color,
+                              "group-hover:scale-105"
+                            )}>
+                              {stat.value}
+                            </p>
+                          </motion.div>
+                        ))}
+                      </div>
+
+                      {/* Export Button */}
+                      <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                        <JButton
+                          onClick={() => handleExport(option.id)}
+                          disabled={isExporting}
+                          className={cn(
+                            "w-full h-12 text-base font-medium",
+                            "bg-gradient-to-r from-primary to-purple-600",
+                            "hover:from-primary/90 hover:to-purple-500",
+                            "shadow-lg shadow-primary/20",
+                            isExported && "from-emerald-600 to-emerald-500 shadow-emerald-500/20"
+                          )}
+                        >
+                          {isExporting ? (
+                            <>
+                              <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                              Exportando...
+                            </>
+                          ) : isExported ? (
+                            <>
+                              <CheckCircle2 className="h-5 w-5 mr-2" />
+                              Exportado com Sucesso!
+                            </>
+                          ) : (
+                            <>
+                              <Download className="h-5 w-5 mr-2" />
+                              Baixar JSON
+                            </>
+                          )}
+                        </JButton>
+                      </motion.div>
+                    </div>
+                  </SpotlightCard>
+                </motion.div>
+              );
+            })}
+          </div>
+        </SectionBlock>
+
+        {/* Info Card with Spotlight Border */}
+        <SectionBlock>
+          <SpotlightBorder borderColor="rgba(79, 70, 229, 0.4)">
+            <div className="p-6 flex items-start gap-4">
+              <motion.div 
+                className="p-3 bg-gradient-to-br from-primary/20 to-purple-500/10 rounded-xl"
+                animate={{ 
+                  boxShadow: [
+                    "0 0 0 0 rgba(79, 70, 229, 0)",
+                    "0 0 20px 5px rgba(79, 70, 229, 0.2)",
+                    "0 0 0 0 rgba(79, 70, 229, 0)"
+                  ]
+                }}
+                transition={{ duration: 2, repeat: Infinity }}
+              >
+                <FileText className="h-6 w-6 text-primary" />
+              </motion.div>
+              <div>
+                <h3 className="font-semibold text-textPrimary mb-2">Sobre os Exports</h3>
+                <p className="text-sm text-textSecondary leading-relaxed">
+                  Os arquivos são exportados em formato JSON com timestamp no nome. 
+                  Inclui metadados como data de exportação e resumo estatístico dos dados.
+                  Use esses backups para análise externa, migração ou documentação do projeto.
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-medium text-textPrimary mb-1">Sobre os Exports</h3>
-              <p className="text-sm text-textSecondary">
-                Os arquivos são exportados em formato JSON com timestamp no nome. 
-                Inclui metadados como data de exportação e resumo estatístico dos dados.
-                Use esses backups para análise externa, migração ou documentação do projeto.
-              </p>
-            </div>
-          </JCardContent>
-        </JCard>
-      </SectionBlock>
-    </PageShell>
+          </SpotlightBorder>
+        </SectionBlock>
+      </PageShell>
+    </div>
   );
 };
 
