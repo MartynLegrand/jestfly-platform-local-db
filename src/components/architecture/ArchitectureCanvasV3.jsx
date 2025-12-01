@@ -663,6 +663,8 @@ export default function ArchitectureCanvasV3() {
   const [draggingShape, setDraggingShape] = useState(null);
   const [selectedShape, setSelectedShape] = useState(null);
   const [visibleCategories, setVisibleCategories] = useState({});
+  const [viewMode, setViewMode] = useState('simplified'); // 'simplified' | 'advanced'
+  const [codeEditorFile, setCodeEditorFile] = useState(null);
 
   // Data
   const { data: nodes = [], isLoading: loadingNodes, refetch: refetchNodes } = useQuery({
