@@ -62,7 +62,17 @@ const iconMap = {
 const getIcon = (key) => iconMap[key] || Box;
 
 // === ZONE LAYOUT ===
-const ZONE_LAYOUT = ZONE_CONFIG;
+const ZONE_LAYOUT = {
+  platform: { x: 600, y: 20, width: 500, height: 140, label: 'Plataforma', color: '#8B5CF6' },
+  domains: { x: 40, y: 180, width: 1600, height: 200, label: 'Domínios', color: '#3B82F6' },
+  data: { x: 40, y: 400, width: 550, height: 350, label: 'Entidades (DB)', color: '#F59E0B' },
+  screens: { x: 610, y: 400, width: 550, height: 350, label: 'Telas (UI)', color: '#06B6D4' },
+  services: { x: 1180, y: 400, width: 460, height: 350, label: 'Services', color: '#10B981' },
+  backend: { x: 40, y: 770, width: 500, height: 250, label: 'Backend Functions', color: '#6366F1' },
+  jobs: { x: 560, y: 770, width: 340, height: 250, label: 'Jobs (Cron)', color: '#F97316' },
+  integrations: { x: 920, y: 770, width: 360, height: 250, label: 'Integrações', color: '#A855F7' },
+  infra: { x: 1300, y: 770, width: 340, height: 250, label: 'Config & Infra', color: '#6B7280' }
+};
 
 // === CONNECTION LINE - Otimizado com memo ===
 const ConnectionLine = memo(function ConnectionLine({ from, to, edge }) {
