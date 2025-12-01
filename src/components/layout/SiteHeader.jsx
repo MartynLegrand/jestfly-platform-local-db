@@ -254,8 +254,24 @@ const DesktopDock = ({ isVisible }) => {
         />
       </motion.div>
 
-      {/* Dock Bar - glass effect */}
+      {/* Dock Bar - glass effect with gradient glow border */}
       <div className="relative">
+        {/* Outer glow */}
+        <div 
+          className="absolute -inset-[2px] rounded-[18px] opacity-50"
+          style={{
+            background: `linear-gradient(135deg, ${GLOW_PRIMARY}, transparent 40%, ${GLOW_SECONDARY}, transparent 70%, ${GLOW_ACCENT})`,
+            filter: 'blur(4px)',
+          }}
+        />
+        {/* Gradient border */}
+        <div 
+          className="absolute -inset-[1px] rounded-[17px]"
+          style={{
+            background: `linear-gradient(135deg, ${GLOW_PRIMARY}, rgba(59,130,246,0.3), ${GLOW_ACCENT})`,
+            opacity: 0.6,
+          }}
+        />
         <motion.div
           onMouseMove={(e) => mouseX.set(e.pageX)}
           onMouseLeave={() => mouseX.set(Infinity)}
@@ -263,11 +279,11 @@ const DesktopDock = ({ isVisible }) => {
           style={{
             background: DOCK_BG,
             boxShadow: `
-              inset 0 1px 1px rgba(255,255,255,0.05),
+              inset 0 1px 1px rgba(255,255,255,0.08),
               inset 0 -1px 2px rgba(0,0,0,0.3),
+              0 0 30px rgba(139,92,246,0.12),
               0 8px 32px rgba(0,0,0,0.5)
             `,
-            border: '1px solid rgba(70,70,90,0.2)',
           }}
         >
           {navItems.map((item) => (
