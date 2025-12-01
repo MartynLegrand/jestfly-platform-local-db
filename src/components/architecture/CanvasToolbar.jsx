@@ -274,6 +274,12 @@ export default function CanvasToolbar({
         <button onClick={onRefresh} className="p-2 hover:bg-gray-800 rounded-lg text-gray-400 hover:text-white" title="Atualizar">
           <RefreshCw className="w-4 h-4" />
         </button>
+        
+        {onAutoLayout && (
+          <button onClick={onAutoLayout} className="p-2 hover:bg-primary/20 rounded-lg text-primary hover:text-primary transition-colors" title="Auto-Layout (Organizar)">
+            <Wand2 className="w-4 h-4" />
+          </button>
+        )}
 
         <div className="w-px h-6 bg-gray-700" />
 
