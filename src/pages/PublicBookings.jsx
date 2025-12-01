@@ -14,7 +14,6 @@ import JBadge from "@/components/ui/JBadge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SlideUp } from "@/components/ui/FadeIn";
-import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 import { toast } from "sonner";
 
@@ -127,9 +126,7 @@ Jestfly Team
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <PublicHeader currentPage="bookings" />
-      
+    <div className="min-h-screen bg-background pt-20">
       <main className="max-w-4xl mx-auto px-6 py-12">
         <AnimatePresence mode="wait">
           {submitted ? (

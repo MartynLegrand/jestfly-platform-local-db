@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
-import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 
 export default function PublicLive() {
@@ -47,8 +46,7 @@ export default function PublicLive() {
   const ended = streams.filter(s => s.status === 'ended').slice(0, 8);
 
   return (
-    <div className="min-h-screen bg-[#030306]">
-      <PublicHeader />
+    <div className="min-h-screen bg-[#030306] pt-20">
 
       {/* Hero */}
       <section className="relative pt-24 pb-16 px-4 overflow-hidden">

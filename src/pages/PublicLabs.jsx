@@ -8,7 +8,6 @@ import {
   Sparkles, Eye, Filter, Grid3X3, LayoutList, Search,
   Star, ArrowRight, Lock, Loader2, Palette, Wand2
 } from "lucide-react";
-import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
@@ -72,8 +71,7 @@ const PublicLabs = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <PublicHeader currentPage="labs" />
+    <div className="min-h-screen bg-background pt-20">
 
       {/* Hero Section */}
       <section className="relative min-h-[60vh] flex items-center justify-center overflow-hidden pt-20">

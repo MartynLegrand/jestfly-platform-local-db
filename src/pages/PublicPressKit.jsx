@@ -11,7 +11,6 @@ import JCard from "@/components/ui/JCard";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
 import { SlideUp } from "@/components/ui/FadeIn";
-import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 import BackgroundRippleEffect from "@/components/ui/BackgroundRippleEffect";
 
@@ -82,8 +81,7 @@ const PublicPressKit = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#030306]">
-      <PublicHeader currentPage="presskit" />
+    <div className="min-h-screen bg-[#030306] pt-20">
       
       {/* 3D Hero */}
       <PressKitHero3D
