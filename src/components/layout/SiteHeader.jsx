@@ -200,12 +200,12 @@ const DesktopDock = ({ isVisible }) => {
         }}
         transition={{ duration: 0.15, ease: "easeOut" }}
         className="pointer-events-none z-20"
-        style={{ marginBottom: -28 }}
+        style={{ marginBottom: -45 }}
       >
         <img 
           src={HAT_LOGO_URL} 
           alt="Jestfly"
-          className="h-[120px] w-auto object-contain"
+          className="h-[140px] w-auto object-contain"
         />
       </motion.div>
 
