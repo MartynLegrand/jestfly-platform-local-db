@@ -5,7 +5,7 @@ import {
   Image, Link2, Trash2, Copy, Layers, Grid3X3, ZoomIn, ZoomOut, Maximize2,
   RefreshCw, Download, Upload, Undo2, Redo2, Lock, Unlock, Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight, ArrowUp, ArrowDown, ChevronDown,
-  Palette, PenTool, Minus
+  Palette, PenTool, Minus, LayoutGrid, Wand2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import JButton from "@/components/ui/JButton";
