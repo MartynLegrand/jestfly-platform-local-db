@@ -46,37 +46,66 @@ const getIcon = (key) => iconMap[key] || Box;
 // === CATEGORY ZONES - Usa config do AutoLayout ===
 const ZONE_LAYOUT = ZONE_CONFIG;
 
-// === CONNECTION LINE ===
+// === CONNECTION LINE WITH FLOW ANIMATION ===
 function ConnectionLine({ from, to, edge, isSelected }) {
   if (!from || !to) return null;
   
   const dx = to.x - from.x;
-  const cpOffset = Math.min(Math.abs(dx) * 0.5, 100);
-  const path = `M ${from.x} ${from.y} C ${from.x + cpOffset} ${from.y}, ${to.x - cpOffset} ${to.y}, ${to.x} ${to.y}`;
+  const dy = to.y - from.y;
+  const distance = Math.sqrt(dx * dx + dy * dy);
+  
+  // Bezier curve for smooth connection
+  const cpOffset = Math.min(Math.abs(dx) * 0.4, 80);
+  const cpY = dy > 0 ? Math.min(dy * 0.2, 40) : Math.max(dy * 0.2, -40);
+  const path = `M ${from.x} ${from.y} C ${from.x + cpOffset} ${from.y + cpY}, ${to.x - cpOffset} ${to.y - cpY}, ${to.x} ${to.y}`;
   
   const colors = { critical: '#EF4444', high: '#F59E0B', medium: '#3B82F6', low: '#6B7280' };
   const strokeColor = edge?.is_active !== false ? (colors[edge?.criticality] || '#6366F1') : '#374151';
+  const animDuration = Math.max(1.5, distance / 150) + 's';
 
   return (
     <g className="pointer-events-none">
-      <path d={path} fill="none" stroke={strokeColor} strokeWidth={4} opacity={0.15} />
+      {/* Glow effect */}
       <path 
         d={path} 
         fill="none" 
         stroke={strokeColor} 
-        strokeWidth={edge?.is_active !== false ? 2.5 : 1.5}
-        strokeDasharray={edge?.is_active !== false ? "0" : "6,4"}
-        opacity={edge?.is_active !== false ? 0.9 : 0.3}
+        strokeWidth={6} 
+        opacity={0.08}
+        filter="blur(3px)"
       />
+      
+      {/* Main path */}
+      <path 
+        d={path} 
+        fill="none" 
+        stroke={strokeColor} 
+        strokeWidth={edge?.is_active !== false ? 2 : 1.5}
+        strokeDasharray={edge?.is_active !== false ? "0" : "6,4"}
+        opacity={edge?.is_active !== false ? 0.7 : 0.25}
+        strokeLinecap="round"
+      />
+      
+      {/* Animated flow particles */}
       {edge?.is_active !== false && (
-        <circle r="3" fill={strokeColor}>
-          <animateMotion dur="2.5s" repeatCount="indefinite" path={path} />
-        </circle>
+        <>
+          <circle r="4" fill={strokeColor} opacity={0.9}>
+            <animateMotion dur={animDuration} repeatCount="indefinite" path={path} />
+          </circle>
+          <circle r="3" fill="#fff" opacity={0.6}>
+            <animateMotion dur={animDuration} repeatCount="indefinite" path={path} begin="0.3s" />
+          </circle>
+          <circle r="2" fill={strokeColor} opacity={0.8}>
+            <animateMotion dur={animDuration} repeatCount="indefinite" path={path} begin="0.6s" />
+          </circle>
+        </>
       )}
+      
+      {/* Arrow head */}
       <polygon
-        points={`${to.x - 6},${to.y - 4} ${to.x},${to.y} ${to.x - 6},${to.y + 4}`}
+        points={`${to.x - 8},${to.y - 5} ${to.x},${to.y} ${to.x - 8},${to.y + 5}`}
         fill={strokeColor}
-        opacity={edge?.is_active !== false ? 0.9 : 0.3}
+        opacity={edge?.is_active !== false ? 0.85 : 0.25}
       />
     </g>
   );
