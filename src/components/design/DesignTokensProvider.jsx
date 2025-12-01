@@ -179,20 +179,19 @@ export function DesignTokensProvider({ children }) {
   });
 
   useEffect(() => {
-    if (savedTokens) {
-      const mergedTokens = {
-        colors: { ...defaultTokens.colors, ...(savedTokens.colors || {}) },
-        typography: { ...defaultTokens.typography, ...(savedTokens.typography || {}) },
-        spacing: { ...defaultTokens.spacing, ...(savedTokens.spacing || {}) },
-        effects: { ...defaultTokens.effects, ...(savedTokens.effects || {}) },
-        components: { ...defaultTokens.components, ...(savedTokens.components || {}) }
-      };
-      setTokens(mergedTokens);
-      applyTokensToDOM(mergedTokens);
-    } else {
-      setTokens(defaultTokens);
-      applyTokensToDOM(defaultTokens);
-    }
+    // Always use createSafeTokens to guarantee all properties exist
+    const safeTokens = savedTokens 
+      ? createSafeTokens({
+          colors: { ...defaultTokens.colors, ...(savedTokens.colors || {}) },
+          typography: { ...defaultTokens.typography, ...(savedTokens.typography || {}) },
+          spacing: { ...defaultTokens.spacing, ...(savedTokens.spacing || {}) },
+          effects: { ...defaultTokens.effects, ...(savedTokens.effects || {}) },
+          components: { ...defaultTokens.components, ...(savedTokens.components || {}) }
+        })
+      : createSafeTokens(defaultTokens);
+    
+    setTokens(safeTokens);
+    applyTokensToDOM(safeTokens);
   }, [savedTokens]);
 
   const updateTokens = (newTokens) => {
