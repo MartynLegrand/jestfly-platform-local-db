@@ -7,7 +7,7 @@ import {
   X, Save, Edit2, Trash2, Power, PowerOff, ChevronRight, ChevronDown,
   FileCode, FolderTree, Link2, Unlink2, ArrowRight, ExternalLink,
   CheckCircle2, AlertTriangle, XCircle, Clock, GitBranch, Map,
-  Code2, Database, Monitor, Zap, Settings, Box, Plus, Eye
+  Code2, Database, Monitor, Zap, Settings, Box, Plus, Eye, Sparkles, Loader2
 } from "lucide-react";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
@@ -213,7 +213,9 @@ export default function NodeDetailPanel({
   onDeleteEdge,
   onHighlightNode,
   onOpenCodeEditor,
-  onCreateEdge
+  onCreateEdge,
+  onGenerateCode,
+  isGeneratingCode
 }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [isEditing, setIsEditing] = useState(false);
@@ -865,6 +867,27 @@ export default function NodeDetailPanel({
 
       {/* Footer */}
       <div className="p-3 border-t border-gray-800 shrink-0 space-y-2">
+        {/* AI Code Generation */}
+        {onGenerateCode && ['api_endpoint', 'ui_component', 'ui_screen', 'entity', 'service', 'db_table'].includes(node.type) && (
+          <JButton 
+            variant="default" 
+            size="sm" 
+            className="w-full bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500"
+            onClick={() => onGenerateCode(node)}
+            disabled={isGeneratingCode}
+          >
+            {isGeneratingCode ? (
+              <>
+                <Loader2 className="w-3 h-3 mr-1 animate-spin" /> Gerando com IA...
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3 h-3 mr-1" /> Gerar Código com IA
+              </>
+            )}
+          </JButton>
+        )}
+
         {/* Quick file access */}
         {node.config_payload?.file_path && onOpenCodeEditor && (
           <JButton 
