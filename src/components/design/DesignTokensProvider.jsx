@@ -279,4 +279,4 @@ export function useDesignTokens() {
   };
 }
 
-export { defaultTokens, createSafeTokens };
+export { defaultTokens, createSafeTokens, SAFE_FALLBACK_TOKENS };
