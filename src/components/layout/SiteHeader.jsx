@@ -10,68 +10,70 @@ import { ChevronUp } from "lucide-react";
 const HAT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/08c42110a_CARTOLAEFEITOS.png";
 const TEXT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/0018d42ed_NOMEEFEITO1.png";
 
-// Dark theme colors matching reference
-const DOCK_BG = "#0d0d0d";
-const ITEM_BG = "#1a1a1a";
-const ITEM_BG_HOVER = "#252525";
-const ICON_COLOR = "#808080";
-const ICON_COLOR_LIGHT = "#b0b0b0";
+// Dark glass theme colors
+const DOCK_BG = "rgba(8,8,12,0.85)";
+const ITEM_BG = "rgba(25,25,35,0.9)";
+const ICON_COLOR = "#707080";
+const ICON_COLOR_LIGHT = "#a0a0b0";
 
-// Icons matching the reference exactly
+// Icons - Home
 const HomeIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
     <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
   </svg>
 );
 
-const TerminalIcon = ({ className }) => (
+// Store
+const StoreIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
-    <path d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+    <path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
   </svg>
 );
 
-const GridIcon = ({ className }) => (
+// Community
+const CommunityIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
-    <rect x="4" y="4" width="6" height="6" rx="1"/>
-    <rect x="14" y="4" width="6" height="6" rx="1"/>
-    <rect x="4" y="14" width="6" height="6" rx="1"/>
-    <rect x="14" y="14" width="6" height="6" rx="1"/>
+    <path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
   </svg>
 );
 
+// Spade center
 const SpadeIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
     <path d="M12 2C12 2 4 10 4 14c0 2.5 2 4.5 4.5 4.5 1.5 0 2.8-.7 3.5-1.8v3.3h-2v2h4v-2h-2v-3.3c.7 1.1 2 1.8 3.5 1.8 2.5 0 4.5-2 4.5-4.5C20 10 12 2 12 2z"/>
   </svg>
 );
 
-const LinkIcon = ({ className }) => (
+// Airdrop/Gift
+const GiftIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
-    <path d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+    <path d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>
   </svg>
 );
 
-const XIcon = ({ className }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
-    <path d="M6 18L18 6M6 6l12 12"/>
+// Live
+const LiveIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
+    <path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
   </svg>
 );
 
+// User/Login
 const UserIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
     <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
   </svg>
 );
 
-// Navigation items - 7 items, center has hat on hover
+// Navigation items - public pages only + login
 const navItems = [
   { id: 'home', icon: HomeIcon, href: 'Landing', label: 'Home' },
-  { id: 'terminal', icon: TerminalIcon, href: 'PublicStore', label: 'Products' },
-  { id: 'grid', icon: GridIcon, href: 'PublicCommunity', label: 'Components' },
+  { id: 'store', icon: StoreIcon, href: 'PublicStore', label: 'Store' },
+  { id: 'community', icon: CommunityIcon, href: 'PublicCommunity', label: 'Community' },
   { id: 'center', icon: SpadeIcon, href: null, label: 'Jestfly', isCenter: true },
-  { id: 'link', icon: LinkIcon, href: 'PublicAirdrop', label: 'Changelog' },
-  { id: 'x', icon: XIcon, href: 'PublicBookings', label: 'Twitter' },
-  { id: 'user', icon: UserIcon, href: null, label: 'Login', isLogin: true },
+  { id: 'airdrop', icon: GiftIcon, href: 'PublicAirdrop', label: 'Airdrops' },
+  { id: 'live', icon: LiveIcon, href: 'PublicLive', label: 'Live' },
+  { id: 'login', icon: UserIcon, href: null, label: 'Login', isLogin: true },
 ];
 
 // Desktop Dock Item with magnification
