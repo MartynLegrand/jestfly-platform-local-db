@@ -344,6 +344,12 @@ const AdminDashboard = () => {
                     Bookings
                   </JButton>
                 </Link>
+                <Link to={createPageUrl("AdminArchitectureAudit")}>
+                  <JButton variant="outline" size="sm" className="w-full col-span-2">
+                    <Database className="h-4 w-4 mr-1" />
+                    Auditoria Arquitetura
+                  </JButton>
+                </Link>
               </div>
             </JCard>
           </SlideUp>
