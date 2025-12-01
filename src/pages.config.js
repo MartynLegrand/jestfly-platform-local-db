@@ -75,14 +75,6 @@ import FlowResult from './pages/FlowResult';
 import AdminPlannerSettings from './pages/AdminPlannerSettings';
 import Roadmap from './pages/Roadmap';
 import ArchitectureCanvas from './pages/ArchitectureCanvas';
-import AdminModeration from './pages/AdminModeration';
-import AdminDiscountCodes from './pages/AdminDiscountCodes';
-import FanClubs from './pages/FanClubs';
-import AdminBattlePass from './pages/AdminBattlePass';
-import AdminSeasonalEvents from './pages/AdminSeasonalEvents';
-import ExclusiveContent from './pages/ExclusiveContent';
-import ArtistExclusiveContent from './pages/ArtistExclusiveContent';
-import ArtistFanClub from './pages/ArtistFanClub';
 import __Layout from './Layout.jsx';
 
 
@@ -164,14 +156,6 @@ export const PAGES = {
     "AdminPlannerSettings": AdminPlannerSettings,
     "Roadmap": Roadmap,
     "ArchitectureCanvas": ArchitectureCanvas,
-    "AdminModeration": AdminModeration,
-    "AdminDiscountCodes": AdminDiscountCodes,
-    "FanClubs": FanClubs,
-    "AdminBattlePass": AdminBattlePass,
-    "AdminSeasonalEvents": AdminSeasonalEvents,
-    "ExclusiveContent": ExclusiveContent,
-    "ArtistExclusiveContent": ArtistExclusiveContent,
-    "ArtistFanClub": ArtistFanClub,
 }
 
 export const pagesConfig = {

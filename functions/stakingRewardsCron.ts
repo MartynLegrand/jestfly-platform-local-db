@@ -1,75 +1,112 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
-
 /**
- * Staking Rewards Cron - Distribui rewards de staking
- * Roda diariamente para calcular e distribuir rewards pendentes
+ * Cron job para distribuir rewards de staking
+ * Executa diariamente
  */
+
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-
-    const stakes = await base44.asServiceRole.entities.NFTStake.filter({ status: 'active' });
-
+    
+    const now = new Date();
+    const today = now.toISOString().split('T')[0];
+    
+    // Get all active stakes
+    const stakes = await base44.asServiceRole.entities.NFTStake.filter({
+      status: 'active',
+    });
+    
+    const results = [];
     let totalDistributed = 0;
-    let stakesupdated = 0;
-
+    
     for (const stake of stakes) {
-      const startDate = new Date(stake.last_claim_at || stake.started_at);
-      const now = new Date();
-      const daysElapsed = (now - startDate) / (1000 * 60 * 60 * 24);
-      
-      if (daysElapsed < 1) continue;
-
-      const pendingRewards = Math.floor(daysElapsed * stake.effective_daily_rate);
-
-      if (pendingRewards <= 0) continue;
-
-      const wallets = await base44.asServiceRole.entities.Wallet.filter({ user_id: stake.user_id });
-      if (wallets[0]) {
-        await base44.asServiceRole.entities.Wallet.update(wallets[0].id, {
-          jestcoin_balance: (wallets[0].jestcoin_balance || 0) + pendingRewards,
-          total_earned: (wallets[0].total_earned || 0) + pendingRewards,
+      try {
+        // Calculate daily reward
+        const dailyReward = stake.effective_daily_rate || stake.base_daily_rate || 1;
+        
+        // Add to pending rewards
+        const newPending = (stake.pending_rewards || 0) + dailyReward;
+        const newTotalEarned = (stake.total_earned || 0) + dailyReward;
+        
+        await base44.asServiceRole.entities.NFTStake.update(stake.id, {
+          pending_rewards: newPending,
+          total_earned: newTotalEarned,
         });
-
-        await base44.asServiceRole.entities.Transaction.create({
+        
+        totalDistributed += dailyReward;
+        
+        // Auto-compound if enabled
+        if (stake.auto_compound) {
+          // Get user wallet
+          const wallets = await base44.asServiceRole.entities.Wallet.filter({
+            user_id: stake.user_id,
+          });
+          
+          if (wallets[0]) {
+            // Add to staked balance
+            await base44.asServiceRole.entities.Wallet.update(wallets[0].id, {
+              staked_balance: (wallets[0].staked_balance || 0) + dailyReward,
+              total_earned: (wallets[0].total_earned || 0) + dailyReward,
+            });
+            
+            // Create transaction
+            await base44.asServiceRole.entities.Transaction.create({
+              user_id: stake.user_id,
+              type: 'earn',
+              amount: dailyReward,
+              source: 'staking_reward',
+              description: `Staking: ${stake.nft_name || 'NFT'}`,
+              status: 'completed',
+            });
+            
+            // Reset pending
+            await base44.asServiceRole.entities.NFTStake.update(stake.id, {
+              pending_rewards: 0,
+              last_claim_at: now.toISOString(),
+              total_claims: (stake.total_claims || 0) + 1,
+            });
+          }
+        }
+        
+        results.push({
+          stake_id: stake.id,
           user_id: stake.user_id,
-          type: 'earn',
-          amount: pendingRewards,
-          source: 'staking_reward',
-          description: `Staking diário: ${stake.nft_name}`,
-          status: 'completed',
+          reward: dailyReward,
+          success: true,
+        });
+      } catch (error) {
+        results.push({
+          stake_id: stake.id,
+          success: false,
+          error: error.message,
         });
       }
-
-      await base44.asServiceRole.entities.NFTStake.update(stake.id, {
-        total_earned: (stake.total_earned || 0) + pendingRewards,
-        last_claim_at: now.toISOString(),
-      });
-
-      const currentStaking = wallets[0]?.staking_info || {};
-      await base44.asServiceRole.entities.Wallet.update(wallets[0].id, {
-        staking_info: {
-          ...currentStaking,
-          total_earned: (currentStaking.total_earned || 0) + pendingRewards,
-          pending_rewards: 0,
-        },
-      });
-
-      totalDistributed += pendingRewards;
-      stakesUpdated++;
     }
-
+    
+    // Update staking pool stats
+    const pools = await base44.asServiceRole.entities.StakingPool.filter({
+      status: 'active',
+    });
+    
+    for (const pool of pools) {
+      const poolStakes = stakes.filter(s => s.collection_id === pool.collection_id || !pool.collection_id);
+      const poolDistributed = poolStakes.reduce((sum, s) => sum + (s.effective_daily_rate || 1), 0);
+      
+      await base44.asServiceRole.entities.StakingPool.update(pool.id, {
+        total_distributed: (pool.total_distributed || 0) + poolDistributed,
+        reward_pool: Math.max(0, (pool.reward_pool || 0) - poolDistributed),
+      });
+    }
+    
     return Response.json({
       success: true,
-      stakesProcessed: stakes.length,
-      stakesUpdated,
-      totalDistributed,
-      timestamp: new Date().toISOString(),
+      date: today,
+      stakes_processed: stakes.length,
+      total_distributed: totalDistributed,
+      results_sample: results.slice(0, 10),
     });
-
   } catch (error) {
-    console.error('Staking rewards cron error:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });

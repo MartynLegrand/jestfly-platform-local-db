@@ -1,129 +1,88 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
-
 /**
- * Cron Job: Atualizar status de eventos sazonais
- * Inicia e encerra eventos automaticamente
- * Executa 1x por dia
+ * Cron job para atualizar status de eventos e battle passes
+ * Executa a cada hora
  */
+
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-
+    
     const now = new Date();
-    const nowISO = now.toISOString();
-
-    let started = 0;
-    let ended = 0;
-
-    // Buscar eventos agendados que devem iniciar
-    const scheduledEvents = await base44.asServiceRole.entities.SeasonalEvent.filter({
-      status: 'scheduled',
+    const results = {
+      events_started: 0,
+      events_ended: 0,
+      passes_started: 0,
+      passes_ended: 0,
+    };
+    
+    // ============== SEASONAL EVENTS ==============
+    
+    // Start upcoming events
+    const upcomingEvents = await base44.asServiceRole.entities.SeasonalEvent.filter({
+      status: 'upcoming',
     });
-
-    for (const event of scheduledEvents) {
-      if (event.start_date && event.start_date <= nowISO) {
-        // Iniciar evento
+    
+    for (const event of upcomingEvents) {
+      if (event.starts_at && new Date(event.starts_at) <= now) {
         await base44.asServiceRole.entities.SeasonalEvent.update(event.id, {
           status: 'active',
         });
-
-        // Notificar usuários (sample de 100)
-        const profiles = await base44.asServiceRole.entities.Profile.list('-updated_date', 100);
-        
-        for (const profile of profiles.slice(0, 50)) {
-          await base44.asServiceRole.entities.Notification.create({
-            user_id: profile.created_by,
-            type: 'event',
-            title: `🎊 ${event.name} Começou!`,
-            message: event.description || 'Um novo evento sazonal está ativo!',
-            icon: 'PartyPopper',
-            color: 'purple',
-            priority: 'high',
-          });
-        }
-
-        started++;
+        results.events_started++;
       }
     }
-
-    // Buscar eventos ativos que devem encerrar
+    
+    // End active events
     const activeEvents = await base44.asServiceRole.entities.SeasonalEvent.filter({
       status: 'active',
     });
-
+    
     for (const event of activeEvents) {
-      if (event.end_date && event.end_date <= nowISO) {
-        // Distribuir recompensas finais
-        const profiles = await base44.asServiceRole.entities.Profile.list();
-
-        let rewardsDistributed = 0;
-
-        for (const profile of profiles) {
-          const progress = profile.event_progress?.[event.id];
-          if (!progress) continue;
-
-          // Dar recompensa de participação
-          const participationReward = Math.floor((progress.points_earned || 0) * 0.5);
-          
-          if (participationReward > 0) {
-            const wallets = await base44.asServiceRole.entities.Wallet.filter({
-              user_id: profile.created_by,
-            });
-
-            if (wallets[0]) {
-              await base44.asServiceRole.entities.Wallet.update(wallets[0].id, {
-                jestcoin_balance: (wallets[0].jestcoin_balance || 0) + participationReward,
-                total_earned: (wallets[0].total_earned || 0) + participationReward,
-              });
-
-              await base44.asServiceRole.entities.Transaction.create({
-                user_id: profile.created_by,
-                type: 'earn',
-                amount: participationReward,
-                source: 'seasonal_event',
-                description: `Evento finalizado: ${event.name}`,
-                status: 'completed',
-              });
-
-              rewardsDistributed++;
-            }
-
-            // Notificar
-            await base44.asServiceRole.entities.Notification.create({
-              user_id: profile.created_by,
-              type: 'event',
-              title: '🎁 Evento Finalizado!',
-              message: `${event.name} encerrou. Você ganhou ${participationReward} JC!`,
-              icon: 'Gift',
-              color: 'emerald',
-            });
-          }
-        }
-
-        // Encerrar evento
+      if (event.ends_at && new Date(event.ends_at) <= now) {
         await base44.asServiceRole.entities.SeasonalEvent.update(event.id, {
           status: 'ended',
-          end_date: nowISO,
-          completions_count: rewardsDistributed,
         });
-
-        ended++;
+        results.events_ended++;
       }
     }
-
+    
+    // ============== BATTLE PASSES ==============
+    
+    // Start upcoming passes
+    const upcomingPasses = await base44.asServiceRole.entities.BattlePass.filter({
+      status: 'upcoming',
+    });
+    
+    for (const pass of upcomingPasses) {
+      if (pass.starts_at && new Date(pass.starts_at) <= now) {
+        await base44.asServiceRole.entities.BattlePass.update(pass.id, {
+          status: 'active',
+        });
+        results.passes_started++;
+      }
+    }
+    
+    // End active passes
+    const activePasses = await base44.asServiceRole.entities.BattlePass.filter({
+      status: 'active',
+    });
+    
+    for (const pass of activePasses) {
+      if (pass.ends_at && new Date(pass.ends_at) <= now) {
+        await base44.asServiceRole.entities.BattlePass.update(pass.id, {
+          status: 'ended',
+        });
+        results.passes_ended++;
+      }
+    }
+    
     return Response.json({
       success: true,
-      started,
-      ended,
-      timestamp: nowISO,
+      timestamp: now.toISOString(),
+      results,
     });
-
   } catch (error) {
-    console.error('Event status cron error:', error);
-    return Response.json({ 
-      error: error.message,
-      timestamp: new Date().toISOString(),
-    }, { status: 500 });
+    return Response.json({ error: error.message }, { status: 500 });
   }
 });

@@ -13,8 +13,8 @@ class MarketplaceServiceClass {
   // Record NFT transfer to history
   async _recordTransfer(tokenId, data) {
     try {
-      const { nftTransferHistoryService } = await import('@/components/services/NFTTransferHistoryService');
-      await nftTransferHistoryService.recordTransfer(tokenId, data);
+      const { nftHistoryService } = await import('./NFTHistoryService');
+      await nftHistoryService.recordTransfer(tokenId, data);
     } catch (e) {
       console.warn('Could not record transfer:', e);
     }
@@ -23,8 +23,8 @@ class MarketplaceServiceClass {
   // Check price alerts for watchlist
   async _checkPriceAlerts(tokenId, newPrice) {
     try {
-      const { nftWatchlistService } = await import('@/components/services/NFTWatchlistService');
-      await nftWatchlistService.checkPriceAlerts(tokenId, newPrice);
+      const { watchlistService } = await import('./WatchlistService');
+      await watchlistService.checkPriceAlerts(tokenId, newPrice);
     } catch (e) {
       console.warn('Could not check price alerts:', e);
     }
@@ -96,14 +96,6 @@ class MarketplaceServiceClass {
 
     // Check price alerts for watchlist users
     await this._checkPriceAlerts(tokenId, price);
-
-    // Notify watchlist users about new listing
-    try {
-      const { nftWatchlistService } = await import('@/components/services/NFTWatchlistService');
-      await nftWatchlistService.notifyOnSale(tokenId);
-    } catch (e) {
-      console.warn('Could not notify watchlist:', e);
-    }
 
     // Log activity
     await ActivityService.log(userId, 'nft_sale', {
@@ -216,20 +208,9 @@ class MarketplaceServiceClass {
     // 2. Pay seller
     await walletService.addBalance(listing.seller_id, sellerReceives, 'nft_sale', `Venda: ${nft.name}`);
 
-    // 3. Pay royalties to original artist (ALWAYS on secondary sales)
-    if (nft.artist_id && royaltyFee > 0) {
+    // 3. Pay royalties to original artist (if different from seller)
+    if (nft.artist_id && nft.artist_id !== listing.seller_id && royaltyFee > 0) {
       await walletService.addBalance(nft.artist_id, royaltyFee, 'nft_royalty', `Royalty: ${nft.name}`);
-      
-      // Notificar artista sobre royalty recebido
-      if (nft.artist_id !== listing.seller_id) {
-        await NotificationService.create(nft.artist_id, {
-          type: 'transaction',
-          title: '💰 Royalty Recebido!',
-          message: `Você recebeu ${royaltyFee} JC de royalty pela venda de ${nft.name}`,
-          icon: 'Coins',
-          color: 'emerald',
-        });
-      }
     }
 
     // Update listing
@@ -256,22 +237,14 @@ class MarketplaceServiceClass {
 
     // Record transfer history
     await this._recordTransfer(listing.token_id, {
-      fromUserId: listing.seller_id,
-      fromUserName: listing.seller_name,
-      toUserId: buyerId,
-      toUserName: buyerProfile?.display_name || 'Usuário',
-      transferType: 'sale',
+      from_user_id: listing.seller_id,
+      from_user_name: listing.seller_name,
+      to_user_id: buyerId,
+      to_user_name: buyerProfile?.display_name || 'Usuário',
+      transfer_type: 'sale',
       price: listing.price,
-      listingId: listingId,
+      listing_id: listingId,
     });
-
-    // Notify watchlist users about transfer
-    try {
-      const { nftWatchlistService } = await import('@/components/services/NFTWatchlistService');
-      await nftWatchlistService.notifyOnTransfer(listing.token_id, listing.seller_id, buyerId);
-    } catch (e) {
-      console.warn('Could not notify watchlist:', e);
-    }
 
     // Log activity
     await ActivityService.log(buyerId, 'nft_purchase', {

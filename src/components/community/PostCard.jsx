@@ -12,7 +12,6 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
 import GlassCard from '@/components/ui/GlassCard';
-import ReportButton from '@/components/community/ReportButton';
 import JBadge from '@/components/ui/JBadge';
 import {
   DropdownMenu,
@@ -128,17 +127,12 @@ export default function PostCard({
                     </DropdownMenuItem>
                   </>
                 )}
-                {!isOwner && currentUserId && (
+                {!isOwner && (
                   <>
                     <DropdownMenuSeparator className="bg-borderSubtle" />
-                    <DropdownMenuItem asChild>
-                      <div className="w-full">
-                        <ReportButton 
-                          contentType="post" 
-                          contentId={post.id} 
-                          userId={currentUserId} 
-                        />
-                      </div>
+                    <DropdownMenuItem className="text-red-400">
+                      <Flag className="h-4 w-4 mr-2" />
+                      Denunciar
                     </DropdownMenuItem>
                   </>
                 )}
