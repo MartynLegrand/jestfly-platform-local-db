@@ -934,33 +934,51 @@ export default function ArchitectureCanvasV3() {
     <div className="flex h-full w-full bg-gray-950 overflow-hidden">
       {/* Canvas */}
       <div className="flex-1 flex flex-col relative overflow-hidden">
-        {/* Stats Bar */}
-        <div className="absolute top-4 left-16 z-20 flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2 bg-gray-900/95 backdrop-blur-sm px-3 py-2 rounded-xl border border-gray-800">
-            <span className="text-sm text-gray-400">{stats.total} nodes</span>
+        {/* Stats Bar - Responsive */}
+        <div className={cn(
+          "absolute z-20 flex items-center gap-2 flex-wrap",
+          isMobile ? "top-2 left-2 right-2" : "top-4 left-16"
+        )}>
+          <div className={cn(
+            "flex items-center gap-2 bg-gray-900/95 backdrop-blur-sm px-3 py-2 rounded-xl border border-gray-800",
+            isMobile && "text-xs"
+          )}>
+            <span className="text-gray-400">{stats.total}</span>
             <div className="w-px h-4 bg-gray-700" />
-            <div className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /><span className="text-xs text-white">{stats.operational}</span></div>
-            <div className="flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5 text-amber-500" /><span className="text-xs text-white">{stats.degraded}</span></div>
-            <div className="flex items-center gap-1"><XCircle className="w-3.5 h-3.5 text-red-500" /><span className="text-xs text-white">{stats.down}</span></div>
-            {stats.planned > 0 && (
-              <>
-                <div className="w-px h-4 bg-gray-700" />
-                <div className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-blue-500" /><span className="text-xs text-white">{stats.planned}</span></div>
-              </>
+            <div className="flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+              <span className="text-white">{stats.operational}</span>
+            </div>
+            {stats.degraded > 0 && (
+              <div className="flex items-center gap-1">
+                <AlertTriangle className="w-3 h-3 text-amber-500" />
+                <span className="text-white">{stats.degraded}</span>
+              </div>
+            )}
+            {stats.down > 0 && (
+              <div className="flex items-center gap-1">
+                <XCircle className="w-3 h-3 text-red-500" />
+                <span className="text-white">{stats.down}</span>
+              </div>
             )}
           </div>
-          <ViewModeToggle mode={viewMode} onChange={setViewMode} />
           
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-500" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar..."
-              className="pl-8 h-8 w-40 bg-gray-900/95 border-gray-800 text-sm"
-            />
-          </div>
+          {!isMobile && (
+            <>
+              <ViewModeToggle mode={viewMode} onChange={setViewMode} />
+              
+              {/* Search */}
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-500" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Buscar..."
+                  className="pl-8 h-8 w-40 bg-gray-900/95 border-gray-800 text-sm"
+                />
+              </div>
+            </>
+          )}
         </div>
 
         {/* Toolbar */}
