@@ -135,7 +135,7 @@ const DesktopDock = ({ isVisible }) => {
       }}
       transition={{ type: "spring", stiffness: 200, damping: 25 }}
     >
-      {/* Hat Logo - appears on center hover, positioned above center ball */}
+      {/* Hat Logo - appears on center hover */}
       <AnimatePresence>
         {isCenterHovered && (
           <motion.div
@@ -143,18 +143,18 @@ const DesktopDock = ({ isVisible }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.8 }}
             transition={{ type: "spring", stiffness: 300, damping: 20 }}
-            className="absolute left-1/2 -translate-x-1/2 -top-[72px] z-30 pointer-events-none"
+            className="absolute left-1/2 -translate-x-1/2 -top-[80px] z-30 pointer-events-none"
           >
             <img 
               src={HAT_LOGO_URL} 
               alt="Jestfly"
-              className="h-20 w-auto object-contain drop-shadow-[0_0_30px_rgba(99,102,241,0.6)]"
+              className="h-24 w-auto object-contain drop-shadow-[0_0_30px_rgba(99,102,241,0.6)]"
             />
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Text Logo - appears on center hover, below dock */}
+      {/* Text Logo - appears on center hover */}
       <AnimatePresence>
         {isCenterHovered && (
           <motion.div
@@ -162,25 +162,22 @@ const DesktopDock = ({ isVisible }) => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ type: "spring", stiffness: 300, damping: 20, delay: 0.03 }}
-            className="absolute left-1/2 -translate-x-1/2 -bottom-8 z-30 pointer-events-none"
+            className="absolute left-1/2 -translate-x-1/2 -bottom-10 z-30 pointer-events-none"
           >
             <img 
               src={TEXT_LOGO_URL} 
               alt="JESTFLY"
-              className="h-6 w-auto object-contain drop-shadow-[0_0_20px_rgba(99,102,241,0.5)]"
+              className="h-7 w-auto object-contain drop-shadow-[0_0_20px_rgba(99,102,241,0.5)]"
             />
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Dock Bar */}
+      {/* Dock Bar - macOS style */}
       <motion.div
         onMouseMove={(e) => mouseX.set(e.pageX)}
         onMouseLeave={() => mouseX.set(Infinity)}
-        className="flex items-center gap-1.5 px-2.5 py-2 rounded-2xl bg-[#0a0a10]/95 backdrop-blur-xl border border-[#1a1a24]"
-        style={{
-          boxShadow: '0 8px 32px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.02)',
-        }}
+        className="mx-auto h-16 flex items-end gap-4 rounded-2xl bg-gray-50 dark:bg-neutral-900 px-4 pb-3"
       >
         {navItems.map((item) => (
           <DockItem 
