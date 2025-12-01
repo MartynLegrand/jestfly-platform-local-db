@@ -1,8 +1,56 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 
 const DesignTokensContext = createContext(null);
+
+// Safe tokens with all properties guaranteed
+const createSafeTokens = (tokens) => ({
+  colors: { 
+    primary: "#4F46E5",
+    primaryHover: "#4338CA",
+    background: "#050509",
+    backgroundAlt: "#0A0A12",
+    surface: "#101018",
+    surfaceAlt: "#18181F",
+    textPrimary: "#F5F5F7",
+    textSecondary: "#A0A0AA",
+    borderSubtle: "rgba(255,255,255,0.08)",
+    accentSuccess: "#22c55e",
+    accentWarning: "#eab308",
+    accentDanger: "#ef4444",
+    accentInfo: "#3b82f6",
+    ...(tokens?.colors || {})
+  },
+  typography: { 
+    fontFamily: "Inter, system-ui, sans-serif",
+    fontSizeBase: "16px",
+    fontSizeXs: "12px",
+    fontSizeSm: "14px",
+    fontSizeLg: "18px",
+    fontSizeXl: "20px",
+    fontSize2xl: "24px",
+    ...(tokens?.typography || {})
+  },
+  spacing: { 
+    borderRadius: "12px",
+    borderRadiusSm: "8px",
+    borderRadiusLg: "16px",
+    ...(tokens?.spacing || {})
+  },
+  effects: { 
+    glassBlur: "12px",
+    glassOpacity: 0.05,
+    glowIntensity: 0.3,
+    shadowSoft: "0 4px 24px rgba(0,0,0,0.3)",
+    ...(tokens?.effects || {})
+  },
+  components: { 
+    buttonBorderRadius: "8px",
+    cardBorderRadius: "12px",
+    ...(tokens?.components || {})
+  }
+});
 
 // Default tokens
 const defaultTokens = {
