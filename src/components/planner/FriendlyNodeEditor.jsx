@@ -12,6 +12,7 @@ import { SmartInput, SmartTextarea, SmartSelect, SmartSlider, ToggleButtons, Col
 import ConditionBuilder from './ConditionBuilder';
 import PromptTemplates from './PromptTemplates';
 import { validateNode } from './NodeValidation';
+import HelpBanner, { getNodeHelp } from '@/components/ui/HelpBanner';
 
 // File Upload Component for nodes
 const NodeFileUpload = ({ label, value, onChange, accept = "image/*", help }) => {
@@ -906,13 +907,21 @@ export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }
           </JButton>
         </div>
 
-        {/* Description */}
-        {nodeFields.description && (
-          <div className="flex items-start gap-2 p-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20">
-            <Info className="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-blue-300">{nodeFields.description}</p>
-          </div>
-        )}
+        {/* Help Banner with detailed explanation */}
+        {(() => {
+          const help = getNodeHelp(node.type);
+          return (
+            <HelpBanner
+              title={help.title}
+              description={help.description || nodeFields.description}
+              tips={help.tips || []}
+              example={help.example}
+              variant="tip"
+              collapsible={true}
+              defaultExpanded={false}
+            />
+          );
+        })()}
         
         {/* Validation Errors */}
         {hasErrors && (

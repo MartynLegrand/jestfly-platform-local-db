@@ -1,115 +1,139 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { toast } from "sonner";
 import { 
-  MessageCircle, Bot, Copy, Check, Smile, Briefcase, 
-  Coffee, Rocket, MinusCircle, Bell, Clock, Globe
+  MessageCircle, Bot, Settings, Bell, Clock, Save, Loader2,
+  Smartphone, Link2, Copy, Check, ExternalLink, Sparkles,
+  Volume2, VolumeX, Sun, Moon, Globe, Zap
 } from 'lucide-react';
 import { cn } from "@/lib/utils";
 import GlassCard from "@/components/ui/GlassCard";
 import JButton from "@/components/ui/JButton";
+import JBadge from "@/components/ui/JBadge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "sonner";
 
-const PERSONALITIES = [
-  { value: 'friendly', label: 'Amigável', icon: Smile, description: 'Caloroso e acolhedor' },
-  { value: 'professional', label: 'Profissional', icon: Briefcase, description: 'Formal e objetivo' },
-  { value: 'casual', label: 'Casual', icon: Coffee, description: 'Descontraído e informal' },
-  { value: 'motivational', label: 'Motivacional', icon: Rocket, description: 'Inspirador e energético' },
-  { value: 'minimalist', label: 'Minimalista', icon: MinusCircle, description: 'Direto ao ponto' },
+const PERSONALITY_OPTIONS = [
+  { value: 'friendly', label: 'Amigável', emoji: '😊', description: 'Tom casual e acolhedor' },
+  { value: 'professional', label: 'Profissional', emoji: '💼', description: 'Formal e direto ao ponto' },
+  { value: 'casual', label: 'Casual', emoji: '🎉', description: 'Descontraído com gírias' },
+  { value: 'motivational', label: 'Motivacional', emoji: '🚀', description: 'Encorajador e positivo' },
+  { value: 'minimalist', label: 'Minimalista', emoji: '🎯', description: 'Respostas curtas e objetivas' },
 ];
 
-const LANGUAGES = [
-  { value: 'pt-BR', label: 'Português (BR)' },
-  { value: 'en-US', label: 'English (US)' },
-  { value: 'es-ES', label: 'Español' },
+const LANGUAGE_OPTIONS = [
+  { value: 'pt-BR', label: 'Português (BR)', flag: '🇧🇷' },
+  { value: 'en-US', label: 'English (US)', flag: '🇺🇸' },
+  { value: 'es-ES', label: 'Español', flag: '🇪🇸' },
 ];
 
-export default function WhatsAppBotConfig() {
+export default function WhatsAppBotConfig({ onClose }) {
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
-  const [config, setConfig] = useState({
-    bot_name: 'Jestfly Planner',
-    personality: 'friendly',
-    custom_personality_prompt: '',
-    greeting_message: 'Olá! Sou seu assistente de planejamento. Como posso ajudar?',
-    language: 'pt-BR',
-    features_enabled: {
-      create_notes: true,
-      execute_flows: true,
-      check_status: true,
-      daily_summary: true,
-      reminders: true,
-    },
-    daily_summary_time: '09:00',
-    notification_settings: {
-      flow_start: true,
-      flow_complete: true,
-      flow_error: true,
-      new_booking: true,
-    },
-    is_active: true,
-  });
 
   // Fetch existing config
-  const { data: existingConfigs, isLoading } = useQuery({
+  const { data: configs = [], isLoading } = useQuery({
     queryKey: ['planner-bot-config'],
     queryFn: () => base44.entities.PlannerBotConfig.list('-created_date', 1),
   });
 
-  useEffect(() => {
-    if (existingConfigs?.[0]) {
-      setConfig(prev => ({ ...prev, ...existingConfigs[0] }));
+  const existingConfig = configs[0];
+  
+  const [config, setConfig] = useState({
+    bot_name: existingConfig?.bot_name || 'Jestfly Planner',
+    personality: existingConfig?.personality || 'friendly',
+    custom_personality_prompt: existingConfig?.custom_personality_prompt || '',
+    greeting_message: existingConfig?.greeting_message || 'Olá! Sou seu assistente de planejamento. Como posso ajudar?',
+    language: existingConfig?.language || 'pt-BR',
+    features_enabled: existingConfig?.features_enabled || {
+      create_notes: true,
+      execute_flows: true,
+      check_status: true,
+      daily_summary: true,
+      reminders: true
+    },
+    daily_summary_time: existingConfig?.daily_summary_time || '09:00',
+    notification_settings: existingConfig?.notification_settings || {
+      flow_start: true,
+      flow_complete: true,
+      flow_error: true,
+      new_booking: true
+    },
+    is_active: existingConfig?.is_active ?? true
+  });
+
+  // Update local state when data loads
+  React.useEffect(() => {
+    if (existingConfig) {
+      setConfig({
+        bot_name: existingConfig.bot_name || 'Jestfly Planner',
+        personality: existingConfig.personality || 'friendly',
+        custom_personality_prompt: existingConfig.custom_personality_prompt || '',
+        greeting_message: existingConfig.greeting_message || 'Olá! Sou seu assistente de planejamento. Como posso ajudar?',
+        language: existingConfig.language || 'pt-BR',
+        features_enabled: existingConfig.features_enabled || {
+          create_notes: true,
+          execute_flows: true,
+          check_status: true,
+          daily_summary: true,
+          reminders: true
+        },
+        daily_summary_time: existingConfig.daily_summary_time || '09:00',
+        notification_settings: existingConfig.notification_settings || {
+          flow_start: true,
+          flow_complete: true,
+          flow_error: true,
+          new_booking: true
+        },
+        is_active: existingConfig.is_active ?? true
+      });
     }
-  }, [existingConfigs]);
+  }, [existingConfig]);
 
   // Save mutation
   const saveMutation = useMutation({
     mutationFn: async (data) => {
-      if (existingConfigs?.[0]?.id) {
-        return base44.entities.PlannerBotConfig.update(existingConfigs[0].id, data);
+      if (existingConfig?.id) {
+        return base44.entities.PlannerBotConfig.update(existingConfig.id, data);
+      } else {
+        return base44.entities.PlannerBotConfig.create(data);
       }
-      return base44.entities.PlannerBotConfig.create(data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['planner-bot-config']);
       toast.success('Configurações salvas!');
     },
-    onError: () => {
-      toast.error('Erro ao salvar');
+    onError: (err) => {
+      toast.error('Erro ao salvar: ' + err.message);
     }
   });
-
-  const handleChange = (key, value) => {
-    setConfig(prev => ({ ...prev, [key]: value }));
-  };
-
-  const handleFeatureToggle = (feature) => {
-    setConfig(prev => ({
-      ...prev,
-      features_enabled: {
-        ...prev.features_enabled,
-        [feature]: !prev.features_enabled?.[feature]
-      }
-    }));
-  };
-
-  const handleNotificationToggle = (setting) => {
-    setConfig(prev => ({
-      ...prev,
-      notification_settings: {
-        ...prev.notification_settings,
-        [setting]: !prev.notification_settings?.[setting]
-      }
-    }));
-  };
 
   const handleSave = () => {
     saveMutation.mutate(config);
   };
 
+  const updateConfig = (key, value) => {
+    setConfig(prev => ({ ...prev, [key]: value }));
+  };
+
+  const updateFeature = (key, value) => {
+    setConfig(prev => ({
+      ...prev,
+      features_enabled: { ...prev.features_enabled, [key]: value }
+    }));
+  };
+
+  const updateNotification = (key, value) => {
+    setConfig(prev => ({
+      ...prev,
+      notification_settings: { ...prev.notification_settings, [key]: value }
+    }));
+  };
+
+  // WhatsApp connection URL
   const whatsappUrl = base44.agents?.getWhatsAppConnectURL?.('planner_assistant') || '#';
 
   const copyLink = () => {
@@ -122,109 +146,141 @@ export default function WhatsAppBotConfig() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* Connection Card */}
-      <GlassCard padding="default">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-2 rounded-xl bg-green-500/20 border border-green-500/30">
-            <MessageCircle className="w-5 h-5 text-green-400" />
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="p-3 rounded-xl bg-green-500/20 border border-green-500/30">
+            <MessageCircle className="w-6 h-6 text-green-400" />
           </div>
           <div>
-            <h3 className="font-medium text-white">Conectar WhatsApp</h3>
-            <p className="text-xs text-gray-500">Use o link abaixo para conectar o bot</p>
+            <h2 className="text-xl font-bold text-white">WhatsApp Bot</h2>
+            <p className="text-sm text-gray-400">Configure seu assistente de planejamento</p>
           </div>
         </div>
         
-        <div className="flex gap-2">
-          <div className="flex-1 p-3 bg-gray-800/50 rounded-lg border border-gray-700 text-sm text-gray-400 truncate">
-            {whatsappUrl}
+        <JBadge variant={config.is_active ? "success" : "secondary"}>
+          {config.is_active ? 'Ativo' : 'Desativado'}
+        </JBadge>
+      </div>
+
+      {/* Connection Card */}
+      <GlassCard padding="default" className="border-green-500/20">
+        <div className="flex items-center gap-4">
+          <div className="p-4 rounded-xl bg-green-500/10">
+            <Smartphone className="w-8 h-8 text-green-400" />
           </div>
-          <JButton variant="secondary" onClick={copyLink}>
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-          </JButton>
-          <JButton onClick={() => window.open(whatsappUrl, '_blank')}>
-            Conectar
-          </JButton>
+          <div className="flex-1">
+            <h3 className="font-medium text-white mb-1">Conectar ao WhatsApp</h3>
+            <p className="text-sm text-gray-400 mb-3">
+              Clique no botão para conectar seu WhatsApp ao assistente
+            </p>
+            <div className="flex items-center gap-2">
+              <JButton 
+                variant="success" 
+                size="sm"
+                onClick={() => window.open(whatsappUrl, '_blank')}
+              >
+                <MessageCircle className="w-4 h-4 mr-1.5" />
+                Conectar WhatsApp
+              </JButton>
+              <JButton variant="ghost" size="sm" onClick={copyLink}>
+                {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              </JButton>
+            </div>
+          </div>
         </div>
       </GlassCard>
 
       {/* Bot Identity */}
       <GlassCard padding="default">
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex items-center gap-2 mb-4">
           <Bot className="w-5 h-5 text-primary" />
           <h3 className="font-medium text-white">Identidade do Bot</h3>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="text-sm text-gray-400 mb-1.5 block">Nome do Bot</label>
+            <label className="text-sm font-medium text-gray-300 mb-2 block">Nome do Bot</label>
             <Input
               value={config.bot_name}
-              onChange={(e) => handleChange('bot_name', e.target.value)}
+              onChange={(e) => updateConfig('bot_name', e.target.value)}
+              placeholder="Jestfly Planner"
               className="bg-gray-800 border-gray-700"
-              placeholder="Nome do assistente"
             />
           </div>
 
           <div>
-            <label className="text-sm text-gray-400 mb-2 block">Personalidade</label>
+            <label className="text-sm font-medium text-gray-300 mb-2 block">Personalidade</label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {PERSONALITIES.map(p => (
+              {PERSONALITY_OPTIONS.map(option => (
                 <button
-                  key={p.value}
-                  onClick={() => handleChange('personality', p.value)}
+                  key={option.value}
+                  onClick={() => updateConfig('personality', option.value)}
                   className={cn(
-                    "flex items-center gap-2 p-3 rounded-xl border transition-all text-left",
-                    config.personality === p.value
-                      ? "bg-primary/20 border-primary/30"
+                    "p-3 rounded-xl border text-left transition-all",
+                    config.personality === option.value
+                      ? "bg-primary/20 border-primary/50"
                       : "bg-gray-800/50 border-gray-700 hover:border-gray-600"
                   )}
                 >
-                  <p.icon className={cn(
-                    "w-4 h-4",
-                    config.personality === p.value ? "text-primary" : "text-gray-500"
-                  )} />
-                  <div>
-                    <p className="text-sm font-medium text-white">{p.label}</p>
-                    <p className="text-xs text-gray-500">{p.description}</p>
-                  </div>
+                  <span className="text-xl mb-1 block">{option.emoji}</span>
+                  <span className="text-sm font-medium text-white block">{option.label}</span>
+                  <span className="text-xs text-gray-500">{option.description}</span>
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <label className="text-sm text-gray-400 mb-1.5 block">Mensagem de Boas-vindas</label>
+            <label className="text-sm font-medium text-gray-300 mb-2 block">
+              Personalidade Customizada (opcional)
+            </label>
             <Textarea
-              value={config.greeting_message}
-              onChange={(e) => handleChange('greeting_message', e.target.value)}
+              value={config.custom_personality_prompt}
+              onChange={(e) => updateConfig('custom_personality_prompt', e.target.value)}
+              placeholder="Ex: Você é um assistente criativo que usa metáforas musicais para explicar conceitos..."
               className="bg-gray-800 border-gray-700"
               rows={3}
-              placeholder="Olá! Como posso ajudar?"
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              Adicione instruções extras para personalizar ainda mais as respostas
+            </p>
+          </div>
+
+          <div>
+            <label className="text-sm font-medium text-gray-300 mb-2 block">Mensagem de Boas-vindas</label>
+            <Textarea
+              value={config.greeting_message}
+              onChange={(e) => updateConfig('greeting_message', e.target.value)}
+              placeholder="Olá! Sou seu assistente..."
+              className="bg-gray-800 border-gray-700"
+              rows={3}
             />
           </div>
 
           <div>
-            <label className="text-sm text-gray-400 mb-1.5 block">Idioma</label>
+            <label className="text-sm font-medium text-gray-300 mb-2 block">Idioma</label>
             <div className="flex gap-2">
-              {LANGUAGES.map(lang => (
+              {LANGUAGE_OPTIONS.map(option => (
                 <button
-                  key={lang.value}
-                  onClick={() => handleChange('language', lang.value)}
+                  key={option.value}
+                  onClick={() => updateConfig('language', option.value)}
                   className={cn(
-                    "px-4 py-2 rounded-lg border text-sm transition-all",
-                    config.language === lang.value
-                      ? "bg-primary/20 border-primary/30 text-white"
-                      : "bg-gray-800/50 border-gray-700 text-gray-400 hover:text-white"
+                    "flex items-center gap-2 px-4 py-2 rounded-lg border transition-all",
+                    config.language === option.value
+                      ? "bg-primary/20 border-primary/50"
+                      : "bg-gray-800/50 border-gray-700 hover:border-gray-600"
                   )}
                 >
-                  {lang.label}
+                  <span>{option.flag}</span>
+                  <span className="text-sm text-white">{option.label}</span>
                 </button>
               ))}
             </div>
@@ -234,68 +290,72 @@ export default function WhatsAppBotConfig() {
 
       {/* Features */}
       <GlassCard padding="default">
-        <div className="flex items-center gap-3 mb-4">
-          <Globe className="w-5 h-5 text-blue-400" />
+        <div className="flex items-center gap-2 mb-4">
+          <Zap className="w-5 h-5 text-amber-400" />
           <h3 className="font-medium text-white">Funcionalidades</h3>
         </div>
 
         <div className="space-y-3">
           {[
-            { key: 'create_notes', label: 'Criar notas', description: 'Permitir criar notas via chat' },
-            { key: 'execute_flows', label: 'Executar fluxos', description: 'Iniciar automações pelo WhatsApp' },
-            { key: 'check_status', label: 'Consultar status', description: 'Ver estado de fluxos e tarefas' },
-            { key: 'daily_summary', label: 'Resumo diário', description: 'Receber resumo automático' },
-            { key: 'reminders', label: 'Lembretes', description: 'Receber lembretes de tarefas' },
+            { key: 'create_notes', label: 'Criar Notas', desc: 'Permite criar notas via WhatsApp' },
+            { key: 'execute_flows', label: 'Executar Fluxos', desc: 'Permite iniciar fluxos automatizados' },
+            { key: 'check_status', label: 'Verificar Status', desc: 'Consultar status de execuções' },
+            { key: 'daily_summary', label: 'Resumo Diário', desc: 'Receber resumo diário de atividades' },
+            { key: 'reminders', label: 'Lembretes', desc: 'Criar e receber lembretes' },
           ].map(feature => (
             <div key={feature.key} className="flex items-center justify-between py-2">
               <div>
-                <p className="text-sm text-white">{feature.label}</p>
-                <p className="text-xs text-gray-500">{feature.description}</p>
+                <p className="text-sm font-medium text-white">{feature.label}</p>
+                <p className="text-xs text-gray-500">{feature.desc}</p>
               </div>
               <Switch
-                checked={config.features_enabled?.[feature.key] ?? true}
-                onCheckedChange={() => handleFeatureToggle(feature.key)}
+                checked={config.features_enabled[feature.key]}
+                onCheckedChange={(v) => updateFeature(feature.key, v)}
               />
             </div>
           ))}
         </div>
+
+        {config.features_enabled.daily_summary && (
+          <div className="mt-4 pt-4 border-t border-gray-800">
+            <label className="text-sm font-medium text-gray-300 mb-2 block">
+              Horário do Resumo Diário
+            </label>
+            <Input
+              type="time"
+              value={config.daily_summary_time}
+              onChange={(e) => updateConfig('daily_summary_time', e.target.value)}
+              className="bg-gray-800 border-gray-700 w-32"
+            />
+          </div>
+        )}
       </GlassCard>
 
       {/* Notifications */}
       <GlassCard padding="default">
-        <div className="flex items-center gap-3 mb-4">
-          <Bell className="w-5 h-5 text-amber-400" />
-          <h3 className="font-medium text-white">Notificações</h3>
+        <div className="flex items-center gap-2 mb-4">
+          <Bell className="w-5 h-5 text-blue-400" />
+          <h3 className="font-medium text-white">Notificações no WhatsApp</h3>
         </div>
 
         <div className="space-y-3">
           {[
-            { key: 'flow_start', label: 'Fluxo iniciado' },
-            { key: 'flow_complete', label: 'Fluxo concluído' },
-            { key: 'flow_error', label: 'Erro em fluxo' },
-            { key: 'new_booking', label: 'Nova reserva' },
-          ].map(setting => (
-            <div key={setting.key} className="flex items-center justify-between py-2">
-              <p className="text-sm text-gray-300">{setting.label}</p>
+            { key: 'flow_start', label: 'Início de Fluxo', desc: 'Quando um fluxo começar a executar' },
+            { key: 'flow_complete', label: 'Fluxo Concluído', desc: 'Quando um fluxo terminar com sucesso' },
+            { key: 'flow_error', label: 'Erro em Fluxo', desc: 'Quando um fluxo falhar' },
+            { key: 'new_booking', label: 'Nova Reserva', desc: 'Quando receber uma nova reserva' },
+          ].map(notif => (
+            <div key={notif.key} className="flex items-center justify-between py-2">
+              <div>
+                <p className="text-sm font-medium text-white">{notif.label}</p>
+                <p className="text-xs text-gray-500">{notif.desc}</p>
+              </div>
               <Switch
-                checked={config.notification_settings?.[setting.key] ?? true}
-                onCheckedChange={() => handleNotificationToggle(setting.key)}
+                checked={config.notification_settings[notif.key]}
+                onCheckedChange={(v) => updateNotification(notif.key, v)}
               />
             </div>
           ))}
-        </div>
-
-        <div className="mt-4 pt-4 border-t border-gray-800">
-          <div className="flex items-center gap-3">
-            <Clock className="w-4 h-4 text-gray-500" />
-            <span className="text-sm text-gray-400">Horário do resumo diário</span>
-            <Input
-              type="time"
-              value={config.daily_summary_time}
-              onChange={(e) => handleChange('daily_summary_time', e.target.value)}
-              className="w-32 bg-gray-800 border-gray-700 ml-auto"
-            />
-          </div>
         </div>
       </GlassCard>
 
@@ -303,23 +363,30 @@ export default function WhatsAppBotConfig() {
       <GlassCard padding="default">
         <div className="flex items-center justify-between">
           <div>
-            <p className="font-medium text-white">Bot Ativo</p>
-            <p className="text-sm text-gray-500">Ativar ou desativar o assistente</p>
+            <h3 className="font-medium text-white">Status do Bot</h3>
+            <p className="text-sm text-gray-400">Ativar ou desativar o assistente</p>
           </div>
           <Switch
             checked={config.is_active}
-            onCheckedChange={(v) => handleChange('is_active', v)}
+            onCheckedChange={(v) => updateConfig('is_active', v)}
           />
         </div>
       </GlassCard>
 
       {/* Save Button */}
       <div className="flex justify-end gap-3">
-        <JButton variant="secondary" onClick={() => queryClient.invalidateQueries(['planner-bot-config'])}>
-          Cancelar
-        </JButton>
+        {onClose && (
+          <JButton variant="ghost" onClick={onClose}>
+            Cancelar
+          </JButton>
+        )}
         <JButton onClick={handleSave} disabled={saveMutation.isPending}>
-          {saveMutation.isPending ? 'Salvando...' : 'Salvar Configurações'}
+          {saveMutation.isPending ? (
+            <Loader2 className="w-4 h-4 animate-spin mr-2" />
+          ) : (
+            <Save className="w-4 h-4 mr-2" />
+          )}
+          Salvar Configurações
         </JButton>
       </div>
     </div>

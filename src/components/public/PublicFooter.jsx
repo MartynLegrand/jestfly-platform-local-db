@@ -126,10 +126,10 @@ const PublicFooter = () => {
 
         {/* Bottom */}
         <div className="mt-12 pt-8 border-t border-borderSubtle flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-sm text-textSecondary text-center md:text-left">
+          <p className="text-sm text-textSecondary">
             © {new Date().getFullYear()} Jestfly. All rights reserved.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-4 md:gap-6 text-sm text-textSecondary">
+          <div className="flex items-center gap-6 text-sm text-textSecondary">
             <a href="#" className="hover:text-textPrimary transition-colors">
               Privacy Policy
             </a>

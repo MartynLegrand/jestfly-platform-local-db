@@ -72,7 +72,6 @@ import AdminPlanner from './pages/AdminPlanner';
 import NFTCollection from './pages/NFTCollection';
 import PublicLive from './pages/PublicLive';
 import FlowResult from './pages/FlowResult';
-import AdminPlannerSettings from './pages/AdminPlannerSettings';
 import __Layout from './Layout.jsx';
 
 
@@ -151,7 +150,6 @@ export const PAGES = {
     "NFTCollection": NFTCollection,
     "PublicLive": PublicLive,
     "FlowResult": FlowResult,
-    "AdminPlannerSettings": AdminPlannerSettings,
 }
 
 export const pagesConfig = {

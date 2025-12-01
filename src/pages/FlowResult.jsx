@@ -2,9 +2,10 @@ import React from 'react';
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import FlowResultPage from "@/components/planner/FlowResultPage";
+import { createPageUrl } from "@/utils";
 import { Loader2 } from "lucide-react";
 
-export default function FlowResult() {
+export default function FlowResultPageWrapper() {
   // Get execution ID from URL
   const urlParams = new URLSearchParams(window.location.search);
   const executionId = urlParams.get('id');

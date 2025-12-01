@@ -176,7 +176,7 @@ export const PLATFORM_KNOWLEDGE = {
 
 // Gera o prompt do sistema baseado no contexto
 export const generateSystemPrompt = (context = "general", customInstructions = "") => {
-  const basePrompt = `Você é o Jestfly Brain, o assistente inteligente central da plataforma Jestfly.
+  const basePrompt = `Você é o JestBrain AI, o assistente inteligente central da plataforma Jestfly.
 
 ## Sobre a Plataforma
 ${PLATFORM_KNOWLEDGE.description}
