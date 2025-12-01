@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import RoadmapSidebar from "@/components/roadmap/RoadmapSidebar";
 import RoadmapDetail from "@/components/roadmap/RoadmapDetail";
-import ArchitectureCanvasV2 from "@/components/roadmap/ArchitectureCanvasV2";
+import ArchitectureCanvasV3 from "@/components/architecture/ArchitectureCanvasV3";
 import RoadmapService from "@/components/roadmap/RoadmapService";
 import HealthDashboard from "@/components/architecture/HealthDashboard";
 
@@ -395,7 +395,7 @@ export default function AdminRoadmap() {
           )}
 
           {activeTab === 'architecture' && (
-            <ArchitectureCanvasV2 />
+            <ArchitectureCanvasV3 />
           )}
 
           {activeTab === 'health' && (
