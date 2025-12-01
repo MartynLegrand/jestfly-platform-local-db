@@ -295,10 +295,14 @@ const MobileDock = ({ isVisible }) => {
       {/* Center button with hat */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex h-12 w-12 items-center justify-center rounded-full"
+        className="flex h-12 w-12 items-center justify-center rounded-full backdrop-blur-sm"
         style={{
-          background: `radial-gradient(ellipse at 30% 20%, ${ITEM_BG_HOVER} 0%, ${ITEM_BG} 70%)`,
-          boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+          background: `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(80,80,100,0.15) 0%, rgba(25,25,35,0.9) 70%)`,
+          boxShadow: `
+            inset 0 1px 1px rgba(255,255,255,0.06),
+            inset 0 -1px 2px rgba(0,0,0,0.3),
+            0 4px 16px rgba(0,0,0,0.4)
+          `,
         }}
       >
         <img
@@ -328,9 +332,10 @@ const MobileDock = ({ isVisible }) => {
                   {item.isLogin ? (
                     <button
                       onClick={() => { handleLogin(); setIsOpen(false); }}
-                      className="flex h-10 w-10 items-center justify-center rounded-full"
+                      className="flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-sm"
                       style={{
-                        background: `radial-gradient(ellipse at 30% 20%, ${ITEM_BG_HOVER} 0%, ${ITEM_BG} 70%)`,
+                        background: `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(80,80,100,0.12) 0%, rgba(25,25,35,0.9) 70%)`,
+                        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.06), 0 2px 8px rgba(0,0,0,0.3)',
                       }}
                     >
                       <Icon className="h-4 w-4" style={{ color: ICON_COLOR }} />
@@ -339,9 +344,10 @@ const MobileDock = ({ isVisible }) => {
                     <Link
                       to={createPageUrl(item.href)}
                       onClick={() => setIsOpen(false)}
-                      className="flex h-10 w-10 items-center justify-center rounded-full"
+                      className="flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-sm"
                       style={{
-                        background: `radial-gradient(ellipse at 30% 20%, ${ITEM_BG_HOVER} 0%, ${ITEM_BG} 70%)`,
+                        background: `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(80,80,100,0.12) 0%, rgba(25,25,35,0.9) 70%)`,
+                        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.06), 0 2px 8px rgba(0,0,0,0.3)',
                       }}
                     >
                       <Icon className="h-4 w-4" style={{ color: ICON_COLOR }} />
