@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
  * Inspired by physical trading cards with premium metal finishes
  */
 const PremiumCard = ({
-  name = "Royal Crown #001",
+  name = "Coroa Real #001",
   collection = "Premium Vault",
   rarity = "Legendary",
   price = "2500 JC",

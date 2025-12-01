@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { motion } from 'framer-motion';
 
 const BasicCard = ({
-  name = "Cosmic Explorer #4721",
+  name = "Explorador Cosmico #4721",
   collection = "Space Odyssey",
   rarity = "Legendary",
   rarityColor, // Cor customizável do selo

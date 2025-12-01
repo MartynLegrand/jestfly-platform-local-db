@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { motion } from 'framer-motion';
 
 const HolographicCard = ({
-  name = "Holographic Genesis #001",
+  name = "Genesis Holografico #001",
   collection = "Prismatic Collection",
   rarity = "Legendary",
   price = "1000 JC",
