@@ -41,12 +41,17 @@ const BasicCard = ({
   const [isFlipped, setIsFlipped] = useState(false);
   const [productSlide, setProductSlide] = useState(0);
 
+  // Rarity agora é apenas nome + cor customizável (sistema de selos)
+  // A cor vem das props primaryColor/secondaryColor, rarity é só label
   const rarityConfig = {
-    Common: { color: '#6B7280', glow: 'rgba(107,114,128,0.4)' },
-    Uncommon: { color: '#10B981', glow: 'rgba(16,185,129,0.4)' },
-    Rare: { color: '#3B82F6', glow: 'rgba(59,130,246,0.5)' },
-    Epic: { color: '#8B5CF6', glow: 'rgba(139,92,246,0.5)' },
-    Legendary: { color: '#F59E0B', glow: 'rgba(245,158,11,0.6)' },
+    // Defaults se não customizado
+    Common: { color: primaryColor || '#6B7280', glow: `${primaryColor || '#6B7280'}60` },
+    Uncommon: { color: primaryColor || '#10B981', glow: `${primaryColor || '#10B981'}60` },
+    Rare: { color: primaryColor || '#3B82F6', glow: `${primaryColor || '#3B82F6'}60` },
+    Epic: { color: primaryColor || '#8B5CF6', glow: `${primaryColor || '#8B5CF6'}60` },
+    Legendary: { color: primaryColor || '#F59E0B', glow: `${primaryColor || '#F59E0B'}60` },
+    // Custom rarity usa as cores do card
+    custom: { color: primaryColor, glow: `${primaryColor}60` },
   };
 
   const stickerStyles = {
@@ -62,7 +67,8 @@ const BasicCard = ({
     shimmer: 'stickerShimmer 2s ease-in-out infinite',
   };
 
-  const currentRarity = rarityConfig[rarity] || rarityConfig.Common;
+  // Se a raridade não está nos presets, usa custom com as cores do card
+  const currentRarity = rarityConfig[rarity] || { color: primaryColor, glow: `${primaryColor}60` };
 
   const handleMouseMove = (e) => {
     if (!cardRef.current || isFlipped) return;
@@ -183,17 +189,18 @@ const BasicCard = ({
 
           {/* Content */}
           <div className="relative z-10 h-full flex flex-col p-5">
-            {/* Header */}
+            {/* Header - Rarity como selo customizável */}
             <div className="flex items-center justify-between mb-4">
               <div
-                className="px-3 py-1.5 rounded-full text-xs font-bold tracking-wide"
+                className="px-3 py-1.5 rounded-full text-xs font-bold tracking-wide flex items-center gap-1.5"
                 style={{
-                  background: `linear-gradient(135deg, ${currentRarity.color}30, ${currentRarity.color}10)`,
-                  border: `1px solid ${currentRarity.color}50`,
+                  background: `linear-gradient(135deg, ${currentRarity.color}25, ${currentRarity.color}08)`,
+                  border: `1px solid ${currentRarity.color}40`,
                   color: currentRarity.color,
-                  boxShadow: `0 0 20px ${currentRarity.color}30`,
+                  boxShadow: `0 0 12px ${currentRarity.color}20`,
                 }}
               >
+                <span className="w-2 h-2 rounded-full" style={{ background: currentRarity.color }} />
                 {rarity}
               </div>
               <span className="text-xs text-gray-400 font-medium">{edition}</span>
