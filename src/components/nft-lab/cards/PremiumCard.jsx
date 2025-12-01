@@ -150,8 +150,8 @@ const PremiumCard = ({
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
     
-    setRotateX((y - 0.5) * -15);
-    setRotateY((x - 0.5) * 15);
+    setRotateX((y - 0.5) * -20);
+    setRotateY((x - 0.5) * 20);
     setMouseX(x * 100);
     setMouseY(y * 100);
   };
@@ -170,13 +170,20 @@ const PremiumCard = ({
   };
 
   // Enhanced inverse parallax for depth
-  const imageParallaxX = (mouseX - 50) * (parallaxIntensity / 100) * -1.5;
-  const imageParallaxY = (mouseY - 50) * (parallaxIntensity / 100) * -1.5;
+  const imageParallaxX = (mouseX - 50) * (parallaxIntensity / 100) * -2;
+  const imageParallaxY = (mouseY - 50) * (parallaxIntensity / 100) * -2;
   const frameParallaxX = (mouseX - 50) * (parallaxIntensity / 200);
   const frameParallaxY = (mouseY - 50) * (parallaxIntensity / 200);
 
   // Dynamic gradient angle based on mouse
-  const dynamicAngle = 135 + (mouseX - 50) * 0.5;
+  const dynamicAngle = 135 + (mouseX - 50) * 0.8;
+  const specularX = mouseX;
+  const specularY = mouseY;
+
+  // Generate edge notches for realistic coin-like rim
+  const generateRimPattern = () => {
+    return `repeating-conic-gradient(from 0deg, ${currentMetal.light}60 0deg 2deg, ${currentMetal.dark} 2deg 4deg)`;
+  };
 
   return (
     <div
