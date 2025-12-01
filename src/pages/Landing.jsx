@@ -12,7 +12,6 @@ import JBadge from "@/components/ui/JBadge";
 import DottedGlowBackground from "@/components/ui/DottedGlowBackground";
 import BackgroundRippleEffect from "@/components/ui/BackgroundRippleEffect";
 import { SlideUp, FloatLoop } from "@/components/ui/FadeIn";
-import PublicHeader from "@/components/public/PublicHeader";
 import PublicFooter from "@/components/public/PublicFooter";
 import { useLocale } from "@/components/i18n/LocaleContext";
 
@@ -89,8 +88,7 @@ const Landing = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#030306]">
-      <PublicHeader currentPage="home" />
+    <div className="min-h-screen bg-[#030306] pt-20">
       
       {/* Hero Section - 3D Parallax */}
       <HeroParallax3D
