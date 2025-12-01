@@ -58,10 +58,10 @@ const TraditionalCard = ({
   }, []);
 
   const suitConfig = {
-    spades: { symbol: '♠', color: '#1a1a2a' },
-    hearts: { symbol: '♥', color: '#dc2626' },
-    diamonds: { symbol: '♦', color: '#dc2626' },
-    clubs: { symbol: '♣', color: '#1a1a2a' },
+    spades: { symbol: '♠' },
+    hearts: { symbol: '♥' },
+    diamonds: { symbol: '♦' },
+    clubs: { symbol: '♣' },
   };
 
   // Ultra-realistic metal configurations
@@ -150,50 +150,74 @@ const TraditionalCard = ({
     return `repeating-conic-gradient(from 0deg, ${currentMetal.light}50 0deg 2deg, ${currentMetal.dark} 2deg 4deg)`;
   };
 
-  // Render corner element - simplified to avoid visual bugs
-  const renderCorner = (position) => {
-    const isTop = position.includes('top');
-    
+  // Render corner element
+  const renderCorner = (position, isRotated) => {
     return (
       <div 
-        className={`absolute flex flex-col items-center`}
+        className="absolute flex flex-col items-center gap-1"
         style={{
-          top: isTop ? '12px' : 'auto',
-          bottom: isTop ? 'auto' : '12px',
-          left: position.includes('left') ? '12px' : 'auto',
-          right: position.includes('right') ? '12px' : 'auto',
-          transform: isTop ? 'none' : 'rotate(180deg)',
+          top: position.includes('top') ? '16px' : 'auto',
+          bottom: position.includes('bottom') ? '16px' : 'auto',
+          left: position.includes('left') ? '16px' : 'auto',
+          right: position.includes('right') ? '16px' : 'auto',
+          transform: isRotated ? 'rotate(180deg)' : 'none',
         }}
       >
         {/* Number */}
-        <span
-          className="font-black leading-none"
-          style={{
-            fontSize: '24px',
-            color: holoLetters ? 'transparent' : currentMetal.bright,
-            background: holoLetters ? holoGradient : 'none',
-            WebkitBackgroundClip: holoLetters ? 'text' : 'unset',
-            WebkitTextFillColor: holoLetters ? 'transparent' : currentMetal.bright,
-            textShadow: holoLetters ? `0 0 12px rgba(255,255,255,0.6)` : `0 2px 0 ${currentMetal.dark}`,
-          }}
-        >
-          {number}
-        </span>
+        {holoLetters ? (
+          <span
+            className="font-black leading-none"
+            style={{
+              fontSize: '26px',
+              background: holoGradient,
+              backgroundClip: 'text',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              filter: 'drop-shadow(0 0 12px rgba(255,255,255,0.7))',
+            }}
+          >
+            {number}
+          </span>
+        ) : (
+          <span
+            className="font-black leading-none"
+            style={{
+              fontSize: '26px',
+              color: currentMetal.bright,
+              textShadow: `0 2px 0 ${currentMetal.dark}, 0 0 20px ${currentMetal.bright}40`,
+            }}
+          >
+            {number}
+          </span>
+        )}
+        
         {/* Suit */}
-        <span
-          className="leading-none"
-          style={{
-            fontSize: '22px',
-            marginTop: '2px',
-            color: holoIcons ? 'transparent' : currentMetal.bright,
-            background: holoIcons ? holoGradient : 'none',
-            WebkitBackgroundClip: holoIcons ? 'text' : 'unset',
-            WebkitTextFillColor: holoIcons ? 'transparent' : currentMetal.bright,
-            textShadow: holoIcons ? `0 0 12px rgba(255,255,255,0.6)` : `0 2px 0 ${currentMetal.dark}`,
-          }}
-        >
-          {currentSuit.symbol}
-        </span>
+        {holoIcons ? (
+          <span
+            className="leading-none"
+            style={{
+              fontSize: '24px',
+              background: holoGradient,
+              backgroundClip: 'text',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              filter: 'drop-shadow(0 0 15px rgba(255,255,255,0.8))',
+            }}
+          >
+            {currentSuit.symbol}
+          </span>
+        ) : (
+          <span
+            className="leading-none"
+            style={{
+              fontSize: '24px',
+              color: currentMetal.bright,
+              textShadow: `0 2px 0 ${currentMetal.dark}, 0 0 20px ${currentMetal.bright}40`,
+            }}
+          >
+            {currentSuit.symbol}
+          </span>
+        )}
       </div>
     );
   };
@@ -342,8 +366,8 @@ const TraditionalCard = ({
             />
 
             {/* Corner elements */}
-            {renderCorner('top left')}
-            {renderCorner('bottom right')}
+            {renderCorner('top left', false)}
+            {renderCorner('bottom right', true)}
 
             {/* Center image area with glass effect */}
             <div 
