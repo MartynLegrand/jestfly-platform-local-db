@@ -195,13 +195,13 @@ export function DesignTokensProvider({ children }) {
   }, [savedTokens]);
 
   const updateTokens = (newTokens) => {
-    const merged = {
-      colors: { ...tokens.colors, ...newTokens.colors },
-      typography: { ...tokens.typography, ...newTokens.typography },
-      spacing: { ...tokens.spacing, ...newTokens.spacing },
-      effects: { ...tokens.effects, ...newTokens.effects },
-      components: { ...tokens.components, ...newTokens.components }
-    };
+    const merged = createSafeTokens({
+      colors: { ...tokens.colors, ...(newTokens?.colors || {}) },
+      typography: { ...tokens.typography, ...(newTokens?.typography || {}) },
+      spacing: { ...tokens.spacing, ...(newTokens?.spacing || {}) },
+      effects: { ...tokens.effects, ...(newTokens?.effects || {}) },
+      components: { ...tokens.components, ...(newTokens?.components || {}) }
+    });
     setTokens(merged);
     applyTokensToDOM(merged);
   };
