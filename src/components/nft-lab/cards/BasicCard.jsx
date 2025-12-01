@@ -7,7 +7,7 @@ const BasicCard = ({
   collection = "Space Odyssey",
   rarity = "Legendary",
   rarityColor, // Cor customizável do selo
-  price = "2.5 ETH",
+  price = "500 JC",
   imageUrl = "",
   videoUrl = "",
   edition = "1/100",

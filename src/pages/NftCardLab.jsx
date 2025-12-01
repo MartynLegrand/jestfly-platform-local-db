@@ -71,7 +71,7 @@ const NftCardLab = () => {
     rarity: 'Legendary',
     rarityColor: '#F59E0B', // Cor customizável do selo
     customRarityName: '', // Nome customizado do selo
-    price: '2.5 ETH',
+    price: '500 JC',
     edition: '1/100',
     imageUrl: '',
     videoUrl: '',
@@ -710,13 +710,20 @@ const NftCardLab = () => {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Preço</Label>
-                      <Input
-                        value={cardData.price}
-                        onChange={(e) => updateField('price', e.target.value)}
-                        placeholder="Ex: 2.5 ETH"
-                        className="bg-[#0a0a0f] border-gray-700"
-                      />
+                      <Label>Preço (JestCoins)</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="number"
+                          value={cardData.price?.replace(/[^0-9]/g, '') || ''}
+                          onChange={(e) => updateField('price', e.target.value ? `${e.target.value} JC` : '')}
+                          placeholder="500"
+                          className="flex-1 bg-[#0a0a0f] border-gray-700"
+                        />
+                        <div className="px-3 py-2 bg-purple-500/20 border border-purple-500/30 rounded-md text-purple-400 text-sm font-bold">
+                          JC
+                        </div>
+                      </div>
+                      <p className="text-xs text-gray-500">Preço em JestCoins da plataforma</p>
                     </div>
 
                     <div className="space-y-2">
