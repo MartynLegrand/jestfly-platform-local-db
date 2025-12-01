@@ -27,6 +27,7 @@ import { executeWebhook, executeApiCall } from './ApiExecutor';
 import FlowTemplates from './FlowTemplates';
 import { FlowContextProvider, useFlowContext, evaluateCondition } from './FlowContext';
 import ExecutionHistory from './ExecutionHistory';
+import { createPageUrl } from "@/utils";
 import KeyboardShortcuts, { useKeyboardShortcuts } from './KeyboardShortcuts';
 import OnboardingTutorial, { useTutorial } from './OnboardingTutorial';
 import { useAutoSave, AutoSaveIndicator } from './AutoSave';
@@ -876,6 +877,8 @@ export default function PlannerCanvas({ flow, onSave }) {
   
   // Flow execution with real engine
   const flowExecution = useFlowExecution(flow ? { ...flow, nodes, edges } : null);
+  const [showResultsPage, setShowResultsPage] = useState(false);
+  const [lastExecutionId, setLastExecutionId] = useState(null);
   
   // Auto-save
   const autoSave = useAutoSave({
@@ -1161,18 +1164,29 @@ export default function PlannerCanvas({ flow, onSave }) {
   }, [handleSave]);
 
   // Execute with real engine (creates entities, persists notes, etc.)
-  const executeFlow = useCallback(async () => {
+  const executeFlow = useCallback(async (options = {}) => {
     if (nodes.length === 0) return;
     
     // Use the real execution engine
     setIsExecuting(true);
-    const result = await flowExecution.execute();
+    const result = await flowExecution.execute(null, options);
     setIsExecuting(false);
+    
+    if (result?.executionId) {
+      setLastExecutionId(result.executionId);
+    }
     
     if (result?.notesCreated?.length > 0) {
       queryClient.invalidateQueries(['planner-notes']);
     }
+    
+    return result;
   }, [nodes.length, flowExecution, queryClient]);
+  
+  // Execute dry run (simulation)
+  const executeDryRun = useCallback(async () => {
+    return executeFlow({ dryRun: true });
+  }, [executeFlow]);
   
   // Update keyboard handler for execute
   useEffect(() => {
@@ -1242,8 +1256,12 @@ export default function PlannerCanvas({ flow, onSave }) {
             onAddEmoji={addEmoji}
             onSave={handleSave}
             onExecute={executeFlow}
+            onExecuteDryRun={executeDryRun}
+            onPause={flowExecution.pause}
+            onResume={flowExecution.resume}
             isSaving={saveMutation.isPending}
-            isExecuting={isExecuting}
+            isExecuting={flowExecution.isExecuting || isExecuting}
+            isPaused={flowExecution.isPaused}
             hasNodes={nodes.length > 0}
             isLocked={isLocked}
             setIsLocked={setIsLocked}
@@ -1256,6 +1274,7 @@ export default function PlannerCanvas({ flow, onSave }) {
             templatesOpen={showTemplates}
             onToggleHistory={() => setShowHistory(!showHistory)}
             onToggleShortcuts={() => setShowShortcuts(true)}
+            onViewResults={lastExecutionId ? () => window.open(createPageUrl(`FlowResult?id=${lastExecutionId}&flowId=${flow?.id}`), '_blank') : null}
           />
         </div>
 
@@ -1388,15 +1407,22 @@ export default function PlannerCanvas({ flow, onSave }) {
         
         {/* Execution History */}
         <ExecutionHistory
+          flowId={flow?.id}
           executions={executionHistory}
           isOpen={showHistory}
           onClose={() => setShowHistory(false)}
           onReplay={(exec) => {
-            // Could replay the execution
-            toast.info('Replay em desenvolvimento');
+            // Replay the execution with same settings
+            executeFlow();
           }}
-          onDelete={(id) => {
-            setExecutionHistory(prev => prev.filter(e => e.id !== id));
+          onDelete={async (id) => {
+            try {
+              await base44.entities.FlowExecution.delete(id);
+              setExecutionHistory(prev => prev.filter(e => e.id !== id));
+              toast.success('Execução removida');
+            } catch (e) {
+              toast.error('Erro ao remover');
+            }
           }}
         />
         
