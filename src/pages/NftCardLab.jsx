@@ -32,7 +32,7 @@ import PassTicket from "@/components/nft-lab/cards/PassTicket";
 import MansionAccessCard from "@/components/nft-lab/cards/MansionAccessCard";
 
 // Coins
-import CoinToken3D, { CoinShowcase, CoinStack3D } from "@/components/nft-lab/coins/CoinToken3D";
+import CoinToken3D from "@/components/nft-lab/coins/CoinToken3D";
 
 // Sistema de Selos - Raridade customizável (nome + cor)
 // Não mais fixo, usuário define o nome e cor do selo
@@ -408,11 +408,18 @@ const NftCardLab = () => {
               {previewMode === 'standard' && (
                 <>
                   {activeStyle === 'coin' ? (
-                    <div className="flex flex-col items-center gap-8">
-                      <CoinShowcase size="xl" />
-                      <p className="text-sm text-gray-500 text-center">
-                        JestCoin • FlyCoin • MansionCoin
-                      </p>
+                    <div className="flex flex-col items-center gap-6">
+                      <CoinToken3D 
+                        preset={cardData.coinPreset || 'jestcoin'} 
+                        size="2xl"
+                        showAmount={true}
+                        amount={cardData.coinAmount || 1000}
+                        showLabel={true}
+                        animate={true}
+                        interactive={true}
+                        glowIntensity={cardData.coinGlow || 100}
+                        holoEnabled={cardData.coinHolo !== false}
+                      />
                     </div>
                   ) : CardComponent ? (
                     <CardComponent {...getCardProps()} />
@@ -547,9 +554,9 @@ const NftCardLab = () => {
 
                 <TabsContent value="coin" className="mt-4">
                   <div className="p-4 bg-[#0a0a0f] rounded-lg border border-purple-800/50">
-                    <h3 className="font-bold text-purple-400 mb-2">💰 Token Coins 3D</h3>
+                    <h3 className="font-bold text-purple-400 mb-2">💰 Token Coin 3D</h3>
                     <p className="text-sm text-gray-400">
-                      Moedas 3D interativas: JestCoin, FlyCoin e MansionCoin. Bordas detalhadas e efeitos metálicos.
+                      Moeda 3D individual ultra-realista com bordas detalhadas, reflexos metálicos e efeitos holográficos.
                     </p>
                   </div>
                 </TabsContent>
@@ -1443,26 +1450,53 @@ const NftCardLab = () => {
                     {activeStyle === 'coin' && (
                       <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-purple-800/50">
                         <h4 className="font-medium text-purple-400 text-sm flex items-center gap-2">
-                          💰 Tokens Jestfly
+                          💰 Configuração da Coin 3D
                         </h4>
-                        <p className="text-xs text-gray-500">
-                          3 tokens principais do ecossistema Jestfly com design 3D premium.
-                        </p>
-                        <div className="grid grid-cols-3 gap-3 mt-4">
-                          <div className="p-3 rounded-lg bg-purple-500/10 border border-purple-500/30 text-center">
-                            <span className="text-2xl">✦</span>
-                            <p className="text-xs text-purple-400 font-bold mt-1">JestCoin</p>
-                            <p className="text-[10px] text-gray-500">Moeda principal</p>
+                        <div className="grid grid-cols-1 gap-4">
+                          <div>
+                            <Label className="text-xs">Tipo de Moeda</Label>
+                            <Select value={cardData.coinPreset || 'jestcoin'} onValueChange={(v) => updateField('coinPreset', v)}>
+                              <SelectTrigger className="mt-1 h-10 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="jestcoin">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-purple-400">✦</span> JestCoin (Roxo)
+                                  </div>
+                                </SelectItem>
+                                <SelectItem value="flycoin">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-cyan-400">✈</span> FlyCoin (Azul)
+                                  </div>
+                                </SelectItem>
+                                <SelectItem value="mansioncoin">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-amber-400">🏛</span> MansionCoin (Dourado)
+                                  </div>
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
                           </div>
-                          <div className="p-3 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-center">
-                            <span className="text-2xl">✈</span>
-                            <p className="text-xs text-cyan-400 font-bold mt-1">FlyCoin</p>
-                            <p className="text-[10px] text-gray-500">Viagens</p>
+                          <div>
+                            <Label className="text-xs">Valor Exibido</Label>
+                            <Input
+                              type="number"
+                              value={cardData.coinAmount || 1000}
+                              onChange={(e) => updateField('coinAmount', parseInt(e.target.value) || 0)}
+                              className="mt-1 bg-transparent border-gray-700"
+                            />
                           </div>
-                          <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-center">
-                            <span className="text-2xl">🏛</span>
-                            <p className="text-xs text-amber-400 font-bold mt-1">MansionCoin</p>
-                            <p className="text-[10px] text-gray-500">Acesso VIP</p>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Intensidade do Glow</Label>
+                              <span className="text-xs text-purple-400">{cardData.coinGlow || 100}%</span>
+                            </div>
+                            <Slider value={[cardData.coinGlow || 100]} onValueChange={([v]) => updateField('coinGlow', v)} max={150} step={10} />
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Efeito Holográfico</Label>
+                            <Switch checked={cardData.coinHolo !== false} onCheckedChange={(v) => updateField('coinHolo', v)} />
                           </div>
                         </div>
                       </div>

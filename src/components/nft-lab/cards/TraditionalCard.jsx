@@ -150,34 +150,46 @@ const TraditionalCard = ({
     return `repeating-conic-gradient(from 0deg, ${currentMetal.light}50 0deg 2deg, ${currentMetal.dark} 2deg 4deg)`;
   };
 
-  // Render corner element
+  // Render corner element - simplified to avoid visual bugs
   const renderCorner = (position) => {
     const isTop = position.includes('top');
-    const isLeft = position.includes('left');
     
     return (
-      <div className={`absolute ${position} flex flex-col items-center p-3 ${!isTop ? 'rotate-180' : ''}`}>
-        {/* Number with holo effect */}
+      <div 
+        className={`absolute flex flex-col items-center`}
+        style={{
+          top: isTop ? '12px' : 'auto',
+          bottom: isTop ? 'auto' : '12px',
+          left: position.includes('left') ? '12px' : 'auto',
+          right: position.includes('right') ? '12px' : 'auto',
+          transform: isTop ? 'none' : 'rotate(180deg)',
+        }}
+      >
+        {/* Number */}
         <span
-          className="font-black text-2xl leading-none"
+          className="font-black leading-none"
           style={{
-            background: holoLetters ? holoGradient : currentMetal.bright,
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            filter: holoLetters ? 'drop-shadow(0 0 8px rgba(255,255,255,0.5))' : `drop-shadow(0 1px 0 ${currentMetal.dark})`,
+            fontSize: '24px',
+            color: holoLetters ? 'transparent' : currentMetal.bright,
+            background: holoLetters ? holoGradient : 'none',
+            WebkitBackgroundClip: holoLetters ? 'text' : 'unset',
+            WebkitTextFillColor: holoLetters ? 'transparent' : currentMetal.bright,
+            textShadow: holoLetters ? `0 0 12px rgba(255,255,255,0.6)` : `0 2px 0 ${currentMetal.dark}`,
           }}
         >
           {number}
         </span>
-        {/* Suit with holo effect */}
+        {/* Suit */}
         <span
-          className="text-2xl leading-none mt-0.5"
+          className="leading-none"
           style={{
-            fontSize: '26px',
-            background: holoIcons ? holoGradient : currentMetal.bright,
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            filter: holoIcons ? 'drop-shadow(0 0 10px rgba(255,255,255,0.6))' : `drop-shadow(0 1px 0 ${currentMetal.dark})`,
+            fontSize: '22px',
+            marginTop: '2px',
+            color: holoIcons ? 'transparent' : currentMetal.bright,
+            background: holoIcons ? holoGradient : 'none',
+            WebkitBackgroundClip: holoIcons ? 'text' : 'unset',
+            WebkitTextFillColor: holoIcons ? 'transparent' : currentMetal.bright,
+            textShadow: holoIcons ? `0 0 12px rgba(255,255,255,0.6)` : `0 2px 0 ${currentMetal.dark}`,
           }}
         >
           {currentSuit.symbol}
@@ -330,8 +342,8 @@ const TraditionalCard = ({
             />
 
             {/* Corner elements */}
-            {renderCorner('top-0 left-0')}
-            {renderCorner('bottom-0 right-0')}
+            {renderCorner('top left')}
+            {renderCorner('bottom right')}
 
             {/* Center image area with glass effect */}
             <div 
