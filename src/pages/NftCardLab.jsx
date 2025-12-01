@@ -352,6 +352,8 @@ const NftCardLab = () => {
     premium: PremiumCard,
     traditional: TraditionalCard,
     pass: PassTicket,
+    mansion: MansionAccessCard,
+    coin: null, // Handled separately
   }[activeStyle];
 
   return (
@@ -466,12 +468,14 @@ const NftCardLab = () => {
               </h2>
 
               <Tabs value={activeStyle} onValueChange={setActiveStyle}>
-                <TabsList className="grid w-full grid-cols-5 bg-[#0a0a0f]">
+                <TabsList className="grid w-full grid-cols-7 bg-[#0a0a0f]">
                   <TabsTrigger value="basic">Básico</TabsTrigger>
                   <TabsTrigger value="holographic">Holo</TabsTrigger>
                   <TabsTrigger value="premium">Premium</TabsTrigger>
                   <TabsTrigger value="traditional">Baralho</TabsTrigger>
-                  <TabsTrigger value="pass">Pass VIP</TabsTrigger>
+                  <TabsTrigger value="pass">Pass</TabsTrigger>
+                  <TabsTrigger value="mansion">Mansion</TabsTrigger>
+                  <TabsTrigger value="coin">Coins</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="basic" className="mt-4">
@@ -515,6 +519,24 @@ const NftCardLab = () => {
                     <h3 className="font-bold text-white mb-2">Pass VIP / Ingresso</h3>
                     <p className="text-sm text-gray-400">
                       Formato de ingresso premium com efeitos neon. Perfeito para eventos e acesso VIP.
+                    </p>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="mansion" className="mt-4">
+                  <div className="p-4 bg-[#0a0a0f] rounded-lg border border-amber-800/50">
+                    <h3 className="font-bold text-amber-400 mb-2">🏛️ Mansion Access Card</h3>
+                    <p className="text-sm text-gray-400">
+                      Card premium com cubo de vidro 3D e item interno customizável. Acesso exclusivo à Mansion.
+                    </p>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="coin" className="mt-4">
+                  <div className="p-4 bg-[#0a0a0f] rounded-lg border border-purple-800/50">
+                    <h3 className="font-bold text-purple-400 mb-2">💰 Token Coins 3D</h3>
+                    <p className="text-sm text-gray-400">
+                      Moedas 3D interativas: JestCoin, FlyCoin e MansionCoin. Bordas detalhadas e efeitos metálicos.
                     </p>
                   </div>
                 </TabsContent>
