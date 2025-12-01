@@ -613,6 +613,199 @@ const NODE_FIELDS = {
       { type: 'input', key: 'message', label: 'Mensagem para registrar', placeholder: '{{input}}' },
     ]
   },
+  
+  // Career Nodes
+  job_application: {
+    description: "Gerencia candidaturas a vagas de emprego",
+    fields: [
+      { type: 'input', key: 'company', label: 'Empresa', placeholder: 'Nome da empresa' },
+      { type: 'input', key: 'position', label: 'Cargo', placeholder: 'Título da vaga' },
+      { type: 'textarea', key: 'description', label: 'Descrição', rows: 3 },
+      { type: 'toggle', key: 'application_status', label: 'Status', options: [
+        { value: 'applied', label: 'Candidatado' },
+        { value: 'interview', label: 'Entrevista' },
+        { value: 'offer', label: 'Proposta' },
+        { value: 'rejected', label: 'Rejeitado' },
+        { value: 'accepted', label: 'Aceito' },
+      ] },
+      { type: 'date', key: 'application_date', label: 'Data de Aplicação' },
+      { type: 'input', key: 'salary_range', label: 'Faixa Salarial', placeholder: 'R$ 5.000 - R$ 8.000' },
+    ]
+  },
+  interview_schedule: {
+    description: "Agenda e gerencia entrevistas",
+    fields: [
+      { type: 'input', key: 'company', label: 'Empresa' },
+      { type: 'input', key: 'interviewer', label: 'Entrevistador', placeholder: 'Nome da pessoa' },
+      { type: 'datetime', key: 'interview_datetime', label: 'Data e Hora' },
+      { type: 'number', key: 'duration_minutes', label: 'Duração (minutos)', placeholder: '60' },
+      { type: 'input', key: 'location', label: 'Local/Link', placeholder: 'Presencial ou link de videochamada' },
+      { type: 'textarea', key: 'notes', label: 'Notas de Preparação', rows: 3 },
+    ]
+  },
+  career_goal: {
+    description: "Define e rastreia metas de carreira",
+    fields: [
+      { type: 'input', key: 'goal_title', label: 'Meta' },
+      { type: 'textarea', key: 'description', label: 'Descrição', rows: 2 },
+      { type: 'date', key: 'target_date', label: 'Alcançar até' },
+      { type: 'toggle', key: 'priority', label: 'Prioridade', options: [
+        { value: 'low', label: 'Baixa' },
+        { value: 'medium', label: 'Média' },
+        { value: 'high', label: 'Alta' },
+      ] },
+    ]
+  },
+  
+  // Finance Nodes
+  expense: {
+    description: "Registra uma despesa/gasto",
+    fields: [
+      { type: 'input', key: 'expense_title', label: 'Descrição' },
+      { type: 'number', key: 'amount', label: 'Valor (R$)' },
+      { type: 'toggle', key: 'category', label: 'Categoria', options: [
+        { value: 'marketing', label: 'Marketing' },
+        { value: 'production', label: 'Produção' },
+        { value: 'equipment', label: 'Equipamento' },
+        { value: 'travel', label: 'Viagem' },
+        { value: 'other', label: 'Outro' },
+      ] },
+      { type: 'date', key: 'expense_date', label: 'Data' },
+    ]
+  },
+  income: {
+    description: "Registra uma receita/ganho",
+    fields: [
+      { type: 'input', key: 'income_title', label: 'Origem' },
+      { type: 'number', key: 'amount', label: 'Valor (R$)' },
+      { type: 'toggle', key: 'source', label: 'Tipo', options: [
+        { value: 'show', label: 'Show' },
+        { value: 'merch', label: 'Merch' },
+        { value: 'streaming', label: 'Streaming' },
+        { value: 'nft', label: 'NFT' },
+        { value: 'other', label: 'Outro' },
+      ] },
+      { type: 'date', key: 'income_date', label: 'Data' },
+    ]
+  },
+  invoice: {
+    description: "Cria fatura para serviços",
+    fields: [
+      { type: 'input', key: 'client_name', label: 'Cliente' },
+      { type: 'input', key: 'client_email', label: 'Email do Cliente' },
+      { type: 'textarea', key: 'services', label: 'Serviços Prestados', rows: 3 },
+      { type: 'number', key: 'total_amount', label: 'Valor Total (R$)' },
+      { type: 'date', key: 'due_date', label: 'Vencimento' },
+    ]
+  },
+  financial_report: {
+    description: "Gera relatório financeiro",
+    fields: [
+      { type: 'date', key: 'start_date', label: 'Data Inicial' },
+      { type: 'date', key: 'end_date', label: 'Data Final' },
+      { type: 'toggle', key: 'report_type', label: 'Tipo', options: [
+        { value: 'summary', label: 'Resumo' },
+        { value: 'detailed', label: 'Detalhado' },
+        { value: 'chart', label: 'Gráfico' },
+      ] },
+    ]
+  },
+  
+  // Personal Life Nodes
+  habit_tracker: {
+    description: "Rastreia hábitos diários",
+    fields: [
+      { type: 'input', key: 'habit_name', label: 'Hábito' },
+      { type: 'toggle', key: 'frequency', label: 'Frequência', options: [
+        { value: 'daily', label: 'Diário' },
+        { value: 'weekly', label: 'Semanal' },
+        { value: 'custom', label: 'Personalizado' },
+      ] },
+      { type: 'number', key: 'target_count', label: 'Meta (vezes)', placeholder: '7' },
+    ]
+  },
+  goal_setter: {
+    description: "Define metas pessoais",
+    fields: [
+      { type: 'input', key: 'goal_title', label: 'Meta' },
+      { type: 'textarea', key: 'description', label: 'Por que essa meta?', rows: 2 },
+      { type: 'date', key: 'target_date', label: 'Alcançar até' },
+      { type: 'toggle', key: 'category', label: 'Área', options: [
+        { value: 'health', label: 'Saúde' },
+        { value: 'learning', label: 'Aprendizado' },
+        { value: 'relationship', label: 'Relacionamentos' },
+        { value: 'finance', label: 'Finanças' },
+        { value: 'career', label: 'Carreira' },
+      ] },
+    ]
+  },
+  reminder: {
+    description: "Cria lembretes automáticos",
+    fields: [
+      { type: 'input', key: 'reminder_title', label: 'Lembrete' },
+      { type: 'datetime', key: 'remind_at', label: 'Quando lembrar' },
+      { type: 'toggle', key: 'channel', label: 'Enviar por', options: [
+        { value: 'push', label: 'Notificação' },
+        { value: 'email', label: 'Email' },
+        { value: 'whatsapp', label: 'WhatsApp' },
+      ] },
+    ]
+  },
+  journal_entry: {
+    description: "Entrada de diário pessoal",
+    fields: [
+      { type: 'textarea', key: 'content', label: 'O que aconteceu hoje?', rows: 6 },
+      { type: 'toggle', key: 'mood', label: 'Como você se sente?', options: [
+        { value: 'great', label: '😄 Ótimo' },
+        { value: 'good', label: '🙂 Bem' },
+        { value: 'okay', label: '😐 Ok' },
+        { value: 'bad', label: '😔 Mal' },
+      ] },
+    ]
+  },
+  
+  // Social Media Nodes
+  social_post: {
+    description: "Publica em redes sociais",
+    fields: [
+      { type: 'textarea', key: 'content', label: 'Conteúdo do Post', rows: 4 },
+      { type: 'file', key: 'media_url', label: 'Mídia', accept: 'image/*,video/*' },
+      { type: 'toggle', key: 'platforms', label: 'Plataformas', options: [
+        { value: 'instagram', label: 'Instagram' },
+        { value: 'twitter', label: 'Twitter' },
+        { value: 'facebook', label: 'Facebook' },
+        { value: 'tiktok', label: 'TikTok' },
+      ] },
+      { type: 'input', key: 'hashtags', label: 'Hashtags', placeholder: '#musica #arte' },
+    ]
+  },
+  schedule_post: {
+    description: "Agenda publicação futura",
+    fields: [
+      { type: 'textarea', key: 'content', label: 'Conteúdo', rows: 4 },
+      { type: 'datetime', key: 'publish_at', label: 'Publicar em' },
+      { type: 'toggle', key: 'platform', label: 'Plataforma', options: [
+        { value: 'instagram', label: 'Instagram' },
+        { value: 'twitter', label: 'Twitter' },
+        { value: 'facebook', label: 'Facebook' },
+      ] },
+    ]
+  },
+  social_analytics: {
+    description: "Analisa métricas de redes sociais",
+    fields: [
+      { type: 'toggle', key: 'platform', label: 'Plataforma', options: [
+        { value: 'instagram', label: 'Instagram' },
+        { value: 'twitter', label: 'Twitter' },
+        { value: 'youtube', label: 'YouTube' },
+      ] },
+      { type: 'toggle', key: 'metric', label: 'Métrica', options: [
+        { value: 'followers', label: 'Seguidores' },
+        { value: 'engagement', label: 'Engajamento' },
+        { value: 'reach', label: 'Alcance' },
+      ] },
+    ]
+  },
 };
 
 export default function FriendlyNodeEditor({ node, onUpdate, onDelete, onClose }) {
