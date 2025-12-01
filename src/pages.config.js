@@ -74,6 +74,7 @@ import FlowResult from './pages/FlowResult';
 import AdminRoadmap from './pages/AdminRoadmap';
 import ArchitectureCanvas from './pages/ArchitectureCanvas';
 import AdminArchitectureAudit from './pages/AdminArchitectureAudit';
+import AdminExportData from './pages/AdminExportData';
 import __Layout from './Layout.jsx';
 
 
@@ -154,6 +155,7 @@ export const PAGES = {
     "AdminRoadmap": AdminRoadmap,
     "ArchitectureCanvas": ArchitectureCanvas,
     "AdminArchitectureAudit": AdminArchitectureAudit,
+    "AdminExportData": AdminExportData,
 }
 
 export const pagesConfig = {
