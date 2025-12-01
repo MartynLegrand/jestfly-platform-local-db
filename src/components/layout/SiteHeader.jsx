@@ -344,24 +344,35 @@ const MobileDock = ({ isVisible }) => {
       transition={{ type: "spring", stiffness: 200, damping: 25 }}
     >
       {/* Center button with hat */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex h-12 w-12 items-center justify-center rounded-full backdrop-blur-sm"
-        style={{
-          background: `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(80,80,100,0.15) 0%, rgba(25,25,35,0.9) 70%)`,
-          boxShadow: `
-            inset 0 1px 1px rgba(255,255,255,0.06),
-            inset 0 -1px 2px rgba(0,0,0,0.3),
-            0 4px 16px rgba(0,0,0,0.4)
-          `,
-        }}
-      >
-        <img
-          src={HAT_LOGO_URL}
-          alt="Menu"
-          className="h-10 w-10 object-contain"
+      <div className="relative">
+        {/* Glow border */}
+        <div 
+          className="absolute -inset-[1px] rounded-full opacity-60"
+          style={{
+            background: `linear-gradient(135deg, ${GLOW_PRIMARY}, ${GLOW_SECONDARY}, ${GLOW_ACCENT})`,
+            filter: 'blur(2px)',
+          }}
         />
-      </button>
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className="relative flex h-12 w-12 items-center justify-center rounded-full backdrop-blur-sm"
+          style={{
+            background: `radial-gradient(ellipse 100% 60% at 50% 25%, rgba(139,92,246,0.08) 0%, rgba(25,25,35,0.95) 70%)`,
+            boxShadow: `
+              inset 0 1px 1px rgba(255,255,255,0.08),
+              inset 0 -1px 2px rgba(0,0,0,0.3),
+              0 0 20px rgba(139,92,246,0.15),
+              0 4px 16px rgba(0,0,0,0.4)
+            `,
+          }}
+        >
+          <img
+            src={HAT_LOGO_URL}
+            alt="Menu"
+            className="h-10 w-10 object-contain"
+          />
+        </button>
+      </div>
 
       {/* Mobile Menu - items expand upward */}
       <AnimatePresence>
