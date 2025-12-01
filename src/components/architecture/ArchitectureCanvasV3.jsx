@@ -847,10 +847,10 @@ export default function ArchitectureCanvasV3() {
   }, [nodes, refetchNodes]);
 
   const handleWheel = useCallback((e) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      setScale(prev => Math.max(0.2, Math.min(2, prev + (e.deltaY > 0 ? -0.08 : 0.08))));
-    }
+    e.preventDefault();
+    // Zoom com scroll do mouse (sem precisar de Ctrl)
+    const zoomDelta = e.deltaY > 0 ? -0.06 : 0.06;
+    setScale(prev => Math.max(0.15, Math.min(2.5, prev + zoomDelta)));
   }, []);
 
   useEffect(() => {
