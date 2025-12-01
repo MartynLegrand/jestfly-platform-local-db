@@ -191,90 +191,74 @@ const DesktopDock = ({ isVisible }) => {
       }}
       transition={{ type: "spring", stiffness: 200, damping: 25 }}
     >
-      {/* Hat Logo - appears on center hover, connected to center ball */}
-      <AnimatePresence>
-        {isCenterHovered && (
-          <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.8 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 15, scale: 0.9 }}
-            transition={{ type: "spring", stiffness: 400, damping: 25 }}
-            className="pointer-events-none z-20 mb-[-24px]"
-          >
-            <img 
-              src={HAT_LOGO_URL} 
-              alt="Jestfly"
-              className="h-[100px] w-auto object-contain"
-              style={{
-                filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.4))',
-              }}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Dock Bar */}
+      {/* Hat Logo - appears on center hover, positioned right above center ball */}
       <motion.div
-        onMouseMove={(e) => mouseX.set(e.pageX)}
-        onMouseLeave={() => mouseX.set(Infinity)}
-        className="flex items-end gap-3 px-4 py-3 rounded-2xl"
-        style={{
-          backgroundColor: DOCK_BG,
-          boxShadow: '0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.02)',
+        initial={false}
+        animate={{ 
+          opacity: isCenterHovered ? 1 : 0,
+          scale: isCenterHovered ? 1 : 0.95,
         }}
+        transition={{ duration: 0.2, ease: "easeOut" }}
+        className="pointer-events-none z-20 mb-[-20px]"
       >
-        {navItems.map((item) => (
-          <DockItem 
-            key={item.id} 
-            item={item} 
-            mouseX={mouseX}
-            onCenterHover={setIsCenterHovered}
-            isCenterHovered={isCenterHovered}
-          />
-        ))}
+        <img 
+          src={HAT_LOGO_URL} 
+          alt="Jestfly"
+          className="h-[90px] w-auto object-contain"
+        />
       </motion.div>
 
-      {/* Text Logo - appears on center hover, below dock */}
-      <AnimatePresence>
-        {isCenterHovered && (
-          <motion.div
-            initial={{ opacity: 0, y: -8, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 400, damping: 25, delay: 0.02 }}
-            className="pointer-events-none z-20 mt-3"
-          >
-            <img 
-              src={TEXT_LOGO_URL} 
-              alt="JESTFLY"
-              className="h-6 w-auto object-contain"
-              style={{
-                filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
-              }}
+      {/* Dock Bar with gradient border glow */}
+      <div className="relative">
+        {/* Subtle gradient border glow */}
+        <div 
+          className="absolute inset-0 rounded-2xl opacity-40"
+          style={{
+            background: 'linear-gradient(135deg, rgba(120,120,130,0.3) 0%, rgba(80,80,90,0.1) 50%, rgba(100,100,110,0.2) 100%)',
+            filter: 'blur(1px)',
+            transform: 'scale(1.02)',
+          }}
+        />
+        
+        <motion.div
+          onMouseMove={(e) => mouseX.set(e.pageX)}
+          onMouseLeave={() => mouseX.set(Infinity)}
+          className="relative flex items-end gap-3 px-4 py-3 rounded-2xl"
+          style={{
+            backgroundColor: DOCK_BG,
+            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.04), inset 0 -1px 1px rgba(0,0,0,0.2), 0 4px 20px rgba(0,0,0,0.4)',
+            border: '1px solid rgba(60,60,70,0.3)',
+          }}
+        >
+          {navItems.map((item) => (
+            <DockItem 
+              key={item.id} 
+              item={item} 
+              mouseX={mouseX}
+              onCenterHover={setIsCenterHovered}
+              isCenterHovered={isCenterHovered}
             />
-          </motion.div>
-        )}
-      </AnimatePresence>
+          ))}
+        </motion.div>
+      </div>
 
-      {/* Static small logo when not hovering center */}
-      <AnimatePresence>
-        {!isCenterHovered && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="mt-2"
-          >
-            <span 
-              className="text-[10px] font-medium tracking-wider"
-              style={{ color: ICON_COLOR }}
-            >
-              JESTFLY
-            </span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Text Logo - small, below dock */}
+      <motion.div
+        initial={false}
+        animate={{ 
+          opacity: isCenterHovered ? 1 : 0.6,
+          scale: isCenterHovered ? 1 : 0.9,
+        }}
+        transition={{ duration: 0.2, ease: "easeOut" }}
+        className="mt-2 pointer-events-none"
+      >
+        <img 
+          src={TEXT_LOGO_URL} 
+          alt="JESTFLY"
+          className="h-4 w-auto object-contain"
+          style={{ opacity: isCenterHovered ? 1 : 0.5 }}
+        />
+      </motion.div>
     </motion.div>
   );
 };
