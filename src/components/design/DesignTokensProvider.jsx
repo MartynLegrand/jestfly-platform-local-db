@@ -237,4 +237,4 @@ export function useDesignTokens() {
   };
 }
 
-export { defaultTokens };
+export { defaultTokens, createSafeTokens };
