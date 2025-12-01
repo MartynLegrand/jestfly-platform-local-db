@@ -439,7 +439,7 @@ const SiteHeader = () => {
 
   return (
     <>
-      <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50">
+      <div className="fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50">
         <DesktopDock isVisible={isVisible} />
         <MobileDock isVisible={isVisible} />
       </div>
