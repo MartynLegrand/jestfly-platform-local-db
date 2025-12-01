@@ -75,6 +75,8 @@ import FlowResult from './pages/FlowResult';
 import AdminPlannerSettings from './pages/AdminPlannerSettings';
 import Roadmap from './pages/Roadmap';
 import ArchitectureCanvas from './pages/ArchitectureCanvas';
+import AdminModeration from './pages/AdminModeration';
+import AdminDiscountCodes from './pages/AdminDiscountCodes';
 import __Layout from './Layout.jsx';
 
 
@@ -156,6 +158,8 @@ export const PAGES = {
     "AdminPlannerSettings": AdminPlannerSettings,
     "Roadmap": Roadmap,
     "ArchitectureCanvas": ArchitectureCanvas,
+    "AdminModeration": AdminModeration,
+    "AdminDiscountCodes": AdminDiscountCodes,
 }
 
 export const pagesConfig = {
