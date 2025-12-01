@@ -1170,9 +1170,27 @@ export default function ArchitectureCanvasV3() {
                 onSelect={setSelectedNode}
                 onDragStart={handleDragStart}
                 localPosition={localPositions[node.id]}
+                healthResult={healthResults[node.id]}
+                isDrawingEdge={isDrawingEdgeMode}
+                onStartDrawEdge={startDrawingEdge}
               />
             ))}
           </div>
+
+          {/* Draw Edge Preview Line */}
+          {isDrawingEdgeMode && drawLinePositions && (
+            <svg 
+              className="absolute inset-0 w-full h-full pointer-events-none z-50" 
+              style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: '0 0' }}
+            >
+              <DrawEdgeLine
+                startPos={drawLinePositions.startPos}
+                endPos={drawLinePositions.endPos}
+                isValid={!!drawTargetNode}
+                scale={scale}
+              />
+            </svg>
+          )}
 
           {/* Empty State */}
           {nodes.length === 0 && (
@@ -1294,6 +1312,22 @@ export default function ArchitectureCanvasV3() {
           onReset={() => { setScale(0.55); setOffset({ x: 30, y: 30 }); }}
         />
       )}
+
+      {/* Quick Edge Panel (after draw) */}
+      <AnimatePresence>
+        {showDrawQuickPanel && drawSourceNode && drawTargetNode && (
+          <QuickEdgePanel
+            fromNode={drawSourceNode}
+            toNode={drawTargetNode}
+            onConfirm={confirmDrawEdge}
+            onCancel={cancelDrawingEdge}
+            position={{
+              x: (drawTargetNode.position_x || 0) * scale + offset.x + 220,
+              y: (drawTargetNode.position_y || 0) * scale + offset.y
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
