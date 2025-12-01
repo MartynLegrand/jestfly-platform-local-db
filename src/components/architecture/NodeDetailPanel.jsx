@@ -778,16 +778,40 @@ export default function NodeDetailPanel({
               ) : (
                 <div className="space-y-1">
                   {nodeEdges.incoming.map(edge => (
-                    <div key={edge.id} className="flex items-center gap-2 p-2 rounded-lg bg-gray-800/30 border border-gray-700 text-sm">
-                      <div className={cn("w-1.5 h-1.5 rounded-full shrink-0", edge.is_active ? "bg-emerald-500" : "bg-red-500")} />
-                      <span className="truncate text-white flex-1">{getNodeName(edge.from_node_id)}</span>
-                      <JBadge variant={edge.criticality === 'critical' ? 'danger' : 'outline'} size="sm">
-                        {edge.criticality}
-                      </JBadge>
-                      {onHighlightNode && (
-                        <button onClick={() => onHighlightNode(edge.from_node_id)} className="p-1 hover:bg-gray-700 rounded">
-                          <Eye className="w-3 h-3 text-gray-400" />
-                        </button>
+                    <div key={edge.id} className={cn(
+                      "p-2 rounded-lg border text-sm",
+                      edge.is_active ? "bg-gray-800/30 border-gray-700" :
+                      edge.status === 'planned' ? "bg-blue-500/10 border-blue-500/30" :
+                      "bg-gray-800/20 border-gray-700/50"
+                    )}>
+                      <div className="flex items-center gap-2">
+                        <div className={cn(
+                          "w-1.5 h-1.5 rounded-full shrink-0", 
+                          edge.is_active ? "bg-emerald-500" : 
+                          edge.status === 'planned' ? "bg-blue-500" : "bg-gray-500"
+                        )} />
+                        <span className="truncate text-white flex-1">{getNodeName(edge.from_node_id)}</span>
+                        <JBadge variant={edge.criticality === 'critical' ? 'danger' : 'outline'} size="sm">
+                          {edge.criticality}
+                        </JBadge>
+                        {edge.status === 'planned' && (
+                          <JBadge variant="info" size="sm">Planejado</JBadge>
+                        )}
+                        {onHighlightNode && (
+                          <button onClick={() => onHighlightNode(edge.from_node_id)} className="p-1 hover:bg-gray-700 rounded">
+                            <Eye className="w-3 h-3 text-gray-400" />
+                          </button>
+                        )}
+                      </div>
+                      {(edge.label || edge.notes) && (
+                        <div className="mt-1.5 pl-3.5 border-l border-gray-700 ml-0.5">
+                          {edge.label && (
+                            <p className="text-[10px] text-gray-400 italic">"{edge.label}"</p>
+                          )}
+                          {edge.notes && (
+                            <p className="text-[10px] text-amber-400/70 mt-0.5">📝 {edge.notes}</p>
+                          )}
+                        </div>
                       )}
                     </div>
                   ))}
