@@ -263,20 +263,20 @@ export function DesignTokensProvider({ children }) {
 export function useDesignTokens() {
   const context = useContext(DesignTokensContext);
   
-  // Context always has default value now, but double-check tokens exist
-  if (!context?.tokens?.colors?.primary) {
-    return {
-      tokens: SAFE_FALLBACK_TOKENS,
-      updateTokens: () => {},
-      defaultTokens: SAFE_FALLBACK_TOKENS,
-    };
-  }
+  // ALWAYS return safe tokens - never allow undefined access
+  // This handles: outside provider, during initialization, or any edge case
+  const safeTokens = context?.tokens?.colors?.primary 
+    ? context.tokens 
+    : SAFE_FALLBACK_TOKENS;
   
   return {
-    tokens: context.tokens,
-    updateTokens: context.updateTokens || (() => {}),
+    tokens: safeTokens,
+    updateTokens: context?.updateTokens || (() => {}),
     defaultTokens: SAFE_FALLBACK_TOKENS,
   };
 }
+
+// Direct export for components that need tokens without the hook
+export const getSafeTokens = () => SAFE_FALLBACK_TOKENS;
 
 export { defaultTokens, createSafeTokens, SAFE_FALLBACK_TOKENS };
