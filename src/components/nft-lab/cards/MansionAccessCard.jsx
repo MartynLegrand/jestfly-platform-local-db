@@ -217,39 +217,186 @@ const MansionAccessCard = ({
           className="absolute inset-0 rounded-2xl overflow-hidden"
           style={{ backfaceVisibility: 'hidden' }}
         >
-          {/* Glass crystal edge with faceted depth */}
+          {/* CRYSTAL GLASS BORDER - Multi-layer faceted effect */}
           <div
             className="absolute inset-0 rounded-2xl"
             style={{
               background: `
-                linear-gradient(135deg, 
-                  rgba(255,255,255,0.25) 0%, 
-                  rgba(255,255,255,0.08) 50%, 
-                  rgba(255,255,255,0.15) 100%
-                ),
-                linear-gradient(225deg,
-                  ${crystalColor}30 0%,
-                  ${crystalSecondary}20 50%,
-                  ${crystalColor}30 100%
+                linear-gradient(${135 + (mouseX - 50) * 0.3}deg,
+                  rgba(255,255,255,0.5) 0%,
+                  rgba(255,255,255,0.15) 15%,
+                  ${crystalColor}20 30%,
+                  rgba(255,255,255,0.08) 50%,
+                  ${crystalSecondary}15 70%,
+                  rgba(255,255,255,0.12) 85%,
+                  rgba(255,255,255,0.4) 100%
                 )
               `,
               boxShadow: `
-                0 0 0 1px rgba(255,255,255,0.3),
-                0 8px 32px rgba(0,0,0,0.6),
-                inset 0 2px 8px rgba(255,255,255,0.15),
-                inset 0 -2px 8px rgba(0,0,0,0.3)
+                0 0 0 1px rgba(255,255,255,0.5),
+                0 0 0 3px rgba(255,255,255,0.15),
+                0 12px 40px rgba(0,0,0,0.7),
+                0 4px 16px ${crystalColor}30,
+                inset 0 3px 12px rgba(255,255,255,0.4),
+                inset 0 -3px 12px rgba(0,0,0,0.4),
+                inset 3px 0 12px rgba(255,255,255,0.15),
+                inset -3px 0 12px rgba(0,0,0,0.2)
               `,
-              backdropFilter: 'blur(8px)',
+              backdropFilter: 'blur(12px)',
             }}
           >
-            {/* Glass facet highlights */}
+            {/* Crystal facets - diagonal cuts */}
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
                 background: `
-                  linear-gradient(45deg, transparent 40%, rgba(255,255,255,0.3) 50%, transparent 60%),
-                  linear-gradient(-45deg, transparent 40%, rgba(255,255,255,0.15) 50%, transparent 60%)
+                  linear-gradient(${45 + (mouseX - 50) * 0.5}deg, 
+                    transparent 0%, 
+                    rgba(255,255,255,0.5) 10%, 
+                    transparent 20%,
+                    transparent 30%,
+                    rgba(255,255,255,0.3) 40%,
+                    transparent 50%
+                  ),
+                  linear-gradient(${-45 + (mouseY - 50) * 0.5}deg, 
+                    transparent 50%, 
+                    rgba(255,255,255,0.4) 60%, 
+                    transparent 70%,
+                    transparent 80%,
+                    rgba(255,255,255,0.2) 90%,
+                    transparent 100%
+                  )
                 `,
+              }}
+            />
+            
+            {/* Crystal refraction lines */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: `
+                  repeating-linear-gradient(
+                    ${60 + (mouseX - 50) * 0.2}deg,
+                    transparent 0px,
+                    transparent 20px,
+                    rgba(255,255,255,0.08) 21px,
+                    rgba(255,255,255,0.15) 22px,
+                    transparent 23px
+                  ),
+                  repeating-linear-gradient(
+                    ${-60 + (mouseY - 50) * 0.2}deg,
+                    transparent 0px,
+                    transparent 25px,
+                    rgba(${parseInt(crystalColor.slice(1,3),16)},${parseInt(crystalColor.slice(3,5),16)},${parseInt(crystalColor.slice(5,7),16)},0.1) 26px,
+                    rgba(255,255,255,0.1) 27px,
+                    transparent 28px
+                  )
+                `,
+              }}
+            />
+
+            {/* Crystal edge bevel - top */}
+            <div
+              className="absolute top-0 left-0 right-0 h-3 pointer-events-none"
+              style={{
+                background: `linear-gradient(180deg, 
+                  rgba(255,255,255,0.7) 0%, 
+                  rgba(255,255,255,0.3) 40%,
+                  transparent 100%
+                )`,
+                borderRadius: '16px 16px 0 0',
+              }}
+            />
+            
+            {/* Crystal edge bevel - left */}
+            <div
+              className="absolute top-0 left-0 bottom-0 w-3 pointer-events-none"
+              style={{
+                background: `linear-gradient(90deg, 
+                  rgba(255,255,255,0.5) 0%, 
+                  rgba(255,255,255,0.2) 40%,
+                  transparent 100%
+                )`,
+                borderRadius: '16px 0 0 16px',
+              }}
+            />
+            
+            {/* Crystal edge bevel - bottom */}
+            <div
+              className="absolute bottom-0 left-0 right-0 h-3 pointer-events-none"
+              style={{
+                background: `linear-gradient(0deg, 
+                  rgba(0,0,0,0.4) 0%, 
+                  rgba(0,0,0,0.15) 40%,
+                  transparent 100%
+                )`,
+                borderRadius: '0 0 16px 16px',
+              }}
+            />
+            
+            {/* Crystal edge bevel - right */}
+            <div
+              className="absolute top-0 right-0 bottom-0 w-3 pointer-events-none"
+              style={{
+                background: `linear-gradient(-90deg, 
+                  rgba(0,0,0,0.3) 0%, 
+                  rgba(0,0,0,0.1) 40%,
+                  transparent 100%
+                )`,
+                borderRadius: '0 16px 16px 0',
+              }}
+            />
+
+            {/* Prismatic rainbow refraction on edges */}
+            <div
+              className="absolute inset-0 pointer-events-none rounded-2xl"
+              style={{
+                background: `
+                  conic-gradient(from ${holoAngle}deg at 0% 0%, 
+                    transparent 0deg, 
+                    rgba(255,100,150,0.2) 20deg, 
+                    rgba(100,200,255,0.15) 40deg, 
+                    transparent 60deg
+                  ),
+                  conic-gradient(from ${holoAngle + 90}deg at 100% 0%, 
+                    transparent 0deg, 
+                    rgba(150,100,255,0.2) 20deg, 
+                    rgba(100,255,200,0.15) 40deg, 
+                    transparent 60deg
+                  ),
+                  conic-gradient(from ${holoAngle + 180}deg at 100% 100%, 
+                    transparent 0deg, 
+                    rgba(255,200,100,0.2) 20deg, 
+                    rgba(255,100,200,0.15) 40deg, 
+                    transparent 60deg
+                  ),
+                  conic-gradient(from ${holoAngle + 270}deg at 0% 100%, 
+                    transparent 0deg, 
+                    rgba(100,255,255,0.2) 20deg, 
+                    rgba(200,100,255,0.15) 40deg, 
+                    transparent 60deg
+                  )
+                `,
+                opacity: isHovered ? 0.8 : 0.3,
+              }}
+            />
+            
+            {/* Moving light caustics on crystal surface */}
+            <motion.div
+              className="absolute inset-0 pointer-events-none rounded-2xl"
+              style={{
+                background: `
+                  radial-gradient(ellipse 30% 20% at ${mouseX}% ${mouseY}%, 
+                    rgba(255,255,255,0.6) 0%, 
+                    rgba(255,255,255,0.2) 30%,
+                    transparent 60%
+                  ),
+                  radial-gradient(ellipse 20% 30% at ${100 - mouseX}% ${100 - mouseY}%, 
+                    rgba(255,255,255,0.3) 0%, 
+                    transparent 50%
+                  )
+                `,
+                opacity: isHovered ? 1 : 0.4,
               }}
             />
           </div>
