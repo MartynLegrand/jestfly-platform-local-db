@@ -1,194 +1,213 @@
-/**
- * Cron job para finalizar leilões expirados
- * Executa a cada 5 minutos
- */
-
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
+
+/**
+ * Auction End Cron - Finaliza leilões encerrados
+ * Roda a cada 10 minutos
+ */
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+
+    const now = new Date().toISOString();
     
-    const now = new Date();
-    
-    // Get active auctions that have ended
-    const listings = await base44.asServiceRole.entities.NFTListing.filter({
-      status: 'active',
+    const activeAuctions = await base44.asServiceRole.entities.NFTListing.filter({
       listing_type: 'auction',
+      status: 'active',
     });
-    
-    const endedAuctions = listings.filter(l => 
-      l.auction_end && new Date(l.auction_end) <= now
-    );
-    
-    const results = [];
-    
-    for (const listing of endedAuctions) {
+
+    const endedAuctions = activeAuctions.filter(a => a.auction_end <= now);
+
+    let processed = 0;
+    let failed = 0;
+
+    for (const auction of endedAuctions) {
       try {
-        // Check if there's a winning bid
-        if (listing.highest_bid && listing.highest_bid >= (listing.reserve_price || 0)) {
-          // Process sale to highest bidder
-          const buyerId = listing.highest_bidder_id;
-          const finalPrice = listing.highest_bid;
-          
-          // Get buyer wallet
-          const buyerWallets = await base44.asServiceRole.entities.Wallet.filter({
-            user_id: buyerId,
+        if (!auction.highest_bidder_id || auction.highest_bid === 0) {
+          await base44.asServiceRole.entities.NFTListing.update(auction.id, {
+            status: 'cancelled',
           });
-          const buyerWallet = buyerWallets[0];
-          
-          if (!buyerWallet || (buyerWallet.jestcoin_balance || 0) < finalPrice) {
-            // Buyer doesn't have balance, mark as failed
-            await base44.asServiceRole.entities.NFTListing.update(listing.id, {
-              status: 'expired',
-            });
-            results.push({ id: listing.id, success: false, reason: 'Buyer insufficient balance' });
-            continue;
-          }
-          
-          // Get NFT
-          const nfts = await base44.asServiceRole.entities.JestToken.filter({
-            id: listing.token_id,
-          });
-          const nft = nfts[0];
-          
-          // Calculate fees
-          const platformFee = finalPrice * 0.025; // 2.5%
-          const royaltyFee = finalPrice * ((nft?.royalty_percentage || 5) / 100);
-          const sellerReceives = finalPrice - platformFee - royaltyFee;
-          
-          // Deduct from buyer
-          await base44.asServiceRole.entities.Wallet.update(buyerWallet.id, {
-            jestcoin_balance: (buyerWallet.jestcoin_balance || 0) - finalPrice,
-            total_spent: (buyerWallet.total_spent || 0) + finalPrice,
-          });
-          
-          // Pay seller
-          const sellerWallets = await base44.asServiceRole.entities.Wallet.filter({
-            user_id: listing.seller_id,
-          });
-          if (sellerWallets[0]) {
-            await base44.asServiceRole.entities.Wallet.update(sellerWallets[0].id, {
-              jestcoin_balance: (sellerWallets[0].jestcoin_balance || 0) + sellerReceives,
-              total_earned: (sellerWallets[0].total_earned || 0) + sellerReceives,
-            });
-          }
-          
-          // Pay royalties
-          if (nft?.artist_id && nft.artist_id !== listing.seller_id && royaltyFee > 0) {
-            const artistWallets = await base44.asServiceRole.entities.Wallet.filter({
-              user_id: nft.artist_id,
-            });
-            if (artistWallets[0]) {
-              await base44.asServiceRole.entities.Wallet.update(artistWallets[0].id, {
-                jestcoin_balance: (artistWallets[0].jestcoin_balance || 0) + royaltyFee,
-                total_earned: (artistWallets[0].total_earned || 0) + royaltyFee,
-              });
-            }
-          }
-          
-          // Get buyer profile
-          const buyerProfiles = await base44.asServiceRole.entities.Profile.filter({
-            created_by: buyerId,
-          });
-          const buyerProfile = buyerProfiles[0];
-          
-          // Update listing
-          await base44.asServiceRole.entities.NFTListing.update(listing.id, {
-            status: 'sold',
-            sold_at: now.toISOString(),
-            buyer_id: buyerId,
-            buyer_name: buyerProfile?.display_name || 'Usuário',
-            final_price: finalPrice,
-            platform_fee: platformFee,
-            royalty_fee: royaltyFee,
-          });
-          
-          // Transfer NFT ownership
-          await base44.asServiceRole.entities.JestToken.update(listing.token_id, {
-            owner_id: buyerId,
-            owner_name: buyerProfile?.display_name || 'Usuário',
-            is_listed: false,
-            listing_id: null,
-            last_sale_price: finalPrice,
-            last_sale_date: now.toISOString(),
-            transfers_count: (nft?.transfers_count || 0) + 1,
-          });
-          
-          // Record transfer
-          await base44.asServiceRole.entities.NFTTransferHistory.create({
-            token_id: listing.token_id,
-            token_name: nft?.name || listing.token_name,
-            from_user_id: listing.seller_id,
-            from_user_name: listing.seller_name,
-            to_user_id: buyerId,
-            to_user_name: buyerProfile?.display_name || 'Usuário',
-            transfer_type: 'auction_won',
-            price: finalPrice,
-            listing_id: listing.id,
-          });
-          
-          // Notify parties
-          await base44.asServiceRole.entities.Notification.create({
-            user_id: buyerId,
-            type: 'nft',
-            title: '🎉 Leilão Vencido!',
-            message: `Você venceu o leilão de "${listing.token_name}" por ${finalPrice} JC`,
-            icon: 'Gavel',
-            color: 'purple',
-            is_read: false,
-          });
-          
-          await base44.asServiceRole.entities.Notification.create({
-            user_id: listing.seller_id,
-            type: 'transaction',
-            title: 'Leilão Finalizado!',
-            message: `"${listing.token_name}" foi vendido por ${finalPrice} JC`,
-            icon: 'Coins',
-            color: 'emerald',
-            is_read: false,
-          });
-          
-          results.push({ id: listing.id, success: true, type: 'sold', price: finalPrice });
-        } else {
-          // No valid bids, mark as expired
-          await base44.asServiceRole.entities.NFTListing.update(listing.id, {
-            status: 'expired',
-          });
-          
-          // Un-list the NFT
-          await base44.asServiceRole.entities.JestToken.update(listing.token_id, {
+
+          await base44.asServiceRole.entities.JestToken.update(auction.token_id, {
             is_listed: false,
             listing_id: null,
           });
-          
-          // Notify seller
+
           await base44.asServiceRole.entities.Notification.create({
-            user_id: listing.seller_id,
+            user_id: auction.seller_id,
             type: 'nft',
-            title: 'Leilão Expirado',
-            message: `O leilão de "${listing.token_name}" terminou sem lances suficientes`,
-            icon: 'Clock',
+            title: '📋 Leilão Sem Lances',
+            message: `O leilão de ${auction.token_name} encerrou sem lances`,
+            icon: 'AlertCircle',
             color: 'amber',
-            is_read: false,
+            priority: 'normal',
           });
-          
-          results.push({ id: listing.id, success: true, type: 'expired' });
+
+          processed++;
+          continue;
         }
+
+        const buyerId = auction.highest_bidder_id;
+        const price = auction.highest_bid;
+
+        const buyerWallets = await base44.asServiceRole.entities.Wallet.filter({ 
+          user_id: buyerId 
+        });
+        const buyerWallet = buyerWallets[0];
+
+        if (!buyerWallet || (buyerWallet.jestcoin_balance || 0) < price) {
+          await base44.asServiceRole.entities.NFTListing.update(auction.id, {
+            status: 'cancelled',
+          });
+
+          await base44.asServiceRole.entities.JestToken.update(auction.token_id, {
+            is_listed: false,
+            listing_id: null,
+          });
+
+          await base44.asServiceRole.entities.Notification.create({
+            user_id: buyerId,
+            type: 'nft',
+            title: '❌ Leilão Cancelado',
+            message: `Saldo insuficiente para ${auction.token_name}`,
+            icon: 'XCircle',
+            color: 'red',
+            priority: 'high',
+          });
+
+          failed++;
+          continue;
+        }
+
+        const nfts = await base44.asServiceRole.entities.JestToken.filter({ 
+          id: auction.token_id 
+        });
+        const nft = nfts[0];
+
+        const platformFee = price * 0.025;
+        const royaltyFee = price * ((nft.royalty_percentage || 5) / 100);
+        const sellerReceives = price - platformFee - royaltyFee;
+
+        const buyerProfiles = await base44.asServiceRole.entities.Profile.filter({ 
+          created_by: buyerId 
+        });
+        const buyerProfile = buyerProfiles[0];
+
+        await base44.asServiceRole.entities.Wallet.update(buyerWallet.id, {
+          jestcoin_balance: buyerWallet.jestcoin_balance - price,
+          total_spent: (buyerWallet.total_spent || 0) + price,
+        });
+
+        await base44.asServiceRole.entities.Transaction.create({
+          user_id: buyerId,
+          type: 'spend',
+          amount: price,
+          source: 'nft_purchase',
+          description: `Leilão vencido: ${nft.name}`,
+          status: 'completed',
+        });
+
+        const sellerWallets = await base44.asServiceRole.entities.Wallet.filter({ 
+          user_id: auction.seller_id 
+        });
+        if (sellerWallets[0]) {
+          await base44.asServiceRole.entities.Wallet.update(sellerWallets[0].id, {
+            jestcoin_balance: (sellerWallets[0].jestcoin_balance || 0) + sellerReceives,
+            total_earned: (sellerWallets[0].total_earned || 0) + sellerReceives,
+          });
+
+          await base44.asServiceRole.entities.Transaction.create({
+            user_id: auction.seller_id,
+            type: 'earn',
+            amount: sellerReceives,
+            source: 'nft_sale',
+            description: `Leilão: ${nft.name}`,
+            status: 'completed',
+          });
+        }
+
+        if (nft.artist_id && royaltyFee > 0) {
+          const artistWallets = await base44.asServiceRole.entities.Wallet.filter({ 
+            user_id: nft.artist_id 
+          });
+          if (artistWallets[0]) {
+            await base44.asServiceRole.entities.Wallet.update(artistWallets[0].id, {
+              jestcoin_balance: (artistWallets[0].jestcoin_balance || 0) + royaltyFee,
+              total_earned: (artistWallets[0].total_earned || 0) + royaltyFee,
+            });
+
+            await base44.asServiceRole.entities.Transaction.create({
+              user_id: nft.artist_id,
+              type: 'earn',
+              amount: royaltyFee,
+              source: 'nft_royalty',
+              description: `Royalty: ${nft.name}`,
+              status: 'completed',
+            });
+          }
+        }
+
+        await base44.asServiceRole.entities.NFTListing.update(auction.id, {
+          status: 'sold',
+          sold_at: new Date().toISOString(),
+          buyer_id: buyerId,
+          buyer_name: buyerProfile?.display_name || 'Usuário',
+          final_price: price,
+          platform_fee: platformFee,
+          royalty_fee: royaltyFee,
+        });
+
+        await base44.asServiceRole.entities.JestToken.update(auction.token_id, {
+          owner_id: buyerId,
+          owner_name: buyerProfile?.display_name || 'Usuário',
+          is_listed: false,
+          listing_id: null,
+          last_sale_price: price,
+          last_sale_date: new Date().toISOString(),
+          transfers_count: (nft.transfers_count || 0) + 1,
+        });
+
+        await base44.asServiceRole.entities.Notification.create({
+          user_id: buyerId,
+          type: 'nft',
+          title: '🎉 Leilão Vencido!',
+          message: `Você ganhou o leilão de ${nft.name} por ${price} JC`,
+          icon: 'Trophy',
+          color: 'emerald',
+          priority: 'high',
+        });
+
+        await base44.asServiceRole.entities.Notification.create({
+          user_id: auction.seller_id,
+          type: 'nft',
+          title: '✅ Leilão Finalizado',
+          message: `${auction.token_name} foi vendido por ${price} JC`,
+          icon: 'Coins',
+          color: 'emerald',
+          priority: 'high',
+        });
+
+        processed++;
       } catch (error) {
-        results.push({ id: listing.id, success: false, error: error.message });
+        console.error(`Erro ao processar leilão ${auction.id}:`, error);
+        
+        await base44.asServiceRole.entities.NFTListing.update(auction.id, {
+          status: 'failed',
+        });
+
+        failed++;
       }
     }
-    
+
     return Response.json({
       success: true,
-      processed: endedAuctions.length,
-      sold: results.filter(r => r.type === 'sold').length,
-      expired: results.filter(r => r.type === 'expired').length,
-      failed: results.filter(r => !r.success).length,
-      results,
+      auctionsProcessed: processed,
+      auctionsFailed: failed,
+      timestamp: new Date().toISOString(),
     });
+
   } catch (error) {
+    console.error('Auction end cron error:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });

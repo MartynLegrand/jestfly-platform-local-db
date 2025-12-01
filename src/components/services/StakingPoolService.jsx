@@ -1,5 +1,5 @@
 /**
- * StakingPoolService - Gestão de pools de staking
+ * StakingPoolService - Pools de staking com configurações customizadas
  * 100% integrado ao DB
  */
 
@@ -8,273 +8,212 @@ import { walletService } from "@/components/wallet/WalletService";
 import { NotificationService } from "@/components/services/NotificationService";
 
 class StakingPoolServiceClass {
-  // ============== POOL CRUD ==============
-
+  
   async createPool(data) {
     const {
       name,
       description,
-      poolType, // 'jestcoin', 'nft', 'mixed'
+      poolType,
+      minStakeAmount,
+      maxStakeAmount,
+      lockDays,
       apy,
-      minStake,
-      maxStake,
-      lockPeriodDays,
-      totalCap,
-      rewards,
-      requirements,
+      rewardToken,
+      startDate,
+      endDate,
+      maxParticipants,
     } = data;
 
     const pool = await base44.entities.StakingPool.create({
       name,
       description,
       pool_type: poolType || 'jestcoin',
-      apy: apy || 0,
-      min_stake: minStake || 0,
-      max_stake: maxStake || null,
-      lock_period_days: lockPeriodDays || 0,
-      total_cap: totalCap || null,
-      current_staked: 0,
-      total_stakers: 0,
+      min_stake_amount: minStakeAmount || 100,
+      max_stake_amount: maxStakeAmount,
+      lock_period_days: lockDays || 30,
+      apy: apy || 10,
+      reward_token: rewardToken || 'jestcoin',
+      starts_at: startDate || new Date().toISOString(),
+      ends_at: endDate,
+      max_participants: maxParticipants,
+      participants_count: 0,
+      total_staked: 0,
       total_distributed: 0,
-      rewards: rewards || { type: 'jestcoin', multiplier: 1 },
-      requirements: requirements || {},
       status: 'active',
     });
 
     return pool;
   }
 
-  async updatePool(poolId, data) {
-    return base44.entities.StakingPool.update(poolId, data);
-  }
-
-  async closePool(poolId) {
+  async stakeInPool(poolId, userId, amount) {
     const pool = await base44.entities.StakingPool.get(poolId);
+    
     if (!pool) throw new Error('Pool não encontrado');
+    if (pool.status !== 'active') throw new Error('Pool não está ativo');
 
-    // Buscar todos os stakes ativos
-    const stakes = await base44.entities.NFTStake.filter({
+    if (amount < pool.min_stake_amount) {
+      throw new Error(`Stake mínimo: ${pool.min_stake_amount} JC`);
+    }
+
+    if (pool.max_stake_amount && amount > pool.max_stake_amount) {
+      throw new Error(`Stake máximo: ${pool.max_stake_amount} JC`);
+    }
+
+    if (pool.max_participants && pool.participants_count >= pool.max_participants) {
+      throw new Error('Pool está cheio');
+    }
+
+    const wallet = await walletService.getOrCreateWallet(userId);
+    if ((wallet.jestcoin_balance || 0) < amount) {
+      throw new Error('Saldo insuficiente');
+    }
+
+    await base44.entities.Wallet.update(wallet.id, {
+      jestcoin_balance: (wallet.jestcoin_balance || 0) - amount,
+      staking_balance: (wallet.staking_balance || 0) + amount,
+    });
+
+    await base44.entities.Transaction.create({
+      user_id: userId,
+      type: 'stake',
+      amount,
+      source: 'pool_stake',
+      description: `Stake em pool: ${pool.name}`,
+      metadata: { pool_id: poolId },
+      status: 'completed',
+    });
+
+    const unlockAt = new Date(Date.now() + pool.lock_period_days * 24 * 60 * 60 * 1000);
+    const dailyReward = (amount * pool.apy / 100) / 365;
+
+    const existing = await base44.entities.NFTStake.filter({
+      user_id: userId,
       pool_id: poolId,
       status: 'active',
     });
 
-    // Notificar todos os stakers
-    const uniqueUsers = new Set(stakes.map(s => s.user_id));
-    for (const userId of uniqueUsers) {
-      await NotificationService.create(userId, {
-        type: 'staking',
-        title: '⚠️ Pool Encerrado',
-        message: `O pool "${pool.name}" foi encerrado. Seus stakes foram mantidos.`,
-        icon: 'AlertCircle',
-        priority: 'high',
+    if (existing.length > 0) {
+      const stake = existing[0];
+      await base44.entities.NFTStake.update(stake.id, {
+        stake_amount: (stake.stake_amount || 0) + amount,
+        effective_daily_rate: (stake.effective_daily_rate || 0) + dailyReward,
+      });
+    } else {
+      await base44.entities.NFTStake.create({
+        user_id: userId,
+        pool_id: poolId,
+        pool_name: pool.name,
+        stake_amount: amount,
+        status: 'active',
+        stake_type: `locked_${pool.lock_period_days}`,
+        started_at: new Date().toISOString(),
+        unlock_at: unlockAt.toISOString(),
+        base_daily_rate: dailyReward,
+        rarity_multiplier: 1,
+        lock_multiplier: 1,
+        effective_daily_rate: dailyReward,
+        total_earned: 0,
+        pending_rewards: 0,
+      });
+
+      await base44.entities.StakingPool.update(poolId, {
+        participants_count: (pool.participants_count || 0) + 1,
       });
     }
 
     await base44.entities.StakingPool.update(poolId, {
-      status: 'closed',
-      closed_at: new Date().toISOString(),
+      total_staked: (pool.total_staked || 0) + amount,
     });
 
-    return { success: true };
-  }
-
-  // ============== STAKING OPERATIONS ==============
-
-  async stakeInPool(userId, poolId, amount, assetType = 'jestcoin', assetId = null) {
-    const pool = await base44.entities.StakingPool.get(poolId);
-    if (!pool) throw new Error('Pool não encontrado');
-
-    if (pool.status !== 'active') {
-      throw new Error('Pool não está ativo');
-    }
-
-    // Validar valor mínimo/máximo
-    if (amount < pool.min_stake) {
-      throw new Error(`Stake mínimo: ${pool.min_stake}`);
-    }
-
-    if (pool.max_stake && amount > pool.max_stake) {
-      throw new Error(`Stake máximo: ${pool.max_stake}`);
-    }
-
-    // Validar cap do pool
-    if (pool.total_cap && (pool.current_staked + amount) > pool.total_cap) {
-      throw new Error('Pool atingiu capacidade máxima');
-    }
-
-    // Processar stake baseado no tipo
-    let stakeRecord;
-
-    if (assetType === 'jestcoin') {
-      // Stake de JestCoins
-      await walletService.addToStakingBalance(userId, amount);
-
-      stakeRecord = await base44.entities.NFTStake.create({
-        user_id: userId,
-        pool_id: poolId,
-        stake_type: 'jestcoin',
-        amount: amount,
-        status: 'active',
-        started_at: new Date().toISOString(),
-        unlock_at: pool.lock_period_days > 0 
-          ? new Date(Date.now() + pool.lock_period_days * 24 * 60 * 60 * 1000).toISOString()
-          : null,
-        effective_daily_rate: this.calculateDailyRate(amount, pool.apy),
-        total_earned: 0,
-      });
-    } else if (assetType === 'nft' && assetId) {
-      // Stake de NFT
-      const nfts = await base44.entities.JestToken.filter({ id: assetId });
-      const nft = nfts[0];
-
-      if (!nft) throw new Error('NFT não encontrado');
-      if (nft.owner_id !== userId) throw new Error('Você não é dono deste NFT');
-      if (nft.is_staked) throw new Error('NFT já está em stake');
-      if (nft.is_listed) throw new Error('NFT está listado');
-
-      await base44.entities.JestToken.update(assetId, { is_staked: true });
-
-      const rarityMultiplier = {
-        common: 1,
-        uncommon: 1.25,
-        rare: 1.5,
-        epic: 2,
-        legendary: 3,
-        mythic: 5,
-      }[nft.rarity] || 1;
-
-      stakeRecord = await base44.entities.NFTStake.create({
-        user_id: userId,
-        pool_id: poolId,
-        nft_id: assetId,
-        nft_name: nft.name,
-        nft_image: nft.image_url,
-        nft_rarity: nft.rarity,
-        stake_type: 'nft',
-        status: 'active',
-        started_at: new Date().toISOString(),
-        unlock_at: pool.lock_period_days > 0 
-          ? new Date(Date.now() + pool.lock_period_days * 24 * 60 * 60 * 1000).toISOString()
-          : null,
-        rarity_multiplier: rarityMultiplier,
-        effective_daily_rate: 1 * rarityMultiplier * (pool.apy / 100),
-        total_earned: 0,
-      });
-    }
-
-    // Atualizar pool
-    await base44.entities.StakingPool.update(poolId, {
-      current_staked: (pool.current_staked || 0) + amount,
-      total_stakers: (pool.total_stakers || 0) + 1,
+    await NotificationService.create(userId, {
+      type: 'staking',
+      title: '✅ Stake Realizado!',
+      message: `Você fez stake de ${amount} JC em ${pool.name}`,
+      icon: 'Lock',
+      priority: 'normal',
     });
 
-    return { success: true, stakeRecord };
+    return { success: true, unlockAt };
   }
 
-  async unstakeFromPool(userId, stakeId) {
+  async unstakeFromPool(stakeId, userId) {
     const stake = await base44.entities.NFTStake.get(stakeId);
-    if (!stake) throw new Error('Stake não encontrado');
-    if (stake.user_id !== userId) throw new Error('Sem permissão');
+    
+    if (!stake || stake.user_id !== userId) {
+      throw new Error('Stake não encontrado');
+    }
 
-    // Verificar lock
+    if (stake.status !== 'active') {
+      throw new Error('Stake não está ativo');
+    }
+
     if (stake.unlock_at && new Date(stake.unlock_at) > new Date()) {
       throw new Error(`Stake bloqueado até ${new Date(stake.unlock_at).toLocaleDateString()}`);
     }
 
-    // Calcular e distribuir rewards
-    const pendingRewards = await this.calculatePendingRewards(stake);
-    if (pendingRewards > 0) {
-      await walletService.addBalance(userId, pendingRewards, 'staking_reward', 'Recompensa de staking');
-    }
-
-    // Liberar assets
-    if (stake.stake_type === 'jestcoin') {
-      await walletService.withdrawFromStaking(userId, stake.amount);
-    } else if (stake.stake_type === 'nft' && stake.nft_id) {
-      await base44.entities.JestToken.update(stake.nft_id, { is_staked: false });
-    }
-
-    // Atualizar stake
-    await base44.entities.NFTStake.update(stakeId, {
-      status: 'completed',
-      ended_at: new Date().toISOString(),
-      total_earned: (stake.total_earned || 0) + pendingRewards,
-    });
-
-    // Atualizar pool
-    if (stake.pool_id) {
-      const pool = await base44.entities.StakingPool.get(stake.pool_id);
-      if (pool) {
-        await base44.entities.StakingPool.update(stake.pool_id, {
-          current_staked: Math.max(0, (pool.current_staked || 0) - (stake.amount || 1)),
-          total_stakers: Math.max(0, (pool.total_stakers || 0) - 1),
-          total_distributed: (pool.total_distributed || 0) + pendingRewards,
-        });
-      }
-    }
-
-    return { success: true, rewardsClaimed: pendingRewards };
-  }
-
-  // ============== REWARDS ==============
-
-  async calculatePendingRewards(stake) {
-    if (stake.status !== 'active') return 0;
-
     const startDate = new Date(stake.last_claim_at || stake.started_at);
     const now = new Date();
     const daysElapsed = (now - startDate) / (1000 * 60 * 60 * 24);
+    const pendingRewards = Math.floor(daysElapsed * stake.effective_daily_rate);
 
-    return Math.floor(daysElapsed * (stake.effective_daily_rate || 0));
-  }
+    if (pendingRewards > 0) {
+      const wallets = await base44.entities.Wallet.filter({ user_id: userId });
+      if (wallets[0]) {
+        await base44.entities.Wallet.update(wallets[0].id, {
+          jestcoin_balance: (wallets[0].jestcoin_balance || 0) + pendingRewards,
+        });
 
-  async claimPoolRewards(userId, stakeId) {
-    const stake = await base44.entities.NFTStake.get(stakeId);
-    if (!stake) throw new Error('Stake não encontrado');
-    if (stake.user_id !== userId) throw new Error('Sem permissão');
-    if (stake.status !== 'active') throw new Error('Stake não está ativo');
-
-    const pendingRewards = await this.calculatePendingRewards(stake);
-    if (pendingRewards <= 0) {
-      return { success: true, amount: 0, message: 'Sem recompensas pendentes' };
+        await base44.entities.Transaction.create({
+          user_id: userId,
+          type: 'earn',
+          amount: pendingRewards,
+          source: 'staking_reward',
+          description: `Rewards finais: ${stake.pool_name}`,
+          status: 'completed',
+        });
+      }
     }
 
-    // Creditar rewards
-    await walletService.addBalance(userId, pendingRewards, 'staking_reward', `Pool: ${stake.pool_id}`);
+    const wallets = await base44.entities.Wallet.filter({ user_id: userId });
+    if (wallets[0]) {
+      await base44.entities.Wallet.update(wallets[0].id, {
+        staking_balance: Math.max(0, (wallets[0].staking_balance || 0) - (stake.stake_amount || 0)),
+        jestcoin_balance: (wallets[0].jestcoin_balance || 0) + (stake.stake_amount || 0),
+      });
 
-    // Atualizar stake
+      await base44.entities.Transaction.create({
+        user_id: userId,
+        type: 'unstake',
+        amount: stake.stake_amount || 0,
+        source: 'pool_unstake',
+        description: `Unstake: ${stake.pool_name}`,
+        status: 'completed',
+      });
+    }
+
     await base44.entities.NFTStake.update(stakeId, {
+      status: 'completed',
+      ended_at: now.toISOString(),
       total_earned: (stake.total_earned || 0) + pendingRewards,
-      pending_rewards: 0,
-      last_claim_at: new Date().toISOString(),
-      total_claims: (stake.total_claims || 0) + 1,
     });
 
-    // Atualizar pool
     if (stake.pool_id) {
       const pool = await base44.entities.StakingPool.get(stake.pool_id);
       if (pool) {
         await base44.entities.StakingPool.update(stake.pool_id, {
+          total_staked: Math.max(0, (pool.total_staked || 0) - (stake.stake_amount || 0)),
           total_distributed: (pool.total_distributed || 0) + pendingRewards,
         });
       }
     }
 
-    return { success: true, amount: pendingRewards };
+    return { success: true, rewardsClaimed: pendingRewards, amountUnstaked: stake.stake_amount };
   }
 
-  calculateDailyRate(amount, apy) {
-    // APY para daily rate
-    return (amount * (apy / 100)) / 365;
-  }
+  async getActivePools(options = {}) {
+    const { poolType, limit = 50 } = options;
 
-  // ============== QUERIES ==============
-
-  async getPools(options = {}) {
-    const { poolType, status = 'active', limit = 50 } = options;
-
-    let query = {};
-    if (status) query.status = status;
+    let query = { status: 'active' };
     if (poolType) query.pool_type = poolType;
 
     return base44.entities.StakingPool.filter(query, '-apy', limit);
@@ -284,29 +223,24 @@ class StakingPoolServiceClass {
     const pool = await base44.entities.StakingPool.get(poolId);
     if (!pool) return null;
 
-    const stats = await this.getPoolStats(poolId);
-
-    return { ...pool, stats };
-  }
-
-  async getPoolStats(poolId) {
-    const stakes = await base44.entities.NFTStake.filter({ pool_id: poolId });
-
-    const active = stakes.filter(s => s.status === 'active');
-    const totalEarned = stakes.reduce((sum, s) => sum + (s.total_earned || 0), 0);
+    const stakes = await base44.entities.NFTStake.filter({
+      pool_id: poolId,
+      status: 'active',
+    });
 
     return {
-      activeStakes: active.length,
-      totalStakes: stakes.length,
-      totalEarned,
-      uniqueStakers: new Set(stakes.map(s => s.user_id)).size,
+      ...pool,
+      activeStakes: stakes.length,
+      avgStakeAmount: stakes.length > 0
+        ? stakes.reduce((sum, s) => sum + (s.stake_amount || 0), 0) / stakes.length
+        : 0,
     };
   }
 
-  async getUserPoolStakes(userId, poolId) {
+  async getUserPoolStakes(userId) {
     return base44.entities.NFTStake.filter({
       user_id: userId,
-      pool_id: poolId,
+      status: 'active',
     });
   }
 }

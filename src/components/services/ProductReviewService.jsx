@@ -1,5 +1,6 @@
 /**
  * ProductReviewService - Sistema de avaliações de produtos
+ * Reviews, ratings, moderação
  * 100% integrado ao DB
  */
 
@@ -8,14 +9,12 @@ import { NotificationService } from "@/components/services/NotificationService";
 import { gamificationEngine } from "@/components/gamification/GamificationEngine";
 
 class ProductReviewServiceClass {
-  // ============== REVIEW CRUD ==============
-
+  
   async createReview(userId, productId, data) {
-    const { rating, title, comment, images = [] } = data;
+    const { rating, comment, images = [] } = data;
 
-    // Validar rating
     if (!rating || rating < 1 || rating > 5) {
-      throw new Error('Rating deve estar entre 1 e 5');
+      throw new Error('Rating deve ser entre 1 e 5');
     }
 
     // Verificar se já avaliou
@@ -28,17 +27,27 @@ class ProductReviewServiceClass {
       throw new Error('Você já avaliou este produto');
     }
 
+    // Verificar se comprou o produto
+    const orders = await base44.entities.Order.filter({
+      buyer_id: userId,
+      order_status: 'completed',
+    });
+
+    const hasPurchased = orders.some(order => 
+      order.items?.some(item => item.item_id === productId)
+    );
+
+    if (!hasPurchased) {
+      throw new Error('Você precisa comprar o produto antes de avaliar');
+    }
+
+    // Buscar perfil
+    const profiles = await base44.entities.Profile.filter({ created_by: userId });
+    const profile = profiles[0];
+
     // Buscar produto
     const products = await base44.entities.StoreItem.filter({ id: productId });
     const product = products[0];
-
-    if (!product) {
-      throw new Error('Produto não encontrado');
-    }
-
-    // Buscar perfil do usuário
-    const profiles = await base44.entities.Profile.filter({ created_by: userId });
-    const profile = profiles[0];
 
     // Criar review
     const review = await base44.entities.ProductReview.create({
@@ -46,46 +55,48 @@ class ProductReviewServiceClass {
       user_name: profile?.display_name || userId.split('@')[0],
       user_avatar: profile?.avatar_url,
       product_id: productId,
-      product_name: product.name,
-      seller_id: product.artist_id,
+      product_name: product?.name,
+      seller_id: product?.artist_id,
       rating,
-      title,
       comment,
       images,
-      is_verified_purchase: await this.isVerifiedPurchase(userId, productId),
+      is_verified_purchase: true,
       helpful_count: 0,
-      status: 'published',
+      status: 'approved', // Auto-approve, pode ser 'pending' se quiser moderação
     });
 
     // Atualizar rating médio do produto
     await this.updateProductRating(productId);
 
-    // Notificar seller
-    await NotificationService.create(product.artist_id, {
-      type: 'store',
-      title: '⭐ Nova Avaliação',
-      message: `${profile?.display_name || 'Alguém'} avaliou "${product.name}" com ${rating} estrelas`,
-      icon: 'Star',
-      priority: 'normal',
-    });
+    // Notificar vendedor
+    if (product?.artist_id) {
+      await NotificationService.create(product.artist_id, {
+        type: 'review',
+        title: '⭐ Nova Avaliação',
+        message: `${profile?.display_name || 'Alguém'} avaliou "${product.name}" com ${rating} estrelas`,
+        icon: 'Star',
+        priority: 'normal',
+      });
+    }
 
     // Award XP
-    await gamificationEngine.awardXP(userId, 10, 'product_review', 'Avaliou um produto');
+    await gamificationEngine.awardXP(userId, 10, 'review', 'Avaliou um produto');
 
     return review;
   }
 
   async updateReview(reviewId, userId, data) {
     const review = await base44.entities.ProductReview.get(reviewId);
-    if (!review) throw new Error('Avaliação não encontrada');
+    
+    if (!review) throw new Error('Review não encontrada');
     if (review.user_id !== userId) throw new Error('Sem permissão');
 
     const updated = await base44.entities.ProductReview.update(reviewId, {
       ...data,
-      updated_at: new Date().toISOString(),
+      is_edited: true,
+      edited_at: new Date().toISOString(),
     });
 
-    // Recalcular rating do produto
     await this.updateProductRating(review.product_id);
 
     return updated;
@@ -93,79 +104,56 @@ class ProductReviewServiceClass {
 
   async deleteReview(reviewId, userId, isAdmin = false) {
     const review = await base44.entities.ProductReview.get(reviewId);
-    if (!review) throw new Error('Avaliação não encontrada');
+    
+    if (!review) throw new Error('Review não encontrada');
     if (review.user_id !== userId && !isAdmin) throw new Error('Sem permissão');
 
     const productId = review.product_id;
 
     await base44.entities.ProductReview.delete(reviewId);
-
-    // Recalcular rating
     await this.updateProductRating(productId);
 
     return { success: true };
   }
 
   async getProductReviews(productId, options = {}) {
-    const { rating, sortBy = '-created_date', limit = 50 } = options;
+    const { limit = 50, rating, sortBy = '-created_date' } = options;
 
-    let query = { product_id: productId, status: 'published' };
+    let query = { product_id: productId, status: 'approved' };
     if (rating) query.rating = rating;
 
-    const reviews = await base44.entities.ProductReview.filter(query, sortBy, limit);
+    let reviews = await base44.entities.ProductReview.filter(query, sortBy, limit);
+
+    if (sortBy === 'helpful') {
+      reviews.sort((a, b) => (b.helpful_count || 0) - (a.helpful_count || 0));
+    }
 
     return reviews;
   }
 
-  async getUserReviews(userId) {
+  async getUserReviews(userId, limit = 50) {
     return base44.entities.ProductReview.filter(
       { user_id: userId },
-      '-created_date'
+      '-created_date',
+      limit
     );
   }
 
-  // ============== HELPFUL VOTES ==============
-
   async markHelpful(reviewId, userId) {
     const review = await base44.entities.ProductReview.get(reviewId);
-    if (!review) throw new Error('Avaliação não encontrada');
-
-    // Verificar se já marcou como útil
-    const helpful = review.helpful_by || [];
-    if (helpful.includes(userId)) {
-      throw new Error('Você já marcou esta avaliação como útil');
-    }
-
-    helpful.push(userId);
+    if (!review) throw new Error('Review não encontrada');
 
     await base44.entities.ProductReview.update(reviewId, {
       helpful_count: (review.helpful_count || 0) + 1,
-      helpful_by: helpful,
     });
 
-    return { success: true };
+    return { success: true, newCount: (review.helpful_count || 0) + 1 };
   }
-
-  async unmarkHelpful(reviewId, userId) {
-    const review = await base44.entities.ProductReview.get(reviewId);
-    if (!review) throw new Error('Avaliação não encontrada');
-
-    const helpful = (review.helpful_by || []).filter(id => id !== userId);
-
-    await base44.entities.ProductReview.update(reviewId, {
-      helpful_count: Math.max(0, (review.helpful_count || 0) - 1),
-      helpful_by: helpful,
-    });
-
-    return { success: true };
-  }
-
-  // ============== STATS ==============
 
   async updateProductRating(productId) {
     const reviews = await base44.entities.ProductReview.filter({
       product_id: productId,
-      status: 'published',
+      status: 'approved',
     });
 
     if (reviews.length === 0) {
@@ -184,52 +172,30 @@ class ProductReviewServiceClass {
     });
   }
 
-  async getProductRatingBreakdown(productId) {
+  async getReviewStats(productId) {
     const reviews = await base44.entities.ProductReview.filter({
       product_id: productId,
-      status: 'published',
+      status: 'approved',
     });
 
-    const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    reviews.forEach(r => {
-      breakdown[r.rating] = (breakdown[r.rating] || 0) + 1;
-    });
+    const ratingDistribution = {
+      5: reviews.filter(r => r.rating === 5).length,
+      4: reviews.filter(r => r.rating === 4).length,
+      3: reviews.filter(r => r.rating === 3).length,
+      2: reviews.filter(r => r.rating === 2).length,
+      1: reviews.filter(r => r.rating === 1).length,
+    };
+
+    const avgRating = reviews.length > 0
+      ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+      : 0;
 
     return {
-      total: reviews.length,
-      avgRating: reviews.length > 0 
-        ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length 
-        : 0,
-      breakdown,
+      totalReviews: reviews.length,
+      averageRating: Math.round(avgRating * 10) / 10,
+      ratingDistribution,
       verifiedPurchases: reviews.filter(r => r.is_verified_purchase).length,
     };
-  }
-
-  // ============== HELPERS ==============
-
-  async isVerifiedPurchase(userId, productId) {
-    // Buscar orders onde o usuário comprou este produto
-    const orders = await base44.entities.Order.filter({
-      buyer_id: userId,
-      order_status: 'completed',
-    });
-
-    for (const order of orders) {
-      const items = order.items || [];
-      if (items.some(item => item.item_id === productId)) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  async hasReviewed(userId, productId) {
-    const reviews = await base44.entities.ProductReview.filter({
-      user_id: userId,
-      product_id: productId,
-    });
-    return reviews.length > 0;
   }
 }
 

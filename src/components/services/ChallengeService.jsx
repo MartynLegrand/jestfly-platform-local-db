@@ -4,164 +4,87 @@
  */
 
 import { base44 } from "@/api/base44Client";
-import { walletService } from "@/components/wallet/WalletService";
-import { gamificationEngine } from "@/components/gamification/GamificationEngine";
 import { NotificationService } from "@/components/services/NotificationService";
+import { gamificationEngine } from "@/components/gamification/GamificationEngine";
+import { walletService } from "@/components/wallet/WalletService";
 
 class ChallengeServiceClass {
-  // ============== CHALLENGE CRUD ==============
-
+  
   async createChallenge(data) {
     const {
       title,
       description,
-      challengeType, // 'daily', 'weekly', 'monthly', 'special'
-      category, // 'social', 'nft', 'store', 'community', 'all'
-      objectives,
+      category,
+      difficulty,
+      requirements,
       rewards,
-      startDate,
-      endDate,
-      maxParticipants,
-      requiredLevel,
-      requiredBadge,
+      duration_days,
+      max_participants,
+      starts_at,
     } = data;
+
+    const startDate = starts_at ? new Date(starts_at) : new Date();
+    const endDate = new Date(startDate.getTime() + duration_days * 24 * 60 * 60 * 1000);
 
     const challenge = await base44.entities.Challenge.create({
       title,
       description,
-      challenge_type: challengeType || 'special',
-      category: category || 'all',
-      objectives: objectives || [],
-      rewards: rewards || { xp: 0, jestcoin: 0, seal_points: 0 },
-      status: 'active',
-      start_date: startDate || new Date().toISOString(),
-      end_date: endDate,
+      category: category || 'general',
+      difficulty: difficulty || 'medium',
+      requirements,
+      rewards,
+      starts_at: startDate.toISOString(),
+      ends_at: endDate.toISOString(),
+      duration_days,
+      max_participants,
       participants_count: 0,
       completions_count: 0,
-      max_participants: maxParticipants,
-      requirements: {
-        min_level: requiredLevel || 0,
-        required_badge: requiredBadge,
-      },
+      status: 'active',
+      is_featured: false,
     });
 
     return challenge;
   }
 
-  async updateChallenge(challengeId, data) {
+  async joinChallenge(challengeId, userId) {
     const challenge = await base44.entities.Challenge.get(challengeId);
+    
     if (!challenge) throw new Error('Desafio não encontrado');
-
-    return base44.entities.Challenge.update(challengeId, data);
-  }
-
-  async deleteChallenge(challengeId) {
-    const challenge = await base44.entities.Challenge.get(challengeId);
-    if (!challenge) throw new Error('Desafio não encontrado');
-
-    // Deletar progresso de todos os usuários
-    const progress = await base44.entities.ChallengeProgress.filter({
-      challenge_id: challengeId,
-    });
-
-    for (const p of progress) {
-      await base44.entities.ChallengeProgress.delete(p.id);
+    if (challenge.status !== 'active') throw new Error('Desafio não está ativo');
+    
+    if (new Date(challenge.ends_at) < new Date()) {
+      await base44.entities.Challenge.update(challengeId, { status: 'ended' });
+      throw new Error('Desafio já encerrou');
     }
 
-    await base44.entities.Challenge.delete(challengeId);
-
-    return { success: true };
-  }
-
-  async activateChallenge(challengeId) {
-    await base44.entities.Challenge.update(challengeId, {
-      status: 'active',
-      start_date: new Date().toISOString(),
-    });
-
-    return { success: true };
-  }
-
-  async closeChallenge(challengeId) {
-    const challenge = await base44.entities.Challenge.get(challengeId);
-    if (!challenge) throw new Error('Desafio não encontrado');
-
-    await base44.entities.Challenge.update(challengeId, {
-      status: 'closed',
-      end_date: new Date().toISOString(),
-    });
-
-    // Notificar participantes
-    const progress = await base44.entities.ChallengeProgress.filter({
-      challenge_id: challengeId,
-    });
-
-    for (const p of progress) {
-      await NotificationService.create(p.user_id, {
-        type: 'challenge',
-        title: '🏁 Desafio Encerrado',
-        message: `O desafio "${challenge.title}" foi encerrado. ${p.is_completed ? 'Parabéns!' : 'Tente novamente na próxima!'}`,
-        icon: 'Flag',
-        priority: 'normal',
-      });
+    if (challenge.max_participants && challenge.participants_count >= challenge.max_participants) {
+      throw new Error('Desafio está cheio');
     }
 
-    return { success: true };
-  }
-
-  // ============== USER PARTICIPATION ==============
-
-  async joinChallenge(userId, challengeId) {
-    const challenge = await base44.entities.Challenge.get(challengeId);
-    if (!challenge) throw new Error('Desafio não encontrado');
-
-    // Validar status
-    if (challenge.status !== 'active') {
-      throw new Error('Desafio não está ativo');
-    }
-
-    // Validar requisitos
-    if (challenge.requirements?.min_level > 0) {
-      const userLevel = await gamificationEngine.getUserLevel(userId);
-      if (userLevel.current_level < challenge.requirements.min_level) {
-        throw new Error(`Nível ${challenge.requirements.min_level} necessário`);
-      }
-    }
-
-    // Validar limite de participantes
-    if (challenge.max_participants && 
-        (challenge.participants_count || 0) >= challenge.max_participants) {
-      throw new Error('Desafio já está lotado');
-    }
-
-    // Verificar se já está participando
     const existing = await base44.entities.ChallengeProgress.filter({
-      user_id: userId,
       challenge_id: challengeId,
+      user_id: userId,
     });
 
     if (existing.length > 0) {
       throw new Error('Você já está participando deste desafio');
     }
 
-    // Criar progresso
+    const profiles = await base44.entities.Profile.filter({ created_by: userId });
+    const profile = profiles[0];
+
     const progress = await base44.entities.ChallengeProgress.create({
-      user_id: userId,
       challenge_id: challengeId,
       challenge_title: challenge.title,
-      objectives_progress: challenge.objectives.map(obj => ({
-        id: obj.id,
-        description: obj.description,
-        target: obj.target,
-        current: 0,
-        completed: false,
-      })),
-      overall_progress: 0,
-      is_completed: false,
-      started_at: new Date().toISOString(),
+      user_id: userId,
+      user_name: profile?.display_name || userId.split('@')[0],
+      user_avatar: profile?.avatar_url,
+      current_progress: 0,
+      target_progress: challenge.requirements?.target || 100,
+      status: 'in_progress',
+      actions_completed: {},
     });
 
-    // Atualizar contagem de participantes
     await base44.entities.Challenge.update(challengeId, {
       participants_count: (challenge.participants_count || 0) + 1,
     });
@@ -169,65 +92,93 @@ class ChallengeServiceClass {
     return progress;
   }
 
-  async updateProgress(userId, challengeId, objectiveId, increment = 1) {
-    const progress = await this.getUserProgress(userId, challengeId);
+  async updateProgress(challengeId, userId, progressData) {
+    const progress = await this.getUserProgress(challengeId, userId);
+    
     if (!progress) throw new Error('Você não está participando deste desafio');
+    if (progress.status === 'completed') throw new Error('Desafio já completado');
 
-    if (progress.is_completed) {
-      return { success: true, alreadyCompleted: true };
+    const challenge = await base44.entities.Challenge.get(challengeId);
+
+    const newProgress = (progress.current_progress || 0) + (progressData.increment || 1);
+    const completed = newProgress >= progress.target_progress;
+
+    const updates = {
+      current_progress: newProgress,
+      actions_completed: {
+        ...progress.actions_completed,
+        ...progressData.actions,
+      },
+    };
+
+    if (completed) {
+      updates.status = 'completed';
+      updates.completed_at = new Date().toISOString();
+
+      await base44.entities.Challenge.update(challengeId, {
+        completions_count: (challenge.completions_count || 0) + 1,
+      });
+
+      await this.giveRewards(userId, challenge);
+
+      await NotificationService.create(userId, {
+        type: 'achievement',
+        title: '🏆 Desafio Completado!',
+        message: `Você completou "${challenge.title}"!`,
+        icon: 'Trophy',
+        priority: 'high',
+      });
     }
 
-    // Atualizar objetivo específico
-    const objectives = progress.objectives_progress || [];
-    const objective = objectives.find(o => o.id === objectiveId);
+    await base44.entities.ChallengeProgress.update(progress.id, updates);
 
-    if (!objective) {
-      throw new Error('Objetivo não encontrado');
-    }
-
-    objective.current = Math.min(objective.target, (objective.current || 0) + increment);
-    objective.completed = objective.current >= objective.target;
-
-    // Calcular progresso geral
-    const totalObjectives = objectives.length;
-    const completedObjectives = objectives.filter(o => o.completed).length;
-    const overallProgress = (completedObjectives / totalObjectives) * 100;
-    const isCompleted = completedObjectives === totalObjectives;
-
-    await base44.entities.ChallengeProgress.update(progress.id, {
-      objectives_progress: objectives,
-      overall_progress: overallProgress,
-      is_completed: isCompleted,
-      completed_at: isCompleted ? new Date().toISOString() : null,
-    });
-
-    // Se completou, dar recompensas
-    if (isCompleted) {
-      await this.completeChallenge(userId, challengeId);
-    }
-
-    return { success: true, isCompleted, overallProgress };
+    return { success: true, completed, progress: newProgress };
   }
 
-  async completeChallenge(userId, challengeId) {
-    const challenge = await base44.entities.Challenge.get(challengeId);
-    const progress = await this.getUserProgress(userId, challengeId);
+  async getUserProgress(challengeId, userId) {
+    const progress = await base44.entities.ChallengeProgress.filter({
+      challenge_id: challengeId,
+      user_id: userId,
+    });
 
-    if (!challenge || !progress) return;
-    if (progress.rewards_claimed) return { success: true, alreadyClaimed: true };
+    return progress[0] || null;
+  }
 
-    // Dar recompensas
+  async giveRewards(userId, challenge) {
     const rewards = challenge.rewards || {};
 
-    if (rewards.xp > 0) {
-      await gamificationEngine.awardXP(userId, rewards.xp, 'challenge', challenge.title);
+    if (rewards.jestcoin) {
+      await walletService.addBalance(
+        userId,
+        rewards.jestcoin,
+        'challenge',
+        `Desafio: ${challenge.title}`
+      );
     }
 
-    if (rewards.jestcoin > 0) {
-      await walletService.addBalance(userId, rewards.jestcoin, 'challenge', `Desafio: ${challenge.title}`);
+    if (rewards.xp) {
+      await gamificationEngine.awardXP(
+        userId,
+        rewards.xp,
+        'challenge',
+        challenge.title
+      );
     }
 
-    if (rewards.seal_points > 0) {
+    if (rewards.badge_id) {
+      const badges = await base44.entities.Badge.filter({ id: rewards.badge_id });
+      if (badges[0]) {
+        await base44.entities.UserBadge.create({
+          user_id: userId,
+          badge_id: rewards.badge_id,
+          badge_name: badges[0].name,
+          badge_icon: badges[0].icon,
+          badge_rarity: badges[0].rarity,
+        });
+      }
+    }
+
+    if (rewards.seal_points) {
       const profiles = await base44.entities.Profile.filter({ created_by: userId });
       if (profiles[0]) {
         await base44.entities.Profile.update(profiles[0].id, {
@@ -236,165 +187,60 @@ class ChallengeServiceClass {
       }
     }
 
-    if (rewards.badge_id) {
-      await base44.entities.UserBadge.create({
-        user_id: userId,
-        badge_id: rewards.badge_id,
-        earned_source: 'challenge',
-        earned_context: challenge.title,
-      });
-    }
-
-    // Marcar como claimed
-    await base44.entities.ChallengeProgress.update(progress.id, {
-      rewards_claimed: true,
-      claimed_at: new Date().toISOString(),
-    });
-
-    // Atualizar contagem de conclusões
-    await base44.entities.Challenge.update(challengeId, {
-      completions_count: (challenge.completions_count || 0) + 1,
-    });
-
-    // Notificar usuário
-    await NotificationService.create(userId, {
-      type: 'challenge',
-      title: '🏆 Desafio Completado!',
-      message: `Você completou "${challenge.title}" e ganhou recompensas!`,
-      icon: 'Trophy',
-      priority: 'high',
-    });
-
-    return { success: true, rewards };
-  }
-
-  async leaveChallenge(userId, challengeId) {
-    const progress = await this.getUserProgress(userId, challengeId);
-    if (!progress) throw new Error('Você não está participando');
-
-    if (progress.is_completed && progress.rewards_claimed) {
-      throw new Error('Não é possível sair após completar e resgatar recompensas');
-    }
-
-    const challenge = await base44.entities.Challenge.get(challengeId);
-
-    await base44.entities.ChallengeProgress.delete(progress.id);
-
-    // Atualizar contagem
-    if (challenge) {
-      await base44.entities.Challenge.update(challengeId, {
-        participants_count: Math.max(0, (challenge.participants_count || 0) - 1),
-      });
-    }
-
     return { success: true };
   }
 
-  // ============== QUERIES ==============
+  async getActiveChallenges(options = {}) {
+    const { category, difficulty, limit = 50 } = options;
 
-  async getUserProgress(userId, challengeId) {
-    const progress = await base44.entities.ChallengeProgress.filter({
-      user_id: userId,
-      challenge_id: challengeId,
-    });
-    return progress[0] || null;
+    let query = { status: 'active' };
+    if (category) query.category = category;
+    if (difficulty) query.difficulty = difficulty;
+
+    const challenges = await base44.entities.Challenge.filter(query, '-created_date', limit);
+
+    return challenges.filter(c => new Date(c.ends_at) > new Date());
   }
 
   async getUserChallenges(userId) {
     return base44.entities.ChallengeProgress.filter(
       { user_id: userId },
-      '-started_at'
-    );
-  }
-
-  async getActiveChallenges() {
-    return base44.entities.Challenge.filter(
-      { status: 'active' },
       '-created_date'
     );
   }
 
-  async getChallengeParticipants(challengeId) {
-    return base44.entities.ChallengeProgress.filter(
-      { challenge_id: challengeId },
-      '-overall_progress'
-    );
-  }
+  async getLeaderboard(challengeId, limit = 20) {
+    const allProgress = await base44.entities.ChallengeProgress.filter({
+      challenge_id: challengeId,
+    });
 
-  async getChallengeLeaderboard(challengeId, limit = 20) {
-    const participants = await this.getChallengeParticipants(challengeId);
+    const sorted = allProgress.sort((a, b) => {
+      if (a.status === 'completed' && b.status !== 'completed') return -1;
+      if (b.status === 'completed' && a.status !== 'completed') return 1;
+      return (b.current_progress || 0) - (a.current_progress || 0);
+    });
 
-    // Ordenar por progresso e tempo de conclusão
-    const sorted = participants
-      .sort((a, b) => {
-        // Completados primeiro
-        if (a.is_completed && !b.is_completed) return -1;
-        if (!a.is_completed && b.is_completed) return 1;
-        
-        // Entre completados, ordenar por tempo
-        if (a.is_completed && b.is_completed) {
-          return new Date(a.completed_at) - new Date(b.completed_at);
-        }
-        
-        // Entre não completados, ordenar por progresso
-        return b.overall_progress - a.overall_progress;
-      })
-      .slice(0, limit);
-
-    // Enriquecer com perfis
-    const enriched = await Promise.all(sorted.map(async (p, idx) => {
-      const profiles = await base44.entities.Profile.filter({ created_by: p.user_id });
-      return {
-        rank: idx + 1,
-        userId: p.user_id,
-        userName: profiles[0]?.display_name || p.user_id.split('@')[0],
-        userAvatar: profiles[0]?.avatar_url,
-        progress: p.overall_progress,
-        isCompleted: p.is_completed,
-        completedAt: p.completed_at,
-      };
+    return sorted.slice(0, limit).map((p, idx) => ({
+      rank: idx + 1,
+      ...p,
     }));
-
-    return enriched;
   }
-
-  // ============== STATS ==============
 
   async getChallengeStats(challengeId) {
     const challenge = await base44.entities.Challenge.get(challengeId);
-    const participants = await this.getChallengeParticipants(challengeId);
-
-    const completed = participants.filter(p => p.is_completed);
-    const avgProgress = participants.length > 0
-      ? participants.reduce((sum, p) => sum + p.overall_progress, 0) / participants.length
-      : 0;
-
-    return {
-      participants: participants.length,
-      completed: completed.length,
-      completionRate: participants.length > 0 
-        ? (completed.length / participants.length) * 100 
-        : 0,
-      avgProgress,
-      fastestCompletion: this.getFastestCompletion(completed),
-    };
-  }
-
-  getFastestCompletion(completedList) {
-    if (completedList.length === 0) return null;
-
-    const fastest = completedList.reduce((min, p) => {
-      const duration = new Date(p.completed_at) - new Date(p.started_at);
-      const minDuration = new Date(min.completed_at) - new Date(min.started_at);
-      return duration < minDuration ? p : min;
+    const progress = await base44.entities.ChallengeProgress.filter({
+      challenge_id: challengeId,
     });
 
-    const durationMs = new Date(fastest.completed_at) - new Date(fastest.started_at);
-    const durationHours = Math.round(durationMs / (1000 * 60 * 60));
-
     return {
-      userId: fastest.user_id,
-      duration: durationHours,
+      participants: challenge.participants_count || 0,
+      completions: challenge.completions_count || 0,
+      completionRate: progress.length > 0 
+        ? (challenge.completions_count || 0) / progress.length * 100
+        : 0,
+      avgProgress: progress.length > 0
+        ? progress.reduce((sum, p) => sum + (p.current_progress || 0), 0) / progress.length
+        : 0,
     };
   }
 }

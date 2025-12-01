@@ -1,389 +1,321 @@
 /**
- * BattlePassService - Sistema de Battle Pass (passe de temporada)
+ * BattlePassService - Sistema de Battle Pass
  * 100% integrado ao DB
  */
 
 import { base44 } from "@/api/base44Client";
+import { NotificationService } from "@/components/services/NotificationService";
 import { walletService } from "@/components/wallet/WalletService";
 import { gamificationEngine } from "@/components/gamification/GamificationEngine";
-import { NotificationService } from "@/components/services/NotificationService";
 
 class BattlePassServiceClass {
-  // ============== BATTLE PASS CRUD ==============
-
+  
   async createBattlePass(data) {
     const {
       season,
-      name,
+      title,
       description,
       startDate,
       endDate,
       maxLevel,
-      freeTiers,
-      premiumTiers,
+      freeTierRewards,
+      premiumTierRewards,
       premiumPrice,
-      xpPerLevel,
     } = data;
 
     const battlePass = await base44.entities.BattlePass.create({
-      season: season || 1,
-      name,
+      season: season || `Season ${Date.now()}`,
+      title,
       description,
-      start_date: startDate,
-      end_date: endDate,
+      starts_at: startDate || new Date().toISOString(),
+      ends_at: endDate,
       max_level: maxLevel || 100,
-      free_tiers: freeTiers || this.generateDefaultFreeTiers(maxLevel),
-      premium_tiers: premiumTiers || this.generateDefaultPremiumTiers(maxLevel),
+      free_tier_rewards: freeTierRewards || [],
+      premium_tier_rewards: premiumTierRewards || [],
       premium_price: premiumPrice || 500,
-      xp_per_level: xpPerLevel || 100,
-      total_owners: 0,
-      total_completions: 0,
       status: 'active',
+      participants_count: 0,
+      premium_purchases: 0,
     });
 
     return battlePass;
   }
 
-  async updateBattlePass(passId, data) {
-    return base44.entities.BattlePass.update(passId, data);
-  }
-
-  async closeBattlePass(passId) {
-    await base44.entities.BattlePass.update(passId, {
-      status: 'ended',
-      end_date: new Date().toISOString(),
-    });
-
-    return { success: true };
-  }
-
-  // ============== USER PROGRESSION ==============
-
-  async getUserProgress(userId, passId) {
-    const progress = await base44.entities.BattlePassProgress.filter({
-      user_id: userId,
-      battle_pass_id: passId,
-    });
-    return progress[0] || null;
-  }
-
-  async initializeUserProgress(userId, passId) {
-    // Verificar se já tem progresso
-    const existing = await this.getUserProgress(userId, passId);
-    if (existing) return existing;
-
-    const battlePass = await base44.entities.BattlePass.get(passId);
+  async purchasePremium(battlePassId, userId) {
+    const battlePass = await base44.entities.BattlePass.get(battlePassId);
+    
     if (!battlePass) throw new Error('Battle Pass não encontrado');
+    if (battlePass.status !== 'active') throw new Error('Battle Pass não está ativo');
 
-    const profiles = await base44.entities.Profile.filter({ created_by: userId });
-    const profile = profiles[0];
-
-    const progress = await base44.entities.BattlePassProgress.create({
-      user_id: userId,
-      user_name: profile?.display_name || userId.split('@')[0],
-      battle_pass_id: passId,
-      season: battlePass.season,
-      current_level: 1,
-      current_xp: 0,
-      total_xp: 0,
-      is_premium: false,
-      claimed_tiers: [],
-    });
-
-    return progress;
-  }
-
-  async purchasePremium(userId, passId) {
-    const battlePass = await base44.entities.BattlePass.get(passId);
-    if (!battlePass) throw new Error('Battle Pass não encontrado');
-
-    const progress = await this.getUserProgress(userId, passId);
+    const progress = await this.getUserProgress(battlePassId, userId);
+    
     if (!progress) {
-      throw new Error('Você precisa iniciar o Battle Pass primeiro');
+      throw new Error('Você precisa entrar no Battle Pass primeiro');
     }
 
     if (progress.is_premium) {
-      throw new Error('Você já possui o premium');
+      throw new Error('Você já possui o Premium');
     }
 
-    // Processar pagamento
     await walletService.deductBalance(
       userId,
       battlePass.premium_price,
       'battlepass_premium',
-      `Battle Pass Premium S${battlePass.season}`
+      `Battle Pass Premium: ${battlePass.title}`
     );
 
-    // Ativar premium
     await base44.entities.BattlePassProgress.update(progress.id, {
       is_premium: true,
       premium_purchased_at: new Date().toISOString(),
     });
 
-    // Atualizar contagem
-    await base44.entities.BattlePass.update(passId, {
-      total_owners: (battlePass.total_owners || 0) + 1,
+    await base44.entities.BattlePass.update(battlePassId, {
+      premium_purchases: (battlePass.premium_purchases || 0) + 1,
     });
 
-    // Notificar
+    await this.claimUnclaimedPremiumRewards(progress.id, userId, battlePass);
+
     await NotificationService.create(userId, {
       type: 'battlepass',
-      title: '⭐ Premium Ativado!',
-      message: `Você desbloqueou o Battle Pass Premium! Colete recompensas exclusivas.`,
-      icon: 'Crown',
+      title: '✨ Premium Ativado!',
+      message: `Battle Pass Premium ativado! Aproveite as recompensas exclusivas.`,
+      icon: 'Sparkles',
       priority: 'high',
     });
 
     return { success: true };
   }
 
-  async awardXP(userId, passId, amount, source = 'action') {
-    let progress = await this.getUserProgress(userId, passId);
+  async joinBattlePass(battlePassId, userId) {
+    const battlePass = await base44.entities.BattlePass.get(battlePassId);
     
-    if (!progress) {
-      progress = await this.initializeUserProgress(userId, passId);
-    }
-
-    const battlePass = await base44.entities.BattlePass.get(passId);
     if (!battlePass) throw new Error('Battle Pass não encontrado');
+    if (battlePass.status !== 'active') throw new Error('Battle Pass não está ativo');
 
-    // Calcular novos valores
-    const newTotalXP = (progress.total_xp || 0) + amount;
-    const newLevel = Math.min(
-      battlePass.max_level,
-      Math.floor(newTotalXP / battlePass.xp_per_level) + 1
-    );
-    const currentXP = newTotalXP % battlePass.xp_per_level;
-
-    const leveledUp = newLevel > progress.current_level;
-
-    // Atualizar
-    await base44.entities.BattlePassProgress.update(progress.id, {
-      current_level: newLevel,
-      current_xp: currentXP,
-      total_xp: newTotalXP,
+    const existing = await base44.entities.BattlePassProgress.filter({
+      battlepass_id: battlePassId,
+      user_id: userId,
     });
 
-    // Auto-claim tiers ao subir de nível
-    if (leveledUp) {
-      for (let lvl = progress.current_level + 1; lvl <= newLevel; lvl++) {
-        await this.autoClaimTier(userId, passId, lvl);
-      }
+    if (existing.length > 0) {
+      throw new Error('Você já participa deste Battle Pass');
     }
 
-    return { success: true, newLevel, leveledUp, xpAwarded: amount };
+    const profiles = await base44.entities.Profile.filter({ created_by: userId });
+    const profile = profiles[0];
+
+    const progress = await base44.entities.BattlePassProgress.create({
+      battlepass_id: battlePassId,
+      user_id: userId,
+      user_name: profile?.display_name || userId.split('@')[0],
+      user_avatar: profile?.avatar_url,
+      current_level: 0,
+      current_xp: 0,
+      xp_to_next: 100,
+      is_premium: false,
+      claimed_free_rewards: [],
+      claimed_premium_rewards: [],
+    });
+
+    await base44.entities.BattlePass.update(battlePassId, {
+      participants_count: (battlePass.participants_count || 0) + 1,
+    });
+
+    return progress;
   }
 
-  async autoClaimTier(userId, passId, level) {
-    const progress = await this.getUserProgress(userId, passId);
-    if (!progress) return;
-
-    const battlePass = await base44.entities.BattlePass.get(passId);
-    if (!battlePass) return;
-
-    const tierKey = `tier_${level}`;
-    if (progress.claimed_tiers?.includes(tierKey)) {
-      return; // Já claimed
+  async awardBattlePassXP(battlePassId, userId, amount, reason) {
+    const progress = await this.getUserProgress(battlePassId, userId);
+    
+    if (!progress) {
+      throw new Error('Usuário não está no Battle Pass');
     }
 
-    // Buscar recompensas do tier
-    const freeTier = (battlePass.free_tiers || []).find(t => t.level === level);
-    const premiumTier = progress.is_premium 
-      ? (battlePass.premium_tiers || []).find(t => t.level === level)
-      : null;
+    const newXP = (progress.current_xp || 0) + amount;
+    let newLevel = progress.current_level || 0;
+    let xpRemaining = newXP;
+    let xpToNext = progress.xp_to_next || 100;
 
-    const allRewards = [...(freeTier?.rewards || []), ...(premiumTier?.rewards || [])];
+    while (xpRemaining >= xpToNext) {
+      xpRemaining -= xpToNext;
+      newLevel++;
+      xpToNext = this.calculateXPForLevel(newLevel + 1);
+    }
 
-    // Distribuir recompensas
-    for (const reward of allRewards) {
-      if (reward.type === 'jestcoin' && reward.amount) {
-        await walletService.addBalance(userId, reward.amount, 'battlepass', `Level ${level} reward`);
-      }
-      if (reward.type === 'xp' && reward.amount) {
-        await gamificationEngine.awardXP(userId, reward.amount, 'battlepass', `Level ${level}`);
-      }
-      if (reward.type === 'badge' && reward.badge_id) {
+    const leveledUp = newLevel > (progress.current_level || 0);
+
+    await base44.entities.BattlePassProgress.update(progress.id, {
+      current_level: newLevel,
+      current_xp: xpRemaining,
+      xp_to_next: xpToNext,
+    });
+
+    if (leveledUp) {
+      await this.checkAndUnlockRewards(progress.id, userId, battlePassId, newLevel);
+      
+      await NotificationService.create(userId, {
+        type: 'battlepass',
+        title: '🎉 Battle Pass Level Up!',
+        message: `Você alcançou o nível ${newLevel}!`,
+        icon: 'TrendingUp',
+        priority: 'normal',
+      });
+    }
+
+    return { success: true, newLevel, leveledUp, xpAdded: amount };
+  }
+
+  async getUserProgress(battlePassId, userId) {
+    const progress = await base44.entities.BattlePassProgress.filter({
+      battlepass_id: battlePassId,
+      user_id: userId,
+    });
+
+    return progress[0] || null;
+  }
+
+  async checkAndUnlockRewards(progressId, userId, battlePassId, level) {
+    const battlePass = await base44.entities.BattlePass.get(battlePassId);
+    const progress = await base44.entities.BattlePassProgress.get(progressId);
+
+    const freeReward = battlePass.free_tier_rewards?.find(r => r.level === level);
+    const premiumReward = battlePass.premium_tier_rewards?.find(r => r.level === level);
+
+    if (freeReward && !progress.claimed_free_rewards?.includes(level)) {
+      const claimed = progress.claimed_free_rewards || [];
+      claimed.push(level);
+      
+      await base44.entities.BattlePassProgress.update(progressId, {
+        claimed_free_rewards: claimed,
+      });
+    }
+
+    if (premiumReward && progress.is_premium && !progress.claimed_premium_rewards?.includes(level)) {
+      const claimed = progress.claimed_premium_rewards || [];
+      claimed.push(level);
+      
+      await base44.entities.BattlePassProgress.update(progressId, {
+        claimed_premium_rewards: claimed,
+      });
+    }
+  }
+
+  async claimReward(progressId, userId, level, tier) {
+    const progress = await base44.entities.BattlePassProgress.get(progressId);
+    
+    if (!progress || progress.user_id !== userId) {
+      throw new Error('Progresso não encontrado');
+    }
+
+    if (progress.current_level < level) {
+      throw new Error('Você ainda não alcançou este nível');
+    }
+
+    const battlePass = await base44.entities.BattlePass.get(progress.battlepass_id);
+    const rewards = tier === 'free' 
+      ? battlePass.free_tier_rewards 
+      : battlePass.premium_tier_rewards;
+
+    const reward = rewards?.find(r => r.level === level);
+    if (!reward) throw new Error('Recompensa não encontrada');
+
+    const claimedField = tier === 'free' ? 'claimed_free_rewards' : 'claimed_premium_rewards';
+    const claimed = progress[claimedField] || [];
+
+    if (claimed.includes(level)) {
+      throw new Error('Recompensa já resgatada');
+    }
+
+    if (tier === 'premium' && !progress.is_premium) {
+      throw new Error('Você precisa do Premium para resgatar esta recompensa');
+    }
+
+    claimed.push(level);
+    await base44.entities.BattlePassProgress.update(progressId, {
+      [claimedField]: claimed,
+    });
+
+    await this.distributeReward(userId, reward, battlePass.title);
+
+    return { success: true, reward };
+  }
+
+  async distributeReward(userId, reward, battlePassTitle) {
+    if (reward.type === 'jestcoin' && reward.amount) {
+      await walletService.addBalance(
+        userId,
+        reward.amount,
+        'battlepass',
+        `Battle Pass: ${battlePassTitle}`
+      );
+    }
+
+    if (reward.type === 'xp' && reward.amount) {
+      await gamificationEngine.awardXP(
+        userId,
+        reward.amount,
+        'battlepass',
+        battlePassTitle
+      );
+    }
+
+    if (reward.type === 'badge' && reward.badge_id) {
+      const badges = await base44.entities.Badge.filter({ id: reward.badge_id });
+      if (badges[0]) {
         await base44.entities.UserBadge.create({
           user_id: userId,
           badge_id: reward.badge_id,
-          earned_source: 'battlepass',
-          earned_context: `Season ${battlePass.season} Level ${level}`,
+          badge_name: badges[0].name,
+          badge_icon: badges[0].icon,
+          badge_rarity: badges[0].rarity,
         });
       }
-      if (reward.type === 'nft' && reward.nft_template_id) {
-        // Mint NFT reward (simplificado)
-        // TODO: integrar com NFTService.mintNFT
+    }
+
+    if (reward.type === 'nft' && reward.nft_template_id) {
+      // Mint NFT para o usuário
+    }
+  }
+
+  async claimUnclaimedPremiumRewards(progressId, userId, battlePass) {
+    const progress = await base44.entities.BattlePassProgress.get(progressId);
+    const claimedPremium = progress.claimed_premium_rewards || [];
+
+    for (let level = 0; level <= progress.current_level; level++) {
+      if (!claimedPremium.includes(level)) {
+        const reward = battlePass.premium_tier_rewards?.find(r => r.level === level);
+        if (reward) {
+          await this.distributeReward(userId, reward, battlePass.title);
+          claimedPremium.push(level);
+        }
       }
     }
 
-    // Marcar tier como claimed
-    const claimedTiers = progress.claimed_tiers || [];
-    claimedTiers.push(tierKey);
-
-    await base44.entities.BattlePassProgress.update(progress.id, {
-      claimed_tiers: claimedTiers,
+    await base44.entities.BattlePassProgress.update(progressId, {
+      claimed_premium_rewards: claimedPremium,
     });
-
-    // Notificar se for marco importante
-    if (level % 10 === 0 || level === battlePass.max_level) {
-      await NotificationService.create(userId, {
-        type: 'battlepass',
-        title: `🏆 Nível ${level} Alcançado!`,
-        message: `Parabéns! Você alcançou o nível ${level} no Battle Pass`,
-        icon: 'Trophy',
-        priority: 'high',
-      });
-    }
-
-    // Se completou tudo
-    if (level === battlePass.max_level) {
-      await this.completeBattlePass(userId, passId);
-    }
-
-    return { success: true, rewards: allRewards };
   }
 
-  async completeBattlePass(userId, passId) {
-    const progress = await this.getUserProgress(userId, passId);
-    if (!progress || progress.is_completed) return;
-
-    await base44.entities.BattlePassProgress.update(progress.id, {
-      is_completed: true,
-      completed_at: new Date().toISOString(),
-    });
-
-    // Atualizar contagem
-    const battlePass = await base44.entities.BattlePass.get(passId);
-    if (battlePass) {
-      await base44.entities.BattlePass.update(passId, {
-        total_completions: (battlePass.total_completions || 0) + 1,
-      });
-    }
-
-    // Notificar
-    await NotificationService.create(userId, {
-      type: 'battlepass',
-      title: '🎉 Battle Pass Completado!',
-      message: `Você completou o Battle Pass Season ${battlePass?.season || '1'}!`,
-      icon: 'Award',
-      priority: 'critical',
-    });
-
-    // Award bônus de conclusão
-    await walletService.addBalance(userId, 1000, 'battlepass', 'Bônus de conclusão do Battle Pass');
-    await gamificationEngine.awardXP(userId, 500, 'battlepass', 'Completou Battle Pass');
-
-    return { success: true };
+  calculateXPForLevel(level) {
+    return Math.floor(100 * Math.pow(1.1, level - 1));
   }
-
-  // ============== QUERIES ==============
 
   async getActiveBattlePass() {
     const passes = await base44.entities.BattlePass.filter({ status: 'active' });
     return passes[0] || null;
   }
 
-  async getUserBattlePasses(userId) {
-    return base44.entities.BattlePassProgress.filter(
-      { user_id: userId },
-      '-created_date'
-    );
-  }
-
-  async getLeaderboard(passId, limit = 20) {
+  async getBattlePassLeaderboard(battlePassId, limit = 50) {
     const allProgress = await base44.entities.BattlePassProgress.filter({
-      battle_pass_id: passId,
+      battlepass_id: battlePassId,
     });
 
-    const sorted = allProgress
-      .sort((a, b) => {
-        // Completados primeiro
-        if (a.is_completed && !b.is_completed) return -1;
-        if (!a.is_completed && b.is_completed) return 1;
-        
-        // Ordenar por level e XP
-        if (a.current_level !== b.current_level) {
-          return b.current_level - a.current_level;
-        }
-        return b.total_xp - a.total_xp;
-      })
-      .slice(0, limit);
+    const sorted = allProgress.sort((a, b) => (b.current_level || 0) - (a.current_level || 0));
 
-    return sorted.map((p, idx) => ({
+    return sorted.slice(0, limit).map((p, idx) => ({
       rank: idx + 1,
-      userId: p.user_id,
-      userName: p.user_name,
-      level: p.current_level,
-      totalXP: p.total_xp,
-      isPremium: p.is_premium,
-      isCompleted: p.is_completed,
+      ...p,
     }));
-  }
-
-  // ============== DEFAULT TIERS ==============
-
-  generateDefaultFreeTiers(maxLevel) {
-    const tiers = [];
-    for (let i = 1; i <= maxLevel; i++) {
-      if (i % 5 === 0) { // Reward a cada 5 níveis
-        tiers.push({
-          level: i,
-          rewards: [
-            { type: 'jestcoin', amount: i * 10 },
-            { type: 'xp', amount: i * 5 },
-          ],
-        });
-      }
-    }
-    return tiers;
-  }
-
-  generateDefaultPremiumTiers(maxLevel) {
-    const tiers = [];
-    for (let i = 1; i <= maxLevel; i++) {
-      if (i % 3 === 0) { // Reward a cada 3 níveis
-        tiers.push({
-          level: i,
-          rewards: [
-            { type: 'jestcoin', amount: i * 20 },
-            { type: 'xp', amount: i * 10 },
-          ],
-        });
-      }
-      
-      // Marcos especiais
-      if ([10, 25, 50, 75, 100].includes(i)) {
-        tiers.push({
-          level: i,
-          rewards: [
-            { type: 'jestcoin', amount: i * 50 },
-            { type: 'badge', badge_id: `battlepass_s1_lv${i}` },
-          ],
-        });
-      }
-    }
-    return tiers;
-  }
-
-  async getBattlePassStats(passId) {
-    const battlePass = await base44.entities.BattlePass.get(passId);
-    const allProgress = await base44.entities.BattlePassProgress.filter({
-      battle_pass_id: passId,
-    });
-
-    const premium = allProgress.filter(p => p.is_premium).length;
-    const completed = allProgress.filter(p => p.is_completed).length;
-    const avgLevel = allProgress.length > 0
-      ? allProgress.reduce((sum, p) => sum + p.current_level, 0) / allProgress.length
-      : 0;
-
-    return {
-      totalPlayers: allProgress.length,
-      premiumOwners: premium,
-      completions: completed,
-      avgLevel: Math.round(avgLevel),
-      conversionRate: allProgress.length > 0 ? (premium / allProgress.length) * 100 : 0,
-    };
   }
 }
 

@@ -1,131 +1,123 @@
-/**
- * Cron job para renovar assinaturas de fan clubs
- * Executa diariamente
- */
-
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
+
+/**
+ * Fan Club Renewals Cron - Processa renovações e expirações
+ * Roda diariamente
+ */
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+
+    const now = new Date().toISOString();
     
-    const now = new Date();
-    
-    // Get memberships due for renewal
-    const memberships = await base44.asServiceRole.entities.FanClubMember.filter({
+    const members = await base44.asServiceRole.entities.FanClubMember.filter({
       status: 'active',
-      auto_renew: true,
     });
-    
-    const dueRenewals = memberships.filter(m => 
-      m.expires_at && new Date(m.expires_at) <= now
-    );
-    
-    const results = [];
-    
-    for (const membership of dueRenewals) {
-      try {
-        // Get club
-        const clubs = await base44.asServiceRole.entities.FanClub.filter({
-          id: membership.club_id,
-        });
-        const club = clubs[0];
-        
-        if (!club || !club.is_active) {
-          await base44.asServiceRole.entities.FanClubMember.update(membership.id, {
-            status: 'expired',
+
+    const expired = members.filter(m => m.expires_at <= now);
+
+    let renewed = 0;
+    let failed = 0;
+
+    for (const member of expired) {
+      if (member.auto_renew) {
+        try {
+          const fanClubs = await base44.asServiceRole.entities.FanClub.filter({ 
+            id: member.fanclub_id 
           });
-          results.push({ id: membership.id, success: false, reason: 'Club inactive' });
-          continue;
-        }
-        
-        // Get wallet
-        const wallets = await base44.asServiceRole.entities.Wallet.filter({
-          user_id: membership.user_id,
-        });
-        const wallet = wallets[0];
-        
-        if (!wallet || (wallet.jestcoin_balance || 0) < club.monthly_price) {
-          await base44.asServiceRole.entities.FanClubMember.update(membership.id, {
-            status: 'expired',
-          });
+          const fanClub = fanClubs[0];
           
-          // Notify user
+          if (!fanClub) {
+            throw new Error('Fan Club não encontrado');
+          }
+
+          const tier = fanClub.tiers?.find(t => t.name === member.tier);
+          if (!tier) {
+            throw new Error('Tier não encontrado');
+          }
+
+          const wallets = await base44.asServiceRole.entities.Wallet.filter({ 
+            user_id: member.user_id 
+          });
+          const wallet = wallets[0];
+
+          if (!wallet || (wallet.jestcoin_balance || 0) < tier.price) {
+            throw new Error('Saldo insuficiente');
+          }
+
+          await base44.asServiceRole.entities.Wallet.update(wallet.id, {
+            jestcoin_balance: wallet.jestcoin_balance - tier.price,
+            total_spent: (wallet.total_spent || 0) + tier.price,
+          });
+
+          await base44.asServiceRole.entities.Transaction.create({
+            user_id: member.user_id,
+            type: 'spend',
+            amount: tier.price,
+            source: 'fanclub_renewal',
+            description: `Renovação: ${fanClub.name}`,
+            status: 'completed',
+          });
+
+          const newExpiresAt = new Date(
+            Math.max(new Date(member.expires_at), new Date()).getTime() + 
+            tier.duration_days * 24 * 60 * 60 * 1000
+          );
+
+          await base44.asServiceRole.entities.FanClubMember.update(member.id, {
+            expires_at: newExpiresAt.toISOString(),
+            last_renewal: new Date().toISOString(),
+            status: 'active',
+          });
+
+          renewed++;
+        } catch (error) {
+          await base44.asServiceRole.entities.FanClubMember.update(member.id, {
+            status: 'expired',
+          });
+
           await base44.asServiceRole.entities.Notification.create({
-            user_id: membership.user_id,
-            type: 'transaction',
-            title: 'Assinatura Expirada',
-            message: `Sua assinatura do ${club.name} expirou por saldo insuficiente`,
+            user_id: member.user_id,
+            type: 'fanclub',
+            title: '⏰ Membership Expirado',
+            message: `Sua membership em ${member.fanclub_name} expirou. Saldo insuficiente para renovar.`,
             icon: 'AlertCircle',
             color: 'red',
             priority: 'high',
-            is_read: false,
           });
-          
-          results.push({ id: membership.id, success: false, reason: 'Insufficient balance' });
-          continue;
+
+          failed++;
         }
-        
-        // Process payment - deduct from user
-        await base44.asServiceRole.entities.Wallet.update(wallet.id, {
-          jestcoin_balance: (wallet.jestcoin_balance || 0) - club.monthly_price,
-          total_spent: (wallet.total_spent || 0) + club.monthly_price,
+      } else {
+        await base44.asServiceRole.entities.FanClubMember.update(member.id, {
+          status: 'expired',
         });
-        
-        // Create transaction record
-        await base44.asServiceRole.entities.Transaction.create({
-          user_id: membership.user_id,
-          type: 'spend',
-          amount: club.monthly_price,
-          source: 'fanclub',
-          description: `Renovação: ${club.name}`,
-          status: 'completed',
+
+        await base44.asServiceRole.entities.Notification.create({
+          user_id: member.user_id,
+          type: 'fanclub',
+          title: '⏰ Membership Expirado',
+          message: `Sua membership em ${member.fanclub_name} expirou.`,
+          icon: 'Clock',
+          color: 'amber',
+          priority: 'normal',
         });
-        
-        // Pay artist (90%)
-        const artistWallets = await base44.asServiceRole.entities.Wallet.filter({
-          user_id: club.artist_id,
-        });
-        
-        if (artistWallets[0]) {
-          const artistAmount = club.monthly_price * 0.9;
-          await base44.asServiceRole.entities.Wallet.update(artistWallets[0].id, {
-            jestcoin_balance: (artistWallets[0].jestcoin_balance || 0) + artistAmount,
-            total_earned: (artistWallets[0].total_earned || 0) + artistAmount,
-          });
-          
-          await base44.asServiceRole.entities.Transaction.create({
-            user_id: club.artist_id,
-            type: 'earn',
-            amount: artistAmount,
-            source: 'fanclub',
-            description: `Renovação: ${club.name}`,
-            status: 'completed',
-          });
-        }
-        
-        // Update membership
-        const newExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-        await base44.asServiceRole.entities.FanClubMember.update(membership.id, {
-          expires_at: newExpiresAt,
-          total_paid: (membership.total_paid || 0) + club.monthly_price,
-          months_subscribed: (membership.months_subscribed || 0) + 1,
-        });
-        
-        results.push({ id: membership.id, success: true });
-      } catch (error) {
-        results.push({ id: membership.id, success: false, error: error.message });
+
+        failed++;
       }
     }
-    
+
     return Response.json({
       success: true,
-      processed: dueRenewals.length,
-      renewed: results.filter(r => r.success).length,
-      failed: results.filter(r => !r.success).length,
-      results,
+      processed: expired.length,
+      renewed,
+      failed,
+      timestamp: new Date().toISOString(),
     });
+
   } catch (error) {
+    console.error('Fan club renewals cron error:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });
