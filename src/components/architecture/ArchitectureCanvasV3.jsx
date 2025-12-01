@@ -44,14 +44,14 @@ const getIcon = (key) => iconMap[key] || Box;
 
 // === CATEGORY ZONES - Áreas visuais para organizar nodes ===
 const ZONE_LAYOUT = {
-  platform: { x: 600, y: 20, width: 300, height: 120, label: 'Plataforma' },
-  domains: { x: 50, y: 180, width: 1400, height: 140, label: 'Domínios' },
-  modules: { x: 50, y: 360, width: 700, height: 280, label: 'Módulos' },
-  data: { x: 780, y: 360, width: 350, height: 280, label: 'Dados' },
-  backend: { x: 1150, y: 360, width: 300, height: 280, label: 'Backend' },
-  frontend: { x: 50, y: 680, width: 500, height: 240, label: 'Frontend' },
-  integrations: { x: 580, y: 680, width: 350, height: 240, label: 'Integrações' },
-  infra: { x: 960, y: 680, width: 490, height: 240, label: 'Infraestrutura' }
+  platform: { x: 600, y: 10, width: 300, height: 140, label: 'Plataforma' },
+  domains: { x: 40, y: 170, width: 1750, height: 160, label: 'Domínios' },
+  modules: { x: 40, y: 350, width: 750, height: 340, label: 'Módulos (Entities + Pages)' },
+  data: { x: 800, y: 350, width: 480, height: 340, label: 'Dados & Services' },
+  backend: { x: 1290, y: 350, width: 500, height: 340, label: 'Backend & Integrações' },
+  frontend: { x: 40, y: 710, width: 600, height: 340, label: 'Frontend (Páginas)' },
+  integrations: { x: 660, y: 710, width: 450, height: 340, label: 'Integrações & APIs' },
+  infra: { x: 1130, y: 710, width: 660, height: 340, label: 'Infra & Config' }
 };
 
 // === CONNECTION LINE ===
