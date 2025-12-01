@@ -233,19 +233,19 @@ const DesktopDock = ({ isVisible }) => {
         </motion.div>
       </div>
 
-      {/* Text Logo JESTFLY - large below dock on hover */}
+      {/* Text Logo JESTFLY - large below dock on hover, centered at top middle */}
       <motion.div
         initial={false}
         animate={{ 
           opacity: isCenterHovered ? 1 : 0,
         }}
         transition={{ duration: 0.15, ease: "easeOut" }}
-        className="mt-4 pointer-events-none"
+        className="mt-3 pointer-events-none"
       >
         <img 
           src={TEXT_LOGO_URL} 
           alt="JESTFLY"
-          className="h-8 w-auto object-contain"
+          className="h-16 w-auto object-contain"
         />
       </motion.div>
     </motion.div>
