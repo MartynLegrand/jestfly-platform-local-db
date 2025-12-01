@@ -23,6 +23,7 @@ import RoadmapKanbanBoard from "@/components/roadmap/RoadmapKanbanBoard";
 import RoadmapItemCard, { STATUS_CONFIG } from "@/components/roadmap/RoadmapItemCard";
 import RoadmapItemForm from "@/components/roadmap/RoadmapItemForm";
 import { roadmapService } from "@/components/roadmap/RoadmapService";
+import { Link } from "react-router-dom";
 
 const MODULES = [
   'all', 'core', 'auth', 'wallet', 'nft', 'gamification', 'community', 
@@ -157,9 +158,16 @@ export default function Roadmap() {
       title="Roadmap"
       subtitle="Planejamento e acompanhamento do desenvolvimento"
       actions={
-        <JButton onClick={() => { setEditingItem(null); setNewItemStatus('backlog'); setShowForm(true); }}>
-          <Plus className="w-4 h-4 mr-2" /> Novo Item
-        </JButton>
+        <div className="flex items-center gap-2">
+          <Link to={createPageUrl('ArchitectureCanvas')}>
+            <JButton variant="secondary">
+              <Map className="w-4 h-4 mr-2" /> Canvas de Arquitetura
+            </JButton>
+          </Link>
+          <JButton onClick={() => { setEditingItem(null); setNewItemStatus('backlog'); setShowForm(true); }}>
+            <Plus className="w-4 h-4 mr-2" /> Novo Item
+          </JButton>
+        </div>
       }
     >
       {/* Stats Grid */}
