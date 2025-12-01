@@ -5,10 +5,14 @@ import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
 import { 
-  Sparkles, Home, Info, FileText, Gift, Store, 
+  Home, Info, FileText, Gift, Store, 
   Users, LayoutDashboard, LogIn 
 } from "lucide-react";
 import { FloatingDock } from "@/components/ui/FloatingDock";
+
+// Asset URLs
+const HAT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/08c42110a_CARTOLAEFEITOS.png";
+const TEXT_LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/692564fe3766723caac2c812/0018d42ed_NOMEEFEITO1.png";
 
 const SiteHeader = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -40,45 +44,56 @@ const SiteHeader = () => {
   ];
 
   return (
-    <>
-      {/* Floating Dock - Fixed at top center (both desktop and mobile) */}
-      <motion.div
-        initial={{ y: -100, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.2, type: "spring", stiffness: 100, damping: 20 }}
-        className="fixed top-4 left-1/2 -translate-x-1/2 z-50"
-      >
-        <FloatingDock 
-          items={dockItems}
-          desktopClassName="shadow-[0_8px_32px_rgba(0,0,0,0.5),0_0_60px_-10px_rgba(79,70,229,0.3)]"
-          mobileClassName="shadow-[0_8px_32px_rgba(0,0,0,0.5)]"
-        />
-      </motion.div>
-
-      {/* Desktop - Logo floats top-left */}
-      <motion.div
-        initial={{ x: -20, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        className="fixed top-4 left-4 md:left-6 z-50"
-      >
-        <Link 
-          to={createPageUrl("Landing")} 
-          className={cn(
-            "flex items-center gap-2 md:gap-2.5 px-2.5 md:px-3 py-2 rounded-xl",
-            "bg-surface/80 backdrop-blur-xl",
-            "border border-white/[0.08]",
-            "hover:border-primary/40 hover:bg-primary/5",
-            "transition-all duration-300",
-            "shadow-lg"
-          )}
+    <div className="fixed top-0 left-0 right-0 z-50 pointer-events-none">
+      {/* Centered Navigation Container */}
+      <div className="flex flex-col items-center pt-2 md:pt-3">
+        {/* Hat Logo - Centered above dock */}
+        <motion.div
+          initial={{ y: -50, opacity: 0, scale: 0.8 }}
+          animate={{ y: 0, opacity: 1, scale: 1 }}
+          transition={{ delay: 0.1, type: "spring", stiffness: 100, damping: 15 }}
+          className="pointer-events-auto mb-[-20px] md:mb-[-28px] z-10"
         >
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center">
-            <Sparkles className="h-3.5 w-3.5 text-white" />
-          </div>
-          <span className="font-semibold text-textPrimary text-sm hidden md:block">Jestfly</span>
-        </Link>
-      </motion.div>
-    </>
+          <Link to={createPageUrl("Landing")}>
+            <img 
+              src={HAT_LOGO_URL} 
+              alt="Jestfly"
+              className="h-16 md:h-24 w-auto object-contain drop-shadow-[0_0_30px_rgba(79,70,229,0.5)] hover:drop-shadow-[0_0_40px_rgba(124,58,237,0.7)] transition-all duration-300 hover:scale-105"
+            />
+          </Link>
+        </motion.div>
+
+        {/* Floating Dock */}
+        <motion.div
+          initial={{ y: -100, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.2, type: "spring", stiffness: 100, damping: 20 }}
+          className="pointer-events-auto"
+        >
+          <FloatingDock 
+            items={dockItems}
+            desktopClassName="shadow-[0_8px_32px_rgba(0,0,0,0.5),0_0_60px_-10px_rgba(79,70,229,0.3)]"
+            mobileClassName="shadow-[0_8px_32px_rgba(0,0,0,0.5)]"
+          />
+        </motion.div>
+
+        {/* Text Logo - Below dock */}
+        <motion.div
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.4, type: "spring", stiffness: 100, damping: 20 }}
+          className="pointer-events-auto mt-[-8px] md:mt-[-12px]"
+        >
+          <Link to={createPageUrl("Landing")}>
+            <img 
+              src={TEXT_LOGO_URL} 
+              alt="JESTFLY"
+              className="h-6 md:h-10 w-auto object-contain drop-shadow-[0_0_20px_rgba(79,70,229,0.4)] hover:drop-shadow-[0_0_30px_rgba(124,58,237,0.6)] transition-all duration-300"
+            />
+          </Link>
+        </motion.div>
+      </div>
+    </div>
   );
 };
 
