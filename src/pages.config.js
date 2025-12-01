@@ -72,6 +72,7 @@ import NFTCollection from './pages/NFTCollection';
 import PublicLive from './pages/PublicLive';
 import FlowResult from './pages/FlowResult';
 import AdminRoadmap from './pages/AdminRoadmap';
+import ArchitectureCanvas from './pages/ArchitectureCanvas';
 import __Layout from './Layout.jsx';
 
 
@@ -150,6 +151,7 @@ export const PAGES = {
     "PublicLive": PublicLive,
     "FlowResult": FlowResult,
     "AdminRoadmap": AdminRoadmap,
+    "ArchitectureCanvas": ArchitectureCanvas,
 }
 
 export const pagesConfig = {
