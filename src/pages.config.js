@@ -75,6 +75,7 @@ import AdminRoadmap from './pages/AdminRoadmap';
 import ArchitectureCanvas from './pages/ArchitectureCanvas';
 import AdminArchitectureAudit from './pages/AdminArchitectureAudit';
 import AdminExportData from './pages/AdminExportData';
+import PublicRadio from './pages/PublicRadio';
 import __Layout from './Layout.jsx';
 
 
@@ -156,6 +157,7 @@ export const PAGES = {
     "ArchitectureCanvas": ArchitectureCanvas,
     "AdminArchitectureAudit": AdminArchitectureAudit,
     "AdminExportData": AdminExportData,
+    "PublicRadio": PublicRadio,
 }
 
 export const pagesConfig = {

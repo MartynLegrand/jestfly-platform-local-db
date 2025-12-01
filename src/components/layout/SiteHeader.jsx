@@ -58,6 +58,16 @@ const LiveIcon = ({ className }) => (
   </svg>
 );
 
+// Radio
+const RadioIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
+    <path d="M4.75 8.75C4.75 7.64543 5.64543 6.75 6.75 6.75H17.25C18.3546 6.75 19.25 7.64543 19.25 8.75V17.25C19.25 18.3546 18.3546 19.25 17.25 19.25H6.75C5.64543 19.25 4.75 18.3546 4.75 17.25V8.75Z"/>
+    <path d="M8 13C8 11.8954 8.89543 11 10 11C11.1046 11 12 11.8954 12 13C12 14.1046 11.1046 15 10 15C8.89543 15 8 14.1046 8 13Z"/>
+    <path d="M15 12H16.5M15 15H16.5"/>
+    <path d="M7 6.75L16 4"/>
+  </svg>
+);
+
 // User/Login
 const UserIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
@@ -73,6 +83,7 @@ const navItems = [
   { id: 'center', icon: SpadeIcon, href: null, label: 'Jestfly', isCenter: true },
   { id: 'airdrop', icon: GiftIcon, href: 'PublicAirdrop', label: 'Airdrops' },
   { id: 'live', icon: LiveIcon, href: 'PublicLive', label: 'Live' },
+  { id: 'radio', icon: RadioIcon, href: 'PublicRadio', label: 'Radio' },
   { id: 'login', icon: UserIcon, href: null, label: 'Login', isLogin: true },
 ];
 
