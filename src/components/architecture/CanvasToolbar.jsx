@@ -5,7 +5,7 @@ import {
   Image, Link2, Trash2, Copy, Layers, Grid3X3, ZoomIn, ZoomOut, Maximize2,
   RefreshCw, Download, Upload, Undo2, Redo2, Lock, Unlock, Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight, ArrowUp, ArrowDown, ChevronDown,
-  Palette, PenTool, Minus, LayoutGrid, Wand2
+  Palette, PenTool, Minus, LayoutGrid, Wand2, History
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import JButton from "@/components/ui/JButton";
@@ -56,7 +56,8 @@ export default function CanvasToolbar({
   onAddAnnotation,
   selectedColor,
   setSelectedColor,
-  onAutoLayout
+  onAutoLayout,
+  onShowChangelog
 }) {
   const [showShapes, setShowShapes] = useState(false);
   const [showAnnotations, setShowAnnotations] = useState(false);
@@ -290,6 +291,15 @@ export default function CanvasToolbar({
         <button onClick={onImport} className="p-2 hover:bg-gray-800 rounded-lg text-gray-400 hover:text-white" title="Importar">
           <Upload className="w-4 h-4" />
         </button>
+
+        {onShowChangelog && (
+          <>
+            <div className="w-px h-6 bg-gray-700" />
+            <button onClick={onShowChangelog} className="p-2 hover:bg-amber-500/20 rounded-lg text-amber-400 hover:text-amber-300" title="Histórico de Alterações">
+              <History className="w-4 h-4" />
+            </button>
+          </>
+        )}
       </div>
     </>
   );
