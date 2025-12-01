@@ -43,17 +43,19 @@ const BasicCard = ({
   const [productSlide, setProductSlide] = useState(0);
 
   // Rarity agora é apenas nome + cor customizável (sistema de selos)
-  // A cor vem das props primaryColor/secondaryColor, rarity é só label
-  const rarityConfig = {
-    // Defaults se não customizado
-    Common: { color: primaryColor || '#6B7280', glow: `${primaryColor || '#6B7280'}60` },
-    Uncommon: { color: primaryColor || '#10B981', glow: `${primaryColor || '#10B981'}60` },
-    Rare: { color: primaryColor || '#3B82F6', glow: `${primaryColor || '#3B82F6'}60` },
-    Epic: { color: primaryColor || '#8B5CF6', glow: `${primaryColor || '#8B5CF6'}60` },
-    Legendary: { color: primaryColor || '#F59E0B', glow: `${primaryColor || '#F59E0B'}60` },
-    // Custom rarity usa as cores do card
-    custom: { color: primaryColor, glow: `${primaryColor}60` },
+  // Se rarityColor foi passado, usa ela; senão usa defaults
+  const defaultRarityColors = {
+    Common: '#6B7280',
+    Uncommon: '#10B981',
+    Rare: '#3B82F6',
+    Epic: '#8B5CF6',
+    Legendary: '#F59E0B',
+    Mythic: '#EF4444',
+    Divine: '#EC4899',
   };
+
+  // Usa rarityColor se disponível, senão default do rarity, senão primaryColor
+  const finalRarityColor = rarityColor || defaultRarityColors[rarity] || primaryColor;
 
   const stickerStyles = {
     holo: `conic-gradient(from var(--angle), #ff0080, #ff8c00, #40e0d0, #8a2be2, #ff0080)`,
@@ -68,8 +70,11 @@ const BasicCard = ({
     shimmer: 'stickerShimmer 2s ease-in-out infinite',
   };
 
-  // Se a raridade não está nos presets, usa custom com as cores do card
-  const currentRarity = rarityConfig[rarity] || { color: primaryColor, glow: `${primaryColor}60` };
+  // Rarity config final
+  const currentRarity = { 
+    color: finalRarityColor, 
+    glow: `${finalRarityColor}60` 
+  };
 
   const handleMouseMove = (e) => {
     if (!cardRef.current || isFlipped) return;
