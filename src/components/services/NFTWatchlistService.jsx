@@ -13,6 +13,7 @@ class NFTWatchlistServiceClass {
   async addToWatchlist(userId, tokenId, options = {}) {
     const { priceAlert, notifyOnSale, notifyOnTransfer } = options;
 
+    // Verificar se já está na watchlist
     const existing = await base44.entities.NFTWatchlist.filter({
       user_id: userId,
       token_id: tokenId,
@@ -22,6 +23,7 @@ class NFTWatchlistServiceClass {
       throw new Error('NFT já está na sua watchlist');
     }
 
+    // Buscar informações do NFT
     const nfts = await base44.entities.JestToken.filter({ id: tokenId });
     const nft = nfts[0];
 
@@ -62,6 +64,7 @@ class NFTWatchlistServiceClass {
     }
 
     await base44.entities.NFTWatchlist.delete(items[0].id);
+
     return { success: true };
   }
 
@@ -72,6 +75,7 @@ class NFTWatchlistServiceClass {
     if (item.user_id !== userId) throw new Error('Sem permissão');
 
     await base44.entities.NFTWatchlist.update(watchlistItemId, updates);
+
     return { success: true };
   }
 
@@ -81,11 +85,13 @@ class NFTWatchlistServiceClass {
       '-created_date'
     );
 
+    // Atualizar preços atuais
     const enriched = await Promise.all(items.map(async item => {
       const nfts = await base44.entities.JestToken.filter({ id: item.token_id });
       const nft = nfts[0];
       
       if (nft) {
+        // Atualizar preço no watchlist se mudou
         if (nft.price !== item.current_price) {
           await base44.entities.NFTWatchlist.update(item.id, {
             current_price: nft.price || 0,
@@ -121,10 +127,60 @@ class NFTWatchlistServiceClass {
     return items.length > 0;
   }
 
+  async getWatchlistCount(userId) {
+    const items = await base44.entities.NFTWatchlist.filter({ user_id: userId });
+    return items.length;
+  }
+
+  // ============== PRICE ALERTS ==============
+
+  async setPriceAlert(userId, tokenId, alertType, price) {
+    const items = await base44.entities.NFTWatchlist.filter({
+      user_id: userId,
+      token_id: tokenId,
+    });
+
+    if (items.length === 0) {
+      // Adicionar à watchlist primeiro
+      await this.addToWatchlist(userId, tokenId, {
+        priceAlert: alertType === 'below' ? { below: price } : { above: price },
+      });
+    } else {
+      const updates = alertType === 'below' 
+        ? { price_alert_below: price }
+        : { price_alert_above: price };
+      
+      await base44.entities.NFTWatchlist.update(items[0].id, updates);
+    }
+
+    return { success: true };
+  }
+
+  async removePriceAlert(userId, tokenId, alertType) {
+    const items = await base44.entities.NFTWatchlist.filter({
+      user_id: userId,
+      token_id: tokenId,
+    });
+
+    if (items.length === 0) {
+      throw new Error('NFT não está na watchlist');
+    }
+
+    const updates = alertType === 'below'
+      ? { price_alert_below: null }
+      : { price_alert_above: null };
+
+    await base44.entities.NFTWatchlist.update(items[0].id, updates);
+
+    return { success: true };
+  }
+
   async checkPriceAlerts(tokenId, newPrice) {
+    // Buscar todos os watchlist items para este token
     const items = await base44.entities.NFTWatchlist.filter({ token_id: tokenId });
 
     for (const item of items) {
+      // Verificar alerta de preço abaixo
       if (item.price_alert_below && newPrice <= item.price_alert_below) {
         await NotificationService.create(item.user_id, {
           type: 'nft',
@@ -132,9 +188,11 @@ class NFTWatchlistServiceClass {
           message: `${item.token_name} está agora a ${newPrice} JC (abaixo de ${item.price_alert_below} JC)`,
           icon: 'TrendingDown',
           priority: 'high',
+          actionUrl: '/nft-marketplace',
         });
       }
 
+      // Verificar alerta de preço acima
       if (item.price_alert_above && newPrice >= item.price_alert_above) {
         await NotificationService.create(item.user_id, {
           type: 'nft',
@@ -142,51 +200,30 @@ class NFTWatchlistServiceClass {
           message: `${item.token_name} está agora a ${newPrice} JC (acima de ${item.price_alert_above} JC)`,
           icon: 'TrendingUp',
           priority: 'high',
+          actionUrl: '/nft-marketplace',
         });
       }
     }
+
+    return { success: true };
   }
 
-  async notifyOnSale(tokenId) {
-    const items = await base44.entities.NFTWatchlist.filter({
-      token_id: tokenId,
-      notify_on_sale: true,
-    });
+  // ============== STATS ==============
 
-    const nfts = await base44.entities.JestToken.filter({ id: tokenId });
-    const nft = nfts[0];
+  async getWatchlistStats(userId) {
+    const items = await this.getWatchlist(userId);
 
-    for (const item of items) {
-      await NotificationService.create(item.user_id, {
-        type: 'nft',
-        title: '🔔 NFT à Venda!',
-        message: `${nft.name} que você acompanha foi listado por ${nft.price} JC`,
-        icon: 'ShoppingBag',
-        priority: 'normal',
-      });
-    }
-  }
+    const totalValue = items.reduce((sum, i) => sum + (i.current_price || 0), 0);
+    const totalChange = items.reduce((sum, i) => sum + ((i.current_price || 0) - i.added_price), 0);
 
-  async notifyOnTransfer(tokenId, fromUserId, toUserId) {
-    const items = await base44.entities.NFTWatchlist.filter({
-      token_id: tokenId,
-      notify_on_transfer: true,
-    });
-
-    const nfts = await base44.entities.JestToken.filter({ id: tokenId });
-    const nft = nfts[0];
-
-    for (const item of items) {
-      if (item.user_id !== fromUserId && item.user_id !== toUserId) {
-        await NotificationService.create(item.user_id, {
-          type: 'nft',
-          title: '🔄 NFT Transferido',
-          message: `${nft.name} mudou de dono`,
-          icon: 'RefreshCw',
-          priority: 'low',
-        });
-      }
-    }
+    return {
+      total: items.length,
+      totalValue,
+      totalChange,
+      avgChange: items.length > 0 ? totalChange / items.length : 0,
+      listed: items.filter(i => i.is_listed).length,
+      staked: items.filter(i => i.is_staked).length,
+    };
   }
 }
 
