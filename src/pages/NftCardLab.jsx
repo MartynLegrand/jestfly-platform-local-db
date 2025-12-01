@@ -342,7 +342,7 @@ const NftCardLab = () => {
       case 'traditional':
         return { ...base, suit: cardData.suit, number: cardData.number, cardStock: cardData.cardStock, cornerStyle: cardData.cornerStyle, suitSize: cardData.suitSize, borderWidth: cardData.borderWidth, patternDensity: cardData.patternDensity, edgeWear: cardData.edgeWear, holoLetters: cardData.holoLetters, holoIcons: cardData.holoIcons, metalType: cardData.metalType, showBorderGlow: cardData.showBorderGlow, showReflection: cardData.showReflection };
       case 'mansion':
-        return { ...base, accessLevel: cardData.accessLevel, innerItem: { type: cardData.innerItemType, imageUrl: cardData.innerItemUrl, rotation: cardData.cubeRotation }, cubeSize: cardData.cubeSize };
+        return { ...base, accessLevel: cardData.accessLevel, innerItem: { type: cardData.innerItemType, imageUrl: cardData.innerItemUrl, rotation: cardData.cubeRotation }, cubeSize: cardData.cubeSize, metalType: cardData.mansionMetalType || 'gold', glowIntensity: cardData.glowIntensity || 80, parallaxIntensity: cardData.parallaxIntensity };
       case 'pass':
         return { ...base, passType: cardData.passType, neonIntensity: cardData.neonIntensity, scanlineEffect: cardData.scanlineEffect, perforationStyle: cardData.perforationStyle, orientation: cardData.orientation, eventDate: cardData.eventDate, venue: cardData.venue };
       default:
@@ -1347,7 +1347,7 @@ const NftCardLab = () => {
                     {activeStyle === 'mansion' && (
                       <div className="space-y-4 p-4 bg-[#0a0a0f] rounded-lg border border-amber-800/50">
                         <h4 className="font-medium text-amber-400 text-sm flex items-center gap-2">
-                          🏛️ Controles Mansion Access
+                          🏛️ Controles Mansion Access (Ultra Premium)
                         </h4>
                         <div className="grid grid-cols-2 gap-4">
                           <div>
@@ -1365,6 +1365,20 @@ const NftCardLab = () => {
                             </Select>
                           </div>
                           <div>
+                            <Label className="text-xs">Tipo de Metal</Label>
+                            <Select value={cardData.mansionMetalType || 'gold'} onValueChange={(v) => updateField('mansionMetalType', v)}>
+                              <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="gold">🥇 Ouro</SelectItem>
+                                <SelectItem value="platinum">⬜ Platina</SelectItem>
+                                <SelectItem value="chrome">🔘 Chrome</SelectItem>
+                                <SelectItem value="obsidian">⬛ Obsidian</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
                             <Label className="text-xs">Item Interno</Label>
                             <Select value={cardData.innerItemType} onValueChange={(v) => updateField('innerItemType', v)}>
                               <SelectTrigger className="mt-1 h-8 bg-transparent border-gray-700">
@@ -1375,6 +1389,8 @@ const NftCardLab = () => {
                                 <SelectItem value="crown">👑 Coroa</SelectItem>
                                 <SelectItem value="star">⭐ Estrela</SelectItem>
                                 <SelectItem value="gem">💎 Gema</SelectItem>
+                                <SelectItem value="building">🏛️ Mansion</SelectItem>
+                                <SelectItem value="shield">🛡️ Escudo</SelectItem>
                                 <SelectItem value="custom">📤 Customizado</SelectItem>
                               </SelectContent>
                             </Select>
@@ -1392,6 +1408,13 @@ const NftCardLab = () => {
                               <span className="text-xs text-amber-400">{cardData.parallaxIntensity}%</span>
                             </div>
                             <Slider value={[cardData.parallaxIntensity]} onValueChange={([v]) => updateField('parallaxIntensity', v)} max={100} step={5} />
+                          </div>
+                          <div>
+                            <div className="flex justify-between mb-2">
+                              <Label className="text-xs">Intensidade Glow</Label>
+                              <span className="text-xs text-amber-400">{cardData.glowIntensity || 80}%</span>
+                            </div>
+                            <Slider value={[cardData.glowIntensity || 80]} onValueChange={([v]) => updateField('glowIntensity', v)} max={100} step={5} />
                           </div>
                         </div>
                         <div className="flex items-center justify-between pt-2">
