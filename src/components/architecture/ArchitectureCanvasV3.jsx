@@ -115,25 +115,47 @@ function ConnectionLine({ from, to, edge, isSelected }) {
 function ZoneBackground({ zone, config, isVisible }) {
   if (!isVisible) return null;
   
+  const zoneColor = config.color || CATEGORY_CONFIG[zone]?.color || '#6B7280';
+  
   return (
     <div
-      className="absolute rounded-2xl border border-dashed pointer-events-none"
+      className="absolute rounded-2xl border pointer-events-none zone-bg overflow-hidden"
       style={{
         left: config.x,
         top: config.y,
         width: config.width,
         height: config.height,
-        borderColor: `${CATEGORY_CONFIG[zone]?.color || '#6B7280'}30`,
-        backgroundColor: `${CATEGORY_CONFIG[zone]?.color || '#6B7280'}05`
+        borderColor: `${zoneColor}25`,
+        backgroundColor: `${zoneColor}04`
       }}
     >
+      {/* Subtle gradient */}
       <div 
-        className="absolute -top-3 left-4 px-2 py-0.5 rounded text-xs font-medium"
+        className="absolute inset-0 opacity-30"
+        style={{
+          background: `linear-gradient(135deg, ${zoneColor}08 0%, transparent 60%)`
+        }}
+      />
+      
+      {/* Dot pattern */}
+      <div 
+        className="absolute inset-0 opacity-20"
+        style={{
+          backgroundImage: `radial-gradient(${zoneColor}30 1px, transparent 1px)`,
+          backgroundSize: '16px 16px'
+        }}
+      />
+      
+      {/* Label */}
+      <div 
+        className="absolute -top-3 left-4 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border"
         style={{ 
-          backgroundColor: `${CATEGORY_CONFIG[zone]?.color || '#6B7280'}20`,
-          color: CATEGORY_CONFIG[zone]?.color || '#6B7280'
+          backgroundColor: `${zoneColor}15`,
+          borderColor: `${zoneColor}30`,
+          color: zoneColor
         }}
       >
+        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: zoneColor }} />
         {config.label}
       </div>
     </div>
