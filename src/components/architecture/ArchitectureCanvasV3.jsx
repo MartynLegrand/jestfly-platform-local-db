@@ -1,8 +1,9 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from 'react';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
+import { throttle, debounce } from "lodash";
 import {
   Plus, Trash2, Save, Loader2, X, Layers, ChevronRight, ChevronDown,
   ZoomIn, ZoomOut, Maximize2, Power, PowerOff, RefreshCw, Download,
@@ -10,7 +11,7 @@ import {
   Link2, Unlink2, Search, Filter, Eye, EyeOff, Copy, MoreVertical,
   Database, Code2, Monitor, Server, Plug, Shield, FileText, Clock, Box,
   FolderKanban, Component, Table2, LayoutGrid, Users, TrendingUp, Globe, 
-  Bot, Zap, Lock, Unlock, ArrowRight, GitBranch, Network, Grip
+  Bot, Zap, Lock, Unlock, ArrowRight, GitBranch, Network, Grip, Sparkles
 } from "lucide-react";
 import JButton from "@/components/ui/JButton";
 import JBadge from "@/components/ui/JBadge";
@@ -36,6 +37,14 @@ const HEALTH_CONFIG = {
   maintenance: { color: '#6B7280', label: 'Manutenção', icon: Settings }
 };
 
+// === EDGE STATUS CONFIG ===
+const EDGE_STATUS_CONFIG = {
+  active: { color: '#22C55E', dashed: false, label: 'Ativo' },
+  inactive: { color: '#EF4444', dashed: true, label: 'Inativo' },
+  planned: { color: '#6B7280', dashed: true, label: 'Planejado' },
+  deprecated: { color: '#374151', dashed: true, label: 'Depreciado' }
+};
+
 // === ICON MAPPING ===
 const iconMap = {
   Layers, Database, Code2, Monitor, Server, Plug, Shield, Settings,
@@ -46,25 +55,32 @@ const iconMap = {
 
 const getIcon = (key) => iconMap[key] || Box;
 
-// === CATEGORY ZONES - Usa config do AutoLayout ===
+// === ZONE LAYOUT ===
 const ZONE_LAYOUT = ZONE_CONFIG;
 
-// === CONNECTION LINE WITH FLOW ANIMATION ===
-function ConnectionLine({ from, to, edge, isSelected }) {
-  if (!from || !to) return null;
+// === CONNECTION LINE - Otimizado com memo ===
+const ConnectionLine = memo(function ConnectionLine({ from, to, edge }) {
+  if (!from || !to || (from.x === 0 && from.y === 0) || (to.x === 0 && to.y === 0)) return null;
   
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const distance = Math.sqrt(dx * dx + dy * dy);
   
-  // Bezier curve for smooth connection
   const cpOffset = Math.min(Math.abs(dx) * 0.4, 80);
   const cpY = dy > 0 ? Math.min(dy * 0.2, 40) : Math.max(dy * 0.2, -40);
   const path = `M ${from.x} ${from.y} C ${from.x + cpOffset} ${from.y + cpY}, ${to.x - cpOffset} ${to.y - cpY}, ${to.x} ${to.y}`;
   
+  // Determine status
+  const status = edge?.status || (edge?.is_active !== false ? 'active' : 'inactive');
+  const statusConfig = EDGE_STATUS_CONFIG[status] || EDGE_STATUS_CONFIG.active;
+  
   const colors = { critical: '#EF4444', high: '#F59E0B', medium: '#3B82F6', low: '#6B7280' };
-  const strokeColor = edge?.is_active !== false ? (colors[edge?.criticality] || '#6366F1') : '#374151';
+  const strokeColor = edge?.is_active !== false ? (colors[edge?.criticality] || '#6366F1') : statusConfig.color;
   const animDuration = Math.max(1.5, distance / 150) + 's';
+
+  // Calculate midpoint for label
+  const midX = (from.x + to.x) / 2;
+  const midY = (from.y + to.y) / 2;
 
   return (
     <g className="pointer-events-none">
@@ -75,7 +91,6 @@ function ConnectionLine({ from, to, edge, isSelected }) {
         stroke={strokeColor} 
         strokeWidth={6} 
         opacity={0.08}
-        filter="blur(3px)"
       />
       
       {/* Main path */}
@@ -84,22 +99,19 @@ function ConnectionLine({ from, to, edge, isSelected }) {
         fill="none" 
         stroke={strokeColor} 
         strokeWidth={edge?.is_active !== false ? 2 : 1.5}
-        strokeDasharray={edge?.is_active !== false ? "0" : "6,4"}
-        opacity={edge?.is_active !== false ? 0.7 : 0.25}
+        strokeDasharray={statusConfig.dashed ? "6,4" : "0"}
+        opacity={edge?.is_active !== false ? 0.7 : 0.35}
         strokeLinecap="round"
       />
       
-      {/* Animated flow particles */}
-      {edge?.is_active !== false && (
+      {/* Animated particles only for active edges */}
+      {edge?.is_active !== false && status === 'active' && (
         <>
-          <circle r="4" fill={strokeColor} opacity={0.9}>
+          <circle r="3" fill={strokeColor} opacity={0.9}>
             <animateMotion dur={animDuration} repeatCount="indefinite" path={path} />
           </circle>
-          <circle r="3" fill="#fff" opacity={0.6}>
-            <animateMotion dur={animDuration} repeatCount="indefinite" path={path} begin="0.3s" />
-          </circle>
-          <circle r="2" fill={strokeColor} opacity={0.8}>
-            <animateMotion dur={animDuration} repeatCount="indefinite" path={path} begin="0.6s" />
+          <circle r="2" fill="#fff" opacity={0.5}>
+            <animateMotion dur={animDuration} repeatCount="indefinite" path={path} begin="0.4s" />
           </circle>
         </>
       )}
@@ -108,14 +120,43 @@ function ConnectionLine({ from, to, edge, isSelected }) {
       <polygon
         points={`${to.x - 8},${to.y - 5} ${to.x},${to.y} ${to.x - 8},${to.y + 5}`}
         fill={strokeColor}
-        opacity={edge?.is_active !== false ? 0.85 : 0.25}
+        opacity={edge?.is_active !== false ? 0.85 : 0.35}
       />
+
+      {/* Label on edge */}
+      {edge?.label && (
+        <g>
+          <rect 
+            x={midX - 30} y={midY - 8} 
+            width={60} height={16} 
+            rx={4} 
+            fill="#1F2937" 
+            stroke={strokeColor}
+            strokeWidth={0.5}
+            opacity={0.9}
+          />
+          <text 
+            x={midX} y={midY + 3} 
+            textAnchor="middle" 
+            className="text-[9px] fill-gray-300"
+          >
+            {edge.label}
+          </text>
+        </g>
+      )}
+
+      {/* Notes indicator */}
+      {edge?.notes && (
+        <circle cx={midX + 35} cy={midY} r={4} fill="#F59E0B" opacity={0.8}>
+          <title>{edge.notes}</title>
+        </circle>
+      )}
     </g>
   );
-}
+});
 
-// === ZONE BACKGROUND ===
-function ZoneBackground({ zone, config, isVisible }) {
+// === ZONE BACKGROUND - Memo ===
+const ZoneBackground = memo(function ZoneBackground({ zone, config, isVisible }) {
   if (!isVisible) return null;
   
   const zoneColor = config.color || CATEGORY_CONFIG[zone]?.color || '#6B7280';
@@ -132,15 +173,12 @@ function ZoneBackground({ zone, config, isVisible }) {
         backgroundColor: `${zoneColor}04`
       }}
     >
-      {/* Subtle gradient */}
       <div 
         className="absolute inset-0 opacity-30"
         style={{
           background: `linear-gradient(135deg, ${zoneColor}08 0%, transparent 60%)`
         }}
       />
-      
-      {/* Dot pattern */}
       <div 
         className="absolute inset-0 opacity-20"
         style={{
@@ -148,8 +186,6 @@ function ZoneBackground({ zone, config, isVisible }) {
           backgroundSize: '16px 16px'
         }}
       />
-      
-      {/* Label */}
       <div 
         className="absolute -top-3 left-4 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border"
         style={{ 
@@ -163,26 +199,44 @@ function ZoneBackground({ zone, config, isVisible }) {
       </div>
     </div>
   );
-}
+});
 
-// === COMPACT NODE ===
-function ArchNodeCompact({ node, isSelected, onSelect, onDragStart, scale }) {
+// === COMPACT NODE - Memo + local position state para drag fluido ===
+const ArchNodeCompact = memo(function ArchNodeCompact({ 
+  node, 
+  isSelected, 
+  onSelect, 
+  onDragStart,
+  localPosition 
+}) {
   const typeConfig = TYPE_CONFIG[node.type] || TYPE_CONFIG.other;
   const healthConfig = HEALTH_CONFIG[node.health_status] || HEALTH_CONFIG.operational;
+  const statusConfig = {
+    idea: { border: 'border-gray-500/30', bg: 'bg-gray-500/5' },
+    planned: { border: 'border-blue-500/30', bg: 'bg-blue-500/5' },
+    in_development: { border: 'border-amber-500/30', bg: 'bg-amber-500/5' },
+    active: { border: '', bg: '' },
+    deprecated: { border: 'border-red-500/30 opacity-50', bg: '' }
+  };
+  const nodeStatus = statusConfig[node.status] || statusConfig.active;
   const Icon = getIcon(node.icon_key || typeConfig.icon);
 
+  const posX = localPosition?.x ?? node.position_x ?? 100;
+  const posY = localPosition?.y ?? node.position_y ?? 100;
+
   return (
-    <motion.div
-      layoutId={`node-${node.id}`}
+    <div
       className={cn(
         "absolute select-none cursor-move group",
-        node.health_status === 'down' && "opacity-50"
+        node.health_status === 'down' && "opacity-50",
+        node.status === 'deprecated' && "opacity-40"
       )}
       style={{
-        left: node.position_x || 100,
-        top: node.position_y || 100,
+        left: posX,
+        top: posY,
         width: 200,
-        zIndex: isSelected ? 100 : 10
+        zIndex: isSelected ? 100 : 10,
+        willChange: 'transform'
       }}
       onMouseDown={(e) => {
         if (e.button === 0 && !e.target.closest('.node-handle')) {
@@ -196,7 +250,8 @@ function ArchNodeCompact({ node, isSelected, onSelect, onDragStart, scale }) {
         isSelected 
           ? "border-primary shadow-lg shadow-primary/20 ring-2 ring-primary/20" 
           : "border-gray-700/80 hover:border-gray-600",
-        node.health_status === 'down' && "border-red-500/40"
+        node.health_status === 'down' && "border-red-500/40",
+        nodeStatus.border
       )}>
         {/* Health bar */}
         <div className="h-1 w-full" style={{ backgroundColor: healthConfig.color }} />
@@ -205,7 +260,7 @@ function ArchNodeCompact({ node, isSelected, onSelect, onDragStart, scale }) {
           <div className="flex items-center gap-2.5">
             <div 
               className="p-2 rounded-lg shrink-0 relative"
-              style={{ backgroundColor: `${typeConfig.color}15`, borderColor: `${typeConfig.color}30` }}
+              style={{ backgroundColor: `${typeConfig.color}15` }}
             >
               <Icon className="w-4 h-4" style={{ color: typeConfig.color }} />
               <div 
@@ -220,10 +275,11 @@ function ArchNodeCompact({ node, isSelected, onSelect, onDragStart, scale }) {
               </h4>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="text-[10px] text-gray-500">{typeConfig.label}</span>
-                {node.config_payload?.file_path && (
-                  <code className="text-[9px] text-blue-400/80 truncate max-w-[100px]">
-                    {node.config_payload.file_path.split('/').pop()}
-                  </code>
+                {node.status === 'planned' && (
+                  <JBadge variant="info" size="sm" className="text-[8px] px-1 py-0">Planejado</JBadge>
+                )}
+                {node.status === 'in_development' && (
+                  <JBadge variant="warning" size="sm" className="text-[8px] px-1 py-0">Em Dev</JBadge>
                 )}
               </div>
             </div>
@@ -237,354 +293,56 @@ function ArchNodeCompact({ node, isSelected, onSelect, onDragStart, scale }) {
           <div className="mt-2 flex items-center gap-2">
             <div className="flex-1 h-1 bg-gray-800 rounded-full overflow-hidden">
               <div 
-                className="h-full rounded-full"
+                className="h-full rounded-full transition-all"
                 style={{ width: `${node.completion_score || 0}%`, backgroundColor: typeConfig.color }}
               />
             </div>
             <span className="text-[10px] text-gray-500">{node.completion_score || 0}%</span>
           </div>
+
+          {/* Quick info */}
+          {node.config_payload?.file_path && (
+            <div className="mt-1.5 flex items-center gap-1">
+              <FileText className="w-2.5 h-2.5 text-gray-600" />
+              <code className="text-[8px] text-gray-500 truncate">
+                {node.config_payload.file_path.split('/').pop()}
+              </code>
+            </div>
+          )}
         </div>
       </div>
       
       {/* Handles */}
-      <div className="node-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-800 border-2 border-gray-600 opacity-0 group-hover:opacity-100 transition-opacity" />
-      <div className="node-handle absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-800 border-2 border-primary opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+      <div className="node-handle absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-800 border-2 border-gray-600 opacity-0 group-hover:opacity-100 transition-opacity cursor-crosshair" />
+      <div className="node-handle absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-800 border-2 border-primary opacity-0 group-hover:opacity-100 transition-opacity cursor-crosshair flex items-center justify-center">
         <ArrowRight className="w-2 h-2 text-primary" />
       </div>
-    </motion.div>
+    </div>
   );
-}
-
-// === NODE EDITOR PANEL ===
-function NodeEditorPanel({ node, edges, allNodes, onClose, onUpdate, onDelete, onCreateEdge, onToggleEdge, onDeleteEdge }) {
-  const [activeTab, setActiveTab] = useState('general');
-  const [isEditing, setIsEditing] = useState(false);
-  const [editData, setEditData] = useState({});
-  const [configJson, setConfigJson] = useState('');
-
-  const typeConfig = TYPE_CONFIG[node?.type] || TYPE_CONFIG.other;
-  const healthConfig = HEALTH_CONFIG[node?.health_status] || HEALTH_CONFIG.operational;
-  const Icon = getIcon(node?.icon_key || typeConfig.icon);
-
-  useEffect(() => {
-    if (node) {
-      setEditData({
-        name: node.name || '',
-        short_label: node.short_label || '',
-        type: node.type || 'module',
-        level: node.level || 0,
-        description_simple: node.description_simple || '',
-        description_technical: node.description_technical || '',
-        health_status: node.health_status || 'operational',
-        is_critical: node.is_critical || false,
-        completion_score: node.completion_score || 0,
-      });
-      setConfigJson(JSON.stringify(node.config_payload || {}, null, 2));
-      setIsEditing(false);
-    }
-  }, [node?.id]);
-
-  if (!node) return null;
-
-  const nodeEdges = {
-    incoming: edges?.filter(e => e.to_node_id === node.id) || [],
-    outgoing: edges?.filter(e => e.from_node_id === node.id) || []
-  };
-
-  const getNodeName = (id) => allNodes?.find(n => n.id === id)?.name || 'Unknown';
-
-  const handleSave = async () => {
-    let configPayload = node.config_payload;
-    try {
-      configPayload = JSON.parse(configJson);
-    } catch (e) {
-      toast.error('JSON inválido');
-      return;
-    }
-    await onUpdate(node.id, { ...editData, config_payload: configPayload });
-    setIsEditing(false);
-    toast.success('Salvo!');
-  };
-
+}, (prev, next) => {
+  // Custom comparison for performance
   return (
-    <motion.div
-      initial={{ x: 400, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: 400, opacity: 0 }}
-      className="w-[400px] bg-gray-900 border-l border-gray-800 h-full flex flex-col overflow-hidden"
-    >
-      {/* Header */}
-      <div className="p-4 border-b border-gray-800 bg-gray-800/30 shrink-0">
-        <div className="flex items-start justify-between mb-3">
-          <div className="flex items-center gap-3">
-            <div 
-              className="p-2.5 rounded-xl relative"
-              style={{ backgroundColor: `${typeConfig.color}15` }}
-            >
-              <Icon className="w-5 h-5" style={{ color: typeConfig.color }} />
-              <div 
-                className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-gray-900"
-                style={{ backgroundColor: healthConfig.color }}
-              />
-            </div>
-            <div>
-              <h2 className="font-bold text-white text-sm">{node.name}</h2>
-              <p className="text-xs text-gray-500">{typeConfig.label} • Level {node.level}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-1.5 hover:bg-gray-800 rounded-lg">
-            <X className="w-4 h-4 text-gray-400" />
-          </button>
-        </div>
-
-        <div className="flex gap-2">
-          <JButton 
-            variant={isEditing ? "default" : "ghost"}
-            size="sm" 
-            onClick={() => isEditing ? handleSave() : setIsEditing(true)}
-          >
-            {isEditing ? <Save className="w-3 h-3 mr-1" /> : <Edit2 className="w-3 h-3 mr-1" />}
-            {isEditing ? 'Salvar' : 'Editar'}
-          </JButton>
-          {!isEditing && (
-            <JButton 
-              variant={node.health_status === 'operational' ? 'danger' : 'success'}
-              size="sm"
-              onClick={() => onUpdate(node.id, { 
-                health_status: node.health_status === 'operational' ? 'down' : 'operational' 
-              })}
-            >
-              {node.health_status === 'operational' ? <PowerOff className="w-3 h-3" /> : <Power className="w-3 h-3" />}
-            </JButton>
-          )}
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-        <TabsList className="mx-4 mt-3 bg-gray-800/50 shrink-0">
-          <TabsTrigger value="general" className="text-xs">Geral</TabsTrigger>
-          <TabsTrigger value="connections" className="text-xs">Conexões</TabsTrigger>
-          <TabsTrigger value="config" className="text-xs">Config</TabsTrigger>
-          <TabsTrigger value="code" className="text-xs">Código</TabsTrigger>
-        </TabsList>
-
-        <div className="flex-1 overflow-y-auto">
-          <TabsContent value="general" className="p-4 space-y-4 m-0">
-            {isEditing ? (
-              <>
-                <div>
-                  <label className="text-xs text-gray-400 mb-1 block">Nome</label>
-                  <Input
-                    value={editData.name}
-                    onChange={(e) => setEditData({ ...editData, name: e.target.value })}
-                    className="bg-gray-800 border-gray-700 text-sm"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs text-gray-400 mb-1 block">Tipo</label>
-                    <Select value={editData.type} onValueChange={(v) => setEditData({ ...editData, type: v })}>
-                      <SelectTrigger className="bg-gray-800 border-gray-700 text-sm">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(TYPE_CONFIG).map(([key, cfg]) => (
-                          <SelectItem key={key} value={key}>{cfg.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-400 mb-1 block">Status</label>
-                    <Select value={editData.health_status} onValueChange={(v) => setEditData({ ...editData, health_status: v })}>
-                      <SelectTrigger className="bg-gray-800 border-gray-700 text-sm">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(HEALTH_CONFIG).map(([key, cfg]) => (
-                          <SelectItem key={key} value={key}>{cfg.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-gray-400">Crítico</span>
-                  <Switch
-                    checked={editData.is_critical}
-                    onCheckedChange={(v) => setEditData({ ...editData, is_critical: v })}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-400 mb-1 block">Descrição</label>
-                  <Textarea
-                    value={editData.description_simple}
-                    onChange={(e) => setEditData({ ...editData, description_simple: e.target.value })}
-                    className="bg-gray-800 border-gray-700 text-sm"
-                    rows={2}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="bg-gray-800/50 rounded-xl p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <JBadge variant={node.health_status === 'operational' ? 'success' : node.health_status === 'degraded' ? 'warning' : 'danger'}>
-                      {healthConfig.label}
-                    </JBadge>
-                    {node.is_critical && <JBadge variant="warning">Crítico</JBadge>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-1.5 bg-gray-700 rounded-full overflow-hidden">
-                      <div className="h-full rounded-full" style={{ width: `${node.completion_score}%`, backgroundColor: typeConfig.color }} />
-                    </div>
-                    <span className="text-xs text-gray-400">{node.completion_score}%</span>
-                  </div>
-                </div>
-                {node.description_simple && (
-                  <div>
-                    <h4 className="text-xs text-gray-500 mb-1">Descrição</h4>
-                    <p className="text-sm text-gray-300">{node.description_simple}</p>
-                  </div>
-                )}
-                {node.description_technical && (
-                  <div>
-                    <h4 className="text-xs text-gray-500 mb-1">Técnico</h4>
-                    <pre className="text-xs text-gray-400 bg-gray-800/50 rounded-lg p-2 whitespace-pre-wrap">{node.description_technical}</pre>
-                  </div>
-                )}
-              </>
-            )}
-          </TabsContent>
-
-          <TabsContent value="connections" className="p-4 space-y-4 m-0">
-            <div>
-              <h4 className="text-xs font-medium text-gray-400 mb-2 flex items-center gap-1">
-                <ArrowRight className="w-3 h-3" /> Saindo ({nodeEdges.outgoing.length})
-              </h4>
-              {nodeEdges.outgoing.length === 0 ? (
-                <p className="text-xs text-gray-600">Nenhuma</p>
-              ) : (
-                <div className="space-y-1">
-                  {nodeEdges.outgoing.map(edge => (
-                    <div key={edge.id} className={cn(
-                      "flex items-center justify-between p-2 rounded-lg border text-sm",
-                      edge.is_active ? "bg-gray-800/30 border-gray-700" : "bg-red-500/10 border-red-500/30"
-                    )}>
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className={cn("w-1.5 h-1.5 rounded-full shrink-0", edge.is_active ? "bg-emerald-500" : "bg-red-500")} />
-                        <span className="truncate text-white">{getNodeName(edge.to_node_id)}</span>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button onClick={() => onToggleEdge(edge.id, !edge.is_active)} className="p-1 hover:bg-gray-700 rounded">
-                          {edge.is_active ? <Unlink2 className="w-3 h-3 text-gray-400" /> : <Link2 className="w-3 h-3 text-emerald-400" />}
-                        </button>
-                        <button onClick={() => onDeleteEdge(edge.id)} className="p-1 hover:bg-red-500/20 rounded">
-                          <Trash2 className="w-3 h-3 text-gray-400 hover:text-red-400" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <h4 className="text-xs font-medium text-gray-400 mb-2 flex items-center gap-1">
-                <ChevronRight className="w-3 h-3 rotate-180" /> Entrando ({nodeEdges.incoming.length})
-              </h4>
-              {nodeEdges.incoming.length === 0 ? (
-                <p className="text-xs text-gray-600">Nenhuma</p>
-              ) : (
-                <div className="space-y-1">
-                  {nodeEdges.incoming.map(edge => (
-                    <div key={edge.id} className="flex items-center gap-2 p-2 rounded-lg bg-gray-800/30 border border-gray-700 text-sm">
-                      <div className={cn("w-1.5 h-1.5 rounded-full shrink-0", edge.is_active ? "bg-emerald-500" : "bg-red-500")} />
-                      <span className="truncate text-white flex-1">{getNodeName(edge.from_node_id)}</span>
-                      <JBadge variant={edge.criticality === 'critical' ? 'danger' : 'outline'} size="sm">{edge.criticality}</JBadge>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="config" className="p-4 m-0">
-            <h4 className="text-xs font-medium text-gray-400 mb-2">Config Payload</h4>
-            {isEditing ? (
-              <Textarea
-                value={configJson}
-                onChange={(e) => setConfigJson(e.target.value)}
-                className="bg-gray-800 border-gray-700 font-mono text-xs"
-                rows={12}
-              />
-            ) : (
-              <pre className="text-xs text-gray-400 bg-gray-800/50 rounded-lg p-3 overflow-auto max-h-80 font-mono">
-                {JSON.stringify(node.config_payload || {}, null, 2)}
-              </pre>
-            )}
-          </TabsContent>
-
-          <TabsContent value="code" className="p-4 m-0">
-            {node.config_payload?.file_path ? (
-              <div className="space-y-3">
-                <div>
-                  <h4 className="text-xs font-medium text-gray-400 mb-1">Arquivo</h4>
-                  <code className="text-sm text-blue-400 bg-blue-500/10 px-2 py-1 rounded block">
-                    {node.config_payload.file_path}
-                  </code>
-                </div>
-                {node.config_payload.component_name && (
-                  <div>
-                    <h4 className="text-xs font-medium text-gray-400 mb-1">Componente</h4>
-                    <code className="text-sm text-purple-400 bg-purple-500/10 px-2 py-1 rounded block">
-                      {node.config_payload.component_name}
-                    </code>
-                  </div>
-                )}
-                {node.config_payload.entity_name && (
-                  <div>
-                    <h4 className="text-xs font-medium text-gray-400 mb-1">Entidade</h4>
-                    <code className="text-sm text-amber-400 bg-amber-500/10 px-2 py-1 rounded block">
-                      {node.config_payload.entity_name}
-                    </code>
-                  </div>
-                )}
-                <div className="text-xs text-gray-500 mt-4">
-                  <p>Este node está vinculado a um arquivo real da plataforma.</p>
-                  <p className="mt-1">Edite o config_payload para alterar comportamentos.</p>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-8">
-                <FileText className="w-8 h-8 text-gray-600 mx-auto mb-2" />
-                <p className="text-sm text-gray-500">Nenhum arquivo vinculado</p>
-                <p className="text-xs text-gray-600 mt-1">Edite o config_payload para vincular</p>
-              </div>
-            )}
-          </TabsContent>
-        </div>
-      </Tabs>
-
-      {/* Footer */}
-      <div className="p-3 border-t border-gray-800 shrink-0">
-        <JButton variant="danger" size="sm" className="w-full" onClick={() => onDelete(node.id)}>
-          <Trash2 className="w-3 h-3 mr-1" /> Excluir Node
-        </JButton>
-      </div>
-    </motion.div>
+    prev.node.id === next.node.id &&
+    prev.node.name === next.node.name &&
+    prev.node.health_status === next.node.health_status &&
+    prev.node.completion_score === next.node.completion_score &&
+    prev.node.status === next.node.status &&
+    prev.isSelected === next.isSelected &&
+    prev.localPosition?.x === next.localPosition?.x &&
+    prev.localPosition?.y === next.localPosition?.y
   );
-}
+});
 
 // === CREATE NODE MODAL ===
-function CreateNodeModal({ isOpen, onClose, onCreate, position }) {
+function CreateNodeModal({ isOpen, onClose, onCreate, position, allNodes }) {
   const [data, setData] = useState({
     name: '',
     type: 'module',
     short_label: '',
     description_simple: '',
-    is_critical: false
+    is_critical: false,
+    parent_id: '',
+    status: 'active'
   });
 
   const handleCreate = async () => {
@@ -597,15 +355,17 @@ function CreateNodeModal({ isOpen, onClose, onCreate, position }) {
       position_x: position?.x || 100,
       position_y: position?.y || 100,
       health_status: 'operational',
-      status: 'active',
       completion_score: 0,
       config_payload: {}
     });
     onClose();
-    setData({ name: '', type: 'module', short_label: '', description_simple: '', is_critical: false });
+    setData({ name: '', type: 'module', short_label: '', description_simple: '', is_critical: false, parent_id: '', status: 'active' });
   };
 
   if (!isOpen) return null;
+
+  // Group nodes by level for parent selection
+  const parentOptions = (allNodes || []).filter(n => n.level < 4);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
@@ -616,23 +376,178 @@ function CreateNodeModal({ isOpen, onClose, onCreate, position }) {
       >
         <h2 className="text-lg font-bold text-white mb-4">Novo Node</h2>
         <div className="space-y-3">
-          <Input value={data.name} onChange={(e) => setData({ ...data, name: e.target.value })} placeholder="Nome" className="bg-gray-800 border-gray-700" />
-          <Select value={data.type} onValueChange={(v) => setData({ ...data, type: v })}>
-            <SelectTrigger className="bg-gray-800 border-gray-700"><SelectValue /></SelectTrigger>
+          <Input 
+            value={data.name} 
+            onChange={(e) => setData({ ...data, name: e.target.value })} 
+            placeholder="Nome do componente" 
+            className="bg-gray-800 border-gray-700" 
+          />
+          
+          <div className="grid grid-cols-2 gap-3">
+            <Select value={data.type} onValueChange={(v) => setData({ ...data, type: v })}>
+              <SelectTrigger className="bg-gray-800 border-gray-700"><SelectValue placeholder="Tipo" /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(TYPE_CONFIG).map(([key, cfg]) => (
+                  <SelectItem key={key} value={key}>{cfg.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={data.status} onValueChange={(v) => setData({ ...data, status: v })}>
+              <SelectTrigger className="bg-gray-800 border-gray-700"><SelectValue placeholder="Status" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="idea">Ideia</SelectItem>
+                <SelectItem value="planned">Planejado</SelectItem>
+                <SelectItem value="in_development">Em Desenvolvimento</SelectItem>
+                <SelectItem value="active">Ativo</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Select value={data.parent_id} onValueChange={(v) => setData({ ...data, parent_id: v })}>
+            <SelectTrigger className="bg-gray-800 border-gray-700">
+              <SelectValue placeholder="Node Pai (opcional)" />
+            </SelectTrigger>
             <SelectContent>
-              {Object.entries(TYPE_CONFIG).map(([key, cfg]) => (
-                <SelectItem key={key} value={key}>{cfg.label}</SelectItem>
+              <SelectItem value={null}>Nenhum (Raiz)</SelectItem>
+              {parentOptions.map((n) => (
+                <SelectItem key={n.id} value={n.id}>
+                  {'─'.repeat(n.level)} {n.name}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Input value={data.short_label} onChange={(e) => setData({ ...data, short_label: e.target.value })} placeholder="Label curto" className="bg-gray-800 border-gray-700" />
+
+          <Input 
+            value={data.short_label} 
+            onChange={(e) => setData({ ...data, short_label: e.target.value })} 
+            placeholder="Label curto (opcional)" 
+            className="bg-gray-800 border-gray-700" 
+          />
+
+          <Textarea
+            value={data.description_simple}
+            onChange={(e) => setData({ ...data, description_simple: e.target.value })}
+            placeholder="O que é isso? Para que serve?"
+            className="bg-gray-800 border-gray-700"
+            rows={2}
+          />
+
           <div className="flex items-center justify-between">
-            <span className="text-sm text-gray-400">Crítico?</span>
+            <span className="text-sm text-gray-400">Componente Crítico?</span>
             <Switch checked={data.is_critical} onCheckedChange={(v) => setData({ ...data, is_critical: v })} />
           </div>
         </div>
         <div className="flex gap-2 mt-5">
           <JButton className="flex-1" onClick={handleCreate}><Plus className="w-4 h-4 mr-1" /> Criar</JButton>
+          <JButton variant="ghost" onClick={onClose}>Cancelar</JButton>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+// === CREATE EDGE MODAL ===
+function CreateEdgeModal({ isOpen, onClose, onCreate, fromNode, allNodes }) {
+  const [data, setData] = useState({
+    to_node_id: '',
+    relation_type: 'hard_dependency',
+    criticality: 'medium',
+    status: 'active',
+    label: '',
+    notes: ''
+  });
+
+  const handleCreate = async () => {
+    if (!data.to_node_id) {
+      toast.error('Selecione o node destino');
+      return;
+    }
+    await onCreate({
+      from_node_id: fromNode.id,
+      ...data,
+      is_active: data.status === 'active'
+    });
+    onClose();
+    setData({ to_node_id: '', relation_type: 'hard_dependency', criticality: 'medium', status: 'active', label: '', notes: '' });
+  };
+
+  if (!isOpen || !fromNode) return null;
+
+  const availableNodes = (allNodes || []).filter(n => n.id !== fromNode.id);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        className="bg-gray-900 rounded-2xl border border-gray-700 w-full max-w-md p-5"
+      >
+        <h2 className="text-lg font-bold text-white mb-2">Nova Conexão</h2>
+        <p className="text-sm text-gray-500 mb-4">De: <span className="text-white">{fromNode.name}</span></p>
+        
+        <div className="space-y-3">
+          <Select value={data.to_node_id} onValueChange={(v) => setData({ ...data, to_node_id: v })}>
+            <SelectTrigger className="bg-gray-800 border-gray-700"><SelectValue placeholder="Conectar a..." /></SelectTrigger>
+            <SelectContent>
+              {availableNodes.map((n) => (
+                <SelectItem key={n.id} value={n.id}>{n.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Select value={data.relation_type} onValueChange={(v) => setData({ ...data, relation_type: v })}>
+              <SelectTrigger className="bg-gray-800 border-gray-700"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="hard_dependency">Dependência</SelectItem>
+                <SelectItem value="soft_dependency">Dep. Leve</SelectItem>
+                <SelectItem value="data_flow">Fluxo de Dados</SelectItem>
+                <SelectItem value="api_call">Chamada API</SelectItem>
+                <SelectItem value="event_trigger">Evento</SelectItem>
+                <SelectItem value="renders">Renderiza</SelectItem>
+                <SelectItem value="imports">Importa</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={data.status} onValueChange={(v) => setData({ ...data, status: v })}>
+              <SelectTrigger className="bg-gray-800 border-gray-700"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active">Ativo</SelectItem>
+                <SelectItem value="inactive">Inativo</SelectItem>
+                <SelectItem value="planned">Planejado</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Input 
+            value={data.label} 
+            onChange={(e) => setData({ ...data, label: e.target.value })} 
+            placeholder="Label na linha (ex: 'usa dados de')" 
+            className="bg-gray-800 border-gray-700" 
+          />
+
+          <Textarea
+            value={data.notes}
+            onChange={(e) => setData({ ...data, notes: e.target.value })}
+            placeholder="Notas/instruções sobre esta conexão..."
+            className="bg-gray-800 border-gray-700"
+            rows={2}
+          />
+
+          <Select value={data.criticality} onValueChange={(v) => setData({ ...data, criticality: v })}>
+            <SelectTrigger className="bg-gray-800 border-gray-700"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="low">Baixa</SelectItem>
+              <SelectItem value="medium">Média</SelectItem>
+              <SelectItem value="high">Alta</SelectItem>
+              <SelectItem value="critical">Crítica</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex gap-2 mt-5">
+          <JButton className="flex-1" onClick={handleCreate}><Link2 className="w-4 h-4 mr-1" /> Conectar</JButton>
           <JButton variant="ghost" onClick={onClose}>Cancelar</JButton>
         </div>
       </motion.div>
@@ -653,7 +568,10 @@ export default function ArchitectureCanvasV3() {
   const [selectedNode, setSelectedNode] = useState(null);
   const [draggingNode, setDraggingNode] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [localPositions, setLocalPositions] = useState({}); // For smooth dragging
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEdgeModal, setShowEdgeModal] = useState(false);
+  const [edgeFromNode, setEdgeFromNode] = useState(null);
   const [createPosition, setCreatePosition] = useState({ x: 100, y: 100 });
   const [activeTool, setActiveTool] = useState('select');
   const [showGrid, setShowGrid] = useState(true);
@@ -663,8 +581,9 @@ export default function ArchitectureCanvasV3() {
   const [draggingShape, setDraggingShape] = useState(null);
   const [selectedShape, setSelectedShape] = useState(null);
   const [visibleCategories, setVisibleCategories] = useState({});
-  const [viewMode, setViewMode] = useState('simplified'); // 'simplified' | 'advanced'
+  const [viewMode, setViewMode] = useState('simplified');
   const [codeEditorFile, setCodeEditorFile] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Data
   const { data: nodes = [], isLoading: loadingNodes, refetch: refetchNodes } = useQuery({
@@ -677,14 +596,12 @@ export default function ArchitectureCanvasV3() {
     queryFn: () => base44.entities.ArchitectureEdge.list()
   });
 
-  // Fetch node files
   const { data: nodeFiles = [] } = useQuery({
     queryKey: ['arch-node-files', selectedNode?.id],
     queryFn: () => base44.entities.ArchitectureNodeFile.filter({ node_id: selectedNode?.id }),
     enabled: !!selectedNode?.id
   });
 
-  // Fetch roadmap links
   const { data: roadmapLinks = [] } = useQuery({
     queryKey: ['arch-roadmap-links', selectedNode?.id],
     queryFn: () => base44.entities.ArchitectureNodeRoadmapItem.filter({ node_id: selectedNode?.id }),
@@ -704,12 +621,12 @@ export default function ArchitectureCanvasV3() {
 
   const deleteNodeMutation = useMutation({
     mutationFn: (id) => base44.entities.ArchitectureNode.update(id, { is_active: false }),
-    onSuccess: () => { refetchNodes(); refetchEdges(); setSelectedNode(null); toast.success('Node removido'); }
+    onSuccess: () => { refetchNodes(); refetchEdges(); setSelectedNode(null); toast.success('Node arquivado'); }
   });
 
   const createEdgeMutation = useMutation({
     mutationFn: (data) => base44.entities.ArchitectureEdge.create(data),
-    onSuccess: () => refetchEdges()
+    onSuccess: () => { refetchEdges(); toast.success('Conexão criada!'); }
   });
 
   const updateEdgeMutation = useMutation({
@@ -722,13 +639,44 @@ export default function ArchitectureCanvasV3() {
     onSuccess: () => { refetchEdges(); toast.success('Conexão removida'); }
   });
 
-  // Filtered nodes by category and view mode
-  const filteredNodes = filterNodesByViewMode(nodes, viewMode).filter(node => {
-    const cat = getCategoryForType(node.type);
-    return visibleCategories[cat] !== false;
-  });
+  // Debounced save position to DB
+  const debouncedSavePosition = useMemo(
+    () => debounce((nodeId, x, y) => {
+      base44.entities.ArchitectureNode.update(nodeId, { 
+        position_x: Math.round(x), 
+        position_y: Math.round(y) 
+      });
+    }, 300),
+    []
+  );
 
-  const nodeMap = nodes.reduce((acc, n) => { acc[n.id] = n; return acc; }, {});
+  // Filtered nodes
+  const filteredNodes = useMemo(() => {
+    let result = filterNodesByViewMode(nodes, viewMode);
+    
+    // Filter by category
+    result = result.filter(node => {
+      const cat = getCategoryForType(node.type);
+      return visibleCategories[cat] !== false;
+    });
+
+    // Filter by search
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(n => 
+        n.name?.toLowerCase().includes(q) ||
+        n.short_label?.toLowerCase().includes(q) ||
+        n.config_payload?.file_path?.toLowerCase().includes(q)
+      );
+    }
+
+    return result;
+  }, [nodes, viewMode, visibleCategories, searchQuery]);
+
+  const nodeMap = useMemo(() => 
+    nodes.reduce((acc, n) => { acc[n.id] = n; return acc; }, {}),
+    [nodes]
+  );
 
   // Handlers
   const handleDragStart = (e, nodeId) => {
@@ -737,8 +685,8 @@ export default function ArchitectureCanvasV3() {
     setDraggingNode(nodeId);
     const rect = canvasRef.current.getBoundingClientRect();
     setDragOffset({
-      x: (e.clientX - rect.left - offset.x) / scale - node.position_x,
-      y: (e.clientY - rect.top - offset.y) / scale - node.position_y
+      x: (e.clientX - rect.left - offset.x) / scale - (node.position_x || 0),
+      y: (e.clientY - rect.top - offset.y) / scale - (node.position_y || 0)
     });
   };
 
@@ -753,14 +701,23 @@ export default function ArchitectureCanvasV3() {
     });
   };
 
-  const handleMouseMove = useCallback((e) => {
+  // Throttled mouse move for smooth dragging
+  const handleMouseMove = useCallback(throttle((e) => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
 
     if (draggingNode) {
       const x = (e.clientX - rect.left - offset.x) / scale - dragOffset.x;
       const y = (e.clientY - rect.top - offset.y) / scale - dragOffset.y;
-      updateNodeMutation.mutate({ id: draggingNode, data: { position_x: Math.round(x), position_y: Math.round(y) } });
+      
+      // Update local position instantly for smooth visual
+      setLocalPositions(prev => ({
+        ...prev,
+        [draggingNode]: { x, y }
+      }));
+      
+      // Debounced save to DB
+      debouncedSavePosition(draggingNode, x, y);
     }
 
     if (draggingShape) {
@@ -772,13 +729,21 @@ export default function ArchitectureCanvasV3() {
     if (isPanning) {
       setOffset({ x: e.clientX - panStart.x, y: e.clientY - panStart.y });
     }
-  }, [draggingNode, draggingShape, dragOffset, scale, offset, isPanning, panStart]);
+  }, 16), [draggingNode, draggingShape, dragOffset, scale, offset, isPanning, panStart, debouncedSavePosition]);
 
   const handleMouseUp = useCallback(() => {
+    if (draggingNode) {
+      // Clear local position, use DB value on next render
+      setLocalPositions(prev => {
+        const { [draggingNode]: _, ...rest } = prev;
+        return rest;
+      });
+      refetchNodes(); // Sync with DB
+    }
     setDraggingNode(null);
     setDraggingShape(null);
     setIsPanning(false);
-  }, []);
+  }, [draggingNode, refetchNodes]);
 
   useEffect(() => {
     window.addEventListener('mousemove', handleMouseMove);
@@ -825,30 +790,29 @@ export default function ArchitectureCanvasV3() {
 
   const handleAddAnnotation = (type) => handleAddShape(type);
 
-  const handleZoom = (delta) => setScale(prev => Math.max(0.2, Math.min(2, prev + delta)));
+  const handleZoom = (delta) => setScale(prev => Math.max(0.15, Math.min(2.5, prev + delta)));
 
-  // Auto-layout handler
   const handleAutoLayout = useCallback(async () => {
     const positions = calculateAutoLayout(nodes);
     
-    // Batch update all node positions
-    for (const node of nodes) {
+    const updates = nodes.map(node => {
       const pos = positions[node.id];
       if (pos && (pos.x !== node.position_x || pos.y !== node.position_y)) {
-        await base44.entities.ArchitectureNode.update(node.id, {
+        return base44.entities.ArchitectureNode.update(node.id, {
           position_x: Math.round(pos.x),
           position_y: Math.round(pos.y)
         });
       }
-    }
-    
+      return null;
+    }).filter(Boolean);
+
+    await Promise.all(updates);
     refetchNodes();
-    toast.success('Layout reorganizado automaticamente!');
+    toast.success('Layout reorganizado!');
   }, [nodes, refetchNodes]);
 
   const handleWheel = useCallback((e) => {
     e.preventDefault();
-    // Zoom com scroll do mouse (sem precisar de Ctrl)
     const zoomDelta = e.deltaY > 0 ? -0.06 : 0.06;
     setScale(prev => Math.max(0.15, Math.min(2.5, prev + zoomDelta)));
   }, []);
@@ -861,24 +825,33 @@ export default function ArchitectureCanvasV3() {
     }
   }, [handleWheel]);
 
-  const getNodeOutput = (nodeId) => {
-    const node = nodeMap[nodeId];
-    if (!node) return { x: 0, y: 0 };
-    return { x: (node.position_x || 100) + 200, y: (node.position_y || 100) + 40 };
-  };
+  // Memoized edge positions
+  const edgePositions = useMemo(() => {
+    return edges.map(edge => {
+      const fromNode = nodeMap[edge.from_node_id];
+      const toNode = nodeMap[edge.to_node_id];
+      
+      const fromPos = localPositions[edge.from_node_id] || 
+        { x: fromNode?.position_x || 0, y: fromNode?.position_y || 0 };
+      const toPos = localPositions[edge.to_node_id] || 
+        { x: toNode?.position_x || 0, y: toNode?.position_y || 0 };
 
-  const getNodeInput = (nodeId) => {
-    const node = nodeMap[nodeId];
-    if (!node) return { x: 0, y: 0 };
-    return { x: node.position_x || 100, y: (node.position_y || 100) + 40 };
-  };
+      return {
+        edge,
+        from: { x: fromPos.x + 200, y: fromPos.y + 40 },
+        to: { x: toPos.x, y: toPos.y + 40 }
+      };
+    });
+  }, [edges, nodeMap, localPositions]);
 
-  const stats = {
+  const stats = useMemo(() => ({
     total: nodes.length,
     operational: nodes.filter(n => n.health_status === 'operational').length,
     degraded: nodes.filter(n => n.health_status === 'degraded').length,
-    down: nodes.filter(n => n.health_status === 'down').length
-  };
+    down: nodes.filter(n => n.health_status === 'down').length,
+    planned: nodes.filter(n => n.status === 'planned').length,
+    inDev: nodes.filter(n => n.status === 'in_development').length
+  }), [nodes]);
 
   if (loadingNodes) {
     return (
@@ -895,15 +868,32 @@ export default function ArchitectureCanvasV3() {
       {/* Canvas */}
       <div className="flex-1 flex flex-col relative overflow-hidden">
         {/* Stats Bar */}
-        <div className="absolute top-4 left-16 z-20 flex items-center gap-3">
+        <div className="absolute top-4 left-16 z-20 flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2 bg-gray-900/95 backdrop-blur-sm px-3 py-2 rounded-xl border border-gray-800">
             <span className="text-sm text-gray-400">{stats.total} nodes</span>
             <div className="w-px h-4 bg-gray-700" />
-            <div className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4 text-emerald-500" /><span className="text-sm text-white">{stats.operational}</span></div>
-            <div className="flex items-center gap-1"><AlertTriangle className="w-4 h-4 text-amber-500" /><span className="text-sm text-white">{stats.degraded}</span></div>
-            <div className="flex items-center gap-1"><XCircle className="w-4 h-4 text-red-500" /><span className="text-sm text-white">{stats.down}</span></div>
+            <div className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /><span className="text-xs text-white">{stats.operational}</span></div>
+            <div className="flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5 text-amber-500" /><span className="text-xs text-white">{stats.degraded}</span></div>
+            <div className="flex items-center gap-1"><XCircle className="w-3.5 h-3.5 text-red-500" /><span className="text-xs text-white">{stats.down}</span></div>
+            {stats.planned > 0 && (
+              <>
+                <div className="w-px h-4 bg-gray-700" />
+                <div className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-blue-500" /><span className="text-xs text-white">{stats.planned}</span></div>
+              </>
+            )}
           </div>
           <ViewModeToggle mode={viewMode} onChange={setViewMode} />
+          
+          {/* Search */}
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-500" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar..."
+              className="pl-8 h-8 w-40 bg-gray-900/95 border-gray-800 text-sm"
+            />
+          </div>
         </div>
 
         {/* Toolbar */}
@@ -947,7 +937,10 @@ export default function ArchitectureCanvasV3() {
         {/* Canvas Area */}
         <div
           ref={canvasRef}
-          className={cn("flex-1 relative", isPanning ? "cursor-grabbing" : activeTool === 'pan' ? "cursor-grab" : activeTool === 'node' ? "cursor-crosshair" : "cursor-default")}
+          className={cn(
+            "flex-1 relative", 
+            isPanning ? "cursor-grabbing" : activeTool === 'pan' ? "cursor-grab" : activeTool === 'node' ? "cursor-crosshair" : "cursor-default"
+          )}
           onMouseDown={handleCanvasMouseDown}
         >
           {/* Grid */}
@@ -970,9 +963,12 @@ export default function ArchitectureCanvasV3() {
           </div>
 
           {/* SVG Connections */}
-          <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: '0 0' }}>
-            {edges.map(edge => (
-              <ConnectionLine key={edge.id} edge={edge} from={getNodeOutput(edge.from_node_id)} to={getNodeInput(edge.to_node_id)} />
+          <svg 
+            className="absolute inset-0 w-full h-full pointer-events-none" 
+            style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: '0 0' }}
+          >
+            {edgePositions.map(({ edge, from, to }) => (
+              <ConnectionLine key={edge.id} edge={edge} from={from} to={to} />
             ))}
           </svg>
 
@@ -1001,7 +997,7 @@ export default function ArchitectureCanvasV3() {
                 isSelected={selectedNode?.id === node.id}
                 onSelect={setSelectedNode}
                 onDragStart={handleDragStart}
-                scale={scale}
+                localPosition={localPositions[node.id]}
               />
             ))}
           </div>
@@ -1012,9 +1008,35 @@ export default function ArchitectureCanvasV3() {
               <div className="text-center">
                 <Network className="w-16 h-16 text-gray-700 mx-auto mb-4" />
                 <p className="text-gray-500 mb-4">Nenhum node na arquitetura</p>
-                <JButton onClick={() => setShowCreateModal(true)} className="pointer-events-auto"><Plus className="w-4 h-4 mr-2" />Criar Node</JButton>
+                <JButton onClick={() => setShowCreateModal(true)} className="pointer-events-auto">
+                  <Plus className="w-4 h-4 mr-2" />Criar Node
+                </JButton>
               </div>
             </div>
+          )}
+        </div>
+
+        {/* Quick Actions FAB */}
+        <div className="absolute bottom-6 right-6 flex flex-col gap-2">
+          <JButton 
+            size="icon" 
+            className="rounded-full w-12 h-12 shadow-lg"
+            onClick={() => setShowCreateModal(true)}
+          >
+            <Plus className="w-5 h-5" />
+          </JButton>
+          {selectedNode && (
+            <JButton 
+              size="icon" 
+              variant="secondary"
+              className="rounded-full w-10 h-10 shadow-lg"
+              onClick={() => {
+                setEdgeFromNode(selectedNode);
+                setShowEdgeModal(true);
+              }}
+            >
+              <Link2 className="w-4 h-4" />
+            </JButton>
           )}
         </div>
       </div>
@@ -1041,6 +1063,10 @@ export default function ArchitectureCanvasV3() {
               }
             }}
             onOpenCodeEditor={(file) => setCodeEditorFile(file)}
+            onCreateEdge={() => {
+              setEdgeFromNode(selectedNodeData);
+              setShowEdgeModal(true);
+            }}
           />
         )}
       </AnimatePresence>
@@ -1056,12 +1082,22 @@ export default function ArchitectureCanvasV3() {
         }}
       />
 
-      {/* Create Modal */}
+      {/* Create Node Modal */}
       <CreateNodeModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onCreate={(data) => createNodeMutation.mutate(data)}
         position={createPosition}
+        allNodes={nodes}
+      />
+
+      {/* Create Edge Modal */}
+      <CreateEdgeModal
+        isOpen={showEdgeModal}
+        onClose={() => { setShowEdgeModal(false); setEdgeFromNode(null); }}
+        onCreate={(data) => createEdgeMutation.mutate(data)}
+        fromNode={edgeFromNode}
+        allNodes={nodes}
       />
     </div>
   );
