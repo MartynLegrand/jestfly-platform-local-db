@@ -614,34 +614,95 @@ export default function ArchitectureCanvasV3() {
     enabled: !!selectedNode?.id
   });
 
-  // Mutations
+  // Mutations com changelog automático
   const createNodeMutation = useMutation({
-    mutationFn: (data) => base44.entities.ArchitectureNode.create(data),
+    mutationFn: async (data) => {
+      const node = await base44.entities.ArchitectureNode.create(data);
+      // Log automático
+      await base44.entities.ArchitectureChangeLog.create({
+        node_id: node.id,
+        change_type: 'create',
+        change_summary: `Node criado: ${data.name} (${data.type})`,
+        changed_by: (await base44.auth.me())?.email || 'system'
+      });
+      return node;
+    },
     onSuccess: () => { refetchNodes(); toast.success('Node criado!'); }
   });
 
   const updateNodeMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.ArchitectureNode.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const result = await base44.entities.ArchitectureNode.update(id, data);
+      // Log automático para mudanças significativas
+      if (data.health_status || data.status || data.config_payload) {
+        await base44.entities.ArchitectureChangeLog.create({
+          node_id: id,
+          change_type: 'update',
+          change_summary: `Node atualizado: ${data.name || 'propriedades'}`,
+          changed_by: (await base44.auth.me())?.email || 'system',
+          change_details: { updated_fields: Object.keys(data) }
+        });
+      }
+      return result;
+    },
     onSuccess: () => refetchNodes()
   });
 
   const deleteNodeMutation = useMutation({
-    mutationFn: (id) => base44.entities.ArchitectureNode.update(id, { is_active: false }),
+    mutationFn: async (id) => {
+      const node = nodes.find(n => n.id === id);
+      const result = await base44.entities.ArchitectureNode.update(id, { is_active: false });
+      await base44.entities.ArchitectureChangeLog.create({
+        node_id: id,
+        change_type: 'delete',
+        change_summary: `Node arquivado: ${node?.name}`,
+        changed_by: (await base44.auth.me())?.email || 'system'
+      });
+      return result;
+    },
     onSuccess: () => { refetchNodes(); refetchEdges(); setSelectedNode(null); toast.success('Node arquivado'); }
   });
 
   const createEdgeMutation = useMutation({
-    mutationFn: (data) => base44.entities.ArchitectureEdge.create(data),
+    mutationFn: async (data) => {
+      const edge = await base44.entities.ArchitectureEdge.create(data);
+      const fromNode = nodes.find(n => n.id === data.from_node_id);
+      const toNode = nodes.find(n => n.id === data.to_node_id);
+      await base44.entities.ArchitectureChangeLog.create({
+        change_type: 'link',
+        change_summary: `Conexão: ${fromNode?.name} → ${toNode?.name}`,
+        changed_by: (await base44.auth.me())?.email || 'system',
+        change_details: { relation_type: data.relation_type, status: data.status }
+      });
+      return edge;
+    },
     onSuccess: () => { refetchEdges(); toast.success('Conexão criada!'); }
   });
 
   const updateEdgeMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.ArchitectureEdge.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const result = await base44.entities.ArchitectureEdge.update(id, data);
+      if (data.is_active !== undefined) {
+        await base44.entities.ArchitectureChangeLog.create({
+          change_type: data.is_active ? 'link' : 'unlink',
+          change_summary: `Conexão ${data.is_active ? 'ativada' : 'desativada'}`,
+          changed_by: (await base44.auth.me())?.email || 'system'
+        });
+      }
+      return result;
+    },
     onSuccess: () => refetchEdges()
   });
 
   const deleteEdgeMutation = useMutation({
-    mutationFn: (id) => base44.entities.ArchitectureEdge.delete(id),
+    mutationFn: async (id) => {
+      await base44.entities.ArchitectureEdge.delete(id);
+      await base44.entities.ArchitectureChangeLog.create({
+        change_type: 'unlink',
+        change_summary: 'Conexão removida',
+        changed_by: (await base44.auth.me())?.email || 'system'
+      });
+    },
     onSuccess: () => { refetchEdges(); toast.success('Conexão removida'); }
   });
 
