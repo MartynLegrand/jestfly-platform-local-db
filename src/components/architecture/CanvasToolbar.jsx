@@ -5,7 +5,7 @@ import {
   Image, Link2, Trash2, Copy, Layers, Grid3X3, ZoomIn, ZoomOut, Maximize2,
   RefreshCw, Download, Upload, Undo2, Redo2, Lock, Unlock, Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight, ArrowUp, ArrowDown, ChevronDown,
-  Palette, PenTool, Minus, LayoutGrid, Wand2, History
+  Palette, PenTool, Minus, LayoutGrid, Wand2, History, Sparkles
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import JButton from "@/components/ui/JButton";
@@ -57,6 +57,7 @@ export default function CanvasToolbar({
   selectedColor,
   setSelectedColor,
   onAutoLayout,
+  onAutoLink,
   onShowChangelog
 }) {
   const [showShapes, setShowShapes] = useState(false);
@@ -279,6 +280,11 @@ export default function CanvasToolbar({
         {onAutoLayout && (
           <button onClick={onAutoLayout} className="p-2 hover:bg-primary/20 rounded-lg text-primary hover:text-primary transition-colors" title="Auto-Layout (Organizar)">
             <Wand2 className="w-4 h-4" />
+          </button>
+        )}
+        {onAutoLink && (
+          <button onClick={onAutoLink} className="p-2 hover:bg-emerald-500/20 rounded-lg text-emerald-400 hover:text-emerald-300 transition-colors" title="Auto-Link (Detectar conexões)">
+            <Sparkles className="w-4 h-4" />
           </button>
         )}
 
