@@ -57,11 +57,19 @@ export default function CodeEditorModal({ isOpen, onClose, file, onSave, related
     setValidationError(null);
     
     try {
-      const fileContent = await FileEditorService.readFile(fileToLoad.file_path);
-      setContent(fileContent);
-      setOriginalContent(fileContent);
-      setActiveFile(fileToLoad);
-      setHasChanges(false);
+      // Se o arquivo já tem conteúdo (gerado), usar ele
+      if (fileToLoad.content) {
+        setContent(fileToLoad.content);
+        setOriginalContent(fileToLoad.content);
+        setActiveFile(fileToLoad);
+        setHasChanges(false);
+      } else {
+        const fileContent = await FileEditorService.readFile(fileToLoad.file_path);
+        setContent(fileContent);
+        setOriginalContent(fileContent);
+        setActiveFile(fileToLoad);
+        setHasChanges(false);
+      }
       
       // Add to open files if not already there
       setOpenFiles(prev => {
