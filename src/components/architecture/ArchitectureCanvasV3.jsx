@@ -722,8 +722,8 @@ export default function ArchitectureCanvasV3() {
     onSuccess: () => { refetchEdges(); toast.success('Conexão removida'); }
   });
 
-  // Filtered nodes by category
-  const filteredNodes = nodes.filter(node => {
+  // Filtered nodes by category and view mode
+  const filteredNodes = filterNodesByViewMode(nodes, viewMode).filter(node => {
     const cat = getCategoryForType(node.type);
     return visibleCategories[cat] !== false;
   });
