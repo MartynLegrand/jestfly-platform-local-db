@@ -55,7 +55,8 @@ export default function CanvasToolbar({
   onAddShape,
   onAddAnnotation,
   selectedColor,
-  setSelectedColor
+  setSelectedColor,
+  onAutoLayout
 }) {
   const [showShapes, setShowShapes] = useState(false);
   const [showAnnotations, setShowAnnotations] = useState(false);
