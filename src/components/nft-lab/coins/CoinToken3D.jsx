@@ -8,64 +8,78 @@ import { Sparkles, Crown, Plane, Building2, Star, Gem, Zap, Shield, Diamond, Hex
  * Inspired by R3F metal rendering and cyber aesthetics
  */
 
-// Premium coin presets with hyper-realistic metal configs
+// Ultra-realistic metal coin presets with hyper-realistic rendering
 export const COIN_PRESETS = {
   jestcoin: {
     name: 'JestCoin',
     symbol: 'JC',
     icon: 'sparkles',
     colors: {
-      metalBase: '#6B21A8',     // Deep purple metal
-      metalLight: '#C4B5FD',    // Light purple shine
-      metalDark: '#3B0764',     // Dark purple shadow
-      holoStart: '#E879F9',     // Pink holo
-      holoMid: '#06B6D4',       // Cyan holo
-      holoEnd: '#A855F7',       // Purple holo
+      // Premium purple metal with realistic light behavior
+      metalBase: '#5B21B6',
+      metalLight: '#DDD6FE',
+      metalBright: '#F5F3FF',
+      metalMid: '#8B5CF6',
+      metalDark: '#3B0764',
+      metalShadow: '#1E1B4B',
+      holoStart: '#F472B6',
+      holoMid: '#22D3EE',
+      holoEnd: '#A78BFA',
       glow: '#A78BFA',
       edge: '#7C3AED',
-      innerRing: '#DDD6FE',
+      innerRing: '#EDE9FE',
     },
     pattern: 'cyber-circuit',
-    edgeNotches: 120,
-    surfaceFinish: 'brushed-radial', // brushed-radial, mirror, satin
+    edgeNotches: 144,
+    surfaceFinish: 'brushed-radial',
+    rimDepth: 8,
   },
   flycoin: {
     name: 'FlyCoin',
     symbol: 'FLY',
     icon: 'plane',
     colors: {
-      metalBase: '#0369A1',
-      metalLight: '#7DD3FC',
+      metalBase: '#0284C7',
+      metalLight: '#BAE6FD',
+      metalBright: '#F0F9FF',
+      metalMid: '#38BDF8',
       metalDark: '#0C4A6E',
+      metalShadow: '#082F49',
       holoStart: '#22D3EE',
-      holoMid: '#A5F3FC',
+      holoMid: '#67E8F9',
       holoEnd: '#0EA5E9',
       glow: '#38BDF8',
-      edge: '#0284C7',
-      innerRing: '#BAE6FD',
+      edge: '#0369A1',
+      innerRing: '#E0F2FE',
     },
     pattern: 'aero-lines',
-    edgeNotches: 100,
+    edgeNotches: 120,
     surfaceFinish: 'mirror',
+    rimDepth: 6,
   },
   mansioncoin: {
     name: 'MansionCoin',
     symbol: 'MC',
     icon: 'building',
     colors: {
-      metalBase: '#B45309',
-      metalLight: '#FDE68A',
-      metalDark: '#78350F',
-      holoStart: '#FBBF24',
-      holoMid: '#F59E0B',
-      holoEnd: '#D97706',
-      glow: '#FCD34D',
+      // True gold metal rendering
+      metalBase: '#9A7B2D',
+      metalLight: '#FFE5A0',
+      metalBright: '#FFFDF0',
+      metalMid: '#D4A846',
+      metalDark: '#5C4A1A',
+      metalShadow: '#3D2F0E',
+      holoStart: '#FCD34D',
+      holoMid: '#FBBF24',
+      holoEnd: '#F59E0B',
+      glow: '#FDE68A',
       edge: '#92400E',
       innerRing: '#FEF3C7',
     },
     pattern: 'luxury-geo',
-    edgeNotches: 80,
+    edgeNotches: 100,
     surfaceFinish: 'satin',
+    rimDepth: 10,
   },
 };
 
@@ -133,7 +147,12 @@ export default function CoinToken3D({
   };
   const s = sizes[size] || sizes.lg;
 
-  const { metalBase, metalLight, metalDark, holoStart, holoMid, holoEnd, glow, edge, innerRing } = config.colors;
+  const { 
+    metalBase, metalLight, metalBright = metalLight, metalMid = metalBase, 
+    metalDark, metalShadow = metalDark, 
+    holoStart, holoMid, holoEnd, glow, edge, innerRing 
+  } = config.colors;
+  const rimDepth = config.rimDepth || 8;
 
   const handleMouseMove = (e) => {
     if (!coinRef.current || !interactive) return;
@@ -275,52 +294,74 @@ export default function CoinToken3D({
           />
         )}
 
-        {/* Edge with realistic notches */}
+        {/* 3D Edge with ultra-realistic notches and depth */}
         <div
           className="absolute inset-0 rounded-full"
           style={{
             background: generateEdgeNotches(),
-            maskImage: `radial-gradient(circle, transparent 84%, black 85%, black 100%)`,
-            WebkitMaskImage: `radial-gradient(circle, transparent 84%, black 85%, black 100%)`,
+            maskImage: `radial-gradient(circle, transparent 82%, black 83%, black 100%)`,
+            WebkitMaskImage: `radial-gradient(circle, transparent 82%, black 83%, black 100%)`,
             boxShadow: `
-              0 ${s.edge}px ${s.edge * 2}px ${metalDark}80,
-              0 ${s.edge * 2}px ${s.edge * 4}px rgba(0,0,0,0.5)
+              0 ${rimDepth}px 0 ${metalShadow},
+              0 ${rimDepth + 2}px 0 ${metalDark}80,
+              0 ${rimDepth * 1.5}px ${rimDepth * 2}px ${metalDark}60,
+              0 ${rimDepth * 2}px ${rimDepth * 4}px rgba(0,0,0,0.6)
+            `,
+          }}
+        />
+        
+        {/* Outer bevel ring for 3D effect */}
+        <div
+          className="absolute inset-0 rounded-full pointer-events-none"
+          style={{
+            border: `2px solid ${metalBright}40`,
+            boxShadow: `
+              inset 0 2px 0 ${metalBright}30,
+              inset 0 -2px 0 ${metalShadow}50
             `,
           }}
         />
 
-        {/* 3D depth shadow */}
+        {/* 3D depth shadow with realistic layering */}
         <div
           className="absolute rounded-full"
           style={{
             inset: s.border,
             boxShadow: `
-              0 ${s.edge}px 0 ${metalDark},
-              0 ${s.edge + 2}px 0 ${metalDark}80,
-              0 ${s.edge + 4}px 0 ${metalDark}40,
-              inset 0 -${s.edge/2}px ${s.edge}px ${metalDark}60
+              0 ${rimDepth}px 0 ${metalDark},
+              0 ${rimDepth + 3}px 0 ${metalShadow}90,
+              0 ${rimDepth + 6}px 0 ${metalShadow}60,
+              inset 0 -${rimDepth/2}px ${rimDepth}px ${metalShadow}70
             `,
-            background: `linear-gradient(180deg, ${metalBase} 0%, ${metalDark} 100%)`,
+            background: `linear-gradient(180deg, 
+              ${metalMid} 0%, 
+              ${metalBase} 30%, 
+              ${metalDark} 70%, 
+              ${metalShadow} 100%
+            )`,
           }}
         />
 
-        {/* Main metallic face */}
+        {/* Main metallic face with hyper-realistic rendering */}
         <div
           className="absolute rounded-full overflow-hidden"
           style={{
             inset: s.border,
             background: `
-              radial-gradient(ellipse 120% 80% at ${lightX}% ${lightY}%, ${metalLight} 0%, transparent 50%),
-              linear-gradient(180deg, 
-                ${metalLight}40 0%, 
-                ${metalBase} 25%, 
-                ${metalDark} 75%, 
-                ${metalBase} 100%
+              radial-gradient(ellipse 100% 70% at ${lightX}% ${lightY}%, ${metalBright}90 0%, transparent 45%),
+              linear-gradient(${140 + (mousePos.x - 0.5) * 40}deg, 
+                ${metalBright}50 0%, 
+                ${metalLight} 15%,
+                ${metalMid} 35%, 
+                ${metalBase} 50%,
+                ${metalMid} 65%, 
+                ${metalLight} 85%,
+                ${metalBright}50 100%
               )
             `,
             boxShadow: `
-              inset 0 ${s.edge/2}px ${s.edge}px ${metalLight}80,
-              inset 0 -${s.edge/2}px ${s.edge}px ${metalDark}60
+              inset 0 ${rimDepth/2}px ${rimDepth}px ${metalBright}70,
+              inset 0 -${rimDepth/2}px ${rimDepth}px ${metalShadow}80
             `,
           }}
         >
@@ -330,34 +371,50 @@ export default function CoinToken3D({
             style={{ background: getSurfacePattern() }}
           />
 
-          {/* Dynamic specular highlight */}
+          {/* Primary specular highlight */}
           <motion.div
             className="absolute inset-0 pointer-events-none"
             style={{
               background: `linear-gradient(${135 + (mousePos.x - 0.5) * 90}deg,
                 transparent 0%,
-                ${metalLight}80 ${40 + (mousePos.y - 0.5) * 20}%,
-                ${metalLight}FF ${50 + (mousePos.x - 0.5) * 10}%,
-                ${metalLight}80 ${60 - (mousePos.y - 0.5) * 20}%,
+                ${metalBright}60 ${38 + (mousePos.y - 0.5) * 15}%,
+                ${metalBright}FF ${50 + (mousePos.x - 0.5) * 8}%,
+                ${metalBright}60 ${62 - (mousePos.y - 0.5) * 15}%,
                 transparent 100%
               )`,
-              opacity: isHovered ? 0.6 : 0.2,
+              opacity: isHovered ? 0.8 : 0.3,
+            }}
+          />
+          
+          {/* Secondary diffuse highlight */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background: `radial-gradient(ellipse 80% 60% at ${30 + mousePos.x * 40}% ${20 + mousePos.y * 30}%, ${metalBright}40 0%, transparent 50%)`,
+              opacity: isHovered ? 1 : 0.4,
             }}
           />
         </div>
 
-        {/* Raised inner rim */}
+        {/* Raised inner rim with 3D bevel */}
         <div
           className="absolute rounded-full"
           style={{
-            inset: s.coin * 0.12,
-            background: `linear-gradient(135deg, ${metalLight}60 0%, ${metalBase} 50%, ${metalDark} 100%)`,
+            inset: s.coin * 0.11,
+            background: `linear-gradient(${145 + (mousePos.x - 0.5) * 30}deg, 
+              ${metalBright}70 0%, 
+              ${metalLight} 20%,
+              ${metalMid} 40%, 
+              ${metalBase} 60%, 
+              ${metalDark} 80%,
+              ${metalShadow} 100%
+            )`,
             boxShadow: `
-              inset 0 2px 4px ${metalLight}60,
-              inset 0 -2px 4px ${metalDark}80,
-              0 1px 2px ${metalDark}40
+              inset 0 3px 6px ${metalBright}50,
+              inset 0 -3px 6px ${metalShadow}70,
+              0 2px 4px ${metalShadow}50
             `,
-            border: `1px solid ${metalLight}30`,
+            border: `1px solid ${metalLight}25`,
           }}
         />
 
@@ -371,47 +428,55 @@ export default function CoinToken3D({
           }}
         />
 
-        {/* Center medallion */}
+        {/* Center medallion with embossed effect */}
         <div
           className="absolute rounded-full flex items-center justify-center overflow-hidden"
           style={{
-            inset: s.coin * 0.2,
+            inset: s.coin * 0.18,
             background: `
-              radial-gradient(ellipse 100% 80% at ${lightX}% ${lightY}%, ${metalLight}50 0%, transparent 60%),
-              linear-gradient(180deg, 
-                ${metalLight}30 0%, 
-                ${metalBase} 30%,
-                ${metalDark} 70%, 
-                ${metalBase} 100%
+              radial-gradient(ellipse 90% 70% at ${lightX}% ${lightY}%, ${metalBright}60 0%, transparent 50%),
+              linear-gradient(${145 + (mousePos.x - 0.5) * 20}deg, 
+                ${metalBright}40 0%, 
+                ${metalLight} 20%,
+                ${metalMid} 40%,
+                ${metalBase} 60%,
+                ${metalDark} 80%, 
+                ${metalShadow} 100%
               )
             `,
             boxShadow: `
-              inset 0 4px 12px ${metalLight}50,
-              inset 0 -4px 12px ${metalDark}60,
-              0 2px 8px ${metalDark}40
+              inset 0 5px 15px ${metalBright}40,
+              inset 0 -5px 15px ${metalShadow}70,
+              0 3px 10px ${metalShadow}50
             `,
-            border: `2px solid ${metalLight}25`,
+            border: `2px solid ${metalLight}20`,
           }}
         >
-          {/* Icon with embossed effect */}
-          <div className="relative flex flex-col items-center gap-0.5">
-            {/* Icon shadow for depth */}
+          {/* Icon with ultra-realistic embossed effect */}
+          <div className="relative flex flex-col items-center gap-1">
+            {/* Icon with metallic emboss */}
             <Icon
               style={{ 
                 width: s.icon, 
                 height: s.icon,
-                filter: `drop-shadow(0 2px 0 ${metalDark}80) drop-shadow(0 -1px 0 ${metalLight}60)`,
+                filter: `
+                  drop-shadow(0 3px 0 ${metalShadow}) 
+                  drop-shadow(0 -1px 0 ${metalBright}80)
+                  drop-shadow(0 0 10px ${glow}40)
+                `,
               }}
               className="relative z-10"
-              color={metalLight}
+              color={metalBright}
             />
-            {/* Symbol text */}
+            {/* Symbol text with emboss */}
             <span
               className="font-black tracking-wider relative z-10"
               style={{ 
-                fontSize: s.icon * 0.35,
-                color: metalLight,
-                textShadow: `0 2px 0 ${metalDark}, 0 -1px 0 ${metalLight}80`,
+                fontSize: s.icon * 0.38,
+                background: `linear-gradient(180deg, ${metalBright} 0%, ${metalLight} 50%, ${metalMid} 100%)`,
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                filter: `drop-shadow(0 2px 0 ${metalShadow}) drop-shadow(0 -1px 0 ${metalBright}60)`,
               }}
             >
               {config.symbol}
@@ -427,17 +492,30 @@ export default function CoinToken3D({
           />
         </div>
 
-        {/* Top reflection arc */}
+        {/* Top reflection arc - enhanced */}
         <div
           className="absolute pointer-events-none"
           style={{
-            top: s.border + 2,
+            top: s.border + 3,
+            left: '12%',
+            right: '12%',
+            height: s.coin * 0.18,
+            background: `linear-gradient(180deg, ${metalBright}60 0%, ${metalBright}20 40%, transparent 100%)`,
+            borderRadius: '50% 50% 0 0',
+            opacity: isHovered ? 0.9 : 0.6,
+          }}
+        />
+        
+        {/* Bottom ambient occlusion */}
+        <div
+          className="absolute pointer-events-none"
+          style={{
+            bottom: s.border + 3,
             left: '15%',
             right: '15%',
-            height: s.coin * 0.15,
-            background: `linear-gradient(180deg, ${metalLight}50 0%, transparent 100%)`,
-            borderRadius: '50% 50% 0 0',
-            opacity: 0.7,
+            height: s.coin * 0.1,
+            background: `linear-gradient(0deg, ${metalShadow}50 0%, transparent 100%)`,
+            borderRadius: '0 0 50% 50%',
           }}
         />
 
