@@ -314,7 +314,8 @@ const NftCardLab = () => {
     const base = {
       name: cardData.name,
       collection: cardData.collection,
-      rarity: cardData.rarity,
+      rarity: cardData.customRarityName || cardData.rarity,
+      rarityColor: cardData.rarityColor,
       price: cardData.price,
       edition: cardData.edition,
       imageUrl: cardData.imageUrl,
