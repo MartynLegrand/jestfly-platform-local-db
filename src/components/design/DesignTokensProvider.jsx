@@ -109,6 +109,11 @@ function applyTokensToDOM(tokens) {
 export function DesignTokensProvider({ children }) {
   const [tokens, setTokens] = useState(defaultTokens);
 
+  // Apply default tokens to DOM immediately on mount
+  useEffect(() => {
+    applyTokensToDOM(defaultTokens);
+  }, []);
+
   const { data: savedTokens } = useQuery({
     queryKey: ['design-tokens'],
     queryFn: async () => {
